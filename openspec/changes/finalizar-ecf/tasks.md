@@ -2,7 +2,7 @@
 
 - [x] 1.1 (feito em 2026-10-26: `docs/ecf-fontes.md`) Baixar o Manual de Orientação do Leiaute 12 da ECF e as tabelas dinâmicas em `sped.rfb.gov.br` para um diretório novo e vazio fora do repositório, ler o texto do disco e registrar URL, data, versão e hash — verificar abrindo o documento e conferindo o hash.
 - [x] 1.2 (feito: `docs/ecf-fontes.md`, seções 1.3, 1.12 e 4.2 do manual; a matriz mudou o escopo da change) Extrair a matriz de obrigatoriedade de entrada e de saída por forma de tributação — verificar com a tabela em `docs/ecf-fontes.md` citando a seção do manual; `proposal.md`, `design.md` e os specs foram revistos por causa dela.
-- [ ] 1.3 Extrair o dicionário de campos (nome, ordem, tipo, tamanho, valores válidos, obrigatoriedade e regras `REGRA_*`) dos registros do arquivo mínimo: `0000`, `0001`, `0010`, `0020`, `0021`, `0030`, `0930`, `0990`, `C001`, `C990`, `E001`, `E990`, `9001`, `9900`, `9990`, `9999` — verificar com `docs/ecf-bloco-0.md` listando campo a campo com a página do manual. (`0000`, `0010` e `0020` já lidos; faltam `0021`, `0030`, `0930` e Bloco 9.)
+- [x] 1.3 (feito: `docs/ecf-bloco-0.md`; 0000, 0010, 0020, 0021, 0030, 0930, 0990, Bloco 9, C/E e as 7 inconsistências internas do manual) Extrair o dicionário de campos (nome, ordem, tipo, tamanho, valores válidos, obrigatoriedade e regras `REGRA_*`) dos registros do arquivo mínimo: `0000`, `0001`, `0010`, `0020`, `0021`, `0030`, `0930`, `0990`, `C001`, `C990`, `E001`, `E990`, `9001`, `9900`, `9990`, `9999` — verificar com `docs/ecf-bloco-0.md` listando campo a campo com a página do manual. (`0000`, `0010` e `0020` já lidos; faltam `0021`, `0030`, `0930` e Bloco 9.)
 - [x] 1.4 (feito: manual, seção 1.1, texto da IN RFB 2.004/2021 transcrito, fonte primária) Confirmar a lista de dispensa de ECF e a situação de imunes e isentas — verificar com a citação em `docs/ecf-fontes.md`.
 - [ ] 1.5 Ler as seções 1.31 (indicador de situação de início de período) e 1.32 (LC 224/2025 e IN RFB 2.305/2025) e conferir no portal se há manual ou tabela mais novos que os baixados — verificar com o resultado registrado em `docs/ecf-fontes.md`.
 
@@ -14,16 +14,16 @@
 
 ## 3. Aplicabilidade
 
-- [ ] 3.1 Implementar a função pura de aplicabilidade com a regra da seção 1.1 do manual (Simples, órgão público/autarquia/fundação pública, inativa o ano todo; imune e isenta passam) — verificar com um teste por hipótese de dispensa, um por entidade imune e um por dado não informado.
-- [ ] 3.2 Acrescentar a `tests/test_arquitetura.py` a checagem de que `contabil/` e `folha/` não importam `frappe` nem `integracao` — verificar vendo o teste falhar ao inserir temporariamente um `import frappe` em `contabil/` e passar sem ele.
+- [x] 3.1 (feito: `contabil/ecf_aplicabilidade.py`, 15 testes; as três condições são respostas explícitas, nunca inferidas) Implementar a função pura de aplicabilidade com a regra da seção 1.1 do manual (Simples, órgão público/autarquia/fundação pública, inativa o ano todo; imune e isenta passam) — verificar com um teste por hipótese de dispensa, um por entidade imune e um por dado não informado.
+- [x] 3.2 (feito: provado falhando com um import frappe injetado em contabil/) Acrescentar a `tests/test_arquitetura.py` a checagem de que `contabil/` e `folha/` não importam `frappe` nem `integracao` — verificar vendo o teste falhar ao inserir temporariamente um `import frappe` em `contabil/` e passar sem ele.
 
 ## 4. Bloco 0
 
-- [ ] 4.1 Corrigir `contabil/ecf_bloco_0.py` contra o manual: `NOME_ESC` = `LECF`, valores válidos e padrões corretos de `RETIFICADORA`, `SIT_ESPECIAL`, `IND_SIT_INI_PER`, `TIP_ECF`, `COD_VER` — verificar com testes que falham no código atual (vendo-os falhar antes) e com o exemplo literal do manual (`|0000|LECF|0011|11111111000191|EMPRESA TESTE|0|0|||01012025|31122025|N||0||`).
-- [ ] 4.2 Implementar `0010` (13 campos) com as regras de coerência do manual — verificar com o exemplo literal do manual (`|0010||N|1|T|01|RRRR||||||1|`), um teste por regra `REGRA_*` decidível e um por combinação recusada nomeando os dois campos em conflito.
-- [ ] 4.3 Implementar `0020` (32 campos, sem valor padrão) com as regras do manual — verificar com o exemplo literal do manual e um teste por regra decidível.
-- [ ] 4.4 Implementar `0021` (condicional a `IND_PJ_HAB` = `S`) e `0930` — verificar com o exemplo literal do manual de cada um.
-- [ ] 4.5 Verificar `0030` contra o manual e corrigir o que divergir — verificar com o exemplo literal (`|0030|2046|6204000|RUA TESTE|…|`).
+- [x] 4.1 (feito: a versão anterior emitia NOME_ESC=ECF, RETIFICADORA=0 e SIT_ESPECIAL vazio, conferido do origin/main; 42 testes) Corrigir `contabil/ecf_bloco_0.py` contra o manual: `NOME_ESC` = `LECF`, valores válidos e padrões corretos de `RETIFICADORA`, `SIT_ESPECIAL`, `IND_SIT_INI_PER`, `TIP_ECF`, `COD_VER` — verificar com testes que falham no código atual (vendo-os falhar antes) e com o exemplo literal do manual (`|0000|LECF|0011|11111111000191|EMPRESA TESTE|0|0|||01012025|31122025|N||0||`).
+- [x] 4.2 (feito: `contabil/ecf_parametros.py`; exemplo literal do manual reproduzido byte a byte) Implementar `0010` (13 campos) com as regras de coerência do manual — verificar com o exemplo literal do manual (`|0010||N|1|T|01|RRRR||||||1|`), um teste por regra `REGRA_*` decidível e um por combinação recusada nomeando os dois campos em conflito.
+- [x] 4.3 (feito: a ordem dos 27 indicadores confere com o exemplo literal do manual, p. 93) Implementar `0020` (32 campos, sem valor padrão) com as regras do manual — verificar com o exemplo literal do manual e um teste por regra decidível.
+- [x] 4.4 (feito: 0021 e 0930; os exemplos literais do manual não puderam ser oráculo — o do 0021 tem 16 valores contra 17 da tabela e o do 0930 usa um CPF inválido —, ambos registrados em docs/ecf-bloco-0.md) Implementar `0021` (condicional a `IND_PJ_HAB` = `S`) e `0930` — verificar com o exemplo literal do manual de cada um.
+- [x] 4.5 (feito: EMAIL obrigatório e validado e tamanhos do leiaute; o exemplo literal do manual é reproduzido) Verificar `0030` contra o manual e corrigir o que divergir — verificar com o exemplo literal (`|0030|2046|6204000|RUA TESTE|…|`).
 
 ## 5. O arquivo
 

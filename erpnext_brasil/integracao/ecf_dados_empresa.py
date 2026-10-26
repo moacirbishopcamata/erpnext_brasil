@@ -31,8 +31,9 @@ Dois campos novos em `Company`/`Address` (`setup/custom_fields.py`)
 O que continua **não** vindo de `Company`/`Address` — nível de confiança do
 `ecf_bloco_0.md` se mantém
 ------------------------------------------------------------------------------------------
-`indicador_situacao_inicio_periodo`, `tipo_ecf`, `retificadora`, `codigo_versao_leiaute`
-continuam parâmetros explícitos de `montar_identificacao_0000` — são decisões por
+`indicador_situacao_inicio_periodo`, `tipo_ecf`, `retificadora` e a situação especial
+continuam parâmetros explícitos de `montar_identificacao_0000` (`codigo_versao_leiaute` deixou de ser
+parâmetro: é derivado do ano-calendário, ver `contabil/ecf_bloco_0.versao_do_leiaute`) — são decisões por
 declaração (varia a cada ECF entregue, não é dado cadastral estável da empresa), não
 campo de cadastro. Mesmo raciocínio de `cnpj_emitente` entrar no construtor de
 `TransporteSefaz` (estável) enquanto `protocolo`/`justificativa` entram na chamada
@@ -56,11 +57,12 @@ def montar_identificacao_0000(
 	company: str,
 	data_inicio: date,
 	data_fim: date,
-	codigo_versao_leiaute: str,
 	indicador_situacao_inicio_periodo: str,
 	tipo_ecf: str,
-	retificadora: str = "0",
+	retificadora: str = "N",
 	numero_recibo_anterior: str = "",
+	situacao_especial: str = "0",
+	data_situacao_especial: date | None = None,
 ) -> IdentificacaoEcf:
 	"""Monta `IdentificacaoEcf` lendo `tax_id` (CNPJ) e `company_name` de `Company` —
 	o resto continua parâmetro explícito (ver docstring do módulo: são dados da
@@ -72,11 +74,12 @@ def montar_identificacao_0000(
 		nome_empresarial=empresa.company_name,
 		data_inicio=data_inicio,
 		data_fim=data_fim,
-		codigo_versao_leiaute=codigo_versao_leiaute,
 		indicador_situacao_inicio_periodo=indicador_situacao_inicio_periodo,
 		tipo_ecf=tipo_ecf,
 		retificadora=retificadora,
 		numero_recibo_anterior=numero_recibo_anterior,
+		situacao_especial=situacao_especial,
+		data_situacao_especial=data_situacao_especial,
 	)
 
 
