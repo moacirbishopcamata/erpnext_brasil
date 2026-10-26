@@ -49,3 +49,20 @@ Um arquivo gerado hoje com os padrões do código seria recusado pelo PVA. Corre
 ## O que ainda não foi lido
 
 Registros `0010`, `0020`, `0030`, `0930` (campos e regras), as seções 1.31 (indicador de situação de início de período) e 1.32 (LC 224/2025 e IN RFB 2.305/2025), o dicionário dos Blocos `J` e `K`, as tabelas dinâmicas (XLSX) e os percentuais de presunção do Bloco `P`. Cada um entra no seu documento quando a tarefa correspondente for executada.
+
+## Conferência de versão e seções 1.31/1.32 (2026-10-26)
+
+- **Portal** (`http://sped.rfb.gov.br/pasta/show/1644`, baixado em 2026-10-26): a pasta lista, para o Leiaute 12, o
+  manual de **20/05/2026** e as tabelas dinâmicas de **28/05/2026** — as mesmas versões usadas aqui (os nomes dos
+  arquivos baixados trazem essas datas). Não há manual nem tabela mais nova, e não há Leiaute 13.
+- **Fonte secundária divergente**: um tópico do fórum do projeto ACBr fala em atualização do manual de julho/2026 com
+  novos registros do Bloco S. Não aparece no portal; como o Bloco S (TEF/SAF) já está fora do escopo, não muda nada
+  do que este projeto gera. Reconferir o portal antes de uso real.
+- **Seção 1.31** (`IND_SIT_INI_PER`, p. 28-29): lista `0` a `7` com a descrição de cada situação, o que confirma a
+  decisão de `ecf_bloco_0.INDICADORES_DE_INICIO` aceitar `0`-`7` (a coluna "valores válidos" do leiaute lista só
+  `0`-`4`). O `1` (abertura) é conferido pelo PVA contra a data de abertura do CNPJ; o `7` exige que a inatividade
+  anterior tenha sido declarada (DCTF Inativa ou equivalente) — responsabilidade do contribuinte, não verificável aqui.
+- **Seção 1.32** (LC 224/2025 e IN RFB 2.305/2025, p. 29): lucro real como regime padrão; no Lucro Presumido, a partir
+  de 2026, acréscimo de 10% nos percentuais de presunção para receita bruta acima de R$ 5 milhões (item XII do
+  Bloco P); alíquotas transitórias da CSLL de 12% e 17,5% — já refletidas nas opções `7` e `8` de `IND_ALIQ_CSLL`
+  do `0020`. Nenhuma regra nova afeta o arquivo de importação gerado; o cálculo é do PVA.

@@ -4,7 +4,7 @@
 - [x] 1.2 (feito: `docs/ecf-fontes.md`, seções 1.3, 1.12 e 4.2 do manual; a matriz mudou o escopo da change) Extrair a matriz de obrigatoriedade de entrada e de saída por forma de tributação — verificar com a tabela em `docs/ecf-fontes.md` citando a seção do manual; `proposal.md`, `design.md` e os specs foram revistos por causa dela.
 - [x] 1.3 (feito: `docs/ecf-bloco-0.md`; 0000, 0010, 0020, 0021, 0030, 0930, 0990, Bloco 9, C/E e as 7 inconsistências internas do manual) Extrair o dicionário de campos (nome, ordem, tipo, tamanho, valores válidos, obrigatoriedade e regras `REGRA_*`) dos registros do arquivo mínimo: `0000`, `0001`, `0010`, `0020`, `0021`, `0030`, `0930`, `0990`, `C001`, `C990`, `E001`, `E990`, `9001`, `9900`, `9990`, `9999` — verificar com `docs/ecf-bloco-0.md` listando campo a campo com a página do manual. (`0000`, `0010` e `0020` já lidos; faltam `0021`, `0030`, `0930` e Bloco 9.)
 - [x] 1.4 (feito: manual, seção 1.1, texto da IN RFB 2.004/2021 transcrito, fonte primária) Confirmar a lista de dispensa de ECF e a situação de imunes e isentas — verificar com a citação em `docs/ecf-fontes.md`.
-- [ ] 1.5 Ler as seções 1.31 (indicador de situação de início de período) e 1.32 (LC 224/2025 e IN RFB 2.305/2025) e conferir no portal se há manual ou tabela mais novos que os baixados — verificar com o resultado registrado em `docs/ecf-fontes.md`.
+- [x] 1.5 Ler as seções 1.31 (indicador de situação de início de período) e 1.32 (LC 224/2025 e IN RFB 2.305/2025) e conferir no portal se há manual ou tabela mais novos que os baixados — verificar com o resultado registrado em `docs/ecf-fontes.md`.
 
 ## 2. Inventário do que existe
 
