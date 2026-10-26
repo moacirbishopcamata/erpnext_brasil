@@ -101,7 +101,7 @@ Exemplo: `|0030|2046|6204000|RUA TESTE|1234|BLOCO Z SALA 301|BAIRRO ECF|DF|53001
 
 ## Bloco 9 (p. 614-617)
 
-`9001` (`IND_DAD`); `9900` (`REG_BLC`, `QTD_REG_BLC`, `VERSAO`, `ID_TAB_DIN`; um por tipo de registro, **inclusive do próprio `9900`**; `VERSAO` e `ID_TAB_DIN` só para registros dinâmicos e hoje não obrigatórios); `9990` (`QTD_LIN` do Bloco 9); `9999` (`QTD_LIN` do arquivo todo). Exemplo: `|9900|0000|1|||`, `|9900|9900|43|||`, `|9999|8007|`.
+`9001` (`IND_DAD`); `9900` (`REG_BLC`, `QTD_REG_BLC`, `VERSAO`, `ID_TAB_DIN`; um por tipo de registro, **inclusive do próprio `9900`**; `VERSAO` e `ID_TAB_DIN` só para registros dinâmicos e hoje não obrigatórios); `9990` (`QTD_LIN` do Bloco 9 — **conta o `9999`**, como fecha o exemplo do manual, `|9990|46|` = 1 + 43 + 1 + 1; a EFD deste projeto usa a convenção oposta e nenhuma foi confrontada com o PVA); `9999` (`QTD_LIN` do arquivo todo). Exemplo: `|9900|0000|1|||`, `|9900|9900|43|||`, `|9999|8007|`.
 
 ## Inconsistências internas do manual (não são bugs do projeto)
 

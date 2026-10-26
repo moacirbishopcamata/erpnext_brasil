@@ -41,6 +41,6 @@
 
 ## 7. Fechamento
 
-- [ ] 7.1 Atualizar `docs/ecf-estado.md`, `docs/ecf-bloco-0.md`, `docs/gaps.md`, `docs/README.md` e `CLAUDE.md`, e registrar as changes seguintes propostas (lançamentos facultativos de entrada do Presumido e do Lucro Real) — verificar com `ruff` limpo, suíte pura verde e links conferidos por script.
-- [ ] 7.2 Registrar a validação no PVA: gerar o arquivo de uma empresa de teste, validar no programa da ECF e anexar o resultado em `docs/ecf-estado.md`, ou registrar "não executado" e por quê — verificar pelo resultado anexado ou pela declaração explícita.
+- [x] 7.1 Atualizar `docs/ecf-estado.md`, `docs/ecf-bloco-0.md`, `docs/gaps.md`, `docs/README.md` e `CLAUDE.md`, e registrar as changes seguintes propostas (lançamentos facultativos de entrada do Presumido e do Lucro Real) — verificar com `ruff` limpo, suíte pura verde e links conferidos por script.
+- [x] 7.2 Registrar a validação no PVA: gerar o arquivo de uma empresa de teste, validar no programa da ECF e anexar o resultado em `docs/ecf-estado.md`, ou registrar "não executado" e por quê — verificar pelo resultado anexado ou pela declaração explícita.
 - [ ] 7.3 Rodar `python scripts/cobertura_de_bench.py` e os testes de bench dos módulos novos — verificar pela saída anexada ao documento de estado.

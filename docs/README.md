@@ -70,7 +70,8 @@ precisa de tabela, cronograma ou comparação de alternativas.
 | [efd-contribuicoes.md](efd-contribuicoes.md) | EFD-Contribuições: registros M200/M210 (PIS) e M600/M610 (Cofins) — mesmo layout confirmado entre os dois, fórmulas citadas literalmente |
 | [reinf-r2099.md](reinf-r2099.md) | R-2099 (Fechamento do EFD-Reinf): segundo gatilho da DCTFWeb, achado real de que não tem `transDCTFWeb` (diferente do S-1299), `ideEvento` genuinamente diferente do R-4020 |
 | [reinf-r4020.md](reinf-r4020.md) | EFD-Reinf R-4020: retenções de IRRF/CSLL/Cofins/PIS-Pasep sobre pagamento a PJ, irmão do eSocial mas com `procEmi` de domínio diferente |
-| [ecf-estado.md](ecf-estado.md) | Levantamento da ECF: dimensão confirmada (Leiaute 12, blocos 0/C/E/J/K/L/M/N/P/T/U/X/Y/S), a fatia mais barata (Bloco J, importado direto da ECD) |
+| [ecf-fontes.md](ecf-fontes.md) | Fontes primárias da ECF lidas (Manual do Leiaute 12, 621 págs., e tabelas), com hash, achados centrais e defeitos do código antigo |
+| [ecf-estado.md](ecf-estado.md) | Estado da ECF: o arquivo de importação (Bloco 0, ficha `Respostas ECF`, geração integrada), o que fica no PVA, o que falta verificar em bench e no PVA; levantamento histórico abaixo |
 | [ecf-bloco-j.md](ecf-bloco-j.md) | Bloco J da ECF: `J050`/`J051` reaproveitam `I050`/`I051` da ECD com o `REG` trocado, `J100` é tipo novo mínimo, `J053` fora de escopo |
 | [ecf-bloco-k.md](ecf-bloco-k.md) | Bloco K da ECF: `K155`/`K156` reaproveitam a aritmética de `I155` da ECD, achado de indicadores D/C com nomes diferentes (`IND_DC_*`/`IND_VL_SLD_*`/`IND_VL_SLD_INICIAL`), nível de confiança declarado |
 | [ecf-bloco-0.md](ecf-bloco-0.md) | Bloco 0 da ECF: `0000`/`0001`/`0030`/`0990` implementados, `0010`/`0020`/`0021` (40+ indicadores regulatórios) deliberadamente fora, wiring com `Company`/`Address` (achados dos campos `bairro`/número faltando no ERPNext nativo) |

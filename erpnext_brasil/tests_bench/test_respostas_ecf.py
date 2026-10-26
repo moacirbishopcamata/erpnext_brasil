@@ -69,7 +69,14 @@ class TestRespostasEcf(FrappeTestCase):
 		relido = frappe.db.get_value(
 			"Respostas ECF",
 			{"company": self.company, "ano_calendario": ANO},
-			["name", "forma_tributacao", "forma_tributacao_periodo", "ind_op_ext", "contador_crc", "confirmado"],
+			[
+				"name",
+				"forma_tributacao",
+				"forma_tributacao_periodo",
+				"ind_op_ext",
+				"contador_crc",
+				"confirmado",
+			],
 			as_dict=True,
 		)
 
@@ -122,7 +129,12 @@ class TestRespostasEcf(FrappeTestCase):
 
 		if not frappe.db.exists("User", USUARIO_SEM_PAPEL):
 			frappe.get_doc(
-				{"doctype": "User", "email": USUARIO_SEM_PAPEL, "first_name": "Sem Papel", "send_welcome_email": 0}
+				{
+					"doctype": "User",
+					"email": USUARIO_SEM_PAPEL,
+					"first_name": "Sem Papel",
+					"send_welcome_email": 0,
+				}
 			).insert(ignore_permissions=True)
 
 		antes = frappe.db.count("Arquivo SPED", {"tipo": "ECF"})
