@@ -48,6 +48,21 @@ Produção Restrita (`https://www.gov.br/nfse/pt-br/biblioteca/documentacao-tecn
 
 Notas Técnicas do CGNFS-e citadas pelo portal e **ainda não lidas**: nº 008 (DANFSe, v1.02, 2026-07-14), nº 009 v1.01 (2026-10-01, leiaute do IBS/CBS) e nº 010 (NFS-e Via). A nota técnica nº 009 é posterior ao pacote de fevereiro e é a candidata a explicar a reestruturação do grupo de IBS/CBS.
 
+## Serviços de saúde na lista nacional (fonte primária: Anexo B)
+
+Aba `LISTA.SERV.NAC.` do Anexo B v1.01 (2026-01-22), lida do disco. O código de tributação nacional tem **6 dígitos** (2 de item, 2 de subitem, 2 de desdobro). O XLSX guarda o código como número, então **perdeu o zero à esquerda** (`40302` em vez de `040302`): o leitor precisa completar para 6 dígitos e recusar o que não tiver forma de código. Item 4 ("Serviços de saúde, assistência médica e congêneres"):
+
+| Subitem | Descrição | Desdobros nacionais |
+|---|---|---|
+| 4.01 | Medicina e biomedicina | 4.01.01 medicina; 4.01.02 biomedicina |
+| 4.02 | Análises clínicas, patologia, eletricidade médica, radioterapia, quimioterapia, ultra-sonografia, ressonância magnética, radiologia, tomografia e congêneres | 4.02.01 a 4.02.05 (análises clínicas e congêneres é o 4.02.01) |
+| 4.03 | Hospitais, clínicas, laboratórios, sanatórios, manicômios, casas de saúde, prontos-socorros, ambulatórios e congêneres | 4.03.01 hospitais; **4.03.02 laboratórios**; 4.03.03 clínicas e demais |
+| 4.04 a 4.21 | instrumentação cirúrgica, acupuntura, enfermagem, farmacêuticos, fisioterapia e afins, terapias, nutrição, obstetrícia, odontologia, ortóptica, próteses, psicanálise, psicologia, casas de repouso, inseminação, bancos de sangue, coleta de material biológico, unidade móvel | um ou mais desdobros cada |
+| 4.22 | Planos de medicina de grupo ou individual e convênios | 4.22.01 |
+| 4.23 | Outros planos de saúde por serviços de terceiros | 4.23.01 |
+
+Um laboratório de análises clínicas cabe, pela lista, em **4.02.01** ou em **4.03.02**; a lista não diz qual escolher. A escolha depende do caso e da legislação do município, e por isso o código é configurado por item de serviço, sem inferência. O texto da LC 116/2003 no Planalto **não pôde ser baixado** (o site não responde a `curl`); a tabela acima é a do portal da NFS-e, que reproduz a lista anexa à lei.
+
 ## O que ainda não foi confirmado
 
 - **Resolução CGSN nº 191/2026** (obrigatoriedade do padrão nacional para ME e EPP do Simples a partir de 2026-11-01): o texto oficial **não foi localizado** nesta rodada; a informação vem de fontes secundárias concordantes (Fenacon, CRC-SP, CRC-MA, Legisweb, COAD, Senior), que divergem na data de assinatura (4 ou 10 de agosto de 2026). Revoga a Resolução CGSN nº 189/2026 (que previa 2026-09-01). Os campos de IBS e CBS só produzem efeito para o Simples a partir de 2027-01-01 (mesma fonte). Tarefa 1.2 continua aberta.
