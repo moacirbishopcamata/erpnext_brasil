@@ -43,6 +43,8 @@ Ver `proposal.md` (Why). Estado e restrições:
 
 8. **Permissão desde o primeiro método.** Todo método exposto novo (`emitir_nfse`, `cancelar_nfse`) checa permissão antes de ler; `tests/test_whitelist_com_permissao.py` já trava a regressão (lição de RT-02).
 
+9. **O leiaute alvo é parâmetro, não suposição.** Em 2026-10-26 o portal publica dois pacotes `1.01` com conteúdos diferentes (fev/2026 numérico e Produção Restrita de 20/10/2026 com CNPJ alfanumérico, `finNFSe` na DPS e `vAjusteBC`), e não está resolvido qual vale em produção (`docs/nfse-fontes.md`). A montagem recebe a versão do leiaute como argumento, os testes de conformidade rodam contra os dois pacotes e o `identificador_nfse.py` passa a aceitar o alfanumérico. *Alternativa*: fixar o pacote de fevereiro por ser o da "documentação atual". Rejeitada: o projeto já suporta CNPJ alfanumérico e rejeitaria prestadores que o portal aceita.
+
 ## Risks / Trade-offs
 
 - [Leiaute e Notas Técnicas do CGNFS-e mudam; a NT 008/2026 v1.02 é citada em fonte secundária] → todo documento fixa versão do leiaute e data da fonte; a tarefa 1.1 baixa a versão vigente antes de codificar.
