@@ -19,6 +19,7 @@ from decimal import Decimal
 
 from erpnext_brasil.fiscal import codigos_de_erro as codigos
 from erpnext_brasil.fiscal.cte import CteInvalido, IdentificacaoCte, TomadorOutros
+from erpnext_brasil.fiscal.cte_aquaviario import AquaviarioCte, ContainerCte
 from erpnext_brasil.fiscal.cte_montagem import (
 	CargaCte,
 	DadosCte,
@@ -472,6 +473,100 @@ class TestIdentificacaoReaproveitada(unittest.TestCase):
 
 	def test_o_tipo_importado_e_o_do_leiaute(self):
 		self.assertTrue(hasattr(IdentificacaoCte, "validar"))
+
+
+def _aquaviario(**mudancas) -> AquaviarioCte:
+	base = dict(
+		valor_base_afrmm=Decimal("1500.00"),
+		afrmm=Decimal("150.00"),
+		navio="Aurora do Madeira",
+		direcao="N",
+		irin="ABC1234567",
+	)
+
+	return AquaviarioCte(**{**base, **mudancas})
+
+
+class TestModalAquaviario(unittest.TestCase):
+	def _montar(self, aquaviario=None, **mudancas):
+		return _montar(modal="03", rntrc="", aquaviario=aquaviario or _aquaviario(), **mudancas)
+
+	def test_o_info_modal_leva_o_grupo_aquaviario_e_nenhum_outro(self):
+		arvore, _ = self._montar()
+		info_modal = arvore["CTe"]["infCte"]["infCTeNorm"]["infModal"]
+
+		self.assertEqual(info_modal["@versaoModal"], "4.00")
+		self.assertIn("aquav", info_modal)
+		self.assertNotIn("rodo", info_modal)
+
+	def test_o_ide_leva_o_codigo_do_modal_aquaviario(self):
+		arvore, _ = self._montar()
+
+		self.assertEqual(arvore["CTe"]["infCte"]["ide"]["modal"], "03")
+
+	def test_o_xml_do_modal_aquaviario_sai_na_ordem(self):
+		arvore, _ = self._montar(aquaviario=_aquaviario(balsas=("B1", "B2"), numero_viagem="5"))
+		xml = para_xml(arvore, namespace="http://www.portalfiscal.inf.br/cte")
+
+		self.assertIn("<aquav><vPrest>1500.00</vPrest><vAFRMM>150.00</vAFRMM><xNavio>", xml)
+		self.assertLess(xml.index("<balsa>"), xml.index("<nViag>"))
+
+	def test_o_modal_aquaviario_sem_dados_recusa_nomeando_o_que_falta(self):
+		with self.assertRaises(CteInvalido) as erro:
+			_montar(modal="03", rntrc="")
+
+		self.assertEqual(erro.exception.campo, "aquaviario")
+		self.assertEqual(erro.exception.codigo, codigos.DOCUMENTO_CTE_DADO_OBRIGATORIO_AUSENTE)
+
+	def test_irin_ausente_e_dado_obrigatorio_ausente(self):
+		with self.assertRaises(CteInvalido) as erro:
+			self._montar(aquaviario=_aquaviario(irin=""))
+
+		self.assertEqual(erro.exception.campo, "aquaviario.irin")
+		self.assertEqual(erro.exception.codigo, codigos.DOCUMENTO_CTE_DADO_OBRIGATORIO_AUSENTE)
+
+	def test_direcao_invalida_e_dado_invalido(self):
+		with self.assertRaises(CteInvalido) as erro:
+			self._montar(aquaviario=_aquaviario(direcao="X"))
+
+		self.assertEqual(erro.exception.codigo, codigos.DOCUMENTO_CTE_DADO_INVALIDO)
+
+	def test_dados_aquaviarios_com_modal_rodoviario_sao_recusados(self):
+		with self.assertRaises(CteInvalido) as erro:
+			_montar(aquaviario=_aquaviario())
+
+		self.assertEqual(erro.exception.campo, "aquaviario")
+
+	def test_conteineres_exigem_redespacho_intermediario_ou_multimodal(self):
+		com_conteiner = _aquaviario(containers=(ContainerCte("ABCU1234567"),))
+
+		with self.assertRaises(CteInvalido) as erro:
+			self._montar(aquaviario=com_conteiner, tipo_servico="0")
+
+		self.assertIn("redespacho intermediário", str(erro.exception))
+
+		for tipo in ("3", "4"):
+			with self.subTest(tipo=tipo):
+				arvore, _ = self._montar(aquaviario=com_conteiner, tipo_servico=tipo)
+				self.assertIn("detCont", arvore["CTe"]["infCte"]["infCTeNorm"]["infModal"]["aquav"])
+
+	def test_o_rodoviario_continua_igual(self):
+		arvore, _ = _montar()
+		info_modal = arvore["CTe"]["infCte"]["infCTeNorm"]["infModal"]
+
+		self.assertEqual(info_modal["rodo"]["RNTRC"], "12345678")
+		self.assertNotIn("aquav", info_modal)
+
+
+class TestModaisNaoImplementados(unittest.TestCase):
+	def test_aereo_ferroviario_dutoviario_e_multimodal_recusam_com_mensagem(self):
+		for modal in ("02", "04", "05", "06"):
+			with self.subTest(modal=modal), self.assertRaises(CteInvalido) as erro:
+				_montar(modal=modal)
+
+			self.assertEqual(erro.exception.campo, "modal")
+			self.assertIn("ainda não está implementado", str(erro.exception))
+			self.assertIn("aquaviário (03)", str(erro.exception))
 
 
 if __name__ == "__main__":

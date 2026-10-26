@@ -45,10 +45,10 @@
 
 ## 7. CT-e e MDF-e: aquaviário
 
-- [ ] 7.1 Implementar o módulo puro do modal aquaviário do CT-e conforme o XSD lido na tarefa 1.4 — verificar com testes de campo obrigatório ausente, de formato inválido e de montagem do grupo.
-- [ ] 7.2 Implementar o módulo puro do modal aquaviário do MDF-e (embarcação e viagem) — verificar com os mesmos três tipos de teste.
+- [x] 7.1 (feito: fiscal/cte_aquaviario.py + modal_comum.py; 22 testes, 3 de conformidade ao XSD real rodados e verdes) Implementar o módulo puro do modal aquaviário do CT-e conforme o XSD lido na tarefa 1.4 — verificar com testes de campo obrigatório ausente, de formato inválido e de montagem do grupo.
+- [x] 7.2 (feito: fiscal/mdfe_aquaviario.py; 15 testes, 3 de conformidade ao XSD real rodados e verdes) Implementar o módulo puro do modal aquaviário do MDF-e (embarcação e viagem) — verificar com os mesmos três tipos de teste.
 - [ ] 7.3 Declarar em `setup/` os Custom Fields do modal aquaviário (com `depends_on` pelo modal) em `Sales Invoice`/documento de transporte e em `Shipment` — verificar com bench: os campos existem após `migrate` e as integrações os leem.
-- [ ] 7.4 Ligar o modal à montagem do CT-e e do MDF-e, substituindo a recusa de "só rodoviário" por recusa do modal não implementado — verificar com teste que o rodoviário não mudou e outro que dutoviário e multimodal ainda recusam com mensagem.
+- [x] 7.4 (feito na montagem pura: cte_montagem.py e mdfe_montagem.py; a leitura dos dados pelas integrações depende da 7.3) Ligar o modal à montagem do CT-e e do MDF-e, substituindo a recusa de "só rodoviário" por recusa do modal não implementado — verificar com teste que o rodoviário não mudou e outro que dutoviário e multimodal ainda recusam com mensagem.
 - [ ] 7.5 Teste de ponta a ponta do aquaviário (CT-e e MDF-e) assinado e, com XSD disponível, validado contra o leiaute — verificar com o teste verde e com a execução da conformidade registrada, ou "pulado, sem XSD" declarado.
 
 ## 8. CT-e e MDF-e: aéreo e ferroviário

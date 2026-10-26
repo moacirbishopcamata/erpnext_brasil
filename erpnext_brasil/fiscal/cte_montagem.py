@@ -54,7 +54,10 @@ from erpnext_brasil.fiscal.codigos_de_erro import (
 	DOCUMENTO_CTE_DADO_OBRIGATORIO_AUSENTE,
 )
 from erpnext_brasil.fiscal.cte import (
+	MODAL_AQUAVIARIO,
 	MODAL_RODOVIARIO,
+	TIPO_SERVICO_REDESPACHO_INTERMEDIARIO,
+	TIPO_SERVICO_VINCULADO_MULTIMODAL,
 	TOMADOR_DESTINATARIO,
 	TOMADOR_OUTROS,
 	TOMADOR_REMETENTE,
@@ -66,10 +69,13 @@ from erpnext_brasil.fiscal.cte import (
 	montar_toma3,
 	montar_toma4,
 )
+from erpnext_brasil.fiscal.cte_aquaviario import AquaviarioCte
+from erpnext_brasil.fiscal.cte_aquaviario import montar_aquav as montar_aquaviario
 from erpnext_brasil.fiscal.cte_rodoviario import RntrcInvalido, montar_rodo
 from erpnext_brasil.fiscal.documento.chave_acesso import montar_chave
 from erpnext_brasil.fiscal.documento.nfe import sortear_codigo_numerico
 from erpnext_brasil.fiscal.documento.numeracao import NumeracaoInvalida, validar_numero
+from erpnext_brasil.fiscal.modal_comum import ModalInvalido
 from erpnext_brasil.fiscal.natureza_operacao import NaturezaInvalida, validar_natureza
 from erpnext_brasil.fiscal.validators import validar_cpf_cnpj
 
@@ -173,7 +179,14 @@ class DadosCte:
 	valor_prestacao: Decimal
 	icms: IcmsCte
 	carga: CargaCte
-	rntrc: str
+	rntrc: str = ""
+	"""Dado do modal rodoviário; vazio nos demais modais."""
+	aquaviario: AquaviarioCte | None = None
+	"""Dado do modal aquaviário; só com `modal` aquaviário."""
+
+
+MODAIS_IMPLEMENTADOS = {MODAL_RODOVIARIO: "rodoviário", MODAL_AQUAVIARIO: "aquaviário"}
+"""Modais com montagem pronta. Aéreo, ferroviário, dutoviário e multimodal seguem recusados."""
 
 
 def _dinheiro(valor: Decimal) -> str:
@@ -440,6 +453,60 @@ def _identificacao(dados: DadosCte, numero: str, codigo_numerico: str) -> Identi
 	)
 
 
+def _exigir_modal_implementado(dados: DadosCte) -> None:
+	"""Recusa o modal sem montagem e os dados de um modal informados para outro, antes de tudo."""
+	if dados.modal not in MODAIS_IMPLEMENTADOS:
+		implementados = ", ".join(f"{nome} ({codigo})" for codigo, nome in MODAIS_IMPLEMENTADOS.items())
+		raise CteInvalido(
+			f"o modal {dados.modal!r} ainda não está implementado; implementados: {implementados}", "modal"
+		)
+
+	if dados.modal != MODAL_AQUAVIARIO and dados.aquaviario is not None:
+		raise CteInvalido(
+			f"há dados do modal aquaviário, mas o modal do CT-e é {dados.modal!r}; corrija o modal ou "
+			"retire os dados do modal aquaviário",
+			"aquaviario",
+		)
+
+
+def _grupo_do_modal(dados: DadosCte) -> dict:
+	"""O conteúdo de `infModal` (sem o atributo `versaoModal`): `{"rodo": ...}` ou `{"aquav": ...}`."""
+	if dados.modal == MODAL_AQUAVIARIO:
+		return {"aquav": _aquaviario(dados)}
+
+	try:
+		return {"rodo": montar_rodo(dados.rntrc)}
+	except RntrcInvalido as e:
+		raise CteInvalido(str(e), "rntrc", _ausente_se_vazio(dados.rntrc)) from e
+
+
+def _aquaviario(dados: DadosCte) -> dict:
+	aquaviario = dados.aquaviario
+
+	if aquaviario is None:
+		raise CteInvalido(
+			"o modal aquaviário exige os dados do modal (navio, IRIN, direção e AFRMM); nenhum foi informado",
+			"aquaviario",
+			DOCUMENTO_CTE_DADO_OBRIGATORIO_AUSENTE,
+		)
+
+	if aquaviario.containers and dados.tipo_servico not in (
+		TIPO_SERVICO_REDESPACHO_INTERMEDIARIO,
+		TIPO_SERVICO_VINCULADO_MULTIMODAL,
+	):
+		raise CteInvalido(
+			"contêineres (`detCont`) só valem em redespacho intermediário ou serviço vinculado a "
+			f"multimodal (regra da documentação do XSD); o tipo de serviço é {dados.tipo_servico!r}",
+			"aquaviario",
+		)
+
+	try:
+		return montar_aquaviario(aquaviario)
+	except ModalInvalido as e:
+		codigo = DOCUMENTO_CTE_DADO_OBRIGATORIO_AUSENTE if e.ausente else DOCUMENTO_CTE_DADO_INVALIDO
+		raise CteInvalido(str(e), f"aquaviario.{e.campo}", codigo) from e
+
+
 def montar_cte_de_dados(
 	dados: DadosCte, numero: str, sortear: Callable[[str], str] = sortear_codigo_numerico
 ) -> tuple[dict, str]:
@@ -461,10 +528,7 @@ def montar_cte_de_dados(
 			"emissao",
 		)
 
-	if dados.modal != MODAL_RODOVIARIO:
-		raise CteInvalido(
-			f"só o modal rodoviário ({MODAL_RODOVIARIO}) está implementado, recebido {dados.modal!r}", "modal"
-		)
+	_exigir_modal_implementado(dados)
 
 	emit = _emit(dados.emitente)
 	rem = _parte(dados.remetente, "remetente", "enderReme")
@@ -474,10 +538,7 @@ def montar_cte_de_dados(
 	imp = {"ICMS": _icms(dados.icms, dados.valor_prestacao)}
 	info_carga = _info_carga(dados.carga)
 
-	try:
-		modal = montar_rodo(dados.rntrc)
-	except RntrcInvalido as e:
-		raise CteInvalido(str(e), "rntrc", _ausente_se_vazio(dados.rntrc)) from e
+	modal = _grupo_do_modal(dados)
 
 	codigo = sortear(numero)
 	identificacao = _identificacao(dados, numero, codigo)
@@ -502,7 +563,7 @@ def montar_cte_de_dados(
 		"imp": imp,
 		"infCTeNorm": {
 			"infCarga": info_carga,
-			"infModal": {"@versaoModal": VERSAO_MODAL, "rodo": modal},
+			"infModal": {"@versaoModal": VERSAO_MODAL, **modal},
 		},
 	}
 
