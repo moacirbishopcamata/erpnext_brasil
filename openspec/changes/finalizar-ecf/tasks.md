@@ -27,9 +27,9 @@
 
 ## 5. O arquivo
 
-- [ ] 5.1 Implementar a montagem do arquivo de importação (Bloco 0, `C001`/`C990` e `E001`/`E990` vazios, Bloco 9 derivado) com a projeção mínima própria — verificar com teste que recalcula as contagens a partir do texto e compara às declaradas.
-- [ ] 5.2 Implementar a serialização em CR LF e a conversão para ISO‑8859‑1 que recusa caractere fora de Latin‑1 e `|` em campo — verificar com teste que confere os bytes (`\r\n`, acento) e as recusas.
-- [ ] 5.3 Implementar a validação estrutural contra o dicionário da tarefa 1.3 — verificar com testes que recusam campo a mais, a menos, fora de tamanho, valor fora da lista e obrigatório vazio.
+- [x] 5.1 Implementar a montagem do arquivo de importação (Bloco 0, `C001`/`C990` e `E001`/`E990` vazios, Bloco 9 derivado) com a projeção mínima própria — verificar com teste que recalcula as contagens a partir do texto e compara às declaradas.
+- [x] 5.2 Implementar a serialização em CR LF e a conversão para ISO‑8859‑1 que recusa caractere fora de Latin‑1 e `|` em campo — verificar com teste que confere os bytes (`\r\n`, acento) e as recusas.
+- [x] 5.3 Implementar a validação estrutural contra o dicionário da tarefa 1.3 — verificar com testes que recusam campo a mais, a menos, fora de tamanho, valor fora da lista e obrigatório vazio.
 
 ## 6. Respostas regulatórias e geração integrada
 
