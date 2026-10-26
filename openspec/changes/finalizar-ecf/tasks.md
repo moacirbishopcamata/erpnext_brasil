@@ -33,6 +33,8 @@
 
 ## 6. Respostas regulatórias e geração integrada
 
+> Estado em 2026-10-26: código, DocType (`Respostas ECF`), botão e testes puros prontos (suíte verde, `test_whitelist_com_permissao` incluso); `tests_bench/test_respostas_ecf.py` escrito e **não executado** — o app do bench é uma cópia independente da worktree e rodar exige copiá-lo e migrar o site. As tarefas ficam abertas até a verificação em bench. A ação mora na ficha (empresa + ano), não na tela da `Company`: o CTA pertence ao objeto que a gera.
+
 - [ ] 6.1 Criar o DocType de respostas regulatórias por empresa e ano‑calendário (`0010`, `0020`, CEBAS), sem padrão, distinguindo sugestão de confirmado e declarando o que cada campo aceita — verificar com bench: salvar, reler por outro caminho e comparar; valor salvo não é sobrescrito por sugestão.
 - [ ] 6.2 Implementar a geração integrada em `integracao/` (aplicabilidade, respostas, montagem, `Arquivo SPED` tipo ECF), com `has_permission` antes de qualquer leitura e sem `ignore_permissions` — verificar com `tests/test_whitelist_com_permissao.py` verde e teste de bench em que usuário sem papel recebe `PermissionError` sem registro criado.
 - [ ] 6.3 Expor a ação na tela da empresa com o resultado listando as etapas fora do sistema (importar no PVA, ECD transmitida, ECF anterior no Lucro Real) — verificar manualmente no bench e registrar em `docs/ecf-estado.md`.

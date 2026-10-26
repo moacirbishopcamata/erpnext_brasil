@@ -68,6 +68,7 @@ __all__ = [
 	"montar_bloco_0",
 	"serializar_arquivo_ecf",
 	"validar_estrutura",
+	"validar_signatarios",
 ]
 
 FIM_DE_LINHA = "\r\n"
@@ -121,7 +122,7 @@ Os testes cruzam este dicionário com o que cada `montar_*` produz: se um dos do
 _BLOCO_DE_ABERTURA = {"C": ("C001", "C990"), "E": ("E001", "E990")}
 
 
-def _validar_signatarios(
+def validar_signatarios(
 	signatarios: tuple[SignatarioEcf, ...], tributacao: str, tipo_escrituracao: str
 ) -> None:
 	"""`REGRA_OCORRENCIA_0930` e `REGRA_OBRIGATORIO_ASSIN_CONTADOR` (p. 105)."""
@@ -168,7 +169,7 @@ def montar_bloco_0(
 	parametros = montar_parametros(
 		p10, p20, p21, identificacao.tipo_ecf, identificacao.data_inicio, identificacao.data_fim
 	)
-	_validar_signatarios(signatarios, p10.forma_tributacao, parametros[0]["TIP_ESC_PRE"])
+	validar_signatarios(signatarios, p10.forma_tributacao, parametros[0]["TIP_ESC_PRE"])
 
 	linhas = [
 		zero_zero_zero_zero,

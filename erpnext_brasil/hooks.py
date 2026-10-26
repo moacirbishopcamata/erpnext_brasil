@@ -43,6 +43,8 @@ doctype_js = {
 	"Customer": "public/js/consulta_cnpj.js",
 	"Supplier": "public/js/consulta_cnpj.js",
 	"Company": "public/js/consulta_cnpj.js",
+	# A ficha de respostas da ECF (empresa + ano-calendário) é o objeto que gera o arquivo; ver `docs/ecf-estado.md`.
+	"Respostas ECF": "public/js/geracao_ecf.js",
 }
 
 # O leitor GS1 vale para toda tela de estoque que tem `scan_barcode`, e por isso o mesmo
