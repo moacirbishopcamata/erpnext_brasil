@@ -44,6 +44,7 @@ precisa de tabela, cronograma ou comparação de alternativas.
 | [montagem-da-nfe.md](montagem-da-nfe.md) | Grupos `ide`, `emit`, `dest`; por que a chave é derivada; rejeição 897 |
 | [reforma-tributaria.md](reforma-tributaria.md) | IBS, CBS e IS: cronograma, alíquota-teste, obrigatoriedade vigente |
 | [split-payment.md](split-payment.md) | Simulação do split payment na nota de venda |
+| [relatorios-obrigatorios.md](relatorios-obrigatorios.md) | O que o app entrega de cada escrituração obrigatória (EFD, Reinf, eSocial, DCTFWeb, ECD, ECF), o que falta e os prazos |
 | [datas-de-vigencia.md](datas-de-vigencia.md) | Quando cada regra fiscal, contábil e de RH passa a valer, com o que foi lido na fonte oficial e o que o app cobre |
 | [rh-jornada.md](rh-jornada.md) | Aviso de jornada da EC 141/2026: o que faz e o que não julga |
 | [transmissao-documento-fiscal.md](transmissao-documento-fiscal.md) | Opções de transporte (ACBrLib × ACBr API) e a fronteira de licença |

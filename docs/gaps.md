@@ -869,6 +869,8 @@ no bench está atrasado.
 
 - 🔴 **Virada em 01/03/2027 depende do STF.** O acordo foi homologado pelo relator em 21/12/2026 e está em vigor, mas o
   Plenário não o referendou. Se cair, basta trocar `INICIO_DA_COBRANCA` em `transicao_reforma.py` para 01/01/2027.
+- 🔴 **Nenhuma escrituração obrigatória sai pronta para entrega.** Situação por obrigação, prazos e ordem sugerida em
+  [`relatorios-obrigatorios.md`](relatorios-obrigatorios.md).
 - 🔴 **NF-e de devolução** não é emitida: falta `finNFe` 4 e a nota referenciada. O estorno só vale para o documento.
 - 🟡 **Devolução na EFD** sai com valor positivo, mas `IND_OPER` ainda vem do DocType, não do sentido da devolução.
 - 🟡 **`cEnq` de isenção e suspensão de IPI** não é modelado.
