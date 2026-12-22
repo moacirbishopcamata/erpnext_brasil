@@ -80,7 +80,7 @@ class TestVirarDoMes(unittest.TestCase):
 	ANTES_DA_VIRADA = datetime(2026, 10, 31, 23, 59, 59, tzinfo=FUSO)
 
 	def test_perto_da_virada_do_mes_a_chave_e_o_dhemi_continuam_no_mesmo_mes(self):
-		corrigido = self.ANTES_DA_VIRADA + timedelta(seconds=2)  # relógio local 2 s atrasado
+		corrigido = self.ANTES_DA_VIRADA + timedelta(seconds=2, microseconds=7)  # relógio local 2 s atrasado
 
 		self.assertEqual(corrigido.month, 11, "a premissa do teste: a correção cruza o mês")
 
@@ -90,6 +90,7 @@ class TestVirarDoMes(unittest.TestCase):
 		dhemi = arvore["MDFe"]["infMDFe"]["ide"]["dhEmi"]
 
 		self.assertTrue(dhemi.startswith("2026-11-01"), dhemi)
+		self.assertNotIn(".", dhemi, "o XSD recusa fração de segundo")
 		self.assertEqual(chave[2:6], "2611", "AAMM da chave diverge do mês do dhEmi")
 		self.assertEqual(ler_chave(chave).modelo, "58")
 
@@ -104,12 +105,13 @@ class TestVirarDoMes(unittest.TestCase):
 	def test_o_cte_tambem_acompanha_o_mes_corrigido(self):
 		from erpnext_brasil.fiscal.cte_montagem import montar_cte_de_dados
 
-		corrigido = self.ANTES_DA_VIRADA + timedelta(seconds=2)
+		corrigido = self.ANTES_DA_VIRADA + timedelta(seconds=2, microseconds=7)
 		arvore, chave = montar_cte_de_dados(
 			replace(_dados_cte(), emissao=corrigido), "42", sortear=_sorteio_fixo
 		)
 
 		self.assertTrue(arvore["CTe"]["infCte"]["ide"]["dhEmi"].startswith("2026-11-01"))
+		self.assertNotIn(".", arvore["CTe"]["infCte"]["ide"]["dhEmi"])
 		self.assertEqual(chave[2:6], "2611")
 
 

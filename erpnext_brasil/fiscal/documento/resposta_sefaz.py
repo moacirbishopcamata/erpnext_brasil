@@ -36,8 +36,12 @@ from erpnext_brasil.fiscal.documento.xml_seguro import ler_xml
 __all__ = ["RespostaSefazInvalida", "RetornoAutorizacao", "interpretar_autorizacao"]
 
 # Status do lote que indicam processamento concluído — só a partir daqui faz sentido
-# procurar `protNFe`. Os demais (105 "Lote em processamento", etc.) exigem novo poll.
+# procurar `protNFe`.
 _LOTE_PROCESSADO = {"104"}
+
+# Só estes dois exigem nova consulta. Os demais são recusa do lote inteiro (225 schema, 656 consumo
+# indevido, 108 serviço paralisado): tratá-los como pendentes escondia o motivo e o bloqueio do 656.
+_LOTE_EM_ANDAMENTO = {"103", "105"}
 
 AUTORIZADO = "100"
 DENEGADO = {"110", "301", "302", "303"}
@@ -78,7 +82,7 @@ class RetornoAutorizacao:
 	@property
 	def pendente(self) -> bool:
 		"""Lote ainda não julgado: nem autorizado, nem rejeitado — precisa nova consulta."""
-		return not self.lote_processado
+		return self.cstat_nfe is None and self.cstat_lote in _LOTE_EM_ANDAMENTO
 
 
 def interpretar_autorizacao(xml_resposta: str | bytes) -> RetornoAutorizacao:

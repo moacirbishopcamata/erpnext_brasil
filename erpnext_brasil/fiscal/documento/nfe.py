@@ -338,8 +338,8 @@ def montar_ide(identificacao: Identificacao, chave: str) -> dict:
 		"mod": identificacao.modelo,
 		"serie": str(identificacao.serie).lstrip("0") or "0",
 		"nNF": str(identificacao.numero).lstrip("0") or "0",
-		# O layout exige data com fuso; sem ele a SEFAZ rejeita.
-		"dhEmi": identificacao.emissao.isoformat(),
+		# O XSD (`TDateTimeUTC`) exige o fuso e recusa fração de segundo.
+		"dhEmi": identificacao.emissao.isoformat(timespec="seconds"),
 		"tpNF": identificacao.tipo_operacao,
 		"idDest": identificacao.destino,
 		"cMunFG": _obrigatorio(identificacao.municipio_fato_gerador, "município do fato gerador"),
@@ -355,7 +355,7 @@ def montar_ide(identificacao: Identificacao, chave: str) -> dict:
 	}
 
 	if identificacao.tipo_emissao != TIPO_EMISSAO_NORMAL:
-		grupo["dhCont"] = identificacao.contingencia_desde.isoformat()
+		grupo["dhCont"] = identificacao.contingencia_desde.isoformat(timespec="seconds")
 		grupo["xJust"] = identificacao.justificativa_contingencia.strip()
 
 	return grupo

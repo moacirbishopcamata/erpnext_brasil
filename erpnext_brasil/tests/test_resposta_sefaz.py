@@ -104,6 +104,13 @@ class TestLoteAindaNaoJulgado(unittest.TestCase):
 		self.assertTrue(resultado.pendente)
 		self.assertEqual(resultado.numero_recibo, "351000000000001")
 
+	def test_recusa_do_lote_inteiro_nao_e_pendencia(self):
+		"""Tratada como pendente, a 656 nunca chegava à guarda de consumo indevido."""
+		for codigo in ("108", "109", "215", "225", "656"):
+			with self.subTest(codigo=codigo):
+				resposta = f"<retEnviNFe><cStat>{codigo}</cStat><xMotivo>Motivo</xMotivo></retEnviNFe>"
+				self.assertFalse(interpretar_autorizacao(resposta).pendente)
+
 	def test_pendente_e_falso_quando_ha_protocolo(self):
 		resultado = interpretar_autorizacao(_resposta(inf_prot=_prot_nfe()))
 

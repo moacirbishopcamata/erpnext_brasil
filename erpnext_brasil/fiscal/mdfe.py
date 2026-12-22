@@ -415,7 +415,7 @@ def montar_ide(identificacao: IdentificacaoMdfe, chave: str) -> dict:
 			"cMDF": str(identificacao.codigo_numerico).rjust(8, "0"),
 			"cDV": chave_decomposta.dv,
 			"modal": identificacao.modal,
-			"dhEmi": identificacao.emissao.isoformat(),
+			"dhEmi": identificacao.emissao.isoformat(timespec="seconds"),
 			"tpEmis": identificacao.tipo_emissao,
 			"procEmi": identificacao.processo_emissao,
 			"verProc": identificacao.versao_processo,
@@ -431,7 +431,7 @@ def montar_ide(identificacao: IdentificacaoMdfe, chave: str) -> dict:
 		grupo["infPercurso"] = [{"UFPer": uf} for uf in identificacao.ufs_percurso]
 
 	if identificacao.dh_inicio_viagem is not None:
-		grupo["dhIniViagem"] = identificacao.dh_inicio_viagem.isoformat()
+		grupo["dhIniViagem"] = identificacao.dh_inicio_viagem.isoformat(timespec="seconds")
 
 	if identificacao.canal_verde:
 		grupo["indCanalVerde"] = "1"

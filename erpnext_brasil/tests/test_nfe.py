@@ -290,6 +290,20 @@ class TestIde(unittest.TestCase):
 		"""`dhEmi` é `TDateTimeUTC` no XSD: o deslocamento é parte do valor, não enfeite."""
 		self.assertEqual(self.grupo["dhEmi"], "2026-08-24T14:30:00-03:00")
 
+	def test_datas_saem_sem_fracao_de_segundo(self):
+		"""O relógio do servidor traz microssegundos, e o `TDateTimeUTC` do XSD recusa a nota com eles."""
+		agora = datetime(2026, 8, 24, 14, 30, 0, 123456, tzinfo=timezone(timedelta(hours=-4)))
+		em_contingencia = identificacao(
+			emissao=agora,
+			modelo="65",
+			tipo_emissao="9",
+			contingencia_desde=agora,
+			justificativa_contingencia="SEFAZ sem resposta na transmissão",
+		)
+		ide = montar_ide(em_contingencia, "x" * 44)
+
+		self.assertEqual((ide["dhEmi"], ide["dhCont"]), ("2026-08-24T14:30:00-04:00",) * 2)
+
 	def test_data_sem_fuso_recusa_nomeando_a_emissao(self):
 		"""Antes só se conferia que havia um "T" — e a fixture era ingênua, então o teste mentia."""
 		with self.assertRaises(NFeInvalida) as ctx:

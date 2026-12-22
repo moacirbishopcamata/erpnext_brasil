@@ -345,7 +345,7 @@ def montar_ide(identificacao: IdentificacaoCte, tomador: dict, chave: str) -> di
 		"mod": "57",
 		"serie": str(identificacao.serie).lstrip("0") or "0",
 		"nCT": str(identificacao.numero).lstrip("0") or "0",
-		"dhEmi": identificacao.emissao.isoformat(),
+		"dhEmi": identificacao.emissao.isoformat(timespec="seconds"),
 		"tpImp": identificacao.tipo_impressao,
 		"tpEmis": identificacao.tipo_emissao,
 		"cDV": chave_decomposta.dv,
