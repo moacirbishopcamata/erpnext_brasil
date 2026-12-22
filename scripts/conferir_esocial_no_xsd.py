@@ -10,7 +10,8 @@ disco. Precisa de rede, e por isso não faz parte da suíte. Rode ao mexer em qu
 `folha/esocial_s*.py` e quando o leiaute mudar.
 
 Os exemplos levam uma assinatura fictícia: o que se confere é a estrutura, não a assinatura.
-Sai com código 1 se algum exemplo for inválido.
+Sai com código 1 se algum exemplo for inválido e 2 se o
+XSD não puder ser baixado.
 """
 
 import sys
@@ -75,4 +76,8 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-	sys.exit(main())
+	try:
+		sys.exit(main())
+	except OSError as erro:
+		print(f"Não foi possível baixar o XSD, nada foi conferido: {erro}", file=sys.stderr)
+		sys.exit(2)

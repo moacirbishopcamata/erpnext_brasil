@@ -7,7 +7,8 @@
 
 Lê os XSD de `github.com/nfephp-org/sped-nfe` direto para a memória e nada grava em disco.
 Precisa de rede, e por isso não faz parte da suíte. A falta de `Signature` é ignorada: o que se
-confere é a estrutura. Sai com código 1 se algum exemplo for inválido.
+confere é a estrutura. Sai com código 1 se algum exemplo for inválido e 2 se o
+XSD não puder ser baixado.
 """
 
 import sys
@@ -132,4 +133,8 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-	sys.exit(main())
+	try:
+		sys.exit(main())
+	except OSError as erro:
+		print(f"Não foi possível baixar o XSD, nada foi conferido: {erro}", file=sys.stderr)
+		sys.exit(2)
