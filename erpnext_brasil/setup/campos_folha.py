@@ -118,7 +118,7 @@ def get_custom_fields() -> dict[str, list[dict]]:
 				"length": 6,
 				"insert_after": "br_coluna_esocial_br",
 				"description": (
-					"Classificação Brasileira de Ocupações, 6 dígitos. Fica no `Employee` e "
+					"Classificação Brasileira de Ocupações, 6 dígitos (Code List, lista CBO). Fica no `Employee` e "
 					"não na `Designation` porque dois empregados com o mesmo cargo podem ter "
 					"CBO diferente."
 				),

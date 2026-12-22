@@ -648,6 +648,7 @@ def get_custom_fields() -> dict[str, list[dict]]:
 				"label": "CNAE Principal",
 				"fieldtype": "Data",
 				"insert_after": "br_inscricao_municipal",
+				"description": "Subclasse, 7 dígitos. Os códigos estão em Code List, lista CNAE.",
 			},
 			{
 				"fieldname": "br_natureza_juridica",

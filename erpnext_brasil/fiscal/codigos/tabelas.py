@@ -17,6 +17,8 @@ seguiria afirmando que um NCM extinto é válido. Para elas o caminho é importa
 oficial, em `importar.py`, que é também o desenho que o próprio ERPNext adota ao aceitar
 genericode em vez de embutir listas.
 
+CNAE e CBO, grandes mas estáveis, vêm embarcadas em `tabelas_oficiais.py`.
+
 Estas estruturas são dados puros: nenhuma dependência do Frappe, testáveis sem bench.
 """
 

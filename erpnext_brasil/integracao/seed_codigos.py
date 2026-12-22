@@ -16,6 +16,8 @@ identidade de negócio é o par acima.
 import frappe
 
 from erpnext_brasil.fiscal.codigos.tabelas import TABELAS, Tabela
+from erpnext_brasil.fiscal.codigos.tabelas_oficiais import COLUNA_CODIGO, COLUNA_TITULO, TABELAS_OFICIAIS
+from erpnext_brasil.integracao.importar_codigos import importar_csv
 
 
 def criar_listas_de_codigos() -> dict[str, int]:
@@ -24,6 +26,21 @@ def criar_listas_de_codigos() -> dict[str, int]:
 
 	for tabela in TABELAS:
 		resultado[tabela.nome] = _sincronizar(tabela)
+
+	return resultado
+
+
+def carregar_tabelas_oficiais() -> dict[str, dict]:
+	"""Carrega CNAE e CBO; só relê os milhares de códigos quando a versão embarcada muda."""
+	resultado = {}
+
+	for tabela in TABELAS_OFICIAIS:
+		if frappe.db.get_value("Code List", tabela.nome, "version") == tabela.versao:
+			continue
+
+		resultado[tabela.nome] = importar_csv(
+			tabela.nome, tabela.conteudo(), COLUNA_CODIGO, COLUNA_TITULO, versao=tabela.versao
+		)
 
 	return resultado
 

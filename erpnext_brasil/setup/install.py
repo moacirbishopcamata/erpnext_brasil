@@ -13,7 +13,7 @@ from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
 
 from erpnext_brasil.integracao.depreciacao_ativo import instalar_livro_fiscal, instalar_turnos
 from erpnext_brasil.integracao.folha import COMPONENTES_DESTE_MODULO
-from erpnext_brasil.integracao.seed_codigos import criar_listas_de_codigos
+from erpnext_brasil.integracao.seed_codigos import carregar_tabelas_oficiais, criar_listas_de_codigos
 from erpnext_brasil.setup.campos import todos_os_campos
 from erpnext_brasil.setup.modelo_de_endereco import instalar_modelo_de_endereco
 
@@ -21,6 +21,7 @@ from erpnext_brasil.setup.modelo_de_endereco import instalar_modelo_de_endereco
 def after_install():
 	criar_campos_fiscais()
 	criar_listas_de_codigos()
+	carregar_tabelas_oficiais()
 	criar_componentes_salariais()
 	criar_depreciacao_fiscal()
 	criar_indices()
@@ -30,6 +31,7 @@ def after_install():
 def after_migrate():
 	criar_campos_fiscais()
 	criar_listas_de_codigos()
+	carregar_tabelas_oficiais()
 	criar_componentes_salariais()
 	criar_depreciacao_fiscal()
 	criar_indices()
