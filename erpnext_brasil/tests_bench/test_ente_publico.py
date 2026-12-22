@@ -34,7 +34,7 @@ class TestEntePublico(FrappeTestCase):
 		garantir_ano_fiscal("2027")
 
 	def setUp(self):
-		self._gravar("Company", MATRIZ, br_regime_tributario="Regime Normal")
+		self._empresa(br_regime_tributario="Regime Normal")
 		self._gravar("Customer", CLIENTE, br_natureza_juridica="124-4")
 		frappe.clear_messages()
 
@@ -47,6 +47,11 @@ class TestEntePublico(FrappeTestCase):
 		doc.update(campos)
 		doc.flags.ignore_permissions = True
 		doc.save()
+
+	def _empresa(self, **campos):
+		"""Direto no banco: salvar `Company` leva segundos e bloqueia as tabelas de quem roda ao lado."""
+		frappe.db.set_value("Company", MATRIZ, campos)
+		frappe.clear_document_cache("Company", MATRIZ)
 
 	def _natureza(self) -> str:
 		opcoes = frappe.get_meta("Sales Invoice").get_field("br_natureza_retencao").options.split("\n")
@@ -123,7 +128,7 @@ class TestEntePublico(FrappeTestCase):
 		self.assertEqual(nota.br_codigo_receita_retencao, "5190")
 
 	def test_simples_nacional_nao_sofre_retencao(self):
-		self._gravar("Company", MATRIZ, br_regime_tributario="Simples Nacional")
+		self._empresa(br_regime_tributario="Simples Nacional")
 
 		self.assertEqual(self._venda(br_natureza_retencao=self._natureza()).br_ir_retido, 0)
 
@@ -153,7 +158,10 @@ class TestEntePublico(FrappeTestCase):
 		self.assertEqual(grupos["compra"], {"xNEmp": "2026NE000001"})
 
 	def test_lancamento_que_mistura_naturezas_do_pcasp_avisa(self):
-		self._gravar("Company", MATRIZ, br_natureza_juridica="124-4")
+		self._empresa(br_natureza_juridica="124-4")
+		empresa = frappe.get_doc("Company", MATRIZ)
+		empresa.run_method("validate")
+		self.assertIn("Município", empresa.br_ente_publico)
 		contas = frappe.get_all(
 			"Account",
 			{"company": MATRIZ, "is_group": 0, "root_type": "Expense", "account_type": ("is", "not set")},
