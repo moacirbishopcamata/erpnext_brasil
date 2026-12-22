@@ -49,13 +49,9 @@ confirmação — registrado aqui como o próprio processo de verificação, nã
 
 `calcular_irrf` não calcula a base sozinho
 ------------------------------------------------
-"Base de cálculo" (rendimento bruto menos INSS **ou** desconto simplificado — o maior
-benefício, à escolha do contribuinte —, menos dedução por dependente quando não se usa
-o simplificado) é responsabilidade de quem chama, não deste módulo — mesma disciplina
-de `gerar_lancamentos_compra` receber `creditos_tributarios` já decidido: a escolha
-simplificado × deduções legais depende de dado (dependentes, pensão alimentícia) que
-este módulo não tem e não deveria inferir. `calcular_desconto_simplificado` é fornecido
-como utilidade — não é chamado internamente por `calcular_irrf`.
+`calcular_base_mensal` escolhe entre deduções legais (INSS e dependentes) e o desconto
+simplificado, o que for melhor para o trabalhador. Pensão alimentícia e previdência
+complementar não entram.
 
 Funções puras: nenhuma dependência do Frappe.
 """
@@ -65,6 +61,7 @@ from decimal import ROUND_HALF_UP, Decimal
 __all__ = [
 	"ANO_VIGENTE",
 	"IRRFInvalido",
+	"calcular_base_mensal",
 	"calcular_desconto_simplificado",
 	"calcular_irrf",
 	"calcular_irrf_tradicional",
@@ -91,9 +88,15 @@ _REDUTOR_POR_ANO = {
 	2026: (Decimal("978.62"), Decimal("0.133145")),
 }
 
-# Teto mensal do desconto simplificado (25% do rendimento, até este limite).
+# Desconto simplificado: 25% do limite da faixa isenta (Lei 9.250/1995, art. 4º, § 2º), valor fixo.
 _LIMITE_DESCONTO_SIMPLIFICADO_POR_ANO = {
 	2026: Decimal("607.20"),
+}
+
+
+# Lei 9.250/1995, art. 4º, III, "i": mesmo valor desde abril de 2015.
+_DEDUCAO_POR_DEPENDENTE_POR_ANO = {
+	2026: Decimal("189.59"),
 }
 
 
@@ -130,7 +133,7 @@ def calcular_irrf_tradicional(base_de_calculo: Decimal, ano: int = ANO_VIGENTE) 
 
 def calcular_redutor(rendimento_bruto: Decimal, ano: int = ANO_VIGENTE) -> Decimal:
 	"""Redutor da Lei 15.270/2025 — sobre o rendimento **bruto**, não a base de
-	cálculo. Nunca negativo: a fórmula já cai a zero por volta de R$ 7.350,00sozinha,
+	cálculo. Nunca negativo: a fórmula já cai a zero por volta de R$ 7.350,00 sozinha,
 	`max(0, ...)` só formaliza isso para rendimentos ainda maiores."""
 	if rendimento_bruto < Decimal("0"):
 		raise IRRFInvalido(f"rendimento_bruto não pode ser negativo, recebido {rendimento_bruto}")
@@ -161,9 +164,7 @@ def calcular_irrf(rendimento_bruto: Decimal, base_de_calculo: Decimal, ano: int 
 
 
 def calcular_desconto_simplificado(rendimento_bruto: Decimal, ano: int = ANO_VIGENTE) -> Decimal:
-	"""25% do rendimento bruto, até o teto mensal — alternativa a
-	INSS + dedução por dependente, à escolha do contribuinte (não decidida aqui, ver
-	docstring do módulo)."""
+	"""Desconto fixo que substitui todas as deduções; nunca maior que o próprio rendimento."""
 	if rendimento_bruto < Decimal("0"):
 		raise IRRFInvalido(f"rendimento_bruto não pode ser negativo, recebido {rendimento_bruto}")
 
@@ -172,4 +173,23 @@ def calcular_desconto_simplificado(rendimento_bruto: Decimal, ano: int = ANO_VIG
 
 	limite = _LIMITE_DESCONTO_SIMPLIFICADO_POR_ANO[ano]
 
-	return min(limite, _arredondar(rendimento_bruto * Decimal("0.25")))
+	return min(limite, rendimento_bruto)
+
+
+def calcular_base_mensal(
+	rendimento_bruto: Decimal, inss: Decimal, dependentes: int = 0, ano: int = ANO_VIGENTE
+) -> Decimal:
+	"""Base do IRRF pela alternativa mais benéfica ao trabalhador.
+
+	Lei 9.250/1995, art. 4º, § 2º: o desconto simplificado cabe "caso seja mais benéfico ao
+	contribuinte". Sem comparar os dois, quem ganha R$ 5.000,00 (isento pela Lei 15.270/2025)
+	sofria retenção de R$ 23,77.
+	"""
+	simplificado = calcular_desconto_simplificado(rendimento_bruto, ano)
+
+	if inss < 0 or dependentes < 0:
+		raise IRRFInvalido(f"INSS e dependentes não podem ser negativos, recebidos {inss} e {dependentes}")
+
+	legais = inss + dependentes * _DEDUCAO_POR_DEPENDENTE_POR_ANO[ano]
+
+	return max(Decimal("0.00"), rendimento_bruto - max(legais, simplificado))

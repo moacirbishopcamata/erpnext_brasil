@@ -7,7 +7,7 @@ Segundo DocType do app, pela mesma razão do primeiro (`transmissao_registro.py`
 dado com vida própria que não é atributo de nenhum documento do ERPNext.
 
 Aqui, porém, a falta de persistência não era só perda de histórico — era **perda
-funcional**. O eSocial responde `cdResposta=203` ("lote já recebido, em fila") quando
+funcional**. O eSocial responde `cdResposta=101` ("aguardando processamento") quando
 ainda não terminou de processar, e a resposta definitiva só se obtém consultando depois,
 com o `protocoloEnvio`. `transmissao_esocial.enviar_lote` faz esse polling dentro da
 mesma chamada, mas se ele esgotar as tentativas — e `TransporteIndisponivel` é levantado
@@ -34,7 +34,7 @@ Funções puras: nenhuma dependência do Frappe.
 
 from erpnext_brasil.folha.esocial_consulta import protocolo_e_valido
 from erpnext_brasil.folha.esocial_retorno import (
-	CODIGO_LOTE_JA_RECEBIDO_EM_FILA,
+	CODIGOS_PENDENTES,
 	CODIGOS_SUCESSO,
 )
 
@@ -42,29 +42,40 @@ __all__ = [
 	"AMBIENTES",
 	"SITUACAO_EM_PROCESSAMENTO",
 	"SITUACAO_ENVIADO",
+	"SITUACAO_MONTADO",
 	"SITUACAO_PROCESSADO",
 	"SITUACAO_REJEITADO",
 	"SITUACOES",
+	"SITUACOES_SEM_RESPOSTA",
 	"LoteInvalido",
 	"situacao_para_codigo",
 	"validar_lote",
 ]
 
+SITUACAO_MONTADO = "Montado"
+"""Assinado e gravado, ainda não transmitido. É como o lote nasce."""
+
 SITUACAO_ENVIADO = "Enviado"
-"""Transmitido, sem resposta lida ainda."""
+"""Transmitido, sem resposta lida ainda.
+
+Lotes gravados antes de existir `Montado` também nasciam com este rótulo."""
 
 SITUACAO_EM_PROCESSAMENTO = "Em processamento"
-"""`cdResposta=203`: o eSocial recebeu e ainda não decidiu — exige nova consulta."""
+"""`cdResposta` 101 ou 203: o eSocial recebeu e ainda não decidiu. Exige nova consulta."""
 
 SITUACAO_PROCESSADO = "Processado"
 SITUACAO_REJEITADO = "Rejeitado"
 
 SITUACOES = (
+	SITUACAO_MONTADO,
 	SITUACAO_ENVIADO,
 	SITUACAO_EM_PROCESSAMENTO,
 	SITUACAO_PROCESSADO,
 	SITUACAO_REJEITADO,
 )
+
+SITUACOES_SEM_RESPOSTA = frozenset({SITUACAO_MONTADO, SITUACAO_ENVIADO, SITUACAO_EM_PROCESSAMENTO})
+"""Situações em que ainda não se sabe o destino dos eventos do lote."""
 
 AMBIENTES = ("Produção restrita", "Produção")
 """Domínio do eSocial, não o da SEFAZ — ver docstring do módulo."""
@@ -77,7 +88,7 @@ class LoteInvalido(ValueError):
 def situacao_para_codigo(cd_resposta: int) -> str:
 	"""Traduz o `cdResposta` do eSocial na situação do registro.
 
-	Só os códigos confirmados decidem: `201`/`202` são sucesso, `203` é pendência.
+	Só os códigos confirmados decidem: `201`/`202` são sucesso, `101`/`203` são pendência.
 	Qualquer outro é rejeição — inclusive um código desconhecido, porque "não é sucesso
 	nem pendência confirmada" é, na prática, algo que precisa de atenção humana. Mesma
 	disciplina de `esocial_retorno.StatusRetorno`, que nunca assume código não tabelado
@@ -86,7 +97,7 @@ def situacao_para_codigo(cd_resposta: int) -> str:
 	if cd_resposta in CODIGOS_SUCESSO:
 		return SITUACAO_PROCESSADO
 
-	if cd_resposta == CODIGO_LOTE_JA_RECEBIDO_EM_FILA:
+	if cd_resposta in CODIGOS_PENDENTES:
 		return SITUACAO_EM_PROCESSAMENTO
 
 	return SITUACAO_REJEITADO

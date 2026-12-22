@@ -23,6 +23,9 @@ from erpnext_brasil.tests.ajudantes import sem_docstrings
 RAIZ = Path(__file__).resolve().parent.parent
 
 _TRANSMISSAO = (RAIZ / "integracao" / "transmissao_lote_esocial.py").read_text(encoding="utf-8")
+_CONTROLLER = (RAIZ / "registros_fiscais" / "doctype" / "lote_esocial" / "lote_esocial.py").read_text(
+	encoding="utf-8"
+)
 _TRANSPORTE = (RAIZ / "integracao" / "transporte_esocial.py").read_text(encoding="utf-8")
 _ARVORE = ast.parse(_TRANSMISSAO)
 
@@ -79,32 +82,26 @@ class TestOsDoisNiveisDeResposta(unittest.TestCase):
 	"""O eSocial responde no nível do lote **e** no de cada evento; confundi-los diria
 	que deu tudo certo quando metade da folha foi recusada."""
 
-	def test_cada_evento_vira_uma_linha_da_tabela_filha(self):
-		fonte = ast.get_source_segment(_TRANSMISSAO, _funcao("_gravar_retorno"))
+	def test_cada_evento_atualiza_a_linha_que_nasceu_na_montagem(self):
+		"""Trocar a linha perderia o tipo, a referência e o período, e o recibo ficaria órfão."""
+		fonte = ast.get_source_segment(_CONTROLLER, _funcao("registrar_retorno", _CONTROLLER))
 
-		self.assertIn("for evento in resultado.eventos", fonte)
-		self.assertIn("lote.append(", fonte)
+		self.assertIn("for evento in retorno.eventos", fonte)
+		self.assertIn("linhas.get(evento.id_evento)", fonte)
+		self.assertNotIn('self.set("eventos", [])', fonte)
 
 	def test_todo_campo_gravado_no_filho_existe_no_doctype(self):
 		"""Campo inventado numa linha filha some no save, sem erro."""
-		fonte = ast.get_source_segment(_TRANSMISSAO, _funcao("_gravar_retorno"))
-		gravados = set()
+		gravados = {
+			alvo.attr
+			for no in ast.walk(ast.parse(_CONTROLLER))
+			if isinstance(no, ast.Assign)
+			for alvo in no.targets
+			if isinstance(alvo, ast.Attribute) and getattr(alvo.value, "id", "") == "linha"
+		}
 
-		for no in ast.walk(ast.parse(fonte.strip())):
-			if isinstance(no, ast.Dict):
-				gravados.update(
-					c.value for c in no.keys if isinstance(c, ast.Constant) and isinstance(c.value, str)
-				)
-
-		self.assertTrue(gravados, "nenhum campo lido — o teste ficaria vazio")
+		self.assertIn("nr_recibo", gravados)
 		self.assertEqual(set(), gravados - _campos(_FILHO))
-
-	def test_as_linhas_antigas_sao_substituidas_e_nao_acumuladas(self):
-		"""Uma reconsulta traz o retorno atualizado; acumular versões faria a tabela
-		crescer com histórico que ninguém pediu."""
-		fonte = ast.get_source_segment(_TRANSMISSAO, _funcao("_gravar_retorno"))
-
-		self.assertIn('lote.set("eventos", [])', fonte)
 
 	def test_usa_save_e_nao_db_set(self):
 		"""Tabela filha não persiste por `db_set`; gravar cabeçalho por um caminho e
@@ -140,24 +137,39 @@ class TestDominios(unittest.TestCase):
 
 
 class TestOrdemDosEfeitos(unittest.TestCase):
-	def test_o_retorno_e_gravado_antes_do_throw(self):
-		"""Rejeição do eSocial que não deixa rastro obriga o usuário a adivinhar — mesma
-		disciplina de `emissao_nfe` e `eventos_nfe`."""
+	def test_o_que_o_esocial_disse_e_confirmado_no_banco(self):
+		"""`throw` desfaz a transação: sem `commit`, a recusa não deixaria rastro."""
+		for nome in ("_gravar_retorno", "_gravar_recusa"):
+			with self.subTest(funcao=nome):
+				fonte = ast.get_source_segment(_TRANSMISSAO, _funcao(nome))
+
+				self.assertLess(fonte.index("lote.save("), fonte.index("frappe.db.commit()"))
+
+	def test_a_recusa_e_gravada_antes_do_throw(self):
 		fonte = ast.get_source_segment(_TRANSMISSAO, _funcao("transmitir_lote_esocial"))
 
-		self.assertLess(fonte.index("_gravar_retorno"), fonte.rindex("frappe.throw"))
+		self.assertLess(fonte.index("_gravar_recusa("), fonte.rindex("frappe.throw"))
 
-	def test_a_permissao_e_conferida_antes_de_transmitir(self):
+	def test_o_protocolo_e_gravado_na_recepcao(self):
+		"""Perdido o protocolo, a única saída seria reenviar, e duplicar a folha."""
+		fonte = ast.get_source_segment(_TRANSMISSAO, _funcao("ao_receber"))
+
+		self.assertIn("lote.protocolo_envio = protocolo", fonte)
+		self.assertIn("frappe.db.commit()", fonte)
+
+	def test_as_recusas_vem_antes_de_abrir_o_certificado(self):
 		fonte = ast.get_source_segment(_TRANSMISSAO, _funcao("transmitir_lote_esocial"))
+		abertura = fonte.index("_transporte(lote)")
 
-		self.assertLess(fonte.index("check_permission"), fonte.index("TransporteEsocial"))
+		for trecho in ("check_permission", "já foi transmitido", "não tem XML montado"):
+			with self.subTest(trecho=trecho):
+				self.assertLess(fonte.index(trecho), abertura)
 
-	def test_lote_sem_xml_falha_antes_de_abrir_o_certificado(self):
-		"""Transmitir vazio consumiria uma tentativa e voltaria com erro que não diz o
-		que houve."""
-		fonte = ast.get_source_segment(_TRANSMISSAO, _funcao("transmitir_lote_esocial"))
+	def test_o_ambiente_e_o_do_lote(self):
+		"""O ambiente está dentro de cada evento assinado: o da empresa pode ter mudado."""
+		fonte = ast.get_source_segment(_TRANSMISSAO, _funcao("_transporte"))
 
-		self.assertLess(fonte.index("não tem XML montado"), fonte.index("carregar_certificado"))
+		self.assertIn("lote.ambiente", fonte)
 
 
 class TestReconsulta(unittest.TestCase):

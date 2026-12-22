@@ -1,0 +1,71 @@
+# Copyright (c) 2026, ERPNext Brasil contributors
+# License: MIT. See license.txt
+
+"""Lê a nota de venda e devolve a simulação do split payment. Não grava nada."""
+
+from decimal import Decimal
+
+import frappe
+from frappe import _
+
+from erpnext_brasil.fiscal.impostos.split_payment import SplitInvalido, pagamentos_da_nota, simular
+
+
+def _decimal(valor) -> Decimal:
+	return Decimal(str(valor or 0))
+
+
+def _percentual(valor) -> Decimal | None:
+	return None if valor in (None, "") else _decimal(valor) / 100
+
+
+@frappe.whitelist()
+def simular_split(
+	nota: str,
+	procedimento: str = "padrao",
+	percentual_ibs=None,
+	percentual_cbs=None,
+	ibs_extinto=0,
+	cbs_extinta=0,
+) -> dict:
+	doc = frappe.get_doc("Sales Invoice", nota)
+	doc.check_permission("read")
+
+	parcelas = [_decimal(p.payment_amount) for p in doc.get("payment_schedule") or []]
+	adiantamento = _decimal(doc.get("total_advance"))
+	parcelas = parcelas or [_decimal(doc.rounded_total or doc.grand_total) - adiantamento]
+
+	try:
+		resultado = simular(
+			pagamentos_da_nota(adiantamento, parcelas),
+			procedimento=procedimento,
+			ibs=sum((_decimal(i.get("br_valor_ibs")) for i in doc.items), Decimal(0)),
+			cbs=sum((_decimal(i.get("br_valor_cbs")) for i in doc.items), Decimal(0)),
+			ibs_extinto=_decimal(ibs_extinto),
+			cbs_extinta=_decimal(cbs_extinta),
+			percentual_ibs=_percentual(percentual_ibs),
+			percentual_cbs=_percentual(percentual_cbs),
+		)
+	except SplitInvalido as erro:
+		frappe.throw(str(erro), title=_("Simulação de split payment"))
+	except ArithmeticError:
+		# Texto, NaN ou infinito vindos de chamada direta à API: `Decimal` recusa com erro próprio.
+		frappe.throw(_("Informe apenas números válidos."), title=_("Simulação de split payment"))
+
+	return {
+		"tem_adiantamento": bool(adiantamento),
+		"parcelas": [
+			{
+				"numero": p.numero,
+				"valor": float(p.valor),
+				"ibs": float(p.ibs),
+				"cbs": float(p.cbs),
+				"fornecedor": float(p.fornecedor),
+			}
+			for p in resultado.parcelas
+		],
+		"total_pago": float(resultado.total_pago),
+		"total_ibs": float(resultado.total_ibs),
+		"total_cbs": float(resultado.total_cbs),
+		"total_fornecedor": float(resultado.total_fornecedor),
+	}

@@ -77,6 +77,8 @@ Fora daqui ficam, entre outros, o `10`/`70` (ICMS-ST na própria operação) e o
 modela. Ampliar a lista sem implementar o grupo é o erro que a constante evita.
 """
 
+CENQ_TRIBUTACAO_NORMAL = "999"
+
 # CSTs em que `vICMSDeson`/`motDesICMS` fazem sentido — desoneração condicional
 # (ex.: isenção de IPVA/ICMS para taxista). Confirmado no leiaute e no guia de uso.
 CST_COM_ICMS_DESONERADO = ("20", "30", "40", "41", "70", "90")
@@ -157,19 +159,24 @@ def _grupo_icms_simples_nacional(apuracao: ApuracaoItem, csosn: str) -> dict:
 
 
 def _grupo_ipi(apuracao: ApuracaoItem, tributado: bool) -> dict:
-	"""Grupo IPI: `IPITrib` quando há incidência, `IPINT` quando não (fora do campo)."""
+	"""Grupo IPI: `IPITrib` quando há incidência, `IPINT` quando não (fora do campo).
+
+	`cEnq` é obrigatório no grupo; 999 é "Tributação normal IPI; Outros" (Anexo XIV do MOC,
+	por fonte secundária). Enquadramento especial (isenção, suspensão) não é modelado.
+	"""
 	cst = "50" if tributado else "53"
 
 	if not tributado:
-		return {"IPINT": {"CST": cst}}
+		return {"cEnq": CENQ_TRIBUTACAO_NORMAL, "IPINT": {"CST": cst}}
 
 	return {
+		"cEnq": CENQ_TRIBUTACAO_NORMAL,
 		"IPITrib": {
 			"CST": cst,
 			"vBC": _valor(apuracao.ipi.base),
 			"pIPI": _percentual(apuracao.item.aliquota_ipi),
 			"vIPI": _valor(apuracao.ipi.valor),
-		}
+		},
 	}
 
 
@@ -273,7 +280,7 @@ def montar_imposto_item(
 	cst_icms: str | None = None,
 	csosn: str | None = None,
 	icms_tributado: bool = True,
-	ipi_tributado: bool = False,
+	ipi_tributado: bool | None = None,
 	issqn: dict | None = None,
 	icms_uf_dest: dict | None = None,
 ) -> dict:
@@ -327,7 +334,13 @@ def montar_imposto_item(
 		grupo["ICMS"]["ICMSUFDest"] = icms_uf_dest
 
 	if not issqn:
-		grupo["IPI"] = _grupo_ipi(apuracao, ipi_tributado)
+		# Sem indicação, a própria apuração responde: o total soma este mesmo valor.
+		tributado = bool(apuracao.ipi.valor) if ipi_tributado is None else ipi_tributado
+		grupo["IPI"] = _grupo_ipi(apuracao, tributado)
+
+	# Contribuição extinta não vai ao XML nem zerada: `PISAliq` com CST 01 afirmaria
+	# uma operação tributada que não existe. ICMSTot continua com vPIS/vCOFINS 0.00.
+	if not issqn and not apuracao.pis_cofins.extinto:
 		grupo["PIS"] = _grupo_pis(apuracao)
 		grupo["COFINS"] = _grupo_cofins(apuracao)
 

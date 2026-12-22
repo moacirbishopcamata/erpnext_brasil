@@ -36,6 +36,8 @@ __all__ = [
 	"calcular_pis_cofins",
 ]
 
+ANO_EXTINCAO = 2027
+
 # (PIS, COFINS)
 ALIQUOTAS_CUMULATIVO = (Decimal("0.0065"), Decimal("0.03"))
 ALIQUOTAS_NAO_CUMULATIVO = (Decimal("0.0165"), Decimal("0.076"))
@@ -65,10 +67,29 @@ class ResultadoContribuicao:
 	aliquota_cofins: Decimal
 	pis: Decimal
 	cofins: Decimal
+	extinto: bool = False
+	"""True quando a competência é posterior à extinção: não há tributo a destacar."""
 
 	@property
 	def total(self) -> Decimal:
 		return self.pis + self.cofins
+
+
+def contribuicao_extinta(ano: int) -> ResultadoContribuicao | None:
+	"""O resultado zerado para competência em que PIS e COFINS não existem mais.
+
+	Fonte: LC 214/2025, a CBS substitui PIS e COFINS a partir de 01/01/2027. Vale o ano de
+	competência do documento, não a data de hoje: 2026 reprocessado depois continua com
+	as contribuições. Devolve None quando o ano ainda as tem.
+	"""
+	if ano < ANO_EXTINCAO:
+		return None
+
+	zero = Decimal("0.00")
+
+	return ResultadoContribuicao(
+		base=zero, aliquota_pis=zero, aliquota_cofins=zero, pis=zero, cofins=zero, extinto=True
+	)
 
 
 def aliquotas_do_regime(regime: str) -> tuple[Decimal, Decimal]:

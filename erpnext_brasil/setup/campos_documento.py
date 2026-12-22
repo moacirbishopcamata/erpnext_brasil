@@ -626,7 +626,7 @@ def get_custom_fields() -> dict[str, list[dict]]:
 				"label": "Ano de competência (IBS/CBS)",
 				"fieldtype": "Int",
 				"insert_after": "br_regime_pis_cofins",
-				"description": "Em branco usa o ano-teste vigente.",
+				"description": "Em branco usa a data do documento. Em janeiro e fevereiro de 2027 valem as regras de 2026.",
 			},
 			{
 				"fieldname": "br_excluir_icms_pis_cofins",

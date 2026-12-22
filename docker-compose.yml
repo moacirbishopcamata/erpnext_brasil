@@ -14,30 +14,30 @@
 
 services:
   mariadb:
-    image: mariadb:10.6
+    image: mariadb:11.8
     restart: unless-stopped
     environment:
       MARIADB_ROOT_PASSWORD: admin
+      MARIADB_AUTO_UPGRADE: "1"
     command:
       - --character-set-server=utf8mb4
       - --collation-server=utf8mb4_unicode_ci
       - --skip-character-set-client-handshake
-      - --skip-innodb-read-only-compressed
     volumes:
       - mariadb-data:/var/lib/mysql
     healthcheck:
-      test: mysqladmin ping -h localhost -u root -padmin
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
       interval: 5s
       retries: 10
 
   redis-cache:
-    image: redis:6.2-alpine
+    image: redis:8.12-alpine
     restart: unless-stopped
     volumes:
       - redis-cache-data:/data
 
   redis-queue:
-    image: redis:6.2-alpine
+    image: redis:8.12-alpine
     restart: unless-stopped
     volumes:
       - redis-queue-data:/data

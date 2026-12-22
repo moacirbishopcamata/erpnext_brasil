@@ -103,7 +103,7 @@ class TestRecusas(unittest.TestCase):
 	def test_cada_dado_obrigatorio_tem_recusa_propria(self):
 		"""CPF, categoria e lotação são exigidos pelo evento; uma recusa genérica faria o
 		usuário descobrir os três problemas um a um."""
-		fonte = ast.get_source_segment(_FONTE, _funcao("evento_do_holerite"))
+		fonte = _FONTE
 
 		for termo in ("não tem CPF", "codCateg", "lotação tributária"):
 			with self.subTest(termo=termo):
@@ -132,23 +132,24 @@ class TestConversaoDeValor(unittest.TestCase):
 	def test_o_valor_passa_por_str_antes_do_decimal(self):
 		"""`Decimal(float)` traria o erro de representação binária junto; `Decimal(str(...))`
 		preserva o número que o usuário vê na tela."""
-		fonte = ast.get_source_segment(_FONTE, _funcao("itens_do_holerite"))
+		fonte = ast.get_source_segment(_FONTE, _funcao("valor_em_reais"))
 
 		self.assertIn("Decimal(str(", fonte)
+		self.assertIn("valor_em_reais(", ast.get_source_segment(_FONTE, _funcao("itens_do_holerite")))
 
 
 class TestPeriodoDeApuracao(unittest.TestCase):
 	def test_o_periodo_vem_da_data_inicial(self):
 		"""Um holerite que atravessa o mês pertence à competência em que **começou**; usar
 		`end_date` deslocaria a folha de um mês num período que feche no dia 1º."""
-		fonte = sem_docstrings(ast.get_source_segment(_FONTE, _funcao("_periodo_de_apuracao")))
+		fonte = sem_docstrings(ast.get_source_segment(_FONTE, _funcao("periodo_de_apuracao")))
 
 		self.assertIn("start_date", fonte)
 		self.assertNotIn("end_date", fonte)
 
 	def test_o_formato_e_o_do_leiaute_mensal(self):
 		"""`indApuracao=1` exige `AAAA-MM`, sete caracteres."""
-		fonte = ast.get_source_segment(_FONTE, _funcao("_periodo_de_apuracao"))
+		fonte = ast.get_source_segment(_FONTE, _funcao("periodo_de_apuracao"))
 
 		self.assertIn("[:7]", fonte)
 
@@ -174,11 +175,14 @@ class TestSuposicoesDeclaradas(unittest.TestCase):
 	def test_o_tipo_de_inscricao_do_empregador_e_constante_nomeada(self):
 		"""O leiaute admite 4 (CPF) para empregador doméstico. Assumir CNPJ é decisão, e
 		decisão fica em constante com nome, não em literal no meio do código."""
-		self.assertEqual(1, _constante("TIPO_INSCRICAO_CNPJ"))
+		from erpnext_brasil.folha.esocial_s1000 import TIPO_INSCRICAO_CNPJ
+
+		self.assertEqual(1, TIPO_INSCRICAO_CNPJ)
+		self.assertIn("nr_insc=empregador.cnpj", _FONTE)
 
 	def test_o_identificador_do_demonstrativo_rastreia_o_holerite(self):
 		"""É o que alguém precisa quando o eSocial rejeita: voltar do evento ao documento."""
-		fonte = ast.get_source_segment(_FONTE, _funcao("evento_do_holerite"))
+		fonte = ast.get_source_segment(_FONTE, _funcao("_demonstrativo"))
 
 		self.assertIn("ide_dm_dev=holerite.name", fonte)
 

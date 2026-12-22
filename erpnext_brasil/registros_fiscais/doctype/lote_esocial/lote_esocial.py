@@ -9,7 +9,7 @@ que exige o Frappe.
 O método `registrar_retorno` existe porque a tradução do retorno para o registro é a
 costura entre duas formas do mesmo dado (`RetornoProcessamentoLote` → `Lote eSocial`), e
 costura tem de ficar num lugar só. Quem chama a transmissão não deveria precisar saber
-que `cdResposta=203` significa "Em processamento" — `situacao_para_codigo` já sabe.
+que `cdResposta=101` significa "Em processamento" — `situacao_para_codigo` já sabe.
 """
 
 import frappe
@@ -21,6 +21,7 @@ from erpnext_brasil.folha.esocial_lote_registro import (
 	situacao_para_codigo,
 	validar_lote,
 )
+from erpnext_brasil.folha.esocial_retorno_leitura import ler_resultado_do_evento
 
 
 class LoteeSocial(Document):
@@ -43,14 +44,23 @@ class LoteeSocial(Document):
 		if retorno.dados_recepcao:
 			self.protocolo_envio = retorno.dados_recepcao.protocolo_envio
 
-		self.set("eventos", [])
+		linhas = {linha.id_evento: linha for linha in self.get("eventos")}
 
 		for evento in retorno.eventos:
-			self.append(
-				"eventos",
-				{
-					"id_evento": evento.id_evento,
-					"evento_duplicado": 1 if evento.evento_duplicado else 0,
-					"xml_retorno": evento.xml_retorno,
-				},
-			)
+			# A linha nasceu na montagem, com tipo, referência e período. Trocá-la por outra
+			# perderia o vínculo do recibo com o que foi declarado.
+			linha = linhas.get(evento.id_evento) or self.append("eventos", {"id_evento": evento.id_evento})
+			linha.evento_duplicado = 1 if evento.evento_duplicado else 0
+			linha.xml_retorno = evento.xml_retorno
+			_gravar_resultado(linha, ler_resultado_do_evento(evento.xml_retorno))
+
+
+def _gravar_resultado(linha, resultado) -> None:
+	"""A decisão sobre um evento: código, mensagens e, se aceito, o recibo."""
+	if resultado is None:
+		return
+
+	mensagens = [resultado.desc_resposta] + [f"{o.codigo}: {o.descricao}" for o in resultado.ocorrencias]
+	linha.codigo_resposta = resultado.cd_resposta
+	linha.descricao_resposta = "\n".join(mensagens)
+	linha.nr_recibo = resultado.nr_recibo

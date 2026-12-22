@@ -139,21 +139,8 @@ O leiaute tem teto de eventos por lote, e passar dele é recusado. Fatiar sem pe
 vários `Lote eSocial` de um clique, e quem transmitisse o primeiro acharia que transmitiu
 tudo.
 
-## As telas
+## As telas e o que falta
 
-| Onde | O quê |
-|---|---|
-| lista de `Salary Slip` | **Montar Lote eSocial** a partir da seleção |
-| formulário do `Lote eSocial` | **Transmitir ao eSocial** |
-| idem, com protocolo | **Consultar processamento** |
-
-Transmitir e consultar são botões **separados**, e um exclui o outro: com protocolo, o lote
-já foi recebido, e reenviar duplicaria os eventos.
-
-## O que falta
-
-**Exercitar contra o ambiente de produção restrita**, que exige certificado A1 real. Nenhum
-módulo do eSocial foi executado fora de teste — a cadeia está inteira e nunca falou com o
-Fisco.
-
-Estado de verificação: camada Frappe, **não** exercitada contra bench real.
+O ciclo completo, com os botões atuais, está em [`esocial-ciclo-da-folha.md`](esocial-ciclo-da-folha.md). Transmitir e
+consultar são botões separados, e um exclui o outro: com protocolo, o lote já foi recebido, e reenviar duplicaria os
+eventos.

@@ -248,9 +248,10 @@ class TestBotoesFiscaisDoCte(unittest.TestCase):
 	def test_os_dois_arquivos_estao_ligados_na_fatura(self):
 		from erpnext_brasil import hooks
 
-		self.assertEqual(
-			hooks.doctype_js["Sales Invoice"], ["public/js/emissao_nfe.js", "public/js/emissao_cte.js"]
-		)
+		# Presença, não lista exata: a fatura também leva scripts que não emitem documento.
+		ligados = hooks.doctype_js["Sales Invoice"]
+		self.assertIn("public/js/emissao_nfe.js", ligados)
+		self.assertIn("public/js/emissao_cte.js", ligados)
 
 	def test_a_tela_pergunta_so_pela_familia_do_cte(self):
 		"""Sem `familia: "cte"` os registros do CT-e seriam lidos como NF-e."""

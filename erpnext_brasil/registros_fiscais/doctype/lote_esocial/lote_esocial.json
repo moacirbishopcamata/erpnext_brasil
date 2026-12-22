@@ -52,7 +52,7 @@
    "reqd": 1
   },
   {
-   "description": "Grupo de eventos do envelope de lote (atributo `grupo`).",
+   "description": "1 tabelas, 2 não periódicos, 3 periódicos. Um lote só aceita eventos de um grupo.",
    "fieldname": "grupo",
    "fieldtype": "Int",
    "label": "Grupo"
@@ -95,7 +95,7 @@
    "in_list_view": 1,
    "in_standard_filter": 1,
    "label": "Situação",
-   "options": "Enviado\nEm processamento\nProcessado\nRejeitado",
+   "options": "Montado\nEnviado\nEm processamento\nProcessado\nRejeitado",
    "reqd": 1
   },
   {
@@ -156,7 +156,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-09-03 00:00:00.000000",
+ "modified": "2026-12-22 00:00:00.000000",
  "modified_by": "Administrator",
  "module": "Registros Fiscais",
  "name": "Lote eSocial",

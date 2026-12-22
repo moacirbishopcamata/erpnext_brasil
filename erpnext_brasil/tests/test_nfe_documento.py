@@ -62,12 +62,12 @@ class TestTraducaoDosRotulos(unittest.TestCase):
 		self.assertEqual(sem_crt, [], f"regimes sem CRT correspondente: {sem_crt}")
 
 	def test_o_crt_usa_o_dominio_do_leiaute(self):
-		"""1 = Simples, 2 = Simples com excesso de sublimite, 3 = Regime Normal."""
-		self.assertEqual(set(CRT_POR_REGIME.values()), {"1", "2", "3"})
+		"""1 = Simples, 2 = Simples com excesso de sublimite, 3 = Regime Normal, 4 = MEI."""
+		self.assertEqual(set(CRT_POR_REGIME.values()), {"1", "2", "3", "4"})
 
-	def test_o_mei_e_simples_nacional(self):
-		"""MEI não tem CRT próprio no leiaute — é Simples Nacional."""
-		self.assertEqual(CRT_POR_REGIME["Simples Nacional - MEI"], "1")
+	def test_o_mei_tem_codigo_proprio(self):
+		"""NT 2024.001: CRT 4."""
+		self.assertEqual(CRT_POR_REGIME["Simples Nacional - MEI"], "4")
 
 
 class TestCodigoNumerico(unittest.TestCase):

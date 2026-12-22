@@ -106,7 +106,7 @@ class TestMontarEvtRemun(unittest.TestCase):
 		ide_empregador = IdeEmpregador(tp_insc=1, nr_insc="12345678000199")
 		ide_trabalhador = IdeTrabalhador(
 			cpf_trab="12345678901",
-			info_complem=InfoComplem(nm_trab="Maria Silva", dt_nascto=date(1990, 5, 1), cod_cbo="252105"),
+			info_complem=InfoComplem(nm_trab="Maria Silva", dt_nascto=date(1990, 5, 1)),
 		)
 		item = ItemRemuneracao(cod_rubr="9001", vr_rubr=Decimal("100.00"))
 		remun = RemunPerApur(itens_remun=(item,))

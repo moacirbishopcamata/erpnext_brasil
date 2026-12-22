@@ -157,10 +157,10 @@ def verificar_transicao_da_reforma(hoje: date | None = None) -> dict:
 	há contagem regressiva a comunicar, e o problema não se resolve sozinho com o tempo
 	— só com alguém informando as alíquotas vigentes.
 	"""
-	from erpnext_brasil.fiscal.impostos.transicao_reforma import avaliar_transicao
+	from erpnext_brasil.fiscal.impostos.transicao_reforma import ano_de_regime, avaliar_transicao
 
 	hoje = hoje or date.today()
-	situacao = avaliar_transicao(hoje.year)
+	situacao = avaliar_transicao(ano_de_regime(hoje))
 
 	if situacao.deve_alertar:
 		for company in frappe.get_all("Company", pluck="name"):

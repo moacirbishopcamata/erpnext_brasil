@@ -74,47 +74,30 @@ R$ 312,89). Documentado aqui como divergência conhecida, não escondida; o test
 exemplos verifica só o IRRF final, não o valor intermediário do redutor nesse caso
 específico.
 
-## `calcular_desconto_simplificado`: fornecido, não usado internamente
+## Base: a alternativa melhor para o trabalhador
 
-25% do rendimento bruto, até um teto mensal (R$ 607,20 em 2026) — a alternativa a
-usar INSS + dedução por dependente. A escolha entre os dois métodos é do
-contribuinte/empregador e depende de dado que este módulo não tem (número de
-dependentes, pensão alimentícia); por isso `calcular_irrf` recebe a base de cálculo já
-pronta, e `calcular_desconto_simplificado` é oferecido só como utilidade — mesma
-disciplina de `lancamento.gerar_lancamentos_compra` receber créditos tributários já
-decididos pelo chamador em vez de inferi-los.
+`calcular_base_mensal` compara INSS mais R$ 189,59 por dependente com o desconto simplificado e usa o maior. A Lei
+9.250/1995, art. 4º, § 2º, prevê o simplificado "caso seja mais benéfico ao contribuinte". Ele é fixo: 25% do limite da
+faixa isenta (R$ 607,20), não 25% do salário.
+
+Até 2026-12-22 a folha deduzia só o INSS. Com R$ 5.000,00, o INSS (R$ 501,51) é menor que o simplificado, e a folha retinha
+R$ 23,77 de quem a lei isenta; com R$ 5.500,00, retinha R$ 9,81 a mais. **Holerites de 2026 já processados nessas faixas
+precisam ser conferidos.** Os dependentes vêm de `Employee.br_dependentes_irrf`.
 
 ## Ainda por implementar
 
-- **Plugar em `SalarySlip.apply_regional_deductions`** — feito, ver
-  `docs/rh-integracao-salary-slip.md` (não exercitado contra bench real ainda).
-- **Dedução por dependente** (R$ 189,59/mês por dependente, valor histórico da
-  tabela tradicional) não modelada como conceito de primeira classe — quem chama
-  `calcular_irrf` já precisa ter descontado isso da base, se for o método escolhido.
-- **Pensão alimentícia** como dedução da base — não modelada.
-- **Décimo terceiro salário** (tributação separada, com sua própria tabela e sem o
-  redutor da Lei 15.270/2025, que é mensal) — fora de escopo deste módulo.
-- **FGTS** — implementado em seguida, ver `docs/rh-fgts.md`.
-- **eSocial** — ainda não pesquisado.
-
-## Arquivos
-
-- `folha/irrf.py` — `calcular_irrf_tradicional`, `calcular_redutor`, `calcular_irrf`,
-  `calcular_desconto_simplificado`; camada pura, sem Frappe, testável sem bench.
+- **13º salário:** tributação separada, **com** o redutor (Lei 15.270/2025, § 3º do art. 3º-A). Este documento dizia o
+  contrário.
+- **Férias**, **pensão alimentícia** e **previdência complementar**.
+- **Rubricas isentas:** a base parte do `gross_pay` inteiro.
+- **Tabela de 2027:** nenhuma nova foi localizada; o ano continua recusado, junto com o INSS.
 
 ## Fontes
 
-- Lei nº 15.270, de 26 de novembro de 2025 — cria o mecanismo do redutor. Texto da
-  lei em si não foi lido diretamente (fonte `planalto.gov.br` não tentada nesta
-  rodada); a fórmula do redutor foi obtida por fonte secundária e confirmada por
-  reprodução exata dos 5 exemplos oficiais abaixo.
-- `gov.br/receitafederal/pt-br/assuntos/meu-imposto-de-renda/tabelas/exemplos-de-aplicacao-da-lei-15-270-2025`
-  — fonte oficial, acessível e legível (diferente da maioria das fontes `gov.br`
-  citadas neste projeto, que vêm como PDF digitalizado) — usada tanto para resolver a
-  contradição do limite de isenção quanto como o teste mais forte do módulo
-  (5 exemplos completos reproduzidos em `tests/test_irrf.py`). Consultada em
-  2026-08-30.
+- Lei 15.270/2025 e Lei 9.250/1995, art. 4º: lidas no Planalto em 2026-12-22.
+- Receita Federal, "exemplos de aplicação da Lei 15.270/2025": os 5 exemplos de `tests/test_irrf.py`, em 2026-08-30.
 
 ## O ano da tabela vem do período do holerite (0.228.0)
 
-`integracao/folha.py` passa a `calcular_inss` e `calcular_irrf` o ano do **fim** do período do `Salary Slip` (o do início só se o fim faltar), via `folha/periodo.py`. Antes, as duas funções usavam `ANO_VIGENTE` (2026) como padrão e a folha de qualquer período saía com a tabela de 2026, sem erro (RT-01 de `docs/revisao-total/folha-rh.md`). Hoje, holerite de ano sem tabela embutida, ou sem datas de período, é **recusado** com mensagem que diz o ano. A tabela de 2027 só entra quando a Portaria for publicada e conferida na fonte (`openspec/changes/corrigir-ano-da-folha`, tarefa 2.1). Premissa a confirmar: período que cruza a virada vale pelo ano em que termina.
+`integracao/folha.py` usa o ano do **fim** do período do `Salary Slip` (o do início só se o fim faltar), via
+`folha/periodo.py`. Antes, qualquer período saía com a tabela de 2026.

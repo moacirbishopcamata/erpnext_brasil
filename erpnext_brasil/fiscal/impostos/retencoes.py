@@ -24,9 +24,12 @@ Funções puras, `Decimal`, alíquota como fração — mesmas regras de `icms.p
 """
 
 from dataclasses import dataclass
+from datetime import date
 from decimal import Decimal
 
 from erpnext_brasil.fiscal.impostos.icms import arredondar
+from erpnext_brasil.fiscal.impostos.pis_cofins import ANO_EXTINCAO
+from erpnext_brasil.fiscal.impostos.transicao_reforma import ano_de_regime
 
 __all__ = [
 	"ALIQUOTA_CCSL",
@@ -35,10 +38,12 @@ __all__ = [
 	"ALIQUOTA_INSS",
 	"ALIQUOTA_IRRF_SERVICOS",
 	"ALIQUOTA_PIS",
+	"MINIMO_CSLL",
 	"MINIMO_CSRF",
 	"MINIMO_IRRF",
 	"Retencao",
 	"calcular_csrf",
+	"calcular_csrf_do_pagamento",
 	"calcular_inss",
 	"calcular_irrf",
 	"calcular_iss_retido",
@@ -60,6 +65,9 @@ ALIQUOTA_INSS = Decimal("0.11")
 # Os dois pisos se correspondem: 215,05 x 4,65% = 10,00.
 MINIMO_IRRF = Decimal("10.00")
 MINIMO_CSRF = Decimal("215.05")
+
+# Sem PIS e COFINS resta só a CSLL, e o mesmo piso de R$ 10,00 equivale a uma base maior.
+MINIMO_CSLL = Decimal("1000.00")
 
 
 @dataclass(frozen=True)
@@ -136,6 +144,19 @@ def calcular_csrf(
 	)
 
 
+def calcular_csrf_do_pagamento(base: Decimal, pagamento: date) -> Retencao:
+	"""CSRF pela **data do pagamento**, não a da nota: 4,65% até a extinção de PIS/COFINS, 1% depois.
+
+	Fonte: Lei 10.833/2003, arts. 30 e 31, na redação do art. 509 da LC 214/2025 (só CSLL, 1%).
+	A data segue o adiamento de `transicao_reforma.INICIO_DA_COBRANCA`. Há conflito aberto: a IN RFB
+	2.356/2026, publicada antes do acordo do STF, manda reter só a CSLL já em 01/01/2027 (docs/gaps.md).
+	"""
+	if ano_de_regime(pagamento) < ANO_EXTINCAO:
+		return calcular_csrf(base)
+
+	return calcular_csrf(base, aliquota=ALIQUOTA_CCSL, minimo=MINIMO_CSLL)
+
+
 def decompor_csrf(retencao: Retencao) -> dict[str, Decimal]:
 	"""Separa a CSRF nas três contribuições, para o recolhimento em códigos distintos.
 
@@ -145,6 +166,9 @@ def decompor_csrf(retencao: Retencao) -> dict[str, Decimal]:
 	"""
 	if retencao.dispensada:
 		return {"CSLL": Decimal("0.00"), "PIS": Decimal("0.00"), "COFINS": Decimal("0.00")}
+
+	if retencao.aliquota == ALIQUOTA_CCSL:
+		return {"CSLL": retencao.valor, "PIS": Decimal("0.00"), "COFINS": Decimal("0.00")}
 
 	csll = arredondar(retencao.base * ALIQUOTA_CCSL)
 	pis = arredondar(retencao.base * ALIQUOTA_PIS)

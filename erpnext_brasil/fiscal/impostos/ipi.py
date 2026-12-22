@@ -108,3 +108,19 @@ def calcular_ipi_por_unidade(
 			destinatario_contribuinte, destinado_a_industrializacao_ou_comercio
 		),
 	)
+
+
+def aviso_de_ipi(ano: int, aliquota: Decimal) -> str | None:
+	"""Aviso para item com IPI de 2027 em diante; não muda o valor apurado.
+
+	A partir de 2027 o IPI vai a zero, salvo produto com industrialização incentivada na
+	Zona Franca de Manaus (EC 132/2023, art. 126, III, "a" do ADCT). O app não tem a lista
+	desses produtos, então avisa em vez de zerar.
+	"""
+	if ano < 2027 or aliquota <= 0:
+		return None
+
+	return (
+		f"Há item com IPI em {ano}. A partir de 2027 o IPI só permanece na exceção da Zona "
+		"Franca de Manaus: confira a alíquota."
+	)

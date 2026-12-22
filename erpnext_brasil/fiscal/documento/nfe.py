@@ -437,6 +437,8 @@ def montar_infnfe(
 	pag: dict | None = None,
 	cobr: dict | None = None,
 	infadic: dict | None = None,
+	compra_governamental: dict | None = None,
+	compra: dict | None = None,
 	versao: str = "4.00",
 ) -> dict:
 	"""Monta `infNFe` completo, com a chave derivada da identificação.
@@ -501,6 +503,10 @@ def montar_infnfe(
 		"transp": dict(transp),
 	}
 
+	# Venda a ente público: `gCompraGov` fecha o `ide`, e `compra` (empenho) vem depois de `infAdic`.
+	if compra_governamental:
+		corpo["ide"]["gCompraGov"] = dict(compra_governamental)
+
 	# `cobr` (fatura e duplicatas) é opcional no XSD e entra **entre** `transp` e `pag`.
 	# Venda à vista não tem duplicata, e inventar uma seria declarar um título de crédito
 	# que não existe — por isso o grupo só aparece quando há parcelamento de verdade.
@@ -511,6 +517,9 @@ def montar_infnfe(
 
 	if infadic:
 		corpo["infAdic"] = dict(infadic)
+
+	if compra:
+		corpo["compra"] = dict(compra)
 
 	return {"infNFe": corpo}
 

@@ -52,9 +52,10 @@ Funções puras: nenhuma dependência do Frappe.
 
 from decimal import Decimal
 
+from erpnext_brasil.fiscal.documento.ibs_cbs_xml import grupo_totais_ibscbs
 from erpnext_brasil.fiscal.impostos.icms import arredondar
 
-__all__ = ["SEM_GTIN", "ProdutoInvalido", "montar_icmstot", "montar_prod", "montar_rastro"]
+__all__ = ["SEM_GTIN", "ProdutoInvalido", "montar_icmstot", "montar_prod", "montar_rastro", "montar_totais"]
 
 MAXIMO_LOTES_POR_ITEM = 500
 
@@ -288,3 +289,12 @@ def montar_icmstot(apuracoes: list, produtos: list[dict] | None = None) -> dict:
 	}
 
 	return {"ICMSTot": {nome: _valor(quantia) for nome, quantia in campos.items()}}
+
+
+def montar_totais(apuracoes: list, produtos: list[dict] | None = None, retencao: dict | None = None) -> dict:
+	"""O grupo `total` inteiro: `ICMSTot`, `retTrib` se houver e `IBSCBSTot`, na ordem do leiaute."""
+	return {
+		**montar_icmstot(apuracoes, produtos),
+		**({"retTrib": retencao} if retencao else {}),
+		**grupo_totais_ibscbs([apuracao.ibs_cbs for apuracao in apuracoes]),
+	}

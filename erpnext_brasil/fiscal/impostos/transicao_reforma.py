@@ -33,10 +33,31 @@ que não o de hoje — o mesmo cuidado de `validade_certificado.py`.
 """
 
 from dataclasses import dataclass
+from datetime import date, datetime
 
-from erpnext_brasil.fiscal.impostos.ibs_cbs import ANO_TESTE
+from erpnext_brasil.fiscal.impostos.ibs_cbs import ANO_CBS_PLENA, ANO_TESTE
 
-__all__ = ["SituacaoTransicao", "avaliar_transicao"]
+__all__ = [
+	"INICIO_DA_COBRANCA",
+	"SituacaoTransicao",
+	"ano_de_regime",
+	"avaliar_transicao",
+	"conferir_ano_de_emissao",
+]
+
+INICIO_DA_COBRANCA = date(2027, 3, 1)
+"""Quando CBS e IBS passam a ser cobrados e PIS/COFINS deixam de existir.
+
+Pela LC 214/2025 seria 01/01/2027. O acordo homologado pelo relator no STF em 21/12/2026
+(ADIs 8.053 e 8.071) adiou para 01/03/2027 e manteve o regime de 2026 em janeiro e fevereiro.
+Fontes: cgibs.gov.br/mni (proposta, 19/12/2026) e imprensa jurídica (homologação); o texto da
+decisão não foi lido. **Falta o referendo do Plenário**: se cair, volte para `date(2027, 1, 1)`.
+"""
+
+
+def ano_de_regime(data: date) -> int:
+	"""Ano cujas regras de IBS, CBS, PIS e COFINS valem na data; difere do civil em jan-fev/2027."""
+	return min(data.year, ANO_TESTE) if data < INICIO_DA_COBRANCA else data.year
 
 
 @dataclass(frozen=True)
@@ -59,21 +80,19 @@ def avaliar_transicao(ano: int) -> SituacaoTransicao:
 	- **ano anterior**: apuração de período em que IBS/CBS ainda nem existiam, sinal de
 	  que o ano de competência foi digitado errado.
 	"""
-	if ano == ANO_TESTE:
+	if ano in (ANO_TESTE, ANO_CBS_PLENA):
 		return SituacaoTransicao(ano=ano, aliquotas_embutidas=True, deve_alertar=False)
 
-	if ano > ANO_TESTE:
+	if ano > ANO_CBS_PLENA:
 		return SituacaoTransicao(
 			ano=ano,
 			aliquotas_embutidas=False,
 			deve_alertar=True,
 			mensagem=(
 				f"Estamos em {ano}, mas este sistema só tem embutidas as alíquotas de "
-				f"IBS/CBS de {ANO_TESTE} (a alíquota-teste de 1%). A partir de "
-				f"{ANO_TESTE + 1} a CBS passa a ser plena e PIS/COFINS são extintos — "
-				"as alíquotas vigentes precisam ser informadas no cadastro do item ou no "
-				"documento, senão a apuração é recusada. Isso é proposital: apurar com a "
-				"alíquota de teste seria recolher a menos."
+				f"IBS/CBS até {ANO_CBS_PLENA}. As alíquotas vigentes precisam ser informadas "
+				"no cadastro do item ou no documento, senão a apuração é recusada. Isso é "
+				"proposital: apurar com alíquota antiga seria recolher a menos."
 			),
 		)
 
@@ -86,3 +105,14 @@ def avaliar_transicao(ano: int) -> SituacaoTransicao:
 			"ainda não existiam. Confira se o ano foi digitado corretamente."
 		),
 	)
+
+
+def conferir_ano_de_emissao(ano_apurado: int, emissao: datetime) -> None:
+	"""Recusa nota apurada pelas regras de um ano e emitida sob as de outro."""
+	vigente = ano_de_regime(emissao.date())
+
+	if ano_apurado != vigente:
+		raise ValueError(
+			f"Os tributos foram apurados pelas regras de {ano_apurado}, mas em {emissao:%d/%m/%Y} valem as de {vigente}. "
+			"Ajuste a data de lançamento (ou o ano de competência) e salve de novo."
+		)

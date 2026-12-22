@@ -68,6 +68,8 @@ Funções puras: nenhuma dependência do Frappe.
 
 from dataclasses import dataclass
 
+from erpnext_brasil.folha.esocial_evento import montar_raiz
+
 __all__ = [
 	"INDICADOR_CONSTRUTORA_NAO",
 	"INDICADOR_CONSTRUTORA_SIM",
@@ -85,7 +87,11 @@ __all__ = [
 	"IdeEvento",
 	"IdePeriodo",
 	"InfoCadastro",
+	"montar_evento_s1000",
 ]
+
+FIM_DO_REGISTRO_ELETRONICO = "2026-02"
+"""Início de validade a partir do qual `indOptRegEletron` não pode mais ser informado."""
 
 TIPO_INSCRICAO_CNPJ = 1
 TIPO_INSCRICAO_CPF = 2
@@ -141,6 +147,9 @@ class IdeEvento:
 				f"verProc deve ter entre 1 e 20 caracteres, recebido {self.ver_proc!r}"
 			)
 
+	def como_grupo(self) -> dict:
+		return {"tpAmb": self.tp_amb, "procEmi": self.proc_emi, "verProc": self.ver_proc}
+
 
 @dataclass(frozen=True)
 class IdeEmpregador:
@@ -155,6 +164,9 @@ class IdeEmpregador:
 
 		if not self.nr_insc:
 			raise EsocialS1000Invalido("nrInsc não pode ser vazio")
+
+	def como_grupo(self) -> dict:
+		return {"tpInsc": self.tp_insc, "nrInsc": self.nr_insc}
 
 
 @dataclass(frozen=True)
@@ -184,11 +196,14 @@ class InfoCadastro:
 	da RFB (catálogo não verificado) — mesma decisão já tomada para os registros
 	"código+valor" da ECF. As regras de dependência cruzada com a natureza
 	jurídica do declarante (ex.: `indCoop` só pode ser não-zero para natureza
-	214-3) não são verificadas aqui — ver docstring do módulo."""
+	214-3) não são verificadas aqui — ver docstring do módulo.
+
+	`ind_opt_reg_eletron` não pode ser informado com início de validade a partir de
+	2026-02 (validação do campo no XSD); quem confere é `montar_inclusao`."""
 
 	class_trib: str
 	ind_des_folha: int
-	ind_opt_reg_eletron: int
+	ind_opt_reg_eletron: int | None = None
 	ind_coop: int | None = None
 	ind_constr: int | None = None
 	ind_opc_cp: int | None = None
@@ -205,7 +220,7 @@ class InfoCadastro:
 		if self.ind_des_folha not in _INDICADORES_DESONERACAO_VALIDOS:
 			raise EsocialS1000Invalido(f"indDesFolha deve ser 0, 1 ou 2, recebido {self.ind_des_folha}")
 
-		if self.ind_opt_reg_eletron not in (0, 1):
+		if self.ind_opt_reg_eletron not in (None, 0, 1):
 			raise EsocialS1000Invalido(
 				f"indOptRegEletron deve ser 0 ou 1, recebido {self.ind_opt_reg_eletron}"
 			)
@@ -242,6 +257,15 @@ def montar_inclusao(ide_periodo: IdePeriodo, info_cadastro: InfoCadastro | None 
 	"""Monta o grupo `inclusao` — `infoCadastro` opcional no XSD, mas na prática
 	sempre presente numa inclusão real (só é opcional para permitir o caso raro
 	de `procEmi=8`, fora de escopo deste projeto)."""
+	if (
+		info_cadastro is not None
+		and info_cadastro.ind_opt_reg_eletron is not None
+		and ide_periodo.ini_valid >= FIM_DO_REGISTRO_ELETRONICO
+	):
+		raise EsocialS1000Invalido(
+			f"indOptRegEletron não pode ser informado com início em {ide_periodo.ini_valid}: "
+			f"o campo deixou de existir a partir de {FIM_DO_REGISTRO_ELETRONICO}"
+		)
 
 	corpo: dict = {"idePeriodo": {"iniValid": ide_periodo.ini_valid}}
 	if ide_periodo.fim_valid is not None:
@@ -293,7 +317,8 @@ def _montar_info_cadastro(info_cadastro: InfoCadastro) -> dict:
 		corpo["indOpcCP"] = info_cadastro.ind_opc_cp
 	if info_cadastro.ind_porte is not None:
 		corpo["indPorte"] = info_cadastro.ind_porte
-	corpo["indOptRegEletron"] = info_cadastro.ind_opt_reg_eletron
+	if info_cadastro.ind_opt_reg_eletron is not None:
+		corpo["indOptRegEletron"] = info_cadastro.ind_opt_reg_eletron
 	if info_cadastro.cnpj_efr is not None:
 		corpo["cnpjEFR"] = info_cadastro.cnpj_efr
 	if info_cadastro.dt_trans_11096 is not None:
@@ -315,20 +340,12 @@ def montar_evento_s1000(
 	produzido por `montar_inclusao`/`montar_alteracao`/`montar_exclusao` (o
 	`xs:choice` real do XSD, ver docstring do módulo)."""
 
-	return {
-		"eSocial": {
-			"evtInfoEmpregador": {
-				"Id": id_evento,
-				"ideEvento": {
-					"tpAmb": ide_evento.tp_amb,
-					"procEmi": ide_evento.proc_emi,
-					"verProc": ide_evento.ver_proc,
-				},
-				"ideEmpregador": {
-					"tpInsc": ide_empregador.tp_insc,
-					"nrInsc": ide_empregador.nr_insc,
-				},
-				"infoEmpregador": info_empregador,
-			}
-		}
-	}
+	return montar_raiz(
+		"evtInfoEmpregador",
+		id_evento,
+		{
+			"ideEvento": ide_evento.como_grupo(),
+			"ideEmpregador": ide_empregador.como_grupo(),
+			"infoEmpregador": info_empregador,
+		},
+	)

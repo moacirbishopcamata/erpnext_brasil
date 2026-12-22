@@ -51,6 +51,7 @@ Funções puras: nenhuma dependência do Frappe.
 
 from dataclasses import dataclass
 
+from erpnext_brasil.folha.esocial_evento import montar_raiz, sem_vazios
 from erpnext_brasil.folha.esocial_s1200 import (
 	AMBIENTE_PRODUCAO,
 	AMBIENTE_PRODUCAO_RESTRITA,
@@ -66,6 +67,8 @@ __all__ = [
 	"IdeEmpregador",
 	"IdeEventoFechamento",
 	"InfoFechamento",
+	"montar_evento_s1298",
+	"montar_evento_s1299",
 	"montar_info_fech",
 ]
 
@@ -174,3 +177,42 @@ def montar_info_fech(info: InfoFechamento) -> dict:
 		grupo["naoValid"] = _sim_nao(info.nao_valid)
 
 	return grupo
+
+
+def _cabecalho(ide_evento: IdeEventoFechamento, ide_empregador: IdeEmpregador) -> dict:
+	return {
+		"ideEvento": sem_vazios(
+			{
+				"indApuracao": ide_evento.ind_apuracao,
+				"perApur": ide_evento.per_apur,
+				"indGuia": ide_evento.ind_guia,
+				"tpAmb": ide_evento.tp_amb,
+				"procEmi": ide_evento.proc_emi,
+				"verProc": ide_evento.ver_proc,
+			}
+		),
+		"ideEmpregador": {"tpInsc": ide_empregador.tp_insc, "nrInsc": ide_empregador.nr_insc},
+	}
+
+
+def montar_evento_s1299(
+	id_evento: str,
+	ide_evento: IdeEventoFechamento,
+	ide_empregador: IdeEmpregador,
+	info: InfoFechamento,
+) -> dict:
+	"""Monta `evtFechaEvPer`: fecha a folha do período."""
+	return montar_raiz(
+		"evtFechaEvPer",
+		id_evento,
+		{**_cabecalho(ide_evento, ide_empregador), "infoFech": montar_info_fech(info)},
+	)
+
+
+def montar_evento_s1298(
+	id_evento: str, ide_evento: IdeEventoFechamento, ide_empregador: IdeEmpregador
+) -> dict:
+	"""Monta `evtReabreEvPer`: reabre um período fechado, para retificar e fechar de novo.
+
+	Não tem corpo próprio: o período está em `ideEvento` (`evtReabreEvPer.xsd`)."""
+	return montar_raiz("evtReabreEvPer", id_evento, _cabecalho(ide_evento, ide_empregador))

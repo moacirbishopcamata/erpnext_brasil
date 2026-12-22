@@ -43,6 +43,10 @@ precisa de tabela, cronograma ou comparação de alternativas.
 | [cfop-sugestao.md](cfop-sugestao.md) | Sugestão de CFOP em Pedidos/Subcontratação: dois campos novos no Item, `mesmo_estado` via UF, por que a sugestão nunca sobrescreve nada |
 | [montagem-da-nfe.md](montagem-da-nfe.md) | Grupos `ide`, `emit`, `dest`; por que a chave é derivada; rejeição 897 |
 | [reforma-tributaria.md](reforma-tributaria.md) | IBS, CBS e IS: cronograma, alíquota-teste, obrigatoriedade vigente |
+| [split-payment.md](split-payment.md) | Simulação do split payment na nota de venda |
+| [relatorios-obrigatorios.md](relatorios-obrigatorios.md) | O que o app entrega de cada escrituração obrigatória (EFD, Reinf, eSocial, DCTFWeb, ECD, ECF), o que falta e os prazos |
+| [datas-de-vigencia.md](datas-de-vigencia.md) | Quando cada regra fiscal, contábil e de RH passa a valer, com o que foi lido na fonte oficial e o que o app cobre |
+| [rh-jornada.md](rh-jornada.md) | Aviso de jornada da EC 141/2026: o que faz e o que não julga |
 | [transmissao-documento-fiscal.md](transmissao-documento-fiscal.md) | Opções de transporte (ACBrLib × ACBr API) e a fronteira de licença |
 | [transporte-nativo-sefaz.md](transporte-nativo-sefaz.md) | Decisão de falar direto com a SEFAZ; tabela de autorizadores por UF (RO confirmado) |
 | [cancelamento-e-carta-de-correcao.md](cancelamento-e-carta-de-correcao.md) | Cancelamento (110111) e CC-e (110110) acionáveis de uma tela: por que UF e CNPJ saem da chave de acesso e não da `Company`, por que o protocolo vem do `Transmissao Fiscal` da autorização, o teste que virou falso-positivo assim que um segundo botão citou o mesmo campo, e o painel de situação fiscal — por que "o registro mais recente" é a implementação errada (uma CC-e ressuscitaria uma nota cancelada) |
@@ -83,6 +87,7 @@ precisa de tabela, cronograma ou comparação de alternativas.
 | [reanalise/linha-de-base.md](reanalise/linha-de-base.md) | **Reanálise incremental de 2026-10-26** (versão `0.228.0`, desde `c1ef23d`): 62 arquivos novos em 9 superfícies nunca revisadas, números comparados com a revisão total (3.956 testes, 502 módulos, ~94 mil linhas), `ruff`, Cherry e cobertura de bench; a falha de `test_docker` só no Windows (RA-01) |
 | [reanalise/situacao-rt.md](reanalise/situacao-rt.md) | **Situação dos 19 achados da revisão total** contra o código atual, em cinco estados (2 provados, 3 sem prova em bench, 1 parcial, 13 abertos); por que o bench não foi usado; testes de bench que faltam; pilha e CVE |
 | [reanalise/arquitetura-ci-docs.md](reanalise/arquitetura-ci-docs.md) | Achados RA-01 a RA-08 de arquitetura, CI e documentação: pureza de `contabil/` e `folha/` só por convenção, clone do app no bench com trabalho local, `bench backup` quebrado nos sites PostgreSQL; **cobertura parcial declarada** |
+| [atualizacao-do-bench-2026-12-22.md](atualizacao-do-bench-2026-12-22.md) | **Bench-16 em Frappe 16.68.0, ERPNext 16.64.0, HRMS 16.61.0**: backup e como voltar, patch do ERPNext que quebrava no PostgreSQL, testes comparados com outubro, CVE que sobram |
 | [atualizacao-do-bench-2026-10-26.md](atualizacao-do-bench-2026-10-26.md) | **Bench-16 atualizado**: Frappe 16.53.0, ERPNext 16.52.1, HRMS 16.52.0, Pillow 13; CVE críticos 7 → 0 (altos que sobram são pin do Frappe); dependências novas do realtime; backup, tags de volta e testes depois da migração |
 | [avaliacao-tropicalizacao.md](avaliacao-tropicalizacao.md) | Avaliação consolidada da tropicalização (2026-09-16, `0.133.0+`): inventário priorizado do que falta; os números vivos estão em `gaps.md` |
 | [nfce-contingencia.md](nfce-contingencia.md) | Contingência off-line da NFC-e: registro da fonte primária para a frente `emitir-nfce-do-pos` |
@@ -105,6 +110,8 @@ precisa de tabela, cronograma ou comparação de alternativas.
 | [rh-fgts.md](rh-fgts.md) | FGTS: depósito mensal (não é desconto do empregado), multa rescisória por motivo de desligamento, o que fica de fora (prazo, saque) |
 | [rh-integracao-salary-slip.md](rh-integracao-salary-slip.md) | Primeira integração real com o `hrms`: hook `regional_overrides`, INSS/IRRF no `Salary Slip`, por que FGTS fica de fora, estado de verificação sem bench |
 | [rh-estado-esocial.md](rh-estado-esocial.md) | Levantamento de estado do eSocial: leiaute S-1.3, grupos de evento, arquitetura de transmissão, por que é maior que a NF-e e a decisão de escopo pendente |
+| [entes-publicos.md](entes-publicos.md) | Entes públicos: classificação e destaque nas telas, redutor e destinação de IBS e CBS, retenção de IR e CSLL, empenho e conferências contábeis |
+| [esocial-ciclo-da-folha.md](esocial-ciclo-da-folha.md) | eSocial pelas telas, das tabelas ao fechamento: ordem de uso, garantias e verificação |
 | [folha-para-esocial.md](folha-para-esocial.md) | A ponte `Salary Slip` → S-1200: por que o código da rubrica é o centro de tudo e **falha alto** quando falta, o que não entra no evento (componente estatístico), ganhos e descontos numa lista só, e os campos que **não** se criou por já existirem no `Employee` |
 | [rh-esocial-s1200.md](rh-esocial-s1200.md) | S-1200 (remuneração): árvore completa do evento verificada contra XSD de terceiro, ponte com INSS/IRRF, grupos raros fora de escopo |
 | [rh-esocial-lote.md](rh-esocial-lote.md) | Camada de transporte do eSocial: envelope de lote, endpoints por serviço/ambiente, limite de 50 eventos (regra de negócio, não do XSD), o que falta (assinatura, envio) |

@@ -227,7 +227,10 @@ class TestRegistroNoHooks(unittest.TestCase):
 
 		for doctype in CAMPO_NOME_POR_DOCTYPE:
 			with self.subTest(doctype=doctype):
-				self.assertEqual(ast.literal_eval(mapa[doctype]), "public/js/consulta_cnpj.js")
+				arquivos = ast.literal_eval(mapa[doctype])
+				arquivos = [arquivos] if isinstance(arquivos, str) else arquivos
+
+				self.assertIn("public/js/consulta_cnpj.js", arquivos)
 
 		self.assertTrue(JS.exists())
 

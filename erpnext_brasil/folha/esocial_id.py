@@ -44,13 +44,17 @@ Fora de escopo, deliberadamente
   formata o `Q` que recebe; decidir quando incrementar (dois eventos realmente
   gerados no mesmo segundo) é responsabilidade de quem chama, que tem visibilidade
   de todos os eventos sendo montados, não deste módulo isolado.
-- **CNPJ representado só pela raiz (8 posições)**, caso especial de algumas
-  classificações de contribuinte no S-1000 — não modelado; este módulo sempre espera
-  o número completo (11 ou 14 dígitos) antes de completar com zeros à direita.
+
+CNPJ só com a raiz (8 posições) é o caso **comum**, não a exceção
+------------------------------------------------------------------
+`REGRA_VALIDA_ID_EVENTO`: o número acompanha o `nrInsc` de `ideEmpregador`, que para quase
+toda pessoa jurídica é a raiz. A versão anterior deste texto dizia o contrário. Quem decide
+entre 8 e 14 é `esocial_evento.nr_insc_do_empregador`.
 
 Funções puras: nenhuma dependência do Frappe.
 """
 
+import re
 from datetime import datetime
 
 __all__ = ["TIPO_INSCRICAO_CNPJ", "TIPO_INSCRICAO_CPF", "EsocialIdInvalido", "gerar_id_evento"]
@@ -60,6 +64,7 @@ TIPO_INSCRICAO_CPF = 2
 
 _TAMANHO_NR_INSC_NO_ID = 14
 _TAMANHO_ID = 36
+_PADRAO_NR_INSC = re.compile(r"[A-Z0-9]{8}|\d{11}|[A-Z0-9]{12}\d{2}")
 
 
 class EsocialIdInvalido(ValueError):
@@ -70,7 +75,7 @@ class EsocialIdInvalido(ValueError):
 def gerar_id_evento(tp_insc: int, nr_insc: str, momento: datetime, sequencial: int = 1) -> str:
 	"""Monta o `Id` de 36 caracteres do atributo `Id` de um evento do eSocial.
 
-	`nr_insc` é o CNPJ (14 dígitos) ou CPF (11 dígitos) já limpo (sem máscara) — este
+	`nr_insc` é o CNPJ (8 ou 14 posições) ou CPF (11 dígitos) já limpo (sem máscara) — este
 	módulo só completa com zeros à direita até 14, não valida dígito verificador
 	(responsabilidade de `fiscal/validators`, como em todo o resto do bloco eSocial).
 	`momento` é recebido pronto — quem chama decide se é `datetime.now()` ou um
@@ -79,9 +84,9 @@ def gerar_id_evento(tp_insc: int, nr_insc: str, momento: datetime, sequencial: i
 	if tp_insc not in (TIPO_INSCRICAO_CNPJ, TIPO_INSCRICAO_CPF):
 		raise EsocialIdInvalido(f"tp_insc deve ser 1 (CNPJ) ou 2 (CPF), recebido {tp_insc}")
 
-	if not nr_insc.isdigit() or len(nr_insc) > _TAMANHO_NR_INSC_NO_ID:
+	if not _PADRAO_NR_INSC.fullmatch(nr_insc):
 		raise EsocialIdInvalido(
-			f"nr_insc deve ter até {_TAMANHO_NR_INSC_NO_ID} dígitos numéricos, recebido {nr_insc!r}"
+			f"nr_insc deve ser CNPJ (8 ou 14 posições) ou CPF (11 dígitos), recebido {nr_insc!r}"
 		)
 
 	if not (1 <= sequencial <= 99999):

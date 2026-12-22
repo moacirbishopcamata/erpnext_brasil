@@ -31,9 +31,15 @@ Cronograma
 - **2029 a 2032** — IBS sobe gradualmente enquanto ICMS e ISS descem.
 - **2033** — ICMS e ISS extintos; IBS pleno.
 
-As alíquotas de 2027 em diante dependem de lei ainda por fixar, então este módulo
-**não as inventa**: elas entram por parâmetro, e o único ano com valores embutidos é
-2026, cuja alíquota-teste está definida.
+Valores embutidos: a alíquota-teste de 2026 e, para 2027, só a tributação integral
+(cClassTrib 000001) de empresa do regime normal (CRT 3):
+
+- CBS 10,4% = referência de 10,5% (Resolução do Senado nº 61/2026) menos 0,1 ponto
+  (LC 214/2025, art. 347). Premissa: a União não fixou alíquota própria diferente da de
+  referência (art. 14, § 2º);
+- IBS 0,05% estadual e 0,05% municipal (LC 214/2025, art. 344).
+
+Qualquer outro caso e qualquer ano seguinte **não são inventados**: entram por parâmetro.
 
 Funções puras, `Decimal`, alíquota como fração — mesmas regras de `icms.py`.
 """
@@ -49,6 +55,7 @@ __all__ = [
 	"ANO_TESTE",
 	"ResultadoIBSCBS",
 	"aliquotas_do_ano",
+	"aviso_sem_aliquota",
 	"calcular_ibs_cbs",
 	"exige_campos_no_documento",
 ]
@@ -68,6 +75,13 @@ ALIQUOTA_TESTE_IBS_2026 = Decimal("0.001")
 # 0,1% que compõem o teste de 1%. Confirmar contra a NT antes de emitir em produção.
 ALIQUOTA_TESTE_IBS_UF_2026 = Decimal("0.001")
 ALIQUOTA_TESTE_IBS_MUN_2026 = Decimal("0")
+
+ANO_CBS_PLENA = 2027
+ALIQUOTA_CBS_2027 = Decimal("0.104")
+ALIQUOTA_IBS_UF_2027 = Decimal("0.0005")
+ALIQUOTA_IBS_MUN_2027 = Decimal("0.0005")
+CRT_REGIME_NORMAL = "3"
+CCLASSTRIB_INTEGRAL = "000001"
 
 # Data em que terminou a tolerância e o autorizador passou a rejeitar documento sem os
 # campos de IBS e CBS (Ato Técnico Conjunto RFB/CGIBS, NT 2025.002).
@@ -101,12 +115,12 @@ class ResultadoIBSCBS:
 		return self.ibs + self.cbs
 
 
-def aliquotas_do_ano(ano: int) -> tuple[Decimal, Decimal, Decimal]:
+def aliquotas_do_ano(ano: int, crt: str = "", classificacao: str = "") -> tuple[Decimal, Decimal, Decimal]:
 	"""Devolve (IBS UF, IBS município, CBS) para o ano, quando fixadas em norma.
 
-	Só 2026 tem valores embutidos — é o único ano cuja alíquota está definida como
-	alíquota-teste. Para 2027 em diante as alíquotas dependem de lei ainda por fixar, e
-	inventar um número aqui seria pior que exigir que o usuário informe o vigente.
+	2026 vale para qualquer operação (alíquota-teste). 2027 vale só para CRT 3 com
+	tributação integral: redução, regime específico e Simples mudam o número, e inventá-lo
+	seria pior que exigir que o usuário informe o vigente.
 	"""
 	if ano == ANO_TESTE:
 		return (
@@ -115,10 +129,43 @@ def aliquotas_do_ano(ano: int) -> tuple[Decimal, Decimal, Decimal]:
 			ALIQUOTA_TESTE_CBS_2026,
 		)
 
+	if ano == ANO_CBS_PLENA and crt == CRT_REGIME_NORMAL and classificacao == CCLASSTRIB_INTEGRAL:
+		return ALIQUOTA_IBS_UF_2027, ALIQUOTA_IBS_MUN_2027, ALIQUOTA_CBS_2027
+
 	raise ValueError(
-		f"As alíquotas de IBS/CBS para {ano} não estão embutidas: só {ANO_TESTE} tem "
-		"alíquota-teste fixada em norma. Informe as alíquotas vigentes."
+		f"As alíquotas de IBS/CBS para {ano} não estão embutidas para este caso (só a "
+		f"alíquota-teste de {ANO_TESTE} e a tributação integral, cClassTrib {CCLASSTRIB_INTEGRAL}, "
+		f"do regime normal em {ANO_CBS_PLENA}). Informe as alíquotas vigentes."
 	)
+
+
+def aviso_sem_aliquota(classificacao: str, resultado: ResultadoIBSCBS) -> str | None:
+	"""Texto do aviso quando a tributação integral saiu zerada; `None` quando não há o que dizer.
+
+	Acontece na compra (o regime do fornecedor não é conhecido) e no emitente fora do regime
+	normal: o Frappe entrega alíquota vazia como zero. Zero pode ser o certo, por isso avisa.
+	"""
+	aliquotas = resultado.aliquota_ibs + resultado.aliquota_cbs
+
+	if classificacao != CCLASSTRIB_INTEGRAL or aliquotas or not resultado.base:
+		return None
+
+	return (
+		"IBS e CBS ficaram zerados em item de tributação integral. Se o documento os destaca, "
+		"informe as alíquotas na linha."
+	)
+
+
+def _recusar_aliquota_de_teste(ano: int, integral_do_normal: bool, uf, mun, cbs) -> None:
+	"""Nota duplicada de 2026 traz as alíquotas de teste, dez vezes menores que as de 2027."""
+	teste = (ALIQUOTA_TESTE_IBS_UF_2026, ALIQUOTA_TESTE_IBS_MUN_2026, ALIQUOTA_TESTE_CBS_2026)
+	copiada = (uf or 0, mun or 0, cbs or 0) == teste
+
+	if ano > ANO_TESTE and (copiada or (integral_do_normal and cbs == ALIQUOTA_TESTE_CBS_2026)):
+		raise ValueError(
+			f"As alíquotas de IBS/CBS do item são as de teste de {ANO_TESTE} e não valem em {ano}. "
+			"Apague-as para usar as do ano ou informe as vigentes."
+		)
 
 
 def exige_campos_no_documento(ano: int, mes: int, dia: int) -> bool:
@@ -137,6 +184,8 @@ def calcular_ibs_cbs(
 	aliquota_ibs_mun: Decimal | None = None,
 	aliquota_cbs: Decimal | None = None,
 	imposto_seletivo: Decimal = Decimal(0),
+	crt: str = "",
+	classificacao: str = "",
 ) -> ResultadoIBSCBS:
 	"""Calcula IBS e CBS **por fora** sobre a base da operação.
 
@@ -150,8 +199,18 @@ def calcular_ibs_cbs(
 	Nenhum dos dois integra a própria base nem a base do outro: é aplicação direta da
 	alíquota, sem o gross-up que o ICMS exige.
 	"""
+	# O Frappe entrega campo de alíquota vazio como zero. Na tributação integral do regime
+	# normal não existe alíquota zero, então zero ali é "não informado".
+	integral_do_normal = crt == CRT_REGIME_NORMAL and classificacao == CCLASSTRIB_INTEGRAL
+	_recusar_aliquota_de_teste(ano, integral_do_normal, aliquota_ibs_uf, aliquota_ibs_mun, aliquota_cbs)
+
+	if integral_do_normal:
+		aliquota_ibs_uf = aliquota_ibs_uf or None
+		aliquota_ibs_mun = aliquota_ibs_mun or None
+		aliquota_cbs = aliquota_cbs or None
+
 	if aliquota_ibs_uf is None or aliquota_ibs_mun is None or aliquota_cbs is None:
-		padrao_uf, padrao_mun, padrao_cbs = aliquotas_do_ano(ano)
+		padrao_uf, padrao_mun, padrao_cbs = aliquotas_do_ano(ano, crt, classificacao)
 		aliquota_ibs_uf = padrao_uf if aliquota_ibs_uf is None else aliquota_ibs_uf
 		aliquota_ibs_mun = padrao_mun if aliquota_ibs_mun is None else aliquota_ibs_mun
 		aliquota_cbs = padrao_cbs if aliquota_cbs is None else aliquota_cbs

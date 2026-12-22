@@ -5,7 +5,7 @@
 
 Mesma disciplina de `test_transporte_sefaz.py`: `SessaoFalsa` satisfaz só `.post`,
 devolve respostas pré-programadas em ordem. `TestPolling` prova o polling por
-`cdResposta=203`, com `dormir` falso.
+`cdResposta=101`, com `dormir` falso.
 """
 
 import unittest
@@ -14,7 +14,7 @@ from unittest.mock import Mock
 from erpnext_brasil.folha.esocial_lote import AMBIENTE_PRODUCAO_RESTRITA
 from erpnext_brasil.integracao.contexto_esocial import ContextoEsocial
 from erpnext_brasil.integracao.eventos_sefaz import TransporteIndisponivel
-from erpnext_brasil.integracao.transmissao_esocial import consultar_lote, enviar_lote
+from erpnext_brasil.integracao.transmissao_esocial import LoteRecusado, consultar_lote, enviar_lote
 
 
 def _resposta_soap(operacao: str, corpo_interno: str) -> Mock:
@@ -144,7 +144,8 @@ class TestPolling(unittest.TestCase):
 			[
 				_resposta_soap("EnviarLoteEventos", _retorno_envio()),
 				_resposta_soap(
-					"ConsultarLoteEventos", _retorno_processamento(cd_resposta=203, desc="Em fila")
+					"ConsultarLoteEventos",
+					_retorno_processamento(cd_resposta=101, desc="Lote Aguardando Processamento"),
 				),
 				_resposta_soap("ConsultarLoteEventos", _retorno_processamento(eventos_xml=_EVENTO_OK)),
 			]
@@ -163,9 +164,9 @@ class TestPolling(unittest.TestCase):
 		sessao = SessaoFalsa(
 			[
 				_resposta_soap("EnviarLoteEventos", _retorno_envio()),
-				_resposta_soap("ConsultarLoteEventos", _retorno_processamento(cd_resposta=203)),
-				_resposta_soap("ConsultarLoteEventos", _retorno_processamento(cd_resposta=203)),
-				_resposta_soap("ConsultarLoteEventos", _retorno_processamento(cd_resposta=203)),
+				_resposta_soap("ConsultarLoteEventos", _retorno_processamento(cd_resposta=101)),
+				_resposta_soap("ConsultarLoteEventos", _retorno_processamento(cd_resposta=101)),
+				_resposta_soap("ConsultarLoteEventos", _retorno_processamento(cd_resposta=101)),
 			]
 		)
 
@@ -173,6 +174,35 @@ class TestPolling(unittest.TestCase):
 			enviar_lote(
 				"<eSocial>...</eSocial>", _contexto(sessao), dormir=lambda _: None, tentativas_consulta=2
 			)
+
+
+class TestProtocolo(unittest.TestCase):
+	def test_o_protocolo_e_entregue_antes_da_primeira_consulta(self):
+		"""A consulta falha aqui de propósito: o lote já está no eSocial, e o protocolo é a
+		única forma de saber o resultado."""
+		sessao = SessaoFalsa([_resposta_soap("EnviarLoteEventos", _retorno_envio())])
+		recebidos = []
+
+		with self.assertRaises(IndexError):
+			enviar_lote("<eSocial/>", _contexto(sessao), dormir=lambda _: None, ao_receber=recebidos.append)
+
+		self.assertEqual(["1.1.0000000000000000001"], recebidos)
+
+	def test_lote_recusado_diz_o_motivo_e_nao_tem_protocolo(self):
+		sessao = SessaoFalsa(
+			[
+				_resposta_soap(
+					"EnviarLoteEventos", _retorno_envio(cd_resposta=402, desc="Schema", protocolo=None)
+				)
+			]
+		)
+		recebidos = []
+
+		with self.assertRaises(LoteRecusado) as erro:
+			enviar_lote("<eSocial/>", _contexto(sessao), dormir=lambda _: None, ao_receber=recebidos.append)
+
+		self.assertEqual(402, erro.exception.status.cd_resposta)
+		self.assertEqual([], recebidos)
 
 
 class TestConsultarLote(unittest.TestCase):

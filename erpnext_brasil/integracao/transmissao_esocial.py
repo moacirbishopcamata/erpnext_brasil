@@ -14,7 +14,7 @@ adaptados às duas diferenças reais do eSocial (não cosméticas):
   `application/soap+xml` para `text/xml`, e entra o cabeçalho `SOAPAction` que o SOAP
   1.2 dispensa (a ação vai dentro do próprio `Content-Type` no 1.2 — aqui é campo
   HTTP separado, `esocial_soap.soap_action`).
-- **Polling por `cdResposta=203`** ("lote já recebido, em fila"), não pelo `cStat` de
+- **Polling por `cdResposta` 101** ("aguardando processamento"), não pelo `cStat` de
   lote da NF-e — domínios de código diferentes, mesma ideia de "ainda não decidido,
   consulte de novo" (`esocial_retorno.StatusRetorno.pendente`).
 
@@ -43,7 +43,17 @@ from erpnext_brasil.folha.esocial_soap import extrair_resultado, montar_envelope
 from erpnext_brasil.integracao.contexto_esocial import ContextoEsocial
 from erpnext_brasil.integracao.eventos_sefaz import TransporteIndisponivel
 
-__all__ = ["consultar_lote", "enviar_lote"]
+__all__ = ["LoteRecusado", "consultar_lote", "enviar_lote"]
+
+
+class LoteRecusado(TransporteIndisponivel):
+	"""O eSocial respondeu, e não recebeu o lote. `status` diz por quê.
+
+	Diferente de falha de rede: aqui se sabe que nada foi recebido."""
+
+	def __init__(self, status):
+		self.status = status
+		super().__init__(f"eSocial recusou o lote: cdResposta={status.cd_resposta} ({status.desc_resposta})")
 
 
 _NAMESPACE_CONSULTA = (
@@ -93,8 +103,7 @@ def _resolver_pendencia(
 	tentativas: int,
 	intervalo: float,
 ) -> RetornoProcessamentoLote:
-	"""Consulta o lote até sair do estado `pendente` (`cdResposta=203`, "já recebido
-	em fila"), ou desiste — mesmo papel de `autorizacao_sefaz._resolver_pendencia`,
+	"""Consulta o lote até sair do estado `pendente` (`cdResposta` 101 ou 203), ou desiste — mesmo papel de `autorizacao_sefaz._resolver_pendencia`,
 	domínio de código diferente (ver docstring do módulo)."""
 	if not resultado.status.pendente:
 		return resultado
@@ -118,6 +127,7 @@ def enviar_lote(
 	contexto: ContextoEsocial,
 	*,
 	dormir,
+	ao_receber=None,
 	tentativas_consulta: int = 5,
 	intervalo_consulta: float = 5.0,
 ) -> RetornoProcessamentoLote:
@@ -131,15 +141,16 @@ def enviar_lote(
 	consultar o processamento depois via `consultarLoteEventos`. Por isso este
 	adaptador sempre faz ao menos uma segunda chamada quando o envio foi aceito
 	(sucesso ou pendente), nunca devolve `RetornoEnvioLote` como resultado final.
+
+	`ao_receber(protocolo)` é chamado assim que o lote é recebido, **antes** da primeira
+	consulta: se ela falhar, o protocolo já está guardado. Sem ele não há como saber o
+	resultado, e a saída que sobra é reenviar.
 	"""
 	xml_resultado = _enviar("enviarLoteEventos", xml_lote_assinado, contexto)
 	retorno_envio: RetornoEnvioLote = ler_retorno_envio_lote(xml_resultado)
 
 	if not retorno_envio.status.sucesso and not retorno_envio.status.pendente:
-		raise TransporteIndisponivel(
-			f"eSocial recusou o lote: cdResposta={retorno_envio.status.cd_resposta} "
-			f"({retorno_envio.status.desc_resposta})"
-		)
+		raise LoteRecusado(retorno_envio.status)
 
 	if retorno_envio.dados_recepcao is None:
 		raise TransporteIndisponivel(
@@ -147,6 +158,9 @@ def enviar_lote(
 		)
 
 	protocolo_envio = retorno_envio.dados_recepcao.protocolo_envio
+
+	if ao_receber is not None:
+		ao_receber(protocolo_envio)
 
 	xml_processamento = _enviar("consultarLoteEventos", _xml_consulta(protocolo_envio), contexto)
 	resultado = ler_retorno_processamento_lote(xml_processamento)

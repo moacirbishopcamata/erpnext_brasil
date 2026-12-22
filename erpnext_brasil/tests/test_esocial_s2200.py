@@ -13,10 +13,9 @@ from erpnext_brasil.folha.esocial_s2200 import (
 	EsocialS2200Invalido,
 	IdeEvento,
 	InfoCeletista,
-	InfoContrato,
-	Trabalhador,
 	Vinculo,
 )
+from erpnext_brasil.tests import exemplos_esocial as exemplos
 
 
 class TestIdeEvento(unittest.TestCase):
@@ -55,15 +54,29 @@ class TestIdeEvento(unittest.TestCase):
 
 class TestTrabalhador(unittest.TestCase):
 	def test_valido(self):
-		Trabalhador(cpf_trab="12345678901", nm_trab="Maria Silva", sexo=1, raca_cor=1, grau_instr=1)
+		exemplos.trabalhador()
 
-	def test_cpf_invalido_e_erro(self):
-		with self.assertRaises(EsocialS2200Invalido):
-			Trabalhador(cpf_trab="123", nm_trab="Maria Silva", sexo=1, raca_cor=1, grau_instr=1)
+	def test_campos_fora_do_dominio_sao_erro(self):
+		for campo, valor in (
+			("cpf_trab", "123"),
+			("nm_trab", ""),
+			("sexo", "1"),
+			("raca_cor", 6),
+			("grau_instr", "13"),
+			("pais_nac", "Brasil"),
+		):
+			with self.subTest(campo=campo), self.assertRaises(EsocialS2200Invalido):
+				exemplos.trabalhador(**{campo: valor})
 
-	def test_nome_vazio_e_erro(self):
-		with self.assertRaises(EsocialS2200Invalido):
-			Trabalhador(cpf_trab="12345678901", nm_trab="", sexo=1, raca_cor=1, grau_instr=1)
+	def test_endereco_incompleto_e_erro(self):
+		for campo, valor in (
+			("numero", ""),
+			("cep", "01001-000"),
+			("cod_munic", "3550"),
+			("uf", "São Paulo"),
+		):
+			with self.subTest(campo=campo), self.assertRaises(EsocialS2200Invalido):
+				exemplos.endereco(**{campo: valor})
 
 
 class TestVinculo(unittest.TestCase):
@@ -128,33 +141,18 @@ class TestInfoCeletista(unittest.TestCase):
 
 class TestInfoContrato(unittest.TestCase):
 	def test_valido(self):
-		InfoContrato(
-			cod_categ=101,
-			nm_cargo="Analista",
-			valor_salario=Decimal("3000.00"),
-			unid_sal_fixo=1,
-			tp_salario=1,
-		)
+		exemplos.contrato()
 
-	def test_cod_categ_fora_de_3_digitos_e_erro(self):
-		with self.assertRaises(EsocialS2200Invalido):
-			InfoContrato(
-				cod_categ=99,
-				nm_cargo="Analista",
-				valor_salario=Decimal("3000.00"),
-				unid_sal_fixo=1,
-				tp_salario=1,
-			)
+	def test_categoria_nao_modelada_e_recusada(self):
+		"""Aprendiz e intermitente exigem grupos próprios: omiti-los daria um vínculo errado."""
+		for categoria in (99, 103, 104, 106, 111, 701):
+			with self.subTest(categoria=categoria), self.assertRaises(EsocialS2200Invalido):
+				exemplos.contrato(cod_categ=categoria)
 
-	def test_salario_negativo_e_erro(self):
-		with self.assertRaises(EsocialS2200Invalido):
-			InfoContrato(
-				cod_categ=101,
-				nm_cargo="Analista",
-				valor_salario=Decimal("-1.00"),
-				unid_sal_fixo=1,
-				tp_salario=1,
-			)
+	def test_salario_que_nao_e_positivo_e_erro(self):
+		for valor in ("-1.00", "0"):
+			with self.subTest(valor=valor), self.assertRaises(EsocialS2200Invalido):
+				exemplos.contrato(vr_sal_fx=Decimal(valor))
 
 
 if __name__ == "__main__":

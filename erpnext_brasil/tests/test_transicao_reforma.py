@@ -23,14 +23,17 @@ class TestAvaliarTransicao(unittest.TestCase):
 		self.assertTrue(situacao.aliquotas_embutidas)
 		self.assertFalse(situacao.deve_alertar)
 
-	def test_ano_seguinte_alerta(self):
-		situacao = avaliar_transicao(ANO_TESTE + 1)
+	def test_2027_esta_coberto(self):
+		self.assertFalse(avaliar_transicao(2027).deve_alertar)
+
+	def test_2028_alerta(self):
+		situacao = avaliar_transicao(2028)
 
 		self.assertFalse(situacao.aliquotas_embutidas)
 		self.assertTrue(situacao.deve_alertar)
 
-	def test_mensagem_do_ano_seguinte_explica_o_risco(self):
-		situacao = avaliar_transicao(ANO_TESTE + 1)
+	def test_mensagem_do_ano_nao_coberto_explica_o_risco(self):
+		situacao = avaliar_transicao(2028)
 
 		self.assertIn("CBS", situacao.mensagem)
 		self.assertIn("recolher a menos", situacao.mensagem)
@@ -81,7 +84,7 @@ class TestIntegracaoComOCalculo(unittest.TestCase):
 		from erpnext_brasil.fiscal.impostos.ibs_cbs import aliquotas_do_ano
 
 		with self.assertRaises(ValueError) as contexto:
-			aliquotas_do_ano(_ano_da_operacao({"posting_date": date(2027, 1, 15)}))
+			aliquotas_do_ano(_ano_da_operacao({"posting_date": date(2027, 3, 15)}))
 
 		self.assertIn("2027", str(contexto.exception))
 		self.assertIn("alíquotas vigentes", str(contexto.exception))

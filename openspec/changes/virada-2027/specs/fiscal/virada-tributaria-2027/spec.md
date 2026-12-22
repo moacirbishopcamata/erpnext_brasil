@@ -1,0 +1,42 @@
+## Purpose
+
+Define quais tributos sobre o consumo o sistema apura conforme o ano de competência do documento a partir de 2027.
+
+## ADDED Requirements
+
+### Requirement: PIS e COFINS extintos a partir de 2027
+O sistema SHALL NOT apurar, destacar no documento fiscal nem lançar valor de PIS ou COFINS em documento com competência de 2027 em diante, independentemente do regime cadastrado.
+
+#### Scenario: Venda de 2027
+- **WHEN** um documento com competência em 2027 é apurado com regime de PIS/COFINS cumulativo ou não cumulativo
+- **THEN** os valores de PIS e COFINS são zero no documento, no XML e nos lançamentos
+
+#### Scenario: Competência de 2026 reprocessada em 2027
+- **WHEN** um documento com competência em 2026 é apurado em qualquer data
+- **THEN** PIS e COFINS são calculados como em 2026
+
+### Requirement: Alíquota-padrão de CBS e IBS de 2027
+Para empresa do regime normal e item de tributação integral, o sistema SHALL apurar 2027 com as alíquotas-padrão fixadas em norma quando nenhuma for informada, e SHALL tratar os valores como devidos.
+
+#### Scenario: Tributação integral sem alíquota informada
+- **WHEN** um item de tributação integral, de empresa do regime normal, é apurado em 2027 sem alíquotas
+- **THEN** CBS e IBS são calculados pelas alíquotas-padrão de 2027 e marcados como devidos
+
+#### Scenario: Alíquota informada
+- **WHEN** o item traz alíquotas de CBS e IBS informadas
+- **THEN** o sistema usa as informadas
+
+#### Scenario: Tratamento que o sistema não conhece
+- **WHEN** o item de 2027 tem outra classificação tributária, ou a empresa não é do regime normal, e não há alíquota informada
+- **THEN** a apuração é recusada com mensagem que diz o que informar
+
+#### Scenario: Ano sem alíquota embutida
+- **WHEN** um documento com competência de 2028 em diante não traz alíquotas
+- **THEN** a apuração é recusada com mensagem que diz o ano
+
+### Requirement: Aviso de IPI a partir de 2027
+O sistema SHALL avisar quando um item com competência de 2027 em diante tiver alíquota de IPI maior que zero, e MUST NOT alterar o valor informado.
+
+#### Scenario: Item com IPI em 2027
+- **WHEN** um item com alíquota de IPI é apurado em 2027
+- **THEN** o usuário recebe o aviso de conferir a exceção e o IPI é calculado pela alíquota informada

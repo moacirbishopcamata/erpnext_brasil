@@ -1,5 +1,8 @@
 # Ambiente de desenvolvimento: bench Frappe local (Windows 11 + WSL2 + Docker)
 
+> **2026-12-22:** o bench está em Frappe `16.68.0`, ERPNext `16.64.0` e HRMS `16.61.0`
+> ([`atualizacao-do-bench-2026-12-22.md`](atualizacao-do-bench-2026-12-22.md)).
+
 > **Atualização de 2026-10-26 — o bench de teste hoje é `~/frappe-bench-16`, em `version-16`**
 > (Frappe `16.53.0`, ERPNext `16.52.1`, HRMS `16.52.0`, Python `3.14.8`). Os blocos de saída
 > mais abaixo (`frappe 15.119.1`, "1671 testes" no `~/frappe-bench`) são o registro de 2026-08

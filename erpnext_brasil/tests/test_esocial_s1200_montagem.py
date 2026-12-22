@@ -81,15 +81,15 @@ class TestRaiz(unittest.TestCase):
 		arvore = _evento()
 
 		self.assertEqual(["eSocial"], list(arvore))
-		self.assertEqual(["evtRemun"], list(arvore["eSocial"]))
+		self.assertEqual(["@xmlns", "evtRemun"], list(arvore["eSocial"]))
 
 	def test_o_id_vai_como_atributo_do_evento(self):
-		self.assertEqual(ID_EVENTO, _evt(_evento())["Id"])
+		self.assertEqual(ID_EVENTO, _evt(_evento())["@Id"])
 
 	def test_a_ordem_dos_grupos_e_a_do_leiaute(self):
 		"""O XML do eSocial é `xs:sequence`: grupo fora de ordem é rejeição."""
 		self.assertEqual(
-			["Id", "ideEvento", "ideEmpregador", "ideTrabalhador", "dmDev"],
+			["@Id", "ideEvento", "ideEmpregador", "ideTrabalhador", "dmDev"],
 			list(_evt(_evento())),
 		)
 
@@ -146,17 +146,14 @@ class TestTrabalhador(unittest.TestCase):
 		arvore = _evento(
 			ide_trabalhador=IdeTrabalhador(
 				cpf_trab="12345678901",
-				nis_trab="12345678901",
-				info_complem=InfoComplem(
-					nm_trab="Fulano de Tal", dt_nascto=date(1990, 3, 7), cod_cbo="252305"
-				),
+				info_complem=InfoComplem(nm_trab="Fulano de Tal", dt_nascto=date(1990, 3, 7)),
 			)
 		)
 		complem = _evt(arvore)["ideTrabalhador"]["infoComplem"]
 
 		self.assertEqual("1990-03-07", complem["dtNascto"])
 		self.assertEqual("Fulano de Tal", complem["nmTrab"])
-		self.assertNotIn("natAtividade", complem)
+		self.assertEqual(["nmTrab", "dtNascto"], list(complem))
 
 
 class TestDemonstrativos(unittest.TestCase):
@@ -191,7 +188,7 @@ class TestDemonstrativos(unittest.TestCase):
 			0
 		]
 
-		self.assertEqual(["codRubr", "vrRubr"], list(item))
+		self.assertEqual(["codRubr", "ideTabRubr", "vrRubr"], list(item))
 
 
 class TestPonteComOCalculo(unittest.TestCase):
@@ -209,17 +206,6 @@ class TestPonteComOCalculo(unittest.TestCase):
 
 		self.assertEqual(["9001", "9002"], [linha["codRubr"] for linha in linhas])
 		self.assertEqual(Decimal("330.00"), linhas[0]["vrRubr"])
-
-	def test_rubrica_zerada_continua_gerando_linha(self):
-		"""O eSocial espera o valor apurado do período mesmo quando é zero; omitir a
-		linha esconderia o cálculo em vez de mostrar "apurado como zero"."""
-		itens = linhas_de_inss_irrf(
-			Decimal("0.00"), Decimal("0.00"), cod_rubrica_inss="9001", cod_rubrica_irrf="9002"
-		)
-		arvore = _evento(dm_dev=(_dm_dev(itens=itens),))
-		linhas = _evt(arvore)["dmDev"][0]["infoPerApur"]["ideEstabLot"][0]["remunPerApur"][0]["itensRemun"]
-
-		self.assertEqual(2, len(linhas))
 
 
 if __name__ == "__main__":

@@ -34,6 +34,9 @@ Atualizado em 2026-09-03, versão `0.133.0`.
 
 ### Apuração e contabilidade
 
+> ⚠️ A lista abaixo trata de leiaute implementado, não de arquivo entregável. Ver
+> [relatorios-obrigatorios.md](relatorios-obrigatorios.md).
+
 - Cálculo de ICMS (próprio, ST, DIFAL, FCP), IPI, PIS/COFINS, IBS/CBS e Imposto Seletivo
 - Plano de contas brasileiro (Lei 6.404/76), partidas dobradas, apuração periódica
 - **ECD** (I050/I051/I150/I155/I200/I250)

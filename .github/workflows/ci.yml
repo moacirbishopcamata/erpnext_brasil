@@ -1,6 +1,6 @@
 # CI do erpnext_brasil.
 #
-# Roda o que este projeto consegue rodar **sem bench**: a suíte pura (2.292 testes) e os
+# Roda o que este projeto consegue rodar **sem bench**: a suíte pura e os
 # padrões de código. É de propósito que não há job de bench aqui — montar site, MariaDB e
 # Redis no CI é trabalho real, e prometer uma checagem que não existe é pior que declarar
 # a lacuna. Ela está registrada em `docs/gaps.md`, seção 2.
@@ -25,10 +25,10 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Python 3.12
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: '3.12'
 
@@ -51,10 +51,10 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Python 3.12
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: '3.12'
 
@@ -74,10 +74,10 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Python 3.12
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: '3.12'
 

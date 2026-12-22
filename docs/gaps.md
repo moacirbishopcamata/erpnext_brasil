@@ -830,3 +830,86 @@ certo por estado. `cte_extracao` e `mapeamento_cte` deixaram de ser órfãos na 
 - **Telas não abertas em navegador** (`emissao_cte.js`, `emissao_mdfe.js`).
 - Os campos `br_chave_acesso` e `br_protocolo_autorizacao` do `Shipment` exigem `bench migrate` nos sites.
 
+## 🟡 Virada de 2027: o que fica de fora — 2026-12-22
+
+Ver a change `virada-2027`.
+
+- 🔴 **Alíquota vazia vira zero no Frappe.** Fora de CRT 3 com `cClassTrib` 000001, item sem alíquota
+  apura IBS e CBS zerados, sem a recusa que a especificação pede. Resolver exige distinguir vazio de
+  zero legítimo (alíquota zero) pela tabela de classificação.
+- 🟡 **Alíquotas de 2027** só para tributação integral do regime normal.
+- 🟡 **Jornada** só avisa; ponto e hora extra da EC 141/2026 ficam fora (`docs/rh-jornada.md`).
+- 🔴 **Tabelas de INSS e IRRF de 2027** não publicadas; holerite de 2027 é recusado (`corrigir-ano-da-folha` 2.1).
+- 🟡 **Campos de jornada e hook novo** não testados em bench migrado.
+- 🟡 **XML sem PIS/COFINS** não validado contra o XSD oficial.
+- 🟡 **Split payment** é só simulação, com a lei lida em resumo e sem teste de bench.
+- 🟡 **Não implementados:** Imposto Seletivo no XML, eventos de NF-e da NT 2026.011, EFD-Reinf R-4010, lucro presumido (LC 239/2026), eSocial S-2206.
+
+## Revisão da virada de 2027: defeitos corrigidos — 2026-12-22
+
+Corrigidos no código e cobertos por `tests/test_revisao_virada_2027.py`. **Nada disto rodou em site**: o clone do app
+no bench está atrasado.
+
+| Defeito | Correção |
+|---|---|
+| Base de IBS/CBS incluía ICMS, PIS e COFINS | excluídos até 2032 (LC 214/2025, art. 12, § 2º, V) |
+| Compra usava o CRT da empresa compradora | CRT fica vazio na compra; IBS/CBS zerado em item de tributação integral gera aviso |
+| Alíquota de teste de 2026 aceita em 2027 | recusada |
+| Devolução não salvava com a apuração ligada | estorna com sinal negativo, pelas regras da data da nota original |
+| NF-e sem `IBSCBSTot` | total montado com `ICMSTot` |
+| Item com IPI saía como não tributado e sem `cEnq` | CST 50 quando há valor; `cEnq` 999 |
+| `<imposto>` aninhado em outro `<imposto>` na NF-e | corrigido (achado durante a correção) |
+| Apuração e `dhEmi` em regimes diferentes | emissão recusada |
+| MEI com CRT 1 | CRT 4 na NF-e e no CT-e (fonte secundária) |
+| Split payment ignorava adiantamento | adiantamento entra como pagamento, com tributo proporcional |
+| Jornada: texto dava `TypeError`; avisava desligado | converte os campos; desligado não recebe aviso |
+| IRRF retinha R$ 23,77 de quem ganha R$ 5.000,00 | usa o desconto simplificado quando é melhor (Lei 9.250/1995, art. 4º, § 2º) |
+
+**Continua aberto**
+
+- 🔴 **Virada em 01/03/2027 depende do STF.** O acordo foi homologado pelo relator em 21/12/2026 e está em vigor, mas o
+  Plenário não o referendou. Se cair, basta trocar `INICIO_DA_COBRANCA` em `transicao_reforma.py` para 01/01/2027.
+- 🔴 **Nenhuma escrituração obrigatória sai pronta para entrega.** Situação por obrigação, prazos e ordem sugerida em
+  [`relatorios-obrigatorios.md`](relatorios-obrigatorios.md).
+- 🔴 **NF-e de devolução** não é emitida: falta `finNFe` 4 e a nota referenciada. O estorno só vale para o documento.
+- 🟡 **Devolução na EFD** sai com valor positivo, mas `IND_OPER` ainda vem do DocType, não do sentido da devolução.
+- 🟡 **`cEnq` de isenção e suspensão de IPI** não é modelado.
+- 🟡 **Pagamento a autônomo** (inclusive nanoempreendedor): sem INSS de 11% nem IRRF pela tabela mensal.
+- 🟡 **Nanoempreendedor** (LC 214/2025, art. 26, IV: pessoa física com receita abaixo de 50% do limite do MEI) não tem
+  cadastro próprio. Não é contribuinte de IBS/CBS; na compra, deixe as alíquotas vazias. A dispensa de CNPJ e de nota
+  até 31/12/2028 (Ato Conjunto RFB/CGIBS 6/2026) foi lida só em fonte secundária.
+- 🟡 **IRRF:** faltam 13º, férias, pensão alimentícia e a retenção de 10% sobre dividendos acima de R$ 50 mil no mês.
+- 🟡 **CSRF** (`calcular_csrf_do_pagamento`) não está ligada a nenhum documento.
+
+## Entes públicos: o que fica de fora — 2026-12-22
+
+Ver [`entes-publicos.md`](entes-publicos.md).
+
+- 🔴 **Retenção de PIS, COFINS e CSLL entre empresas privadas em janeiro e fevereiro de 2027.** `calcular_csrf_do_pagamento` mantém
+  4,65% por causa do acordo do STF (homologado em 21/12/2026), mas a IN RFB 2.356, publicada em 16/12, manda reter só
+  1% de CSLL desde 01/01/2027. As duas fontes conflitam; confirme com o contador antes de pagar em janeiro.
+- 🔴 **Redutor de 2028 em diante** e a redistribuição da CBS de 2029 a 2032: sem regra carregada, o cálculo é recusado.
+- 🟡 **Nota de recebimento de pagamento** (`tpOperGov` 2 e 4) não é emitida.
+- 🟡 **Compra pública** só com `cClassTrib` 000001.
+- 🟡 **Compra feita por ente público que usa o app:** as alíquotas redistribuídas do fornecedor não são conferidas.
+- 🟡 **Retenção federal antes de 2027** (IN RFB 1.234/2012) é recusada: a tabela não foi carregada.
+- 🟡 **CSLL por convênio** com estados e municípios não é coberta.
+- 🟡 **IBS e CBS na base da retenção:** interpretação de "valor a ser pago"; a IN não trata do ponto.
+- 🟡 **A retenção não gera lançamento contábil** nem reduz o saldo da fatura.
+- 🟡 **CGIBS** reconhecido pela natureza 135-0 por inferência.
+- 🟡 **MCASP** não foi lido; as naturezas do PCASP vêm de fonte secundária.
+- ⚪ **Servidores públicos** (S-1202, S-1207, RPPS), SICONFI e execução orçamentária ficam no sistema do ente.
+
+## eSocial: o que fica de fora — 2026-12-22
+
+Ver [`esocial-ciclo-da-folha.md`](esocial-ciclo-da-folha.md).
+
+- 🔴 **Nunca transmitido**, nem em produção restrita.
+- 🔴 **13º salário** (`indApuracao` 2) não é montado.
+- 🔴 **Desligamento (S-2299), afastamento (S-2230), alteração contratual (S-2206) e sem vínculo (S-2300)** não têm tela.
+- 🟡 **Uma empresa por raiz de CNPJ;** filiais em cadastros separados não são reunidas.
+- 🟡 **`infoIRComplem`** (dependentes, plano de saúde, previdência complementar) não é enviado no S-1210.
+- 🟡 **Uma data de pagamento por holerite.**
+- 🟡 **Aprendiz, doméstico, temporário e intermitente** não são cobertos.
+- 🟡 **Transmissão sem fila:** a tela espera até cinco consultas de 5 segundos.
+- 🟡 **Certificado de procurador** não é suportado.

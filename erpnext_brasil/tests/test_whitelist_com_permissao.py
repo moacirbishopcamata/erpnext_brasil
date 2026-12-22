@@ -32,7 +32,6 @@ EXCECOES = {
 	"encerrar_mdfe": "`_contexto(name, 'submit')` faz `doc.check_permission(...)` antes de qualquer ação",
 	"cancelar_mdfe": "`_contexto(name, 'cancel')` faz `doc.check_permission(...)` antes de qualquer ação",
 	"ler_codigo": "delega a `scan_barcode` do ERPNext, que aplica as permissões; o caminho GS1 só lê por GTIN",
-	"montar_lote": "`evento_do_holerite` faz `holerite.check_permission('read')` por holerite e o `insert()` do lote respeita o DocType",
 }
 
 

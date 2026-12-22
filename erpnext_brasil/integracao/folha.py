@@ -22,14 +22,10 @@ nesta tabela. Plugá-lo aqui produziria um contracheque que mostra ao empregado 
 desconto que ele nunca sofre. FGTS fica de fora deste hook; sua integração (relatório
 mensal de guia, ou lançamento contábil) é um passo futuro separado.
 
-Método de cálculo do IRRF: sempre via INSS, nunca desconto simplificado
+Base do IRRF: a alternativa mais benéfica
 ------------------------------------------------------------------------------
-A escolha entre desconto simplificado e deduções legais reais (`docs/rh-irrf.md`) é
-do contribuinte, e o `hrms` não expõe hoje um campo de "regime escolhido" no
-`Salary Slip`. Este módulo sempre usa o INSS como dedução da base do IRRF — a opção
-sempre disponível e sem escolha adicional do usuário — deixando o desconto
-simplificado como uma evolução futura quando/se o `hrms` tiver onde guardar essa
-escolha por funcionário.
+`folha.irrf.calcular_base_mensal` compara INSS mais dependentes com o desconto simplificado,
+como manda a Lei 9.250/1995, art. 4º, § 2º. Os dependentes vêm de `Employee.br_dependentes_irrf`.
 
 Recomputa do zero a cada chamada
 ------------------------------------
@@ -52,9 +48,10 @@ from decimal import Decimal
 
 import frappe
 from frappe import _
+from frappe.utils import cint
 
 from erpnext_brasil.folha.inss import INSSInvalido, calcular_inss
-from erpnext_brasil.folha.irrf import IRRFInvalido, calcular_irrf
+from erpnext_brasil.folha.irrf import IRRFInvalido, calcular_base_mensal, calcular_irrf
 from erpnext_brasil.folha.periodo import PeriodoInvalido, ano_do_periodo
 
 # Nomes de Salary Component usados pelas linhas que este módulo gera — precisam
@@ -83,6 +80,12 @@ def _remover_linhas_deste_modulo(doc) -> None:
 		doc.append("deductions", linha)
 
 
+def _dependentes(doc) -> int:
+	empregado = doc.get("employee")
+
+	return cint(frappe.db.get_value("Employee", empregado, "br_dependentes_irrf")) if empregado else 0
+
+
 def apply_regional_deductions(doc, method=None):
 	"""Adiciona INSS e IRRF às deduções do `Salary Slip` — ponto de plugue do hook
 	`regional_overrides` do `hrms` para `Company.country == "Brazil"`."""
@@ -98,7 +101,8 @@ def apply_regional_deductions(doc, method=None):
 	try:
 		ano = ano_do_periodo(doc.get("end_date"), doc.get("start_date"))
 		inss = calcular_inss(bruto, ano=ano)
-		irrf = calcular_irrf(bruto, bruto - inss, ano=ano)
+		base = calcular_base_mensal(bruto, inss, _dependentes(doc), ano=ano)
+		irrf = calcular_irrf(bruto, base, ano=ano)
 	except (PeriodoInvalido, INSSInvalido, IRRFInvalido) as erro:
 		frappe.throw(str(erro), title=_("Folha sem tabela de INSS e IRRF"))
 

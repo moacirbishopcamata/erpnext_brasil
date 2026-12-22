@@ -162,7 +162,7 @@ class TestMontarEventoS1000(unittest.TestCase):
 		)
 
 		raiz = evento["eSocial"]["evtInfoEmpregador"]
-		self.assertEqual(raiz["Id"], "ID11234567890123456789012345678901")
+		self.assertEqual(raiz["@Id"], "ID11234567890123456789012345678901")
 		self.assertEqual(raiz["ideEvento"]["tpAmb"], 2)
 		self.assertEqual(raiz["ideEmpregador"]["nrInsc"], "12345678")
 		self.assertEqual(raiz["infoEmpregador"]["inclusao"]["infoCadastro"]["classTrib"], "03")

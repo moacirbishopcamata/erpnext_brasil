@@ -9,6 +9,11 @@
 > sem prova é `erpnext_brasil` sobre esse bench: o clone do app lá está atrasado e com trabalho
 > local (ver [`reanalise/situacao-rt.md`](reanalise/situacao-rt.md)).
 
+> **2026-12-22 — bench atualizado** para Frappe `16.68.0`, ERPNext `16.64.0` e HRMS `16.61.0`
+> ([`atualizacao-do-bench-2026-12-22.md`](atualizacao-do-bench-2026-12-22.md)). Motivo: os avisos publicados em
+> `github.com/frappe/frappe/security/advisories` incluem uma falha alta corrigida na `16.60.1`
+> e uma baixa na `16.61.0`, e o bench rodava a `16.53.0`.
+
 Pedido direto do usuário: manter sempre a versão **estável** mais recente de Frappe
 Framework e ERPNext, tanto no `Dockerfile`/`docker-compose.yml` quanto na declaração de
 compatibilidade do próprio `erpnext_brasil`.

@@ -23,14 +23,19 @@ fontes concordam no número (50), uma sem confirmação estrutural e outra com �
 achado aqui reforça, mas não substitui, a advertência já registrada em
 `esocial_lote.py` sobre a fonte do lado do envio.
 
-Códigos de `cdResposta`: parcialmente confirmados, não uma tabela completa
-------------------------------------------------------------------------------------
-O XSD não enumera valores de `cdResposta` (é `xs:int` livre) — os códigos abaixo vêm
-de busca agregada, não do Manual de Orientação do Desenvolvedor lido diretamente
-nesta rodada. Mesma cautela de `cnab400_retorno.CODIGOS_OCORRENCIA_CORROBORADOS`:
-só os cinco códigos mais citados são usados nas propriedades (`sucesso`/`pendente`),
-qualquer outro código não vira "sucesso" nem "pendente" por omissão — fica só como
-"nem um nem outro", nunca assumido.
+Códigos de `cdResposta`: recepção e consulta não são a mesma tabela
+------------------------------------------------------------------
+Lidos no Manual de Orientação do Desenvolvedor do eSocial, v1.15 (gov.br):
+
+- na **recepção**: 201 recebido, 202 recebido com advertências, 203 já recebido antes e ainda
+  na fila;
+- na **consulta**: 101 aguardando processamento, 201 processado, 202 processado com
+  advertências.
+
+Nas duas, 301 é erro do servidor e 401 em diante é lote recusado.
+
+Até 2026-12-22 só o 203 contava como pendente. Um lote recém-enviado responde 101 à primeira
+consulta, e ele era gravado como rejeitado. Código desconhecido não é sucesso nem pendência.
 
 Fonte do XSD: mesma família já usada em `esocial_lote.py`
 ------------------------------------------------------------------------
@@ -39,22 +44,11 @@ Fonte do XSD: mesma família já usada em `esocial_lote.py`
 fonte primária oficial, mesma advertência já registrada para os outros módulos de
 eSocial deste projeto.
 
-Correção registrada: `RetornoEvento` tinha um `status` que o XSD não dá
-------------------------------------------------------------------------------------
-A primeira versão deste módulo modelava `RetornoEvento` com um campo `status:
-StatusRetorno`, como se o processamento de cada evento individual replicasse a
-mesma estrutura do status do lote inteiro. Uma leitura mais específica do XSD (o
-complexType anônimo de `retornoEventos/evento`) mostrou que isso está errado: o
-elemento `evento` só tem os atributos `Id`/`evtDupl` confirmados e um filho
-`retornoEvento` (`TArquivoEsocial`, um `xs:any`) — o status/ocorrências de
-processamento daquele evento específico fica **dentro** desse `xs:any`, num schema
-próprio ("retornoEvento de verdade") que não foi localizado nesta rodada. Corrigido:
-`RetornoEvento` agora guarda esse conteúdo como XML opaco (`xml_retorno: str`), sem
-fingir que sabe interpretá-lo — mesmo padrão de "quem chama entrega/recebe XML
-pronto" já usado em `esocial_lote.EventoLote`. A função `eventos_com_erro`, que
-dependia do campo `status` inexistente de verdade, foi removida (não adaptada) —
-mantê-la funcionando exigiria inventar uma estrutura para `xml_retorno` sem fonte,
-o que seria pior que não ter a função.
+O resultado de cada evento
+--------------------------
+`retornoEventos/evento` só tem `Id`, `evtDupl` e um conteúdo livre (`xs:any`), que
+`RetornoEvento` guarda como veio. O que há dentro segue outro schema, `retornoEvento-v1_2_1.xsd`,
+modelado em `ResultadoEvento` e lido por `esocial_retorno_leitura.ler_resultado_do_evento`.
 
 Funções puras: nenhuma dependência do Frappe, nenhuma chamada de rede.
 """
@@ -64,9 +58,11 @@ from dataclasses import dataclass
 from erpnext_brasil.folha.esocial_consulta import protocolo_e_valido
 
 __all__ = [
+	"CODIGOS_PENDENTES",
 	"CODIGOS_SUCESSO",
 	"CODIGO_ERRO_PREENCHIMENTO",
 	"CODIGO_ERRO_SERVIDOR",
+	"CODIGO_LOTE_AGUARDANDO_PROCESSAMENTO",
 	"CODIGO_LOTE_JA_RECEBIDO_EM_FILA",
 	"CODIGO_LOTE_RECEBIDO_COM_ADVERTENCIAS",
 	"CODIGO_LOTE_RECEBIDO_SUCESSO",
@@ -76,14 +72,15 @@ __all__ = [
 	"DadosRecepcaoLote",
 	"EsocialRetornoInvalido",
 	"Ocorrencia",
+	"ResultadoEvento",
 	"RetornoEnvioLote",
 	"RetornoEvento",
 	"RetornoProcessamentoLote",
 	"StatusRetorno",
 ]
 
-# Códigos de cdResposta confirmados por busca agregada — não uma tabela completa
-# (ver docstring do módulo).
+# Manual de Orientação do Desenvolvedor v1.15 (ver docstring do módulo).
+CODIGO_LOTE_AGUARDANDO_PROCESSAMENTO = 101
 CODIGO_LOTE_RECEBIDO_SUCESSO = 201
 CODIGO_LOTE_RECEBIDO_COM_ADVERTENCIAS = 202
 CODIGO_LOTE_JA_RECEBIDO_EM_FILA = 203
@@ -91,6 +88,7 @@ CODIGO_ERRO_SERVIDOR = 301
 CODIGO_ERRO_PREENCHIMENTO = 401
 
 CODIGOS_SUCESSO = frozenset({CODIGO_LOTE_RECEBIDO_SUCESSO, CODIGO_LOTE_RECEBIDO_COM_ADVERTENCIAS})
+CODIGOS_PENDENTES = frozenset({CODIGO_LOTE_AGUARDANDO_PROCESSAMENTO, CODIGO_LOTE_JA_RECEBIDO_EM_FILA})
 
 TIPO_OCORRENCIA_ERRO = 1
 TIPO_OCORRENCIA_AVISO = 2
@@ -156,7 +154,7 @@ class StatusRetorno:
 
 	@property
 	def pendente(self) -> bool:
-		return self.cd_resposta == CODIGO_LOTE_JA_RECEBIDO_EM_FILA
+		return self.cd_resposta in CODIGOS_PENDENTES
 
 	@property
 	def tem_erro(self) -> bool:
@@ -198,17 +196,25 @@ class RetornoEnvioLote:
 
 
 @dataclass(frozen=True)
+class ResultadoEvento:
+	"""O que o eSocial decidiu sobre **um** evento (`retornoEvento-v1_2_1.xsd`).
+
+	`nr_recibo` só vem quando o evento foi aceito, e é ele que uma retificação cita."""
+
+	cd_resposta: int
+	desc_resposta: str
+	nr_recibo: str | None = None
+	ocorrencias: tuple[Ocorrencia, ...] = ()
+
+
+@dataclass(frozen=True)
 class RetornoEvento:
 	"""Uma linha de `retornoEventos/evento` — o resultado do processamento de **um**
 	evento específico do lote. `id_evento` casa com o `EventoLote.id_evento` que foi
 	enviado (mesma chave, ida e volta). `evento_duplicado` reflete o atributo
 	`evtDupl` do XSD — o eSocial já tinha recebido este evento antes (reenvio).
 
-	`xml_retorno` é o conteúdo de `retornoEvento` (`TArquivoEsocial`) **sem
-	interpretação** — o XSD confirma que é um `xs:any`, cujo schema de verdade (onde
-	mora o status/ocorrências de processamento deste evento específico) não foi
-	localizado nesta rodada. Este módulo não finge saber estruturar esse conteúdo
-	(ver correção registrada na docstring do módulo); quem chama decide como lê-lo.
+	`xml_retorno` é o conteúdo de `retornoEvento` como veio; `ler_resultado_do_evento` o interpreta.
 	"""
 
 	id_evento: str
