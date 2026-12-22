@@ -31,6 +31,7 @@ from erpnext_brasil.fiscal.documento.pagamento import montar_pag
 from erpnext_brasil.fiscal.documento.produto import montar_totais
 from erpnext_brasil.fiscal.documento.transporte import montar_transp
 from erpnext_brasil.integracao.nfe_documento import emitente_da_empresa, itens_do_documento
+from erpnext_brasil.integracao.regime_ibs_cbs import emitente_com_regime_ibs_cbs
 from erpnext_brasil.integracao.transporte_pagamento import pagamento_do_modo
 from erpnext_brasil.setup.custom_fields import INDICADOR_IE_POR_ROTULO, MODALIDADES_FRETE
 
@@ -95,6 +96,7 @@ def _consumidor(doc) -> Destinatario | None:
 def montar_nfce_do_documento(doc, serie: str, ambiente: str, agora: datetime) -> dict:
 	"""A árvore `NFe` modelo 65, conferida e **ainda não assinada**. O QR Code entra depois da assinatura."""
 	emitente, endereco = emitente_da_empresa(doc.company)
+	emitente = emitente_com_regime_ibs_cbs(emitente, doc.company, agora.date())
 	itens, produtos, apuracao = itens_do_documento(doc, agora, MODELO_NFCE)
 	numero = str(doc.get(CAMPO_DO_NUMERO) or "")
 

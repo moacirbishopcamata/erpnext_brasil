@@ -208,6 +208,8 @@ def _resultados_do_item() -> list[dict]:
 		"br_base_ibs_cbs": ("Base de IBS/CBS", "Currency"),
 		"br_valor_ibs": ("Valor do IBS", "Currency"),
 		"br_valor_cbs": ("Valor da CBS", "Currency"),
+		"br_valor_ibs_sn": ("IBS dentro do DAS", "Currency"),
+		"br_valor_cbs_sn": ("CBS dentro do DAS", "Currency"),
 	}
 
 	campos = [

@@ -33,7 +33,38 @@ optantes, conhecida pelo resumo da busca. Há quem use 49: confirme com o contad
 
 **IBS e CBS** não vão na nota do MEI, nem na do optante em 2026: as alíquotas de teste não se aplicam a ele
 ([LC 214/2025](https://www.planalto.gov.br/ccivil_03/LEIS/LCP/Lcp214compilado.htm), art. 348, III, "c"). Por isso o
-CST e o cClassTrib não são exigidos dele. A regra do optante para 2027 ainda falta: ver [gaps.md](gaps.md).
+CST e o cClassTrib não são exigidos dele.
+
+### IBS e CBS do optante a partir de 01/03/2027
+
+A nota passa a informar a parcela de IBS e CBS que está dentro do DAS (NT 2026.005). Ela não soma ao total nem vai
+ao razão. O que preencher:
+
+1. No `Item`, a **Atividade no Simples Nacional**: 01 e 02 são do Anexo I; 90 é operação não tributável e sai zerada.
+2. Na `Company`, **IBS dentro do DAS (%)** e **CBS dentro do DAS (%)**: as alíquotas efetivas do mês no Anexo I. São
+   copiadas para a linha da venda. **Atualize todo mês.** Atividade de outro anexo tem a alíquota digitada na linha.
+3. Na `Company`, **Regime de IBS e CBS**, só nos casos da tabela. Em todos os outros, deixe vazio.
+
+| CRT | Regime de IBS e CBS | IBS e CBS por fora (`gIBSCBS`) | Dentro do DAS (`gTribSN`) |
+|---|---|---|---|
+| 1 | vazio | não vai | IBS e CBS |
+| 1 ou 2 | 1, optante no regime regular | IBS e CBS | não vai |
+| 2 | vazio | IBS, com CBS zerada | CBS |
+| 3 | vazio | IBS e CBS | não vai |
+| 3 | 2, opção em discussão | IBS e CBS | IBS e CBS |
+| 3 | 3, em discussão com excesso de sublimite | IBS e CBS | CBS |
+| 3 | 4, em discussão no regime regular | IBS e CBS | não vai |
+| 4 (MEI) | não se aplica | não vai | não vai |
+
+A alíquota efetiva é a do Simples no mês vezes a parcela do tributo no Anexo XVIII da LC 214/2025. Exemplo da primeira
+faixa, de 4%: IBS 4% × 0,17% = 0,0068% e CBS 4% × 15,33% = 0,6132%. O app não faz essa conta.
+
+Sem as alíquotas, a venda é gravada e a **nota é recusada antes de transmitir**. Sem a atividade, também.
+
+A tabela vem das análises da [Migrate](https://migrate.info/blog/brasil/nt-2026-005-nfe-simples-nacional-ibs-cbs) e da
+[Inventti](https://inventti.com.br/reforma-tributaria-nt-2026-005-v1-00-novos-campos-do-simples-nacional-na-nf-e-e-nfc-e/),
+que coincidem. **O PDF oficial da NT não foi lido**: os portais recusaram o acesso. Nome, ordem e formato das tags
+foram conferidos no XSD `PL_010i`, com `scripts/conferir_simples_no_xsd.py`.
 
 CSOSN emitidos: 101, 102, 103, 300, 400 e 500. O app recusa antes de transmitir:
 

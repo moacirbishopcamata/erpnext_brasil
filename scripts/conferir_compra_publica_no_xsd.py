@@ -44,7 +44,7 @@ from erpnext_brasil.fiscal.impostos.apuracao import ItemFiscal, Operacao, apurar
 from erpnext_brasil.fiscal.impostos.compra_publica import REDUTOR_POR_ANO, CompraPublica
 from erpnext_brasil.fiscal.impostos.retencao_publica import NATUREZAS, calcular_retencao_publica
 
-BASE = "https://raw.githubusercontent.com/nfephp-org/sped-nfe/master/schemes/PL_010_V1.30/"
+BASE = "https://raw.githubusercontent.com/nfephp-org/sped-nfe/master/schemes/PL_010i/"
 CNPJ = "11222333000181"
 ENDERECO = {
 	"xLgr": "Rua Um",

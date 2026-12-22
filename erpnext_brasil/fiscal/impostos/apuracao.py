@@ -25,7 +25,17 @@ from dataclasses import dataclass, field, replace
 from decimal import Decimal
 
 from erpnext_brasil.fiscal.impostos.compra_publica import CompraPublica, destinar_ao_ente
-from erpnext_brasil.fiscal.impostos.ibs_cbs import ANO_TESTE, ResultadoIBSCBS, calcular_ibs_cbs
+from erpnext_brasil.fiscal.impostos.ibs_cbs import (
+	ANO_TESTE,
+	CRT_REGIME_NORMAL,
+	ResultadoIBSCBS,
+	calcular_ibs_cbs,
+)
+from erpnext_brasil.fiscal.impostos.ibs_cbs_do_simples import (
+	composicao_do_regime,
+	incluir_simples,
+	sem_grupo_regular,
+)
 from erpnext_brasil.fiscal.impostos.icms import ResultadoICMS, arredondar, calcular_icms
 from erpnext_brasil.fiscal.impostos.ipi import ResultadoIPI, calcular_ipi
 from erpnext_brasil.fiscal.impostos.pis_cofins import (
@@ -59,6 +69,8 @@ class Operacao:
 	ano: int = ANO_TESTE
 	excluir_icms_de_pis_cofins: bool = True
 	crt: str = ""
+	regime_ibs_cbs: str = ""
+	"""`tpRegimeIBSCBS`: vazio na maioria das empresas (`ibs_cbs_do_simples.py`)."""
 	devolucao: bool = False
 	"""Valores chegam negativos e o resultado estorna o que a nota original apurou."""
 	compra_publica: CompraPublica | None = None
@@ -80,6 +92,11 @@ class ItemFiscal:
 	aliquota_ipi: Decimal = ZERO
 	aliquota_credito_sn: Decimal = ZERO
 	"""Crédito de ICMS que o optante do Simples transfere no CSOSN 101 (LC 123/2006, art. 23)."""
+	aliquota_ibs_sn: Decimal = ZERO
+	aliquota_cbs_sn: Decimal = ZERO
+	"""Alíquotas efetivas de IBS e CBS dentro do DAS."""
+	atividade_sn: str = ""
+	"""`cAtivSN`."""
 	imposto_seletivo: Decimal = ZERO
 
 	aliquota_ibs_uf: Decimal | None = None
@@ -175,21 +192,9 @@ def apurar(item: ItemFiscal, operacao: Operacao | None = None) -> ApuracaoItem:
 	# 4. IBS e CBS por fora, sobre o valor da operação sem os tributos que eles substituem,
 	#    acrescido do Imposto Seletivo.
 	excluidos = icms.valor + pis_cofins.total if operacao.ano <= ULTIMO_ANO_DE_EXCLUSAO_DA_BASE else ZERO
-	ibs_cbs = ibs_cbs_fora_da_nota(operacao.crt, operacao.ano) or calcular_ibs_cbs(
-		item.valor_liquido - excluidos,
-		ano=operacao.ano,
-		aliquota_ibs_uf=item.aliquota_ibs_uf,
-		aliquota_ibs_mun=item.aliquota_ibs_mun,
-		aliquota_cbs=item.aliquota_cbs,
-		imposto_seletivo=item.imposto_seletivo,
-		crt=operacao.crt,
-		classificacao=item.classificacao_tributaria,
+	ibs_cbs = ibs_cbs_fora_da_nota(operacao.crt, operacao.ano) or _apurar_ibs_cbs(
+		item, operacao, item.valor_liquido - excluidos
 	)
-
-	if operacao.compra_publica and not ibs_cbs.fora_da_nota:
-		ibs_cbs = destinar_ao_ente(
-			ibs_cbs, operacao.compra_publica, operacao.ano, item.classificacao_tributaria
-		)
 
 	return ApuracaoItem(
 		item=item,
@@ -199,6 +204,41 @@ def apurar(item: ItemFiscal, operacao: Operacao | None = None) -> ApuracaoItem:
 		ibs_cbs=ibs_cbs,
 		base_icms=arredondar(base_icms),
 		ipi_na_base_do_icms=ipi.compoe_base_icms,
+	)
+
+
+def _apurar_ibs_cbs(item: ItemFiscal, operacao: Operacao, base: Decimal) -> ResultadoIBSCBS:
+	"""A parcela do regime regular, a destinação ao ente público e a parcela do DAS, nessa ordem."""
+	composicao = composicao_do_regime(operacao.crt, operacao.regime_ibs_cbs, operacao.ano)
+
+	if composicao.regular:
+		ibs_cbs = calcular_ibs_cbs(
+			base,
+			ano=operacao.ano,
+			aliquota_ibs_uf=item.aliquota_ibs_uf,
+			aliquota_ibs_mun=item.aliquota_ibs_mun,
+			aliquota_cbs=item.aliquota_cbs,
+			imposto_seletivo=item.imposto_seletivo,
+			# Quem apura pelo regime regular usa as alíquotas dele, seja qual for o CRT.
+			crt=operacao.crt and CRT_REGIME_NORMAL,
+			classificacao=item.classificacao_tributaria,
+		)
+
+		if operacao.compra_publica:
+			ibs_cbs = destinar_ao_ente(
+				ibs_cbs, operacao.compra_publica, operacao.ano, item.classificacao_tributaria
+			)
+	else:
+		ibs_cbs = sem_grupo_regular()
+
+	return incluir_simples(
+		ibs_cbs,
+		composicao,
+		item.valor_liquido,
+		(item.aliquota_ibs_sn, item.aliquota_cbs_sn),
+		item.atividade_sn,
+		operacao.ano,
+		operacao.compra_publica,
 	)
 
 
@@ -215,13 +255,18 @@ def _com_sinal(item: ItemFiscal, sinal) -> ItemFiscal:
 
 def _estornar(apuracao: ApuracaoItem) -> ApuracaoItem:
 	"""A mesma apuração com bases e valores negativos; alíquotas não mudam de sinal."""
+	ibs_cbs = _negar(apuracao.ibs_cbs, "base", "ibs_uf", "ibs_mun", "cbs")
+
+	if ibs_cbs.simples:
+		ibs_cbs = replace(ibs_cbs, simples=_negar(ibs_cbs.simples, "ibs", "cbs"))
+
 	return replace(
 		apuracao,
 		item=_com_sinal(apuracao.item, lambda valor: -valor),
 		ipi=_negar(apuracao.ipi, "base", "valor"),
 		icms=_negar(apuracao.icms, "base", "valor"),
 		pis_cofins=_negar(apuracao.pis_cofins, "base", "pis", "cofins"),
-		ibs_cbs=_negar(apuracao.ibs_cbs, "base", "ibs_uf", "ibs_mun", "cbs"),
+		ibs_cbs=ibs_cbs,
 		base_icms=-apuracao.base_icms,
 	)
 

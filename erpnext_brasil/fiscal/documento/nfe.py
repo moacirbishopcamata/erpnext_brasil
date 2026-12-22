@@ -301,6 +301,8 @@ class Emitente:
 	nome_fantasia: str = ""
 	inscricao_municipal: str = ""
 	cnae: str = ""
+	regime_ibs_cbs: str = ""
+	"""`tpRegimeIBSCBS` (NT 2026.005): só no optante com regime regular ou com opção pendente."""
 
 
 @dataclass(frozen=True)
@@ -375,6 +377,9 @@ def montar_emit(emitente: Emitente) -> dict:
 	}
 
 	# Campos opcionais entram só quando preenchidos: tag vazia é rejeição, não omissão.
+	if emitente.regime_ibs_cbs:
+		grupo["tpRegimeIBSCBS"] = emitente.regime_ibs_cbs
+
 	if emitente.nome_fantasia:
 		grupo["xFant"] = emitente.nome_fantasia
 

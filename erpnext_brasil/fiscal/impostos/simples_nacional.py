@@ -10,9 +10,8 @@ DAS só o ICMS e o ISS (art. 13-A), e o ICMS passa a ser apurado como no regime 
 O MEI (CRT 4) paga valor fixo (art. 18-A).
 
 IBS e CBS: em 2026 as alíquotas de teste não se aplicam ao optante (LC 214/2025, art. 348, III, "c", lida no
-Planalto em 2026-12-22), e o MEI não informa o grupo em ano nenhum (NT 2026.005 v1.01, pela análise da é-Simples
-Auditoria; o texto da NT não foi lido). A mesma nota técnica cria, para o optante, os campos `gTribSN` e `cAtivSN`,
-que este app ainda não monta: `docs/gaps.md`.
+Planalto em 2026-12-22), e o MEI não informa o grupo em ano nenhum (NT 2026.005 v1.01, por análises de terceiros; o
+PDF oficial não foi lido). O que o optante informa a partir da cobrança está em `ibs_cbs_do_simples.py`.
 
 Antes, a venda do optante apurava 0,65% de PIS e 3% de COFINS e os lançava como devidos, além do DAS.
 """

@@ -136,6 +136,12 @@ class TestEntePublico(FrappeTestCase):
 		with self.assertRaisesRegex(frappe.ValidationError, "Operação com ente público"):
 			grupos_da_nota(self._venda(), CNPJ)
 
+	def test_fornecedor_do_simples_vende_a_ente_publico_sem_redutor(self):
+		self._empresa(br_regime_tributario="Simples Nacional")
+		nota = self._venda(br_operacao_governo=A_PRAZO)
+
+		self.assertEqual(grupos_da_nota(nota, CNPJ)["compra_governamental"]["pRedutor"], "0.0000")
+
 	def test_nota_de_ano_sem_redutor_e_recusada_com_mensagem(self):
 		nota = self._venda(br_operacao_governo=A_PRAZO)
 		nota.posting_date = "2028-03-10"

@@ -7,7 +7,8 @@ Origem do manifesto
 -------------------
 `elementos_nfe.json` lista todos os `xs:element name="..."` de `leiauteNFe_v4.00.xsd` e
 `DFeTiposBasicos_v1.00.xsd`, extraídos do **Pacote de Liberação 010e_v1.02 (NT
-2025.002)**, baixado do Portal Nacional da NF-e. São 598 nomes.
+2025.002)**, baixado do Portal Nacional da NF-e. São 598 nomes, mais os 9 da NT 2026.005, lidos no
+`PL_010i` do espelho `nfephp-org/sped-nfe` em 2026-12-22.
 
 Por que um manifesto e não o XSD inteiro
 ----------------------------------------

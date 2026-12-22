@@ -74,12 +74,12 @@ class TestTributosNoDas(unittest.TestCase):
 		self.assertEqual(grupo["COFINS"]["COFINSOutr"]["CST"], "99")
 
 	def test_ibs_e_cbs_saem_da_nota_do_mei_sempre_e_do_optante_em_2026(self):
-		zerado = item(**dict.fromkeys(("aliquota_ibs_uf", "aliquota_ibs_mun", "aliquota_cbs"), Decimal(0)))
+		no_das = item(aliquota_ibs_sn=Decimal("0.000068"), aliquota_cbs_sn=Decimal("0.006132"))
 		com_grupo = set()
 
 		for crt in ("1", "2", "3", "4"):
 			for ano in (2026, 2027):
-				apurado = apurar(zerado, Operacao(crt=crt, ano=ano))
+				apurado = apurar(no_das, Operacao(crt=crt, ano=ano))
 				codigo = {"csosn": "102"} if crt in CRT_COM_CSOSN else {"cst_icms": "00"}
 				no_item = "IBSCBS" in montar_imposto_item(apurado, **codigo)["imposto"]
 				self.assertEqual(no_item, "IBSCBSTot" in montar_totais([apurado]))
@@ -90,9 +90,8 @@ class TestTributosNoDas(unittest.TestCase):
 		self.assertEqual(com_grupo, {("3", 2026), ("1", 2027), ("2", 2027), ("3", 2027)})
 
 	def test_em_2027_o_optante_tambem_nao_leva_pis_nem_cofins(self):
-		zero = Decimal("0")
-		sem_ibs = item(aliquota_ibs_uf=zero, aliquota_ibs_mun=zero, aliquota_cbs=zero)
-		grupo = montar_imposto_item(apurar(sem_ibs, Operacao(crt="1", ano=2027)), csosn="102")["imposto"]
+		no_das = item(aliquota_ibs_sn=Decimal("0.000068"), aliquota_cbs_sn=Decimal("0.006132"))
+		grupo = montar_imposto_item(apurar(no_das, Operacao(crt="1", ano=2027)), csosn="102")["imposto"]
 
 		self.assertTrue({"PIS", "COFINS"}.isdisjoint(grupo))
 

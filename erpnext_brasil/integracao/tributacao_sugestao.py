@@ -8,7 +8,7 @@ interestadual a alíquota é outra, e transferência e devolução seguem regras
 vazia e a emissão recusa, em vez de sair com a tributação errada.
 
 Empresa do Simples ou MEI recebe o CSOSN do cadastro no lugar do CST e, no CSOSN 101, a alíquota do crédito da
-empresa, que muda todo mês e por isso fica gravada na linha.
+empresa, que muda todo mês e por isso fica gravada na linha. O mesmo vale para IBS e CBS dentro do DAS.
 """
 
 import frappe
@@ -20,6 +20,7 @@ from erpnext_brasil.fiscal.impostos.simples_nacional import CRT_COM_CSOSN
 from erpnext_brasil.fiscal.tributacao_padrao import problemas_do_padrao, sugestao_para_linha
 from erpnext_brasil.integracao.cfop_sugestao import venda_dentro_do_estado
 from erpnext_brasil.integracao.documento import crt_da_empresa
+from erpnext_brasil.integracao.regime_ibs_cbs import completar_aliquotas_do_simples
 from erpnext_brasil.setup.custom_fields import INDICADOR_IE_POR_ROTULO
 
 __all__ = ["conferir_tributacao_do_item", "sugerir_tributacao"]
@@ -57,6 +58,8 @@ def sugerir_tributacao(doc, method=None):
 
 	if simples:
 		_completar_credito(doc)
+
+	completar_aliquotas_do_simples(doc)
 
 
 def _preencher_pelo_item(doc, simples: bool) -> None:

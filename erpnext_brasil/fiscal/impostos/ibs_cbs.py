@@ -53,6 +53,7 @@ __all__ = [
 	"ALIQUOTA_TESTE_CBS_2026",
 	"ALIQUOTA_TESTE_IBS_2026",
 	"ANO_TESTE",
+	"IBSCBSDoSimples",
 	"ResultadoIBSCBS",
 	"aliquotas_do_ano",
 	"aviso_sem_aliquota",
@@ -89,6 +90,19 @@ INICIO_OBRIGATORIEDADE = (2026, 8, 3)
 
 
 @dataclass(frozen=True)
+class IBSCBSDoSimples:
+	"""A parcela de IBS e CBS recolhida no DAS (`gTribSN`). Não se soma ao preço: já está nele."""
+
+	aliquota_ibs: Decimal | None
+	"""`None` quando o IBS saiu do DAS (excesso de sublimite)."""
+	aliquota_cbs: Decimal
+	ibs: Decimal
+	cbs: Decimal
+	incompleto: bool = False
+	"""True quando falta a alíquota efetiva no cadastro; a nota não pode ser montada."""
+
+
+@dataclass(frozen=True)
 class ResultadoIBSCBS:
 	base: Decimal
 	aliquota_ibs_uf: Decimal
@@ -101,6 +115,9 @@ class ResultadoIBSCBS:
 	"""True enquanto a apuração não gera recolhimento (ano-teste)."""
 	fora_da_nota: bool = field(default=False, kw_only=True)
 	"""True quando a nota não leva o grupo `IBSCBS` (`simples_nacional.py`)."""
+	sem_grupo_regular: bool = field(default=False, kw_only=True)
+	"""True quando IBS e CBS estão inteiros no DAS: a nota leva `gTribSN` e não `gIBSCBS`."""
+	simples: IBSCBSDoSimples | None = field(default=None, kw_only=True)
 
 	@property
 	def aliquota_ibs(self) -> Decimal:
