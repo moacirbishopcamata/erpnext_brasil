@@ -64,6 +64,11 @@ Frappe `16.53.0`, ERPNext `16.52.1` e HRMS `16.52.0` agora "em dia". Falhas do s
 [`atualizacao-do-bench-2026-10-26.md`](atualizacao-do-bench-2026-10-26.md). O aviso de MariaDB atrasado continua
 **falso** (RT-07): o `10.11.19` existe em `~`, o script lê o `10.11.9`.
 
+## Reauditoria de 2026-12-22
+
+Falhas do script: **10 → 3**. Sobram `orjson` 3.11.9 (uma crítica e uma alta) e `pdfkit` 1.0.0 (alta). Detalhe em
+[`atualizacao-do-bench-2026-12-22.md`](atualizacao-do-bench-2026-12-22.md).
+
 ## Imagens Docker (registradas em 2026-10-11, ainda não auditadas pelo script)
 
 A configuração `docker/` ([`docker.md`](docker.md)) fixa versões de terceiros que `scripts/auditar_pilha.py` **ainda não verifica**. Registro do que está em uso, para a auditoria passar a conferi-las:

@@ -35,4 +35,4 @@ Nenhuma.
 - Novo módulo puro em `erpnext_brasil/folha/` e Custom Fields em `Employee` declarados em `setup/`.
 - EFD-Contribuições e lançamentos contábeis recebem PIS/COFINS zerados em 2027.
 - Testes em `tests/` e `tests_bench/`.
-- **Prazo:** a parte tributária precisa estar em produção antes de 01/01/2027.
+- **Prazo:** a parte tributária precisa estar em produção antes de 01/03/2027 (era 01/01; ver `docs/datas-de-vigencia.md`).

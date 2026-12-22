@@ -72,7 +72,7 @@ quando a fonte é secundária.
 | Transmissão real ao SEFAZ (certificado A1 de verdade) | bloqueado — sem certificado/homologação disponível para testar |
 | **NFS-e**, modais aquaviário/aéreo/ferroviário de CT-e/MDF-e | só os identificadores da NFS-e; emissão e modais **propostos** (change `nfse-e-modais-de-transporte`). A NFS-e nacional é obrigatória para ME/EPP do Simples a partir de 01/11/2026 (Resolução CGSN 191/2026, fonte secundária); ver `docs/nfse-estado.md` |
 | **Saúde** — Marley Health verificado em site de teste; laboratório SUS (exames, farmácia, armazém, LGPD) como módulo avulso | `sus_brasil` e as extensões `*_Brasil` vivem em **repositórios próprios**; ver `docs/healthcare-estado.md`, `docs/laboratorio-sus.md` e `docs/como-subir-os-modulos.md` |
-| **Bench de teste** (WSL2) | `version-16`: Frappe 16.53.0, ERPNext 16.52.1, HRMS 16.52.0 (atualizado em 2026-10-26); o clone do `erpnext_brasil` dentro dele está atrasado — ver `docs/atualizacao-do-bench-2026-10-26.md` |
+| **Bench de teste** (WSL2) | `version-16`: Frappe 16.68.0, ERPNext 16.64.0, HRMS 16.61.0 (atualizado em 2026-12-22); o clone do `erpnext_brasil` dentro dele está atrasado — ver `docs/atualizacao-do-bench-2026-12-22.md` |
 
 ### CNPJ alfanumérico
 
@@ -440,6 +440,7 @@ declarando o nível de confiança quando a fonte é secundária. Alguns pontos d
 | [revisao-total.md](docs/revisao-total.md) · [reanalise/](docs/reanalise/linha-de-base.md) | Revisão total de 2026-10-11 e reanálise incremental de 2026-10-26: achados, situação de cada um e o que não foi executado |
 | [gaps.md](docs/gaps.md) | Inventário de gaps: o que falta, o que ninguém declarou e o que depende de ambiente |
 | [ambiente-dev-bench.md](docs/ambiente-dev-bench.md) | Bench Frappe local (Windows 11 + WSL2 + Docker; nativo no Windows não funciona) |
+| [atualizacao-do-bench-2026-12-22.md](docs/atualizacao-do-bench-2026-12-22.md) | Bench-16 atualizado para Frappe 16.68 / ERPNext 16.64: backup, como voltar, falha de migração no PostgreSQL, testes e CVE |
 | [atualizacao-do-bench-2026-10-26.md](docs/atualizacao-do-bench-2026-10-26.md) | Bench-16 atualizado para Frappe 16.53 / ERPNext 16.52: CVE, backup, como voltar e testes |
 
 O planejamento de mudanças grandes vive em `openspec/changes/` (propostas, specs, design e tarefas em pt-BR). Em
