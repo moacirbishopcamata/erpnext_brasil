@@ -65,6 +65,8 @@ class TestPrecondicoes(unittest.TestCase):
 			"debito negativo": {"parcelas": [d("10.00")], "cbs": d("-1.00")},
 			"tributo maior que o pagamento": {"parcelas": [d("10.00")], "cbs": d("11.00")},
 			"procedimento": {"parcelas": [d("10.00")], "procedimento": "outro"},
+			# Infinito zeraria a retenção em silêncio.
+			"extinto infinito": {"parcelas": [d("10.00")], "cbs": d("1.00"), "cbs_extinta": d("Infinity")},
 		}
 
 		for nome, argumentos in casos.items():

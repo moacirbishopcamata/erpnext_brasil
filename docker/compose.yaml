@@ -36,7 +36,7 @@ x-base-da-aplicacao: &base-da-aplicacao
 
 services:
   redis-cache:
-    image: redis:${REDIS_VERSION:-8.6-alpine}
+    image: redis:${REDIS_VERSION:-8.12-alpine}
     restart: ${RESTART_POLICY:-unless-stopped}
     security_opt:
       - no-new-privileges:true
@@ -47,7 +47,7 @@ services:
       retries: 5
 
   redis-queue:
-    image: redis:${REDIS_VERSION:-8.6-alpine}
+    image: redis:${REDIS_VERSION:-8.12-alpine}
     restart: ${RESTART_POLICY:-unless-stopped}
     security_opt:
       - no-new-privileges:true

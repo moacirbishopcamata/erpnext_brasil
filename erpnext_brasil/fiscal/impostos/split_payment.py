@@ -97,6 +97,9 @@ def simular(
 	if not parcelas or any(valor <= 0 for valor in parcelas):
 		raise SplitInvalido("Informe ao menos uma parcela, todas com valor maior que zero")
 
+	if not all(v.is_finite() for v in (*parcelas, ibs, cbs, ibs_extinto, cbs_extinta)):
+		raise SplitInvalido("Informe apenas números válidos")
+
 	if min(ibs, cbs, ibs_extinto, cbs_extinta) < 0:
 		raise SplitInvalido("Débitos e valores extintos não podem ser negativos")
 

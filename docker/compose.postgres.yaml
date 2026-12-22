@@ -1,6 +1,6 @@
 # Override de banco: PostgreSQL. Combine com compose.yaml (veja docker/.env.example).
 #
-# Versão conferida contra o overrides/compose.postgres.yaml do frappe_docker em 2026-10-11 (PostgreSQL 15.17).
+# Versão conferida contra o overrides/compose.postgres.yaml do frappe_docker em 2026-10-11 (PostgreSQL 15.20).
 # ATENÇÃO: o ambiente de desenvolvimento local usa PostgreSQL 18; a versão de contêiner é a que o upstream
 # testa com o Frappe, e é parametrizada por POSTGRES_VERSION. Este override foi validado na resolução do
 # Compose; o fluxo completo (criar o site e usar) só se prova construindo a imagem. Não é exercitado ainda.
@@ -8,7 +8,7 @@
 
 services:
   db:
-    image: postgres:${POSTGRES_VERSION:-15.17}
+    image: postgres:${POSTGRES_VERSION:-15.20}
     restart: ${RESTART_POLICY:-unless-stopped}
     security_opt:
       - no-new-privileges:true

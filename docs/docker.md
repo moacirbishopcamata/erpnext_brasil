@@ -12,7 +12,7 @@ O Docker é um **acréscimo de portabilidade**, não substitui o caminho de dese
 |---|---|
 | `compose.yaml` | a base: Redis, configurador, aplicação, proxy, websocket, trabalhadores, agendador e a criação de site (sob perfil). **Sem banco** |
 | `compose.mariadb.yaml` | acrescenta o MariaDB (11.8, utf8mb4) |
-| `compose.postgres.yaml` | acrescenta o PostgreSQL (15.17) |
+| `compose.postgres.yaml` | acrescenta o PostgreSQL (15.20) |
 | `.env.example` | variáveis de exemplo, **sem nenhum segredo** |
 | `apps.json` | os aplicativos da imagem: `erpnext` (versão 16) e `erpnext_brasil` |
 | `preparar.py` | cria os arquivos de segredo, sem imprimir os valores |
@@ -74,7 +74,7 @@ Banco e Redis têm *healthcheck*. O **configurador** espera os três ficarem sau
 
 ## Versões
 
-As de MariaDB (11.8), PostgreSQL (15.17) e Redis (8.6-alpine) são as que o `frappe_docker` testa em 2026-10-11, parametrizadas no `.env`. O ambiente de desenvolvimento sem Docker usa MariaDB 10.11 e Redis 7.2, e o PostgreSQL local é o 18. A auditoria da pilha deve passar a ver estas imagens (tarefa 4.3 da mudança).
+A de MariaDB (11.8) é a que o `frappe_docker` testa. PostgreSQL (15.20) e Redis (8.12-alpine) foram atualizados em 2026-12-22, por correções e fim de suporte, e não foram exercitados numa imagem construída. Todas são parametrizadas no `.env`. O ambiente de desenvolvimento sem Docker usa MariaDB 10.11 e Redis 7.2, e o PostgreSQL local é o 18. A auditoria da pilha deve passar a ver estas imagens (tarefa 4.3 da mudança).
 
 ## Validação
 
