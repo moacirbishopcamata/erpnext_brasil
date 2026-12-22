@@ -1,0 +1,150 @@
+# Copyright (c) 2026, ERPNext Brasil contributors
+# License: MIT. See license.txt
+
+"""A emissão da NF-e contra um site real, com transporte falso: nada é enviado à SEFAZ.
+
+A montagem, a numeração, o registro e a gravação da chave são de verdade; só o certificado, a assinatura e a rede
+são trocados. Teste-âncora: `test_fatura_consolidada_do_caixa_nao_emite`, porque emitir sobre ela tributa duas vezes.
+"""
+
+from datetime import datetime
+from unittest import mock
+
+import frappe
+from frappe.tests.utils import FrappeTestCase
+
+from erpnext_brasil.fiscal.documento.porta import Autorizacao, RespostaTransmissao
+from erpnext_brasil.integracao.emissao_nfe import emitir_nfe
+from erpnext_brasil.integracao.transporte_pagamento import pag_do_documento
+from erpnext_brasil.setup.custom_fields import MODALIDADES_FRETE
+from erpnext_brasil.tests_bench import test_cte_documento as base
+from erpnext_brasil.tests_bench.test_cfop_sugestao import ITEM, MATRIZ
+
+MODULOS_COBERTOS = ("emissao_nfe", "transporte_pagamento")
+
+PROTOCOLO = "111260000000001"
+SERIE = "1"
+TRIBUTOS = {
+	"br_cst_icms": "00",
+	"br_aliquota_icms": 19.5,
+	"br_cst_ibs_cbs": "000",
+	"br_cclasstrib": "000001",
+}
+SEM_FRETE = next(rotulo for rotulo, codigo in MODALIDADES_FRETE.items() if str(codigo) == "9")
+
+
+class TransporteFalso:
+	autoriza = True
+	enviados: list = []  # noqa: RUF012
+
+	def __init__(self, *args, **kwargs):
+		pass
+
+	def transmitir(self, documento):
+		type(self).enviados.append(documento)
+
+		if not type(self).autoriza:
+			return RespostaTransmissao(codigo="539", mensagem="Rejeição: duplicidade", bruto={"cStat": "539"})
+
+		return RespostaTransmissao(
+			codigo="100",
+			mensagem="Autorizado o uso da NF-e",
+			autorizacao=Autorizacao(
+				protocolo=PROTOCOLO,
+				recebido_em=datetime.now().astimezone(),
+				chave_acesso=documento["NFe"]["infNFe"]["@Id"].removeprefix("NFe"),
+			),
+			bruto={"cStat": "100", "nProt": PROTOCOLO},
+		)
+
+
+class TestEmissaoNfe(FrappeTestCase):
+	@classmethod
+	def setUpClass(cls):
+		super().setUpClass()
+		base.TestCteDocumento.setUpClass()
+		frappe.db.set_value("Company", MATRIZ, "br_serie_nfe", SERIE, update_modified=False)
+		frappe.db.set_value("Item", ITEM, {"br_ncm": "22030000"}, update_modified=False)
+		frappe.db.commit()
+
+	def setUp(self):
+		TransporteFalso.autoriza = True
+		TransporteFalso.enviados = []
+		emissao = "erpnext_brasil.integracao.emissao_nfe"
+
+		for alvo, substituto in (
+			("TransporteSefaz", TransporteFalso),
+			("carregar_certificado_da_empresa", lambda company: (b"", "")),
+			("AssinadorLocal", lambda pfx, senha: None),
+			("assinar_nfe", lambda arvore, assinador: arvore),
+		):
+			trecho = mock.patch(f"{emissao}.{alvo}", substituto)
+			trecho.start()
+			self.addCleanup(trecho.stop)
+
+		item = {"item_code": ITEM, "qty": 1, "rate": 100, "uom": "Unidade"}
+		self.fatura = base.TestCteDocumento._fatura(
+			self,
+			br_natureza_operacao="Venda de mercadoria",
+			br_modalidade_frete=SEM_FRETE,
+			br_indicador_ie="Não Contribuinte",
+			items=[{**item, **TRIBUTOS}],
+		).name
+
+	def tearDown(self):
+		# A rejeição faz `commit`; a limpeza também precisa ser explícita.
+		frappe.db.rollback()
+		frappe.db.delete("Transmissao Fiscal", {"documento": self.fatura})
+		frappe.db.commit()
+
+	def _registros(self) -> list:
+		return frappe.get_all(
+			"Transmissao Fiscal",
+			{"documento_tipo": "Sales Invoice", "documento": self.fatura},
+			["situacao", "codigo_status", "chave_acesso", "protocolo"],
+		)
+
+	def _gravado(self, campo: str):
+		return frappe.db.get_value("Sales Invoice", self.fatura, campo)
+
+	def test_autorizada_grava_registro_e_chave_relidos_do_banco(self):
+		resultado = emitir_nfe("Sales Invoice", self.fatura)
+		chave, numero = self._gravado("br_chave_acesso"), self._gravado("br_numero_nfe")
+		(registro,) = self._registros()
+
+		self.assertEqual((registro.situacao, registro.protocolo), ("Autorizado", PROTOCOLO))
+		self.assertEqual({chave, registro.chave_acesso}, {resultado["chave_acesso"]})
+		self.assertEqual((len(chave), chave[20:22], int(chave[25:34])), (44, "55", int(numero)))
+
+	def test_forma_de_pagamento_desconhecida_ou_ausente_vai_descrita(self):
+		"""Sem isto a emissão quebrava em toda venda sem forma cadastrada: `99` exige `xPag`."""
+		for modo, esperado in (
+			(None, {"tPag": "99", "xPag": "Forma não informada"}),
+			("Permuta " + "x" * 70, {"tPag": "99", "xPag": "Permuta " + "x" * 52}),
+			("Pix", {"tPag": "17"}),
+		):
+			with self.subTest(modo=modo):
+				grupo = pag_do_documento(frappe._dict(grand_total=100, mode_of_payment=modo))
+
+				self.assertEqual(grupo["pag"]["detPag"], [{**esperado, "vPag": "100.00"}])
+
+	def test_rejeitada_deixa_registro_depois_do_rollback_e_nenhuma_chave(self):
+		TransporteFalso.autoriza = False
+
+		with self.assertRaises(frappe.ValidationError) as contexto:
+			emitir_nfe("Sales Invoice", self.fatura)
+
+		frappe.db.rollback()
+		self.assertIn("539", str(contexto.exception))
+		self.assertEqual([(r.situacao, r.codigo_status) for r in self._registros()], [("Rejeitado", "539")])
+		self.assertFalse(self._gravado("br_chave_acesso"))
+
+	def test_fatura_consolidada_do_caixa_nao_emite(self):
+		frappe.db.set_value("Sales Invoice", self.fatura, "is_consolidated", 1)
+
+		with self.assertRaises(frappe.ValidationError) as contexto:
+			emitir_nfe("Sales Invoice", self.fatura)
+
+		self.assertIn("[1204]", str(contexto.exception))
+		self.assertEqual((TransporteFalso.enviados, self._registros()), ([], []))
+		self.assertFalse(self._gravado("br_numero_nfe"), "consumiu número")

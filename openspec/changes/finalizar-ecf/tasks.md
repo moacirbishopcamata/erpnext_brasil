@@ -10,7 +10,7 @@
 
 - [x] 2.1 (feito: `docs/nfse-inventario.md` lista `br_regime_tributario`, `br_natureza_juridica`, `br_cnae_principal` e o regime Simples dentro do regime tributário; as respostas regulatórias da ECF não existem e entram no DocType da tarefa 6.1) Listar os campos de `Company` que respondem regime tributário, natureza jurídica, Simples e CNAE — verificar com a lista campo a campo e a decisão de reaproveitar ou declarar em `setup/`.
 - [x] 2.2 (feito: `docs/nfse-inventario.md`, seção "Como o Marley Health fatura") Registrar como o Marley Health fatura — verificar com arquivo e linha.
-- [ ] 2.3 Escrever o teste de bench de `integracao/ecf_dados_empresa.py` que grava, relê por outro caminho e compara, declarando `MODULOS_COBERTOS` — verificar vendo o teste falhar com um campo propositalmente quebrado e passar sem ele, em bench real.
+- [x] 2.3 Escrever o teste de bench de `integracao/ecf_dados_empresa.py` que grava, relê por outro caminho e compara, declarando `MODULOS_COBERTOS` — verificar vendo o teste falhar com um campo propositalmente quebrado e passar sem ele, em bench real.
 
 ## 3. Aplicabilidade
 

@@ -1,6 +1,6 @@
 # Inventário de gaps — varredura de 2026-09-04
 
-> **Atualização de 2026-12-22:** RT-01, RT-02, RT-03, RT-05 e RT-07 estão provados; a síntese vigente é
+> **Atualização de 2026-12-22:** RT-01, RT-02, RT-03, RT-05, RT-06 e RT-07 estão provados; a síntese vigente é
 > [`reanalise.md`](reanalise.md). O parágrafo abaixo é o retrato de outubro.
 >
 > **Reconciliação de 2026-10-26 (versão `0.228.0`):** o inventário abaixo é de 2026-09-04 e não foi reescrito.

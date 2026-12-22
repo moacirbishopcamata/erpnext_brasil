@@ -60,6 +60,7 @@ from erpnext_brasil.integracao.certificado_a1 import (
 	ambiente_sefaz_da_empresa,
 	carregar_certificado_da_empresa,
 )
+from erpnext_brasil.integracao.configuracao_fiscal import agora_da_emissao
 from erpnext_brasil.integracao.consumo_indevido import garantir_liberado, registrar_resposta
 from erpnext_brasil.integracao.emissao_nfe import AMBIENTE_POR_CHAVE
 from erpnext_brasil.integracao.eventos_nfe import autorizacao_do_documento
@@ -71,7 +72,7 @@ __all__ = ["cancelar_mdfe", "encerrar_mdfe", "estado_do_mdfe"]
 
 
 def _agora() -> datetime:
-	return datetime.now().astimezone()
+	return agora_da_emissao()
 
 
 def _aceitos(doc, tipo: str, situacao: str) -> int:

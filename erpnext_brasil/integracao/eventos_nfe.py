@@ -80,6 +80,7 @@ from erpnext_brasil.integracao.certificado_a1 import (
 	ambiente_sefaz_da_empresa,
 	carregar_certificado_da_empresa,
 )
+from erpnext_brasil.integracao.configuracao_fiscal import agora_da_emissao
 from erpnext_brasil.integracao.consumo_indevido import garantir_liberado, registrar_resposta
 from erpnext_brasil.integracao.emissao_nfe import AMBIENTE_POR_CHAVE
 from erpnext_brasil.integracao.transporte_sefaz import TransporteSefaz
@@ -140,6 +141,7 @@ def _transporte(chave: str, company: str, ambiente: str) -> TransporteSefaz:
 		# testável sem bench. Ver a nota na docstring dele.
 		guarda=garantir_liberado,
 		registrador=partial(registrar_resposta, company=company),
+		agora=agora_da_emissao,
 	)
 
 

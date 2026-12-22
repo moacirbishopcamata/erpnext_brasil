@@ -77,6 +77,7 @@ class TransporteSefaz:
 		intervalo_consulta_recibo: float = 5.0,
 		guarda=None,
 		registrador=None,
+		agora=None,
 	):
 		"""`cnpj_emitente` é configuração do adaptador, não dado por chamada: é "quem
 		está autenticado por este certificado", estável entre `transmitir`/`cancelar` —
@@ -91,14 +92,13 @@ class TransporteSefaz:
 		self._ambiente = ambiente
 		self._sessao = sessao
 		self._dormir = dormir or time.sleep
+		self._agora = agora or (lambda: datetime.now().astimezone())
 		self._tentativas_consulta_recibo = tentativas_consulta_recibo
 		self._intervalo_consulta_recibo = intervalo_consulta_recibo
-		# Proteção contra o bloqueio por consumo indevido — ver a nota na docstring do
-		# módulo sobre por que são injetados e não importados.
+		# Proteção contra o consumo indevido: a docstring do módulo diz por que são injetados.
 		self._guarda = guarda
 		self._registrador = registrador
-		# O ciclo de vida dos PEM vive em `ArquivosTls`, não aqui: o eSocial precisa do
-		# mesmo, e copiá-lo seria duplicar a escrita de uma chave privada em disco.
+		# O ciclo de vida dos PEM vive em `ArquivosTls`, que o eSocial também usa.
 		self._tls = ArquivosTls(self._chave, self._certificado)
 
 	def __enter__(self) -> "TransporteSefaz":
@@ -261,7 +261,7 @@ class TransporteSefaz:
 			protocolo=protocolo,
 			justificativa=justificativa,
 			cnpj_autor=self._cnpj_emitente,
-			data_evento=datetime.now().astimezone().isoformat(timespec="seconds"),
+			data_evento=self._agora().isoformat(timespec="seconds"),
 		)
 
 		return self._enviar_evento(evento, chave_acesso, protocolo_padrao=protocolo)
@@ -279,7 +279,7 @@ class TransporteSefaz:
 			chave_acesso=chave_acesso,
 			texto_correcao=texto_correcao,
 			cnpj_autor=self._cnpj_emitente,
-			data_evento=datetime.now().astimezone().isoformat(timespec="seconds"),
+			data_evento=self._agora().isoformat(timespec="seconds"),
 		)
 
 		return self._enviar_evento(evento, chave_acesso)
