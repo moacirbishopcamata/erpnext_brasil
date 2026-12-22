@@ -55,7 +55,7 @@ class TestAsConsultas(unittest.TestCase):
 				self.assertNotIn(proibido, _SEM_DOC)
 
 		self.assertIn("%(lft)s", _SEM_DOC)
-		self.assertIn("%(empresa)s", _SEM_DOC)
+		self.assertIn("%(empresas)s", _SEM_DOC)
 
 	def test_le_o_saldo_do_bin(self):
 		"""O `Bin` é o saldo já materializado; somar `Stock Ledger Entry` daria o mesmo

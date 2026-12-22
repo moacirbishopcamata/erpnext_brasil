@@ -57,6 +57,8 @@ Sem teste dedicado — depende do Frappe (mesma disciplina dos módulos irmãos)
 cobertura real fica em `tests_bench/`, quando houver.
 """
 
+from datetime import date
+
 import frappe
 
 from erpnext_brasil.contabil.efd_bloco_0 import (
@@ -96,8 +98,8 @@ def _codigo_do_select(valor: str) -> str:
 def montar_identificacao_0000(
 	company: str,
 	address: str,
-	data_inicial: str,
-	data_final: str,
+	data_inicial: date | str,
+	data_final: date | str,
 	finalidade: str = FINALIDADE_ORIGINAL,
 ) -> Identificacao:
 	"""Monta `Identificacao` (registro `0000`) lendo `Company` e o `Address` fiscal.

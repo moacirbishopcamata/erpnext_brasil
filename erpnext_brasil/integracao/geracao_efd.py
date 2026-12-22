@@ -40,7 +40,8 @@ Isso está dito também na mensagem de retorno, e não só aqui: quem clica prec
 que recebeu. Prometer arquivo entregável e devolver parcial seria o tipo de silêncio que
 este projeto trata como pior que erro.
 
-Estado de verificação: camada Frappe, **não** exercitada contra bench real.
+Estado de verificação: geração completa exercitada em site (`tests_bench/test_permissoes.py`, 2026-12-22), que achou
+a data saindo como `2026-01-01` na abertura e a gravação recusada. O arquivo **não** foi validado no PVA.
 """
 
 import frappe
@@ -99,6 +100,16 @@ def gerar_efd(company: str, address: str, data_inicial: str, data_final: str) ->
 	# autenticado gerava e gravava a EFD de qualquer empresa (RT-02 da revisão total).
 	frappe.has_permission("Company", "read", company, throw=True)
 	frappe.has_permission("Arquivo SPED", "create", throw=True)
+
+	if not data_inicial or not data_final:
+		# `getdate` de vazio devolve hoje: sem isto, o período saía inventado.
+		frappe.throw(_("Informe a data inicial e a data final do período."))
+
+	# A tela manda texto (`2026-01-31`); a abertura do arquivo e o registro precisam de data.
+	data_inicial, data_final = frappe.utils.getdate(data_inicial), frappe.utils.getdate(data_final)
+
+	if data_final < data_inicial:
+		frappe.throw(_("A data final do período é anterior à data inicial."))
 
 	blocos = {
 		"0": _bloco_zero(company, address, data_inicial, data_final),

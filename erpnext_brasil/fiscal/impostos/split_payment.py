@@ -3,9 +3,8 @@
 
 """Simulação do split payment: quanto do pagamento vai para o fisco e quanto ao fornecedor.
 
-Fonte: LC 214/2025, arts. 31 a 35, com a redação da LC 227/2026. **Confiança baixa**: os
-artigos foram lidos apenas em resumo, não no texto literal; conferir antes de tratar o
-resultado como mais que simulação. Regras usadas:
+Fonte: LC 214/2025, arts. 31 a 35, com a redação da LC 227/2026. Conferida no texto
+literal compilado do Planalto em 2026-12-22 (art. 32, § 3º; art. 33, § 1º; art. 34, II). Regras usadas:
 
 - **padrão** (art. 32): retém o débito de IBS/CBS do documento menos o que já foi extinto;
 - **simplificado** (art. 33): retém um percentual do valor pago, fixado em ato do Comitê
