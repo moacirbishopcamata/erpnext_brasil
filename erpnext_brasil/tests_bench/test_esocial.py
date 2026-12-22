@@ -248,7 +248,7 @@ class TestEsocialNoBench(FrappeTestCase):
 					"employee_number": "M-1",
 					"br_cpf": "123.456.789-09",
 					"br_cod_categoria": "101",
-					"br_cod_cbo": "2521-05",
+					"br_cod_cbo": "252105",
 					"br_cod_lotacao": "MATRIZ",
 					"br_raca_cor": "3 - Parda",
 					"br_grau_instrucao": "07 - Médio completo",
