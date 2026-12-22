@@ -3,12 +3,12 @@
 
 """Grupo `pag` — formas de pagamento.
 
-A regra condicional do `vPag`
-------------------------------
-O XSD documenta explicitamente: *"Esta tag poderá ser omitida quando tPag=90 (Sem
-Pagamento), caso contrário deverá ser preenchida."* É a única forma de pagamento em que
-o valor é dispensado — todas as outras exigem `vPag`, mesmo pagamento futuro (`indPag`
-a prazo) ou parcial.
+`vPag` vai sempre, inclusive sem pagamento
+------------------------------------------
+O comentário do XSD diz que a tag *"poderá ser omitida quando tPag=90"*, mas o elemento é
+declarado sem `minOccurs="0"` (PL_010_V1.30, `leiauteNFe_v4.00.xsd`): omiti-lo reprova a nota no
+esquema. Vale a estrutura, não o comentário, então "sem pagamento" sai com `vPag` zero. Conferido
+por `scripts/conferir_compra_publica_no_xsd.py`. Nas demais formas o valor tem de ser informado.
 
 `tPag` não tem enumeração fixa no XSD
 --------------------------------------
@@ -80,7 +80,7 @@ def _det_pag(
 			"forma",
 		)
 
-	# Regra do próprio XSD: vPag é dispensado só quando tPag=90.
+	# Só "sem pagamento" pode chegar aqui sem valor, e sai zerado.
 	if forma != SEM_PAGAMENTO and valor is None:
 		raise PagamentoInvalido(
 			f"vPag é obrigatório para a forma {forma} ({FORMAS_PAGAMENTO[forma]}) — "
@@ -101,8 +101,7 @@ def _det_pag(
 	if descricao:
 		grupo["xPag"] = descricao
 
-	if valor is not None:
-		grupo["vPag"] = _valor(valor)
+	grupo["vPag"] = _valor(valor)
 
 	# `is not None`, não `if cartao`: um dicionário vazio significa "cartão com os
 	# padrões", e `if cartao` o descartaria em silêncio por ser falso em Python.

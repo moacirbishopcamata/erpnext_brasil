@@ -3,9 +3,9 @@
 
 """Testes dos grupos `transp` e `pag`.
 
-O teste mais importante é `TestRegraDoVPag`: o XSD documenta que `vPag` só é dispensado
-quando `tPag=90`, e qualquer outra forma sem valor é rejeição. É uma regra condicional
-fácil de esquecer porque a maioria dos campos opcionais realmente pode ficar de fora.
+O teste mais importante é `TestRegraDoVPag`: o comentário do XSD diz que `vPag` pode ser omitido
+quando `tPag=90`, mas a estrutura o exige. Sem pagamento ele sai zerado; em qualquer outra forma,
+a falta do valor é erro de quem chamou.
 """
 
 import unittest
@@ -100,13 +100,12 @@ class TestFormasDePagamento(unittest.TestCase):
 
 
 class TestRegraDoVPag(unittest.TestCase):
-	"""O XSD documenta: vPag só é dispensado quando tPag=90."""
+	"""O XSD exige `vPag` sempre, apesar do comentário que o dispensa em `tPag=90`."""
 
-	def test_sem_pagamento_dispensa_o_valor(self):
+	def test_sem_pagamento_sai_com_valor_zero(self):
 		grupo = montar_pag([{"forma": SEM_PAGAMENTO, "valor": None}])["pag"]
 
-		self.assertNotIn("vPag", grupo["detPag"][0])
-		self.assertEqual(grupo["detPag"][0]["tPag"], "90")
+		self.assertEqual(grupo["detPag"][0], {"tPag": "90", "vPag": "0.00"})
 
 	def test_qualquer_outra_forma_sem_valor_e_erro(self):
 		for forma in ("01", "03", "17", "99"):
@@ -117,7 +116,7 @@ class TestRegraDoVPag(unittest.TestCase):
 				self.assertEqual(ctx.exception.campo, "valor")
 
 	def test_pagamento_a_prazo_tambem_exige_valor(self):
-		"""Nem "a prazo" nem parcial dispensam vPag — só tPag=90."""
+		"""Nem "a prazo" nem parcial dispensam informar o valor — só tPag=90."""
 		with self.assertRaises(PagamentoInvalido):
 			montar_pag([{"forma": "01", "valor": None, "indicador": "2"}])
 
