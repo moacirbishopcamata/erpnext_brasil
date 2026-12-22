@@ -55,7 +55,7 @@ from erpnext_brasil.fiscal.cfop import (
 from erpnext_brasil.fiscal.transferencia import mesmo_titular
 from erpnext_brasil.integracao.party import uf_da_parte
 
-__all__ = ["sugerir_cfop_compra_venda", "sugerir_cfop_subcontratacao"]
+__all__ = ["sugerir_cfop_compra_venda", "sugerir_cfop_subcontratacao", "venda_dentro_do_estado"]
 
 # doctype do documento -> (campo da outra parte, doctype da outra parte, "compra"|"venda")
 _DOCUMENTOS_COMPRA_VENDA = {
@@ -124,6 +124,13 @@ def _transferencia_do_mesmo_titular(doc, parte) -> bool:
 	empresa = frappe.get_cached_doc("Company", doc.company)
 
 	return mesmo_titular(empresa.get("tax_id"), representada.get("tax_id"))
+
+
+def venda_dentro_do_estado(doc) -> bool:
+	"""Venda comum entre partes da mesma UF; UF desconhecida e transferência respondem `False`."""
+	return bool(_mesmo_estado(doc, "customer", "Customer")) and not _transferencia_do_mesmo_titular(
+		doc, frappe.get_cached_doc("Customer", doc.customer)
+	)
 
 
 def sugerir_cfop_compra_venda(doc, method=None):

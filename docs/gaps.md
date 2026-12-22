@@ -920,3 +920,14 @@ Ver [`esocial-ciclo-da-folha.md`](esocial-ciclo-da-folha.md).
 - 🟡 **Aprendiz, doméstico, temporário e intermitente** não são cobertos.
 - 🟡 **Transmissão sem fila:** a tela espera até cinco consultas de 5 segundos.
 - 🟡 **Certificado de procurador** não é suportado.
+
+## Tributação do item e da venda — 2026-12-22
+
+Ver [`tributacao-do-item.md`](tributacao-do-item.md).
+
+- 🔴 **Simples Nacional e MEI não emitem NF-e nem NFC-e:** a montagem sabe usar o CSOSN, mas a integração sempre manda o
+  CST e não há campo para o CSOSN.
+- 🔴 **Origem da mercadoria** sai sempre como nacional (`orig` 0) no XML, e a EFD a procura na linha, onde o campo não
+  existe. Afeta quem vende importado.
+- 🟡 **ICMS, PIS e COFINS da compra** não são lançados no razão: falta decidir o direito ao crédito.
+- 🟡 **Alíquota interestadual** não tem padrão no item; é digitada na linha.

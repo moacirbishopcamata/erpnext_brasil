@@ -29,6 +29,9 @@ O quadro completo de 2026-10-26 está em [situacao-rt](reanalise/situacao-rt.md)
 | RA-23 | Crítico | corrigido: toda NF-e saía com `<transp><transp>` e `<pag><pag>`, que o XSD recusa | `tests_bench/test_emissao_nfe.py` (`grupos_aninhados`) |
 | RA-24 | Alto | corrigido: a NF-e a não contribuinte saía com `indFinal=0` (rejeição 696), e em homologação sem o texto exigido (598) | `tests_bench/test_emissao_nfe.py`, `tests/test_nfce.py` |
 | RA-25 | Alto | corrigido: duplicar ou emendar uma fatura copiava o número da NF-e ou do CT-e | `no_copy` em `setup/` |
+| RA-26 | Crítico | corrigido: com conta de ICMS, PIS ou COFINS configurada, a fatura não passava da segunda gravação | `tests_bench/test_tributacao_sugestao.py` |
+| RA-27 | Crítico | corrigido: os tributos apareciam na fatura e não chegavam ao razão | idem |
+| RA-28 | Alto | corrigido: IBS e CBS informativos de 2026 somavam 1% ao total quando tinham conta | `tests/test_mapeamento.py` |
 | RA-11 | Médio | corrigido | [docker](reanalise/docker-e-instalador.md) |
 | RA-14 | Médio | corrigido, resta janela curta | [persistência](reanalise/persistencia.md) |
 | RA-16 | Médio | corrigido | [cherry e soda](reanalise/cherry-e-soda.md) |

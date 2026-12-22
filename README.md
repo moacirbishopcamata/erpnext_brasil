@@ -135,8 +135,7 @@ explícito e `ROUND_HALF_UP`. Dois motivos concretos:
 Alíquotas entram como **fração** (`0.18`, nunca `18`), e passar percentual levanta erro.
 É uma classe inteira de bug — imposto dezoito vezes maior — eliminada na entrada.
 
-O que o ERPNext já resolve não foi reimplementado: `included_in_print_rate` para imposto
-por dentro, `On Previous Row Amount` para encadear base, `category: Valuation` para
+O que o ERPNext já resolve não foi reimplementado: `On Previous Row Amount` para encadear base, `category: Valuation` para
 decidir se o tributo compõe custo de estoque. O que falta ao núcleo, e está aqui, é a
 **aritmética**: gross-up do ICMS, MVA ajustada e base dupla do DIFAL.
 
