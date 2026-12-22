@@ -32,6 +32,7 @@ Funções puras: nenhuma dependência do Frappe, `lxml` só na leitura (import t
 mesmo motivo dos outros módulos do bloco eSocial).
 """
 
+from erpnext_brasil.fiscal.documento.xml_seguro import ler_xml
 from erpnext_brasil.folha.esocial_retorno import (
 	DadosRecepcaoLote,
 	EsocialRetornoInvalido,
@@ -52,7 +53,7 @@ def _raiz(xml: str | bytes):
 	bruto = xml.encode("utf-8") if isinstance(xml, str) else xml
 
 	try:
-		return etree.fromstring(bruto)
+		return ler_xml(bruto)
 	except etree.XMLSyntaxError as e:
 		raise EsocialRetornoInvalido(f"Resposta do eSocial não é XML válido: {e}") from e
 

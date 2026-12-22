@@ -46,7 +46,12 @@ for porta in $portas; do
 	fi
 done
 
-git config --global --add safe.directory '*'
+# Só a fonte local, e só uma vez: `*` desligaria a proteção de dono do Git em todas as pastas do usuário.
+if [ -d "$FONTE" ]; then
+	for pasta in "$FONTE" "$FONTE/.git"; do
+		git config --global --get-all safe.directory | grep -qxF "$pasta" || git config --global --add safe.directory "$pasta"
+	done
+fi
 
 if [ ! -d "apps/$APP" ]; then
 	bench get-app --branch "$RAMO" "$FONTE" || exit 1

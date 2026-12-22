@@ -141,7 +141,8 @@ services:
     volumes:
       - sites:/home/frappe/frappe-bench/sites
     ports:
-      - "8080:8080"
+      # Só neste computador: o site nasce com a senha `admin`.
+      - "127.0.0.1:8080:8080"
 
 volumes:
   mariadb-data:

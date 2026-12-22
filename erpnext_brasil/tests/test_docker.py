@@ -160,6 +160,24 @@ class TestEstrutura(unittest.TestCase):
 		for padrao in ("segredos/", ".env", "apps.local.json"):
 			self.assertIn(padrao, texto)
 
+	def test_o_dockerfile_da_raiz_nao_leva_segredo_nem_historico_para_a_imagem(self):
+		"""O `COPY . ` copia tudo o que o `.dockerignore` não excluir (RA-09)."""
+		raiz = Path(__file__).resolve().parents[2]
+		ignorados = (raiz / ".dockerignore").read_text(encoding="utf-8").splitlines()
+
+		self.assertIn("COPY --chown=frappe:frappe . ", (raiz / "Dockerfile").read_text(encoding="utf-8"))
+
+		for caminho in (".git", "docker/segredos", "docker/apps.local.json", "**/.env"):
+			self.assertIn(caminho, ignorados)
+
+	def test_o_compose_da_raiz_so_publica_no_computador_local(self):
+		"""O site de desenvolvimento nasce com a senha `admin` (RA-10)."""
+		texto = (Path(__file__).resolve().parents[2] / "docker-compose.yml").read_text(encoding="utf-8")
+		portas = re.findall(r'^\s+- "([^"]*\d+:\d+)"$', texto, re.M)
+
+		self.assertTrue(portas)
+		self.assertTrue(all(p.startswith("127.0.0.1:") for p in portas), portas)
+
 	def test_arquivos_de_conteiner_usam_so_lf(self):
 		arquivos = [
 			*ARQUIVOS_DO_COMPOSE,

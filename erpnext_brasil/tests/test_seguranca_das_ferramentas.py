@@ -26,7 +26,6 @@ PASTAS = (
 EXCECOES = {
 	("erpnext_brasil/sistema/execucao.py", "subprocess"): "é o executor único",
 	("erpnext_brasil/persistencia/arquivos.py", "escrita direta"): "é a escrita atômica",
-	("scripts/cherry/config.py", "escrita direta"): "é a escrita atômica do Cherry",
 }
 
 

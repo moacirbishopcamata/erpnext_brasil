@@ -15,6 +15,7 @@ import os
 import shutil
 import tempfile
 import time
+import uuid
 from collections.abc import Callable
 from datetime import datetime
 from pathlib import Path
@@ -80,6 +81,7 @@ class Trava:
 		self.caminho = caminho
 		self.espera = espera
 		self.obsoleta_apos = obsoleta_apos
+		self._marca = ""
 		self._agora = agora
 		self._dormir = dormir
 
@@ -104,12 +106,21 @@ class Trava:
 				self._dormir(0.01)
 				continue
 
-			os.write(descritor, f"{os.getpid()}\n".encode("ascii"))
+			# Sem quebra de linha: no Windows o descritor em modo texto a trocaria, e a marca relida não conferiria.
+			self._marca = f"{os.getpid()} {uuid.uuid4().hex}"
+			os.write(descritor, self._marca.encode("ascii"))
 			os.close(descritor)
 			return self
 
 	def __exit__(self, *_):
-		self.caminho.unlink(missing_ok=True)
+		"""Só apaga a própria trava: se ela passou do tempo e outro processo a tomou, a de agora é dele."""
+		try:
+			de_outro = self.caminho.read_bytes() != self._marca.encode("ascii")
+		except OSError:
+			de_outro = False  # sumiu ou está ilegível por um instante: vale o comportamento de sempre
+
+		if not de_outro:
+			self.caminho.unlink(missing_ok=True)
 
 	def _obsoleta(self) -> bool:
 		try:

@@ -28,6 +28,7 @@ Funções puras: nenhuma dependência do Frappe.
 """
 
 from erpnext_brasil.fiscal.documento.autorizadores_sefaz import OPERACAO_SOAP
+from erpnext_brasil.fiscal.documento.xml_seguro import ler_xml
 
 __all__ = [
 	"NAMESPACE_SOAP12",
@@ -104,7 +105,7 @@ def extrair_resultado(resposta_soap: bytes | str) -> str:
 	bruto = resposta_soap.encode("utf-8") if isinstance(resposta_soap, str) else resposta_soap
 
 	try:
-		raiz = etree.fromstring(bruto)
+		raiz = ler_xml(bruto)
 	except etree.XMLSyntaxError as e:
 		raise EnvelopeSoapInvalido(f"Resposta SOAP não é XML válido: {e}") from e
 

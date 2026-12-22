@@ -42,6 +42,8 @@ Funções puras: nenhuma dependência do Frappe, `lxml` só na extração da res
 (import tardio, mesmo motivo de `fiscal/documento/soap.py`).
 """
 
+from erpnext_brasil.fiscal.documento.xml_seguro import ler_xml
+
 __all__ = [
 	"NAMESPACE_SOAP11",
 	"EsocialSoapInvalido",
@@ -121,7 +123,7 @@ def extrair_resultado(resposta_soap: bytes | str) -> str:
 	bruto = resposta_soap.encode("utf-8") if isinstance(resposta_soap, str) else resposta_soap
 
 	try:
-		raiz = etree.fromstring(bruto)
+		raiz = ler_xml(bruto)
 	except etree.XMLSyntaxError as e:
 		raise EsocialSoapInvalido(f"Resposta SOAP não é XML válido: {e}") from e
 

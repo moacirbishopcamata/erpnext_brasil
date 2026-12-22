@@ -34,6 +34,7 @@ from erpnext_brasil.fiscal.documento.assinatura import (
 	CertificadoExpirado,
 	MaterialAssinatura,
 )
+from erpnext_brasil.fiscal.documento.xml_seguro import ler_xml
 
 __all__ = ["AssinadorLocal", "carregar_certificado", "expiracao_do_certificado"]
 
@@ -133,7 +134,7 @@ class AssinadorLocal:
 
 		from erpnext_brasil.fiscal.documento.assinatura import montar_signed_info
 
-		raiz = etree.fromstring(xml)
+		raiz = ler_xml(xml)
 		alvo = self._localizar(raiz, id_elemento)
 
 		# C14N 1.0 sem comentários — exclusive=False é o que o perfil da NF-e pede.
@@ -180,6 +181,6 @@ class AssinadorLocal:
 		from erpnext_brasil.fiscal.documento.serializacao import para_xml
 
 		texto = para_xml(signed_info, namespace="http://www.w3.org/2000/09/xmldsig#")
-		elemento = etree.fromstring(texto.encode("utf-8"))
+		elemento = ler_xml(texto.encode("utf-8"))
 
 		return etree.tostring(elemento, method="c14n", exclusive=False, with_comments=False)

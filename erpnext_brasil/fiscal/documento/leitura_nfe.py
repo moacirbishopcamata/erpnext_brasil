@@ -54,6 +54,7 @@ from dataclasses import dataclass, field
 from decimal import Decimal, InvalidOperation
 
 from erpnext_brasil.fiscal.documento.chave_acesso import validar_chave
+from erpnext_brasil.fiscal.documento.xml_seguro import ler_xml
 
 __all__ = [
 	"ItemLido",
@@ -258,7 +259,7 @@ def ler_nfe(xml: str | bytes) -> NotaLida:
 	bruto = xml.encode("utf-8") if isinstance(xml, str) else xml
 
 	try:
-		raiz = etree.fromstring(bruto)
+		raiz = ler_xml(bruto)
 	except etree.XMLSyntaxError as e:
 		raise NfeIlegivel(f"XML inválido: {e}") from e
 
