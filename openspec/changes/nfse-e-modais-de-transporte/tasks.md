@@ -1,18 +1,18 @@
 ## 1. Fontes e confirmações
 
-- [ ] 1.1 Baixar o pacote vigente dos XSD da NFS-e nacional e o manual da API em `gov.br/nfse`, para um diretório novo e vazio fora do repositório; conferir a versão contra as Notas Técnicas do CGNFS-e e registrar URL, data, versão e hash em `docs/nfse-fontes.md` — verificar abrindo o documento e recalculando um hash.
-- [ ] 1.2 Ler no texto oficial a Resolução CGSN nº 191/2026 (e a 190) e registrar a quem obriga, desde quando, o que exclui (operações só de ICMS) e a data de efeito dos campos IBS/CBS para o Simples — verificar com a citação dos artigos em `docs/nfse-fontes.md`; divergência da fonte secundária vira aviso.
-- [ ] 1.3 Confirmar na página oficial da Prefeitura de Porto Velho e da Semec o estado do convênio com o emissor nacional e a existência do manual/Nota Técnica do leiaute municipal, e pedir o documento se não estiver público — verificar com a URL e a data de cada afirmação, ou com a declaração "manual não obtido".
-- [ ] 1.4 Baixar os XSD do CT-e 4.00 e do MDF-e 3.00 (modais aéreo, aquaviário e ferroviário) do Portal Nacional, para diretório fora do repositório, e ler cada arquivo inteiro do disco — verificar com `docs/cte-modais.md` listando, por modal, os grupos e os campos obrigatórios com a linha do XSD.
-- [ ] 1.5 Ler o manual de orientação da Sefin-RO sobre a obrigatoriedade do MDF-e e o texto do Ajuste SINIEF 21/2010, e registrar o que vale para transporte intramunicipal e para órgão público em Rondônia — verificar com `docs/mdfe-obrigatoriedade.md` citando cláusula e página; nenhuma regra é codificada a partir disso.
-- [ ] 1.6 Conferir no texto oficial da LC 116/2003 os itens 4.01 a 4.23 e, na tabela do Anexo B, o desdobro nacional dos serviços de saúde, incluindo a sobreposição entre 4.02 e 4.03 — verificar com a tabela em `docs/nfse-fontes.md` citando a fonte primária.
-- [ ] 1.7 Confirmar o ambiente de teste do emissor nacional (Produção Restrita) e os requisitos de certificado e de credenciamento — verificar com a URL e a data em `docs/nfse-fontes.md`.
+- [x] 1.1 (feito em 2026-10-26: **dois pacotes de esquemas distintos** — documentação atual de fev/2026 e Produção Restrita de 20/10/2026 —, qual vale em produção não resolvido; ver `docs/nfse-fontes.md`) Baixar o pacote vigente dos XSD da NFS-e nacional e o manual da API em `gov.br/nfse`, para um diretório novo e vazio fora do repositório; conferir a versão contra as Notas Técnicas do CGNFS-e e registrar URL, data, versão e hash em `docs/nfse-fontes.md` — verificar abrindo o documento e recalculando um hash.
+- [ ] 1.2 (aberta: texto oficial não localizado em 2026-10-26; fontes secundárias concordantes em `docs/nfse-fontes.md`) Ler no texto oficial a Resolução CGSN nº 191/2026 (e a 190) e registrar a quem obriga, desde quando, o que exclui (operações só de ICMS) e a data de efeito dos campos IBS/CBS para o Simples — verificar com a citação dos artigos em `docs/nfse-fontes.md`; divergência da fonte secundária vira aviso.
+- [x] 1.3 (feito como declaração: o layout municipal está atrás de login de contribuinte no portal da prefeitura e **não foi obtido**; ver `docs/nfse-fontes.md`) Confirmar na página oficial da Prefeitura de Porto Velho e da Semec o estado do convênio com o emissor nacional e a existência do manual/Nota Técnica do leiaute municipal, e pedir o documento se não estiver público — verificar com a URL e a data de cada afirmação, ou com a declaração "manual não obtido".
+- [x] 1.4 (feito com fonte secundária: espelho `nfephp-org`, pois os links do portal são dinâmicos; ver `docs/cte-modais.md`) Baixar os XSD do CT-e 4.00 e do MDF-e 3.00 (modais aéreo, aquaviário e ferroviário) do Portal Nacional, para diretório fora do repositório, e ler cada arquivo inteiro do disco — verificar com `docs/cte-modais.md` listando, por modal, os grupos e os campos obrigatórios com a linha do XSD.
+- [x] 1.5 (feito: manual da Sefin-RO lido; Ajuste SINIEF 21/2010 e a Resolução Conjunta 002/2021 citados, não lidos; ver `docs/mdfe-obrigatoriedade.md`) Ler o manual de orientação da Sefin-RO sobre a obrigatoriedade do MDF-e e o texto do Ajuste SINIEF 21/2010, e registrar o que vale para transporte intramunicipal e para órgão público em Rondônia — verificar com `docs/mdfe-obrigatoriedade.md` citando cláusula e página; nenhuma regra é codificada a partir disso.
+- [x] 1.6 (feito pelo Anexo B do portal, primário; o texto da LC 116 no Planalto não pôde ser baixado; ver `docs/nfse-fontes.md`) Conferir no texto oficial da LC 116/2003 os itens 4.01 a 4.23 e, na tabela do Anexo B, o desdobro nacional dos serviços de saúde, incluindo a sobreposição entre 4.02 e 4.03 — verificar com a tabela em `docs/nfse-fontes.md` citando a fonte primária.
+- [ ] 1.7 (parcial: emissor web de Produção Restrita identificado; API, e-CNPJ e credenciamento municipal sem fonte oficial — `docs/nfse-fontes.md`) Confirmar o ambiente de teste do emissor nacional (Produção Restrita) e os requisitos de certificado e de credenciamento — verificar com a URL e a data em `docs/nfse-fontes.md`.
 
 ## 2. Inventário do que existe
 
-- [ ] 2.1 Listar os campos de `Company` e de `Sales Invoice` que já respondem município, regime do Simples, CNAE e item de serviço, e o que falta — verificar com a lista campo a campo e a decisão de reaproveitar ou declarar em `setup/`.
-- [ ] 2.2 Ler o app `healthcare` 16.6.1 instalado e registrar como o faturamento acontece (documento, `Item`, pagador) — verificar com arquivo e linha em `docs/nfse-saude.md` (mesma leitura da tarefa 2.2 de `finalizar-ecf`; fazer uma vez só).
-- [ ] 2.3 Listar os Custom Fields de CT-e e MDF-e que existem por modal e o que `cte_documento.py`/`mdfe_documento.py` leem — verificar com a lista e a confirmação de que cada campo lido está declarado em `setup/`.
+- [x] 2.1 (feito: `docs/nfse-inventario.md`) Listar os campos de `Company` e de `Sales Invoice` que já respondem município, regime do Simples, CNAE e item de serviço, e o que falta — verificar com a lista campo a campo e a decisão de reaproveitar ou declarar em `setup/`.
+- [x] 2.2 (feito: `docs/nfse-inventario.md`; o faturamento ao convênio ficou **não verificado**) Ler o app `healthcare` 16.6.1 instalado e registrar como o faturamento acontece (documento, `Item`, pagador) — verificar com arquivo e linha em `docs/nfse-saude.md` (mesma leitura da tarefa 2.2 de `finalizar-ecf`; fazer uma vez só).
+- [x] 2.3 (feito: `docs/nfse-inventario.md`) Listar os Custom Fields de CT-e e MDF-e que existem por modal e o que `cte_documento.py`/`mdfe_documento.py` leem — verificar com a lista e a confirmação de que cada campo lido está declarado em `setup/`.
 
 ## 3. NFS-e: dados de apoio e caminho
 
@@ -22,13 +22,15 @@
 
 ## 4. NFS-e: DPS, assinatura e transporte
 
-- [ ] 4.1 Modelar os tipos do leiaute nacional que a DPS usa (prestador, tomador, serviço, valores, tributação, IBS/CBS) e a montagem do XML da DPS — verificar com teste que monta a DPS de um exemplo e a compara à estrutura do XSD (teste de conformidade pula sem o diretório dos XSD e roda com ele).
-- [ ] 4.2 Reaproveitar a assinatura A1 para a DPS e conferir o resultado — verificar com teste de ida e volta (assinar, verificar a assinatura) e com o XSD, se disponível.
-- [ ] 4.3 Implementar o `Protocol` de transporte de NFS-e e a implementação REST com TLS mútuo em `integracao/transporte_nfse.py` — verificar com teste usando transporte falso (autorizada, rejeitada, indisponível) e com teste de que o erro não contém o conteúdo do certificado.
-- [ ] 4.4 Implementar o estado persistido da NFS-e (DocType ou campos), gravado em todos os desfechos, e a regra de não reenviar nota autorizada — verificar com bench: gravar, reler por outro caminho e comparar; segundo pedido de emissão não transmite.
-- [ ] 4.5 Implementar `emitir_nfse` a partir da `Sales Invoice` de serviços (numeração, montagem, assinatura, transmissão, estado), com `has_permission` antes de qualquer leitura — verificar com `tests/test_whitelist_com_permissao.py` verde e teste de bench em que usuário sem papel recebe `PermissionError`.
-- [ ] 4.6 Implementar o cancelamento como evento (`pedRegEvento`), só de nota autorizada — verificar com testes de cancelamento autorizado, de nota rejeitada e de nota já cancelada.
-- [ ] 4.7 Expor emissão e cancelamento na fatura de serviços, com o estado decidindo os botões — verificar manualmente no bench e registrar o resultado em `docs/nfse-estado.md`.
+- [ ] 4.1 Ler a Nota Técnica nº 009 do CGNFS-e e decidir, em `docs/nfse-fontes.md`, qual pacote de esquemas é o alvo (fev/2026 ou Produção Restrita 20/10/2026), tornando a versão do leiaute um parâmetro explícito — verificar com a decisão registrada e a citação da seção da NT; se o portal não resolver, registrar a incerteza e manter os dois como alvo de conformidade.
+- [ ] 4.2 Atualizar `fiscal/documento/identificador_nfse.py` para o CNPJ alfanumérico (tipo de inscrição `2` com letras, chave e identificadores com letras) e para o padrão da série do pacote novo, sem quebrar o pacote de fevereiro — verificar com testes de ida e volta (montar → ler → montar) com CNPJ numérico e alfanumérico, e com os padrões `TSIdDPS`/`TSIdNFSe` dos dois pacotes.
+- [ ] 4.3 Modelar os tipos do leiaute nacional que a DPS usa (prestador, tomador, serviço, valores, tributação, IBS/CBS) e a montagem do XML da DPS — verificar com teste que monta a DPS de um exemplo e a compara à estrutura do XSD (teste de conformidade pula sem o diretório dos XSD e roda com ele).
+- [ ] 4.4 Reaproveitar a assinatura A1 para a DPS e conferir o resultado — verificar com teste de ida e volta (assinar, verificar a assinatura) e com o XSD, se disponível.
+- [ ] 4.5 Implementar o `Protocol` de transporte de NFS-e e a implementação REST com TLS mútuo em `integracao/transporte_nfse.py` — verificar com teste usando transporte falso (autorizada, rejeitada, indisponível) e com teste de que o erro não contém o conteúdo do certificado.
+- [ ] 4.6 Implementar o estado persistido da NFS-e (DocType ou campos), gravado em todos os desfechos, e a regra de não reenviar nota autorizada — verificar com bench: gravar, reler por outro caminho e comparar; segundo pedido de emissão não transmite.
+- [ ] 4.7 Implementar `emitir_nfse` a partir da `Sales Invoice` de serviços (numeração, montagem, assinatura, transmissão, estado), com `has_permission` antes de qualquer leitura — verificar com `tests/test_whitelist_com_permissao.py` verde e teste de bench em que usuário sem papel recebe `PermissionError`.
+- [ ] 4.8 Implementar o cancelamento como evento (`pedRegEvento`), só de nota autorizada — verificar com testes de cancelamento autorizado, de nota rejeitada e de nota já cancelada.
+- [ ] 4.9 Expor emissão e cancelamento na fatura de serviços, com o estado decidindo os botões — verificar manualmente no bench e registrar o resultado em `docs/nfse-estado.md`.
 
 ## 5. NFS-e: saúde
 
@@ -43,10 +45,10 @@
 
 ## 7. CT-e e MDF-e: aquaviário
 
-- [ ] 7.1 Implementar o módulo puro do modal aquaviário do CT-e conforme o XSD lido na tarefa 1.4 — verificar com testes de campo obrigatório ausente, de formato inválido e de montagem do grupo.
-- [ ] 7.2 Implementar o módulo puro do modal aquaviário do MDF-e (embarcação e viagem) — verificar com os mesmos três tipos de teste.
+- [x] 7.1 (feito: fiscal/cte_aquaviario.py + modal_comum.py; 22 testes, 3 de conformidade ao XSD real rodados e verdes) Implementar o módulo puro do modal aquaviário do CT-e conforme o XSD lido na tarefa 1.4 — verificar com testes de campo obrigatório ausente, de formato inválido e de montagem do grupo.
+- [x] 7.2 (feito: fiscal/mdfe_aquaviario.py; 15 testes, 3 de conformidade ao XSD real rodados e verdes) Implementar o módulo puro do modal aquaviário do MDF-e (embarcação e viagem) — verificar com os mesmos três tipos de teste.
 - [ ] 7.3 Declarar em `setup/` os Custom Fields do modal aquaviário (com `depends_on` pelo modal) em `Sales Invoice`/documento de transporte e em `Shipment` — verificar com bench: os campos existem após `migrate` e as integrações os leem.
-- [ ] 7.4 Ligar o modal à montagem do CT-e e do MDF-e, substituindo a recusa de "só rodoviário" por recusa do modal não implementado — verificar com teste que o rodoviário não mudou e outro que dutoviário e multimodal ainda recusam com mensagem.
+- [x] 7.4 (feito na montagem pura: cte_montagem.py e mdfe_montagem.py; a leitura dos dados pelas integrações depende da 7.3) Ligar o modal à montagem do CT-e e do MDF-e, substituindo a recusa de "só rodoviário" por recusa do modal não implementado — verificar com teste que o rodoviário não mudou e outro que dutoviário e multimodal ainda recusam com mensagem.
 - [ ] 7.5 Teste de ponta a ponta do aquaviário (CT-e e MDF-e) assinado e, com XSD disponível, validado contra o leiaute — verificar com o teste verde e com a execução da conformidade registrada, ou "pulado, sem XSD" declarado.
 
 ## 8. CT-e e MDF-e: aéreo e ferroviário

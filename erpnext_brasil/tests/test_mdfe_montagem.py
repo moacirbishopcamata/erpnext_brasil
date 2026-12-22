@@ -24,6 +24,7 @@ from erpnext_brasil.fiscal.mdfe import (
 	MunicipioCarrega,
 	MunicipioDescarga,
 )
+from erpnext_brasil.fiscal.mdfe_aquaviario import AquaviarioMdfe
 from erpnext_brasil.fiscal.mdfe_montagem import (
 	DadosMdfe,
 	montar_mdfe_alocando_numero,
@@ -243,6 +244,86 @@ class TestAlocacaoDoNumero(unittest.TestCase):
 
 		with self.assertRaises(RuntimeError):
 			montar_mdfe_alocando_numero(_dados(), alocar, sortear=_sorteio_fixo)
+
+
+def _aquaviario(**mudancas) -> AquaviarioMdfe:
+	base = dict(
+		irin="ABC1234567",
+		tipo_embarcacao="05",
+		codigo_embarcacao="E001",
+		nome_embarcacao="Lancha Madeira I",
+		numero_viagem="7",
+		porto_embarque="PVH01",
+		porto_destino="CAL01",
+	)
+
+	return AquaviarioMdfe(**{**base, **mudancas})
+
+
+class TestModalAquaviario(unittest.TestCase):
+	def _montar(self, aquaviario=None, **mudancas):
+		return _montar(
+			modal="3", rntrc="", veiculo_tracao=None, aquaviario=aquaviario or _aquaviario(), **mudancas
+		)
+
+	def test_o_info_modal_leva_o_grupo_aquaviario_sem_veiculo_nem_rntrc(self):
+		arvore, _ = self._montar()
+		modal = arvore["MDFe"]["infMDFe"]["infModal"]
+
+		self.assertEqual(modal["@versaoModal"], "3.00")
+		self.assertIn("aquav", modal)
+		self.assertNotIn("rodo", modal)
+		self.assertEqual(modal["aquav"]["xEmbar"], "Lancha Madeira I")
+
+	def test_o_ide_leva_o_codigo_de_modal_do_mdfe_e_nao_o_do_cte(self):
+		"""No MDF-e o aquaviário é `3`; no CT-e é `03`. Os dois códigos não se misturam."""
+		arvore, _ = self._montar()
+
+		self.assertEqual(arvore["MDFe"]["infMDFe"]["ide"]["modal"], "3")
+
+	def test_os_grupos_continuam_na_ordem_do_leiaute(self):
+		arvore, _ = self._montar()
+		grupos = [k for k in arvore["MDFe"]["infMDFe"] if not k.startswith("@")]
+
+		self.assertEqual(grupos, ["ide", "emit", "infModal", "infDoc", "tot"])
+
+	def test_modal_aquaviario_sem_dados_recusa(self):
+		with self.assertRaises(MdfeInvalido) as erro:
+			_montar(modal="3", rntrc="", veiculo_tracao=None)
+
+		self.assertEqual(erro.exception.campo, "aquaviario")
+
+	def test_dado_da_embarcacao_invalido_nomeia_o_campo(self):
+		with self.assertRaises(MdfeInvalido) as erro:
+			self._montar(aquaviario=_aquaviario(numero_viagem=""))
+
+		self.assertEqual(erro.exception.campo, "aquaviario.numero_viagem")
+
+	def test_dados_aquaviarios_com_modal_rodoviario_sao_recusados(self):
+		with self.assertRaises(MdfeInvalido) as erro:
+			_montar(aquaviario=_aquaviario())
+
+		self.assertEqual(erro.exception.campo, "aquaviario")
+
+	def test_rodoviario_sem_veiculo_recusa_nomeando_o_veiculo(self):
+		with self.assertRaises(MdfeInvalido) as erro:
+			_montar(veiculo_tracao=None)
+
+		self.assertEqual(erro.exception.campo, "veiculo_tracao")
+
+	def test_aereo_e_ferroviario_seguem_recusados(self):
+		for modal in ("2", "4"):
+			with self.subTest(modal=modal), self.assertRaises(MdfeInvalido) as erro:
+				_montar(modal=modal)
+
+			self.assertEqual(erro.exception.campo, "modal")
+			self.assertIn("aquaviário (3)", str(erro.exception))
+
+	def test_o_rodoviario_continua_igual(self):
+		modal = _info()["infModal"]
+
+		self.assertEqual(modal["rodo"]["infANTT"]["RNTRC"], "12345678")
+		self.assertNotIn("aquav", modal)
 
 
 if __name__ == "__main__":
