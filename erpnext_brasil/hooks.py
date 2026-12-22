@@ -148,6 +148,7 @@ doc_events = {
 		"validate": [
 			"erpnext_brasil.integracao.party.validar_ncm",
 			"erpnext_brasil.integracao.valoracao_estoque.avisar_valoracao_lifo",
+			"erpnext_brasil.integracao.tributacao_sugestao.conferir_tributacao_do_item",
 		]
 	},
 	# O método de valoração padrão também mora aqui, não só no item.
@@ -196,6 +197,12 @@ for _doctype in (
 		# de rascunho, e alerta repetido é alerta ignorado.
 		"on_submit": ["erpnext_brasil.integracao.alerta_fiscal.avisar_ambiente_de_homologacao"],
 	}
+
+# Antes da classificação e da apuração, que leem o que esta sugestão preenche.
+for _doctype in ("Sales Invoice", "Delivery Note"):
+	doc_events[_doctype]["validate"].insert(
+		0, "erpnext_brasil.integracao.tributacao_sugestao.sugerir_tributacao"
+	)
 
 # Depois da apuração: a retenção do ente público incide sobre o valor a ser pago, com os tributos.
 for _doctype in ("Sales Invoice", "Purchase Invoice"):

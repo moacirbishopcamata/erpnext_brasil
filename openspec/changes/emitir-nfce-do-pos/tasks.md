@@ -67,7 +67,7 @@
 - [x] 4.4 (feito: `emissao_nfce` e `nfce_documento` separados) Fatorar em módulos se `integracao/` passar de 320 linhas — verificar com a conferência
       de tamanho já existente
 
-- [ ] 4.5 CST do ICMS no caixa: a tela do ponto de venda não o pede e o item não tem padrão, então a NFC-e só emite
+- [x] 4.5 (feito em 2026-12-22 com padrão no `Item`; ver `docs/tributacao-do-item.md`) CST do ICMS no caixa: a tela do ponto de venda não o pede e o item não tem padrão, então a NFC-e só emite
       depois de preenchê-lo na fatura. Definir de onde ele vem antes de usar no balcão
 
 ## 5. Fila de pendências

@@ -721,6 +721,19 @@ def get_custom_fields() -> dict[str, list[dict]]:
 		)
 		anterior = nome
 
+	campos_empresa.append(
+		{
+			"fieldname": "br_conta_deducao_receita",
+			"label": "Conta de deduções da receita",
+			"fieldtype": "Link",
+			"options": "Account",
+			"insert_after": anterior,
+			"description": (
+				"Recebe o débito de ICMS, PIS e COFINS sobre vendas. Vazia, usa a conta de receita padrão da empresa."
+			),
+		}
+	)
+
 	campos["Company"] = campos_empresa
 
 	return campos

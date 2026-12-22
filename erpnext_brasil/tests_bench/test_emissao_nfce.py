@@ -75,9 +75,9 @@ class TestEmissaoNfce(FrappeTestCase):
 
 		frappe.db.commit()
 
-	def _venda(self, pago=100, **extras) -> str:
+	def _venda(self, pago=100, tributos=base.TRIBUTOS, **extras) -> str:
 		"""Uma venda de caixa já enviada. O caixa em si (perfil e abertura) é do ERPNext, não desta emissão."""
-		item = {"item_code": ITEM, "qty": 1, "rate": 100, "uom": "Unidade", **base.TRIBUTOS}
+		item = {"item_code": ITEM, "qty": 1, "rate": 100, "uom": "Unidade", **tributos}
 		venda = frappe.get_doc(
 			{
 				"doctype": "Sales Invoice",
@@ -101,6 +101,20 @@ class TestEmissaoNfce(FrappeTestCase):
 		frappe.db.commit()
 
 		return venda.name
+
+	def test_venda_sem_tributacao_digitada_usa_a_do_item(self):
+		"""É o que o caixa de verdade grava: a tela dele não pergunta CST, alíquota nem cClassTrib."""
+		padrao = {f"{campo}_venda": valor for campo, valor in base.TRIBUTOS.items()}
+		frappe.db.set_value("Item", ITEM, padrao, update_modified=False)
+		self.addCleanup(frappe.db.commit)
+		vazio = {campo: type(valor)() for campo, valor in padrao.items()}
+		self.addCleanup(frappe.db.set_value, "Item", ITEM, vazio, update_modified=False)
+
+		emitir_nfce(self._venda(tributos={}))
+		(item,) = base.TransporteFalso.enviados[0]["NFe"]["infNFe"]["det"]
+
+		self.assertEqual(item["imposto"]["ICMS"]["ICMS00"]["vICMS"], "19.50")
+		self.assertEqual(item["imposto"]["IBSCBS"]["cClassTrib"], "000001")
 
 	def _gravado(self, venda: str, campo: str):
 		return frappe.db.get_value("Sales Invoice", venda, campo)

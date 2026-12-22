@@ -83,6 +83,16 @@ def _contas_configuradas(empresa: str) -> dict[str, str]:
 	return {tributo: valores.get(campo) for tributo, campo in nomes.items() if valores.get(campo)}
 
 
+def _conta_de_deducao(doc) -> str:
+	"""Onde debitar o tributo que já está no preço da venda; vazio na compra ou sem conta nenhuma."""
+	if doc.doctype in DOCTYPES_DE_COMPRA:
+		return ""
+
+	empresa = frappe.get_cached_doc("Company", doc.company)
+
+	return empresa.get("br_conta_deducao_receita") or empresa.get("default_income_account") or ""
+
+
 def apurar_impostos(doc, method=None):
 	"""Calcula os tributos brasileiros de cada item e sincroniza a tabela de impostos."""
 	if not _pais_e_brasil(doc) or not doc.get("items"):
@@ -154,9 +164,28 @@ def _sincronizar_tabela_de_impostos(doc, apuracoes) -> None:
 		return
 
 	existentes = [linha.as_dict() for linha in doc.get("taxes", [])]
-	final = reconciliar_tabela_de_impostos(existentes, linhas_de_imposto(apuracoes, contas))
+	geradas = linhas_de_imposto(apuracoes, contas, _conta_de_deducao(doc))
+	final = reconciliar_tabela_de_impostos(existentes, geradas)
 
 	doc.set("taxes", [])
 
+	# A dedução é conta de resultado, e o ERPNext exige centro de custo nela.
+	centro = doc.get("cost_center") or frappe.get_cached_value("Company", doc.company, "cost_center")
+
 	for linha in final:
-		doc.append("taxes", linha)
+		doc.append("taxes", {**linha, "cost_center": linha.get("cost_center") or centro})
+
+	_recalcular_totais(doc)
+
+
+def _recalcular_totais(doc) -> None:
+	"""Refaz os totais com as linhas novas: o ERPNext calculou antes deste hook.
+
+	Sem isto a linha aparecia na fatura e não chegava ao razão, que lê o valor em moeda da empresa e o achava zerado.
+	"""
+	total_anterior = doc.get("grand_total")
+	doc.calculate_taxes_and_totals()
+
+	if doc.get("grand_total") != total_anterior:
+		doc.validate_all_documents_schedule()
+		doc.set_total_in_words()

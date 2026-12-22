@@ -7,7 +7,8 @@ testes usam site real e transporte falso.
 ## O que cadastrar
 
 Na empresa: certificado A1, ambiente, **série da NFC-e**, **CSC e CSCId**, inscrição estadual, regime e endereço. No
-item: NCM e produção própria. Na linha: CST do ICMS, que o caixa **não** preenche sozinho (ver "O que falta").
+item: NCM, produção própria e a **tributação padrão na venda** ([tributacao-do-item.md](tributacao-do-item.md)), que o
+caixa não pergunta.
 
 ## Regras aplicadas antes de transmitir
 
@@ -37,7 +38,6 @@ consolidada do caixa e trava a linha para que dois cliques não emitam duas veze
 
 - **Contingência**: se a SEFAZ não responder, a venda fica gravada e a emissão falha com erro.
 - **Cupom impresso** (DANFE NFC-e). O QR Code está no XML do registro `Transmissao Fiscal`.
-- **CST do ICMS no caixa**: a tela do caixa não pede, e não há padrão no item. Sem ele a emissão recusa.
 - **`POS Invoice`** (modo opcional do caixa), entrega em domicílio, venda a prazo ou com total arredondado, ente
   público e cliente com endereço em outro estado: nesses casos, emita NF-e.
 - **Prazo de cancelamento**: 30 minutos (cláusula décima quinta), podendo a UF reduzir. O app não confere; a SEFAZ

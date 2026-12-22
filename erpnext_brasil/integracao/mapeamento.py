@@ -181,15 +181,21 @@ def resultado_para_campos(apuracao: ApuracaoItem) -> dict:
 	}
 
 
-def linhas_de_imposto(apuracoes: list[ApuracaoItem], contas: dict[str, str]) -> list[dict]:
+def linhas_de_imposto(
+	apuracoes: list[ApuracaoItem], contas: dict[str, str], conta_de_deducao: str = ""
+) -> list[dict]:
 	"""Monta as linhas da tabela `taxes` a partir da apuração do documento.
 
 	`contas` mapeia o tributo à conta contábil: `{"ICMS": "ICMS a Recolher - _TC", ...}`.
 	Tributo sem conta configurada é **omitido**, não gravado numa conta genérica — lançar
 	imposto em conta errada é pior que não lançar, porque some na conciliação.
 
-	O ICMS e o PIS/COFINS entram com `included_in_print_rate`, porque são por dentro: já
-	estão no preço, e marcá-los assim impede que o ERPNext os some de novo ao total.
+	ICMS, PIS e COFINS já estão no preço: saem em par, o tributo a recolher e a dedução da receita pelo mesmo valor,
+	que se anulam no total (`docs/lancamentos-contabeis.md`). `included_in_print_rate` não serve: o ERPNext recusa a
+	marca em linha de valor fixo, e a venda não passava da segunda gravação. Sem `conta_de_deducao` o par é omitido;
+	é o caso da compra, em que o direito ao crédito não é decidido aqui.
+
+	IBS e CBS de 2026 são informativos: não há recolhimento, e somá-los cobraria do cliente um valor que não é devido.
 	"""
 	if not apuracoes:
 		return []
@@ -197,13 +203,16 @@ def linhas_de_imposto(apuracoes: list[ApuracaoItem], contas: dict[str, str]) -> 
 	def soma(extrair) -> Decimal:
 		return sum((extrair(a) for a in apuracoes), ZERO)
 
+	def devido(extrair) -> Decimal:
+		return sum((extrair(a.ibs_cbs) for a in apuracoes if not a.ibs_cbs.informativo), ZERO)
+
 	candidatos = [
 		("ICMS", soma(lambda a: a.icms.valor), True),
 		("IPI", soma(lambda a: a.ipi.valor), False),
 		("PIS", soma(lambda a: a.pis_cofins.pis), True),
 		("COFINS", soma(lambda a: a.pis_cofins.cofins), True),
-		("IBS", soma(lambda a: a.ibs_cbs.ibs), False),
-		("CBS", soma(lambda a: a.ibs_cbs.cbs), False),
+		("IBS", devido(lambda r: r.ibs), False),
+		("CBS", devido(lambda r: r.cbs), False),
 	]
 
 	linhas = []
@@ -211,20 +220,26 @@ def linhas_de_imposto(apuracoes: list[ApuracaoItem], contas: dict[str, str]) -> 
 	for tributo, valor, por_dentro in candidatos:
 		conta = contas.get(tributo)
 
-		if not conta or valor == ZERO:
+		if not conta or valor == ZERO or (por_dentro and not conta_de_deducao):
 			continue
 
-		linhas.append(
-			{
-				"charge_type": "Actual",
-				"account_head": conta,
-				"description": tributo,
-				"tax_amount": valor,
-				"included_in_print_rate": 1 if por_dentro else 0,
-			}
-		)
+		linhas.append(_linha_de_imposto(conta, tributo, valor))
+
+		if por_dentro:
+			descricao = f"{tributo} sobre vendas (dedução da receita)"
+			linhas.append(_linha_de_imposto(conta_de_deducao, descricao, -valor))
 
 	return linhas
+
+
+def _linha_de_imposto(conta: str, descricao: str, valor: Decimal) -> dict:
+	return {
+		"charge_type": "Actual",
+		"account_head": conta,
+		"description": descricao,
+		"tax_amount": valor,
+		"included_in_print_rate": 0,
+	}
 
 
 def reconciliar_tabela_de_impostos(existentes: list[dict], geradas: list[dict]) -> list[dict]:

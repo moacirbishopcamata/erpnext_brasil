@@ -38,6 +38,7 @@ LINHA = {
 	"br_cclasstrib": "000001",
 }
 
+DEDUCAO = "Deduções da Receita - _TC"
 CONTAS = {
 	"ICMS": "ICMS a Recolher - _TC",
 	"IPI": "IPI a Recolher - _TC",
@@ -146,11 +147,12 @@ class TestResultadoParaCampos(unittest.TestCase):
 class TestLinhasDeImposto(unittest.TestCase):
 	def setUp(self):
 		self.apuracao = apurar_documento([item_fiscal_de_linha(LINHA)])
-		self.linhas = linhas_de_imposto(self.apuracao.itens, CONTAS)
+		self.linhas = linhas_de_imposto(self.apuracao.itens, CONTAS, DEDUCAO)
 
 	def test_uma_linha_por_tributo_com_valor(self):
 		self.assertEqual(
-			[linha["description"] for linha in self.linhas], ["ICMS", "IPI", "PIS", "COFINS", "IBS", "CBS"]
+			[linha["description"] for linha in self.linhas if linha["account_head"] != DEDUCAO],
+			["ICMS", "IPI", "PIS", "COFINS"],
 		)
 
 	def test_valores_batem_com_a_apuracao(self):
@@ -158,42 +160,55 @@ class TestLinhasDeImposto(unittest.TestCase):
 
 		self.assertEqual(por_tributo["ICMS"], d("180.00"))
 		self.assertEqual(por_tributo["IPI"], d("100.00"))
-		self.assertEqual(por_tributo["CBS"], d("7.11"))
+
+	def test_ibs_e_cbs_so_entram_quando_ha_recolhimento(self):
+		"""Em 2026 são informativos: somá-los cobraria do cliente 1% que não é devido."""
+		linha = {**LINHA, "br_cst_ibs_cbs": "000", "br_cclasstrib": "000001"}
+		de_2027 = operacao_de_documento({"br_ano_competencia": 2027, "crt_empresa": "3"})
+		plena = apurar_documento([item_fiscal_de_linha(linha)], de_2027)
+		linhas = linhas_de_imposto(plena.itens, CONTAS, DEDUCAO)
+
+		self.assertIn("CBS", [linha["description"] for linha in linhas])
+		self.assertNotIn("CBS", [linha["description"] for linha in self.linhas])
 
 	def test_charge_type_actual_impede_recalculo_pelo_erpnext(self):
 		for linha in self.linhas:
 			with self.subTest(tributo=linha["description"]):
 				self.assertEqual(linha["charge_type"], "Actual")
 
-	def test_tributos_por_dentro_sao_marcados(self):
-		por_dentro = {linha["description"]: linha["included_in_print_rate"] for linha in self.linhas}
+	def test_tributo_por_dentro_nao_altera_o_total(self):
+		"""Débito na dedução e crédito a recolher, pelo mesmo valor: só o IPI soma ao que o cliente paga."""
+		deducoes = [linha["tax_amount"] for linha in self.linhas if linha["account_head"] == DEDUCAO]
 
-		self.assertEqual(por_dentro["ICMS"], 1)
-		self.assertEqual(por_dentro["PIS"], 1)
-		self.assertEqual(por_dentro["COFINS"], 1)
-		self.assertEqual(por_dentro["IPI"], 0)
-		self.assertEqual(por_dentro["IBS"], 0)
-		self.assertEqual(por_dentro["CBS"], 0)
+		self.assertEqual(len(deducoes), 3)
+		self.assertEqual(sum(linha["tax_amount"] for linha in self.linhas), d("100.00"))
+		self.assertFalse(any(linha["included_in_print_rate"] for linha in self.linhas))
+
+	def test_sem_conta_de_deducao_o_que_esta_no_preco_nao_e_lancado(self):
+		"""É o caso da compra: o direito ao crédito não é decidido aqui."""
+		linhas = linhas_de_imposto(self.apuracao.itens, CONTAS)
+
+		self.assertEqual([linha["description"] for linha in linhas], ["IPI"])
 
 	def test_tributo_sem_conta_e_omitido(self):
 		"""Melhor não lançar do que lançar em conta errada: some na conciliação."""
-		linhas = linhas_de_imposto(self.apuracao.itens, {"ICMS": "ICMS a Recolher - _TC"})
+		linhas = linhas_de_imposto(self.apuracao.itens, {"IPI": "IPI a Recolher - _TC"}, DEDUCAO)
 
-		self.assertEqual([linha["description"] for linha in linhas], ["ICMS"])
+		self.assertEqual([linha["description"] for linha in linhas], ["IPI"])
 
 	def test_tributo_zerado_nao_gera_linha(self):
 		apuracao = apurar_documento([item_fiscal_de_linha({"net_amount": 1000})])
-		linhas = linhas_de_imposto(apuracao.itens, CONTAS)
+		linhas = linhas_de_imposto(apuracao.itens, CONTAS, DEDUCAO)
 
 		self.assertNotIn("ICMS", [linha["description"] for linha in linhas])
-		self.assertIn("CBS", [linha["description"] for linha in linhas])
+		self.assertIn("PIS", [linha["description"] for linha in linhas])
 
 	def test_sem_apuracao_nao_ha_linhas(self):
 		self.assertEqual(linhas_de_imposto([], CONTAS), [])
 
 	def test_soma_dos_itens_e_nao_recalculo(self):
 		dois = apurar_documento([item_fiscal_de_linha(LINHA), item_fiscal_de_linha(LINHA)])
-		linhas = linhas_de_imposto(dois.itens, CONTAS)
+		linhas = linhas_de_imposto(dois.itens, CONTAS, DEDUCAO)
 		por_tributo = {linha["description"]: linha["tax_amount"] for linha in linhas}
 
 		self.assertEqual(por_tributo["ICMS"], d("360.00"))
