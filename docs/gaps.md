@@ -334,6 +334,8 @@ Já registrado em `docs/nfce-qrcode.md` como pendente com fonte inacessível. Co
 
 ### 5.5 NFC-e não sai do POS do ERPNext
 
+**Atualizado em 2026-12-22:** sai do `Sales Invoice` do caixa, on-line. O que falta está em `docs/nfce-pos.md`.
+
 - `POS Invoice` não recebe campo fiscal nenhum.
 - Depende do change `emitir-nfce-do-pos` (6/30 tasks).
 
@@ -754,6 +756,8 @@ isso faz a combinação CST/cClassTrib passar pela tabela errada — aprovada aq
 pela SEFAZ.
 
 ### 🔴 Gap novo: NFC-e não sai do POS do ERPNext
+
+**Pago em parte em 2026-12-22**, ver 5.5.
 
 `POS Invoice` é o documento de ponto de venda do ERPNext e **não recebe campo fiscal
 nenhum**. A NFC-e do app é emitida a partir de `Sales Invoice` com modelo 65.

@@ -83,7 +83,7 @@ from erpnext_brasil.integracao.mapeamento import item_fiscal_de_linha, operacao_
 from erpnext_brasil.integracao.rastreabilidade import montar_rastro_da_linha
 from erpnext_brasil.setup.custom_fields import CRT_POR_REGIME, INDICADOR_IE_POR_ROTULO
 
-__all__ = ["DadosInsuficientes", "emitente_da_empresa", "montar_nfe_do_documento"]
+__all__ = ["DadosInsuficientes", "emitente_da_empresa", "itens_do_documento", "montar_nfe_do_documento"]
 
 
 # Campos do cabeçalho que a apuração consome — a mesma lista de `documento.apurar_impostos`.
@@ -228,11 +228,13 @@ def _identificacao(
 		emissao=agora or agora_da_emissao(),
 		destino=DESTINO_INTERNA if uf_destino == uf_emitente else DESTINO_INTERESTADUAL,
 		modelo=MODELO_NFE,
+		# Não contribuinte é sempre consumidor final: a combinação contrária é a rejeição 696.
+		consumidor_final="1" if INDICADOR_IE_POR_ROTULO.get(doc.get("br_indicador_ie")) == "9" else "0",
 		ambiente="1" if ambiente == "producao" else "2",
 	)
 
 
-def _itens(doc, emissao: datetime):
+def itens_do_documento(doc, emissao: datetime):
 	"""Os itens e as apurações, na mesma ordem — devolvidos juntos porque `montar_totais`
 	precisa dos dois e emparelhá-los de novo lá fora abriria espaço para desalinhar."""
 	cabecalho = {campo: doc.get(campo) for campo in _CAMPOS_DO_CABECALHO}
@@ -296,7 +298,7 @@ def montar_nfe_do_documento(
 
 	emitente, endereco_emitente = _emitente(_exigir(doc.get("company"), "empresa", doc.name))
 	emissao = agora or agora_da_emissao()
-	itens, produtos, apuracao = _itens(doc, emissao)
+	itens, produtos, apuracao = itens_do_documento(doc, emissao)
 	publicos = grupos_da_nota(doc, emitente.cnpj)
 
 	return montar_nfe(

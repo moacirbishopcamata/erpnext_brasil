@@ -18,12 +18,17 @@ import unittest
 
 INTEGRACAO = pathlib.Path(__file__).resolve().parents[1] / "integracao"
 
-EMISSOES = {"emissao_nfe": "emitir_nfe", "emissao_cte": "emitir_cte", "emissao_mdfe": "emitir_mdfe"}
-"""A emissão da NFC-e (`emitir-nfce-do-pos`) entra aqui quando existir; ver as tarefas dessa mudança."""
+EMISSOES = {
+	"emissao_nfe": "emitir_nfe",
+	"emissao_nfce": "emitir_nfce",
+	"emissao_cte": "emitir_cte",
+	"emissao_mdfe": "emitir_mdfe",
+}
 
 QUEM_ALOCA_OU_TRANSMITE = {
 	"numero_do_documento",
 	"montar_nfe_do_documento",
+	"montar_nfce_do_documento",
 	"montar_cte_do_documento",
 	"montar_mdfe_do_documento",
 	"TransporteSefaz",

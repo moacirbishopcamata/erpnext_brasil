@@ -149,6 +149,13 @@ class TestBotoesFiscais(unittest.TestCase):
 
 		self.assertLess(area.index("!situacao.emitido"), area.index("Emitir NF-e"))
 
+	def test_a_nfce_so_e_oferecida_na_venda_do_caixa_ainda_sem_documento(self):
+		area = self._area_fiscal()
+
+		self.assertLess(area.index("!situacao.emitido"), area.index("Emitir NFC-e"))
+		self.assertLess(area.index("frm.doc.is_pos"), area.index("Emitir NFC-e"))
+		self.assertLess(area.index("if (nfce)"), area.index("Carta de Correção"))
+
 	def test_os_eventos_dependem_de_o_documento_valer(self):
 		"""Cancelar o que já está cancelado, ou corrigir o que foi denegado, é recusa
 		certa da SEFAZ."""
@@ -215,7 +222,9 @@ class TestBotoesFiscais(unittest.TestCase):
 	def test_toda_chamada_a_sefaz_congela_a_tela(self):
 		"""Sem `freeze`, o segundo clique transmite de novo — outro número na emissão,
 		outro evento no cancelamento."""
-		for funcao in ("function emitir", "function cancelar", "function corrigir"):
+		for nome in ("emitir(frm)", "emitir_nfce", "cancelar", "corrigir"):
+			funcao = f"function {nome}"
+
 			with self.subTest(funcao=funcao):
 				self.assertIn("freeze: true", _bloco(self._fonte(), funcao))
 
