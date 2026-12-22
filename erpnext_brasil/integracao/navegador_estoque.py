@@ -45,19 +45,25 @@ modesto. Quem precisa da lista inteira usa o relatório de saldo; esta tela é p
 """
 
 
-def _empresa(empresa: str | None) -> str | None:
-	"""A empresa do filtro, ou a padrão do usuário.
+def _empresas(empresa: str | None) -> list[str]:
+	"""A empresa do filtro, a padrão do usuário ou, sem nenhuma das duas, todas as que ele pode ler.
 
 	A empresa vem do cliente e as consultas abaixo usam `get_all` e SQL cru, que ignoram as regras de
 	permissão: por isso o usuário precisa poder ler a empresa e o estoque antes de qualquer consulta
-	(RT-03 da revisão total).
+	(RT-03 da revisão total). Nunca devolve vazio: sem filtro, a consulta traria o estoque de todas.
 	"""
 	empresa = empresa or frappe.defaults.get_user_default("Company")
 
 	if empresa:
 		frappe.has_permission("Company", "read", empresa, throw=True)
+		return [empresa]
 
-	return empresa
+	permitidas = frappe.get_list("Company", pluck="name", limit_page_length=0)
+
+	if not permitidas:
+		frappe.throw(frappe._("Você não tem acesso a nenhuma empresa."), frappe.PermissionError)
+
+	return permitidas
 
 
 def _exigir_leitura(*doctypes: str) -> None:
@@ -74,11 +80,8 @@ def filhos_do_endereco(pai: str | None = None, empresa: str | None = None) -> li
 	"""
 	_exigir_leitura("Warehouse")
 
-	filtros = {"parent_warehouse": pai or "", "disabled": 0}
-	empresa = _empresa(empresa)
-
-	if empresa:
-		filtros["company"] = empresa
+	empresas = _empresas(empresa)
+	filtros = {"parent_warehouse": pai or "", "disabled": 0, "company": ("in", empresas)}
 
 	nos = frappe.get_all(
 		"Warehouse",
@@ -89,34 +92,28 @@ def filhos_do_endereco(pai: str | None = None, empresa: str | None = None) -> li
 	)
 
 	for no in nos:
-		no["itens"] = _itens_distintos_abaixo(no["lft"], no["rgt"], empresa)
+		no["itens"] = _itens_distintos_abaixo(no["lft"], no["rgt"], empresas)
 
 	return nos
 
 
-def _itens_distintos_abaixo(lft: int, rgt: int, empresa: str | None) -> int:
+def _itens_distintos_abaixo(lft: int, rgt: int, empresas: list[str]) -> int:
 	"""Quantos itens distintos existem no nó e em tudo abaixo dele.
 
 	⚠️ Usa `lft`/`rgt` em vez de descer a árvore nó a nó. Numa árvore de endereçamento real
 	— rua, prédio, nível, apartamento — a recursão faria centenas de consultas para
 	responder o que o *nested set* responde numa.
 	"""
-	condicoes = ["b.actual_qty != 0", "w.lft >= %(lft)s", "w.rgt <= %(rgt)s"]
-	valores = {"lft": lft, "rgt": rgt}
-
-	if empresa:
-		condicoes.append("b.company = %(empresa)s")
-		valores["empresa"] = empresa
-
 	return (
 		frappe.db.sql(
-			f"""
+			"""
 			select count(distinct b.item_code)
 			from `tabBin` b
 			join `tabWarehouse` w on w.name = b.warehouse
-			where {" and ".join(condicoes)}
+			where b.actual_qty != 0 and w.lft >= %(lft)s and w.rgt <= %(rgt)s
+				and w.company in %(empresas)s
 			""",
-			valores,
+			{"lft": lft, "rgt": rgt, "empresas": tuple(empresas)},
 		)[0][0]
 		or 0
 	)
@@ -139,25 +136,20 @@ def conteudo_do_endereco(endereco: str, empresa: str | None = None) -> list[dict
 	if lft is None:
 		frappe.throw(frappe._("Endereço {0} não encontrado").format(endereco))
 
-	empresa = _empresa(empresa)
-	condicoes = ["b.actual_qty != 0", "w.lft >= %(lft)s", "w.rgt <= %(rgt)s"]
-	valores = {"lft": lft, "rgt": rgt, "limite": LIMITE}
-
-	if empresa:
-		condicoes.append("b.company = %(empresa)s")
-		valores["empresa"] = empresa
+	empresas = _empresas(empresa)
 
 	return frappe.db.sql(
-		f"""
+		"""
 		select b.item_code, i.item_name, b.warehouse, b.actual_qty, b.stock_uom
 		from `tabBin` b
 		join `tabWarehouse` w on w.name = b.warehouse
 		join `tabItem` i on i.name = b.item_code
-		where {" and ".join(condicoes)}
+		where b.actual_qty != 0 and w.lft >= %(lft)s and w.rgt <= %(rgt)s
+			and w.company in %(empresas)s
 		order by b.item_code
 		limit %(limite)s
 		""",
-		valores,
+		{"lft": lft, "rgt": rgt, "empresas": tuple(empresas), "limite": LIMITE},
 		as_dict=True,
 	)
 
@@ -172,11 +164,7 @@ def enderecos_do_item(item: str, empresa: str | None = None) -> list[dict]:
 	_exigir_leitura("Bin")
 	frappe.has_permission("Item", "read", item, throw=True)
 
-	filtros = {"item_code": item, "actual_qty": ("!=", 0)}
-	empresa = _empresa(empresa)
-
-	if empresa:
-		filtros["company"] = empresa
+	filtros = {"item_code": item, "actual_qty": ("!=", 0), "company": ("in", _empresas(empresa))}
 
 	return frappe.get_all(
 		"Bin",

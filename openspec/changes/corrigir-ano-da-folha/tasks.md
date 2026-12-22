@@ -1,7 +1,7 @@
 ## 1. Ano do holerite
 
-- [ ] 1.1 (escrito em `tests_bench/test_folha.py`, **não executado**: falta rodar no bench) Escrever o teste de bench que salva um `Salary Slip` de 2027 e espera recusa com o ano na mensagem — verificar vendo o teste falhar antes da correção e passar depois.
-- [ ] 1.2 (feito em `folha/periodo.py` e `integracao/folha.py`; guarda por `ast` verde; falta a prova em bench) Derivar o ano de `end_date` (reserva `start_date`) em `apply_regional_deductions` e passá-lo às duas funções — verificar com o teste de bench de 2026 (valores iguais aos de hoje) e o de 2027 (recusa).
+- [x] 1.1 (provado no site v16 em 2026-12-22) Escrever o teste de bench que salva um `Salary Slip` de 2027 e espera recusa com o ano na mensagem — verificar vendo o teste falhar antes da correção e passar depois.
+- [x] 1.2 (provado no site v16 em 2026-12-22) Derivar o ano de `end_date` (reserva `start_date`) em `apply_regional_deductions` e passá-lo às duas funções — verificar com o teste de bench de 2026 (valores iguais aos de hoje) e o de 2027 (recusa).
 - [x] 1.3 **Decisão: `ano` continua com padrão nas funções puras** (42 chamadas em testes dependem dele); a omissão na integração é travada por `tests/test_periodo_folha.py::TestACosturaPassaOAno`. Decidir se `ano` vira obrigatório em `calcular_inss` e `calcular_irrf`; se sim, ajustar os chamadores e a suíte pura — verificar com `python -m unittest discover -s erpnext_brasil/tests -t .` verde.
 
 ## 2. Tabela de 2027

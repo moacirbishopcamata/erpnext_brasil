@@ -55,6 +55,7 @@ Funções puras: nenhuma dependência do Frappe.
 """
 
 from dataclasses import dataclass
+from datetime import date
 from decimal import Decimal
 
 from erpnext_brasil.contabil.efd_icms_ipi import EfdInvalido
@@ -119,8 +120,8 @@ class Identificacao:
 	"""
 
 	codigo_versao: str
-	data_inicial: str
-	data_final: str
+	data_inicial: date | str
+	data_final: date | str
 	nome: str
 	uf: str
 	inscricao_estadual: str

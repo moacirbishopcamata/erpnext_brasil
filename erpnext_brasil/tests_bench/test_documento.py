@@ -40,7 +40,7 @@ from frappe.tests.utils import FrappeTestCase
 from erpnext_brasil.tests_bench import test_cfop_sugestao
 from erpnext_brasil.tests_bench.test_cfop_sugestao import ITEM, LISTA, MATRIZ, OUTRO_GRUPO
 
-MODULOS_COBERTOS = ("documento",)
+MODULOS_COBERTOS = ("documento", "split_payment")
 """Os módulos de `integracao/` que este arquivo exercita — **declarados**, não inferidos.
 
 Lido por `scripts/cobertura_de_bench.py`. A declaração existe porque as duas inferências
@@ -277,3 +277,39 @@ class TestApuracaoNoDocumento(FrappeTestCase):
 			with self.subTest(campo):
 				self.assertGreater(venda[campo], 0)
 				self.assertEqual(estorno[campo], -venda[campo])
+
+	def test_ipi_em_2027_avisa_sem_mudar_o_valor(self):
+		self._exercicio_de_2027()
+		linha = {**ITEM_TRIBUTADO, "br_aliquota_ipi": 10}
+		frappe.clear_messages()
+		nota = self._nota(set_posting_time=1, posting_date="2027-03-01", due_date="2027-03-01", items=[linha])
+
+		self.assertIn("Zona Franca de Manaus", str(frappe.get_message_log()))
+		self.assertEqual(float(self._linha(nota, ["br_valor_ipi"]).br_valor_ipi), 100.0)
+
+	def test_split_payment_de_nota_a_vista_e_parcelada(self):
+		"""LC 214/2025, art. 34, II: na parcelada, a segregação é proporcional em cada parcela."""
+		from erpnext_brasil.integracao.split_payment import simular_split
+
+		aliquotas = {"br_aliquota_ibs_uf": 0.05, "br_aliquota_ibs_mun": 0.05, "br_aliquota_cbs": 10.4}
+		linha = {**ITEM_TRIBUTADO, **aliquotas}
+		a_vista = self._nota(br_ano_competencia=2027, items=[dict(linha)])
+		hoje = frappe.utils.today()
+		parcelada = self._nota(
+			br_ano_competencia=2027,
+			items=[dict(linha)],
+			payment_schedule=[
+				{"due_date": hoje, "invoice_portion": 50},
+				{"due_date": frappe.utils.add_days(hoje, 30), "invoice_portion": 50},
+			],
+		)
+
+		for nota, parcelas in ((a_vista, 1), (parcelada, 2)):
+			with self.subTest(parcelas=parcelas):
+				gravado = self._linha(nota, ["br_valor_ibs", "br_valor_cbs"])
+				resultado = simular_split(nota)
+
+				self.assertEqual(len(resultado["parcelas"]), parcelas)
+				self.assertGreater(resultado["total_cbs"], 0)
+				self.assertAlmostEqual(resultado["total_cbs"], float(gravado.br_valor_cbs), 2)
+				self.assertAlmostEqual(resultado["total_ibs"], float(gravado.br_valor_ibs), 2)
