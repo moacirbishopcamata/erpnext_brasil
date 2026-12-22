@@ -21,6 +21,7 @@ PADRAO = {
 	"br_aliquota_icms_venda": 19.5,
 	"br_cst_ibs_cbs_venda": "000",
 	"br_cclasstrib_venda": "000001",
+	"br_csosn_venda": "101",
 }
 CLIENTE_DE_FORA = "_Teste Tributação SP"
 
@@ -155,11 +156,30 @@ class TestSugestaoDeTributacao(FrappeTestCase):
 
 		self.assertFalse(self._linha(self._venda(CLIENTE_DE_FORA)).br_cst_icms)
 
-	def test_simples_nacional_nao_recebe_cst(self):
-		frappe.db.set_value("Company", MATRIZ, "br_regime_tributario", "Simples Nacional")
+	def _do_simples(self) -> None:
+		empresa = {"br_regime_tributario": "Simples Nacional", "br_aliquota_credito_sn": 1.25}
+		frappe.db.set_value("Company", MATRIZ, empresa)
 		frappe.clear_document_cache("Company", MATRIZ)
 
-		self.assertFalse(self._linha(self._venda()).br_cst_icms)
+	def _simples_da_linha(self, venda) -> tuple:
+		campos = ["br_cst_icms", "br_csosn", "br_aliquota_credito_sn", "br_valor_pis"]
+		linha = frappe.db.get_value("Sales Invoice Item", {"parent": venda.name}, campos)
+
+		return (linha[0] or "", *linha[1:])
+
+	def test_simples_vendendo_a_consumidor_recebe_102_e_nenhum_tributo(self):
+		self._do_simples()
+		self._conta_de_tributo("PIS")
+		venda = self._venda()
+
+		self.assertEqual(self._simples_da_linha(venda), ("", "102", 0, 0))
+		self.assertEqual((venda.taxes, venda.grand_total), ([], 100))
+
+	def test_simples_vendendo_a_contribuinte_grava_a_aliquota_do_credito(self):
+		self._do_simples()
+		contribuinte = self._venda(br_indicador_ie="Contribuinte ICMS")
+
+		self.assertEqual(self._simples_da_linha(contribuinte), ("", "101", 1.25, 0))
 
 	def test_item_com_padrao_pela_metade_nao_grava(self):
 		item = frappe.get_doc("Item", ITEM)

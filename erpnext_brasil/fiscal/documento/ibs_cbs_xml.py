@@ -76,7 +76,12 @@ def grupo_ibscbs_item(
 	`cst` e `classificacao_tributaria` (`cClassTrib`) vêm das tabelas de classificação do
 	IBS e da CBS — são dados de cadastro do item e da operação, não algo derivável do
 	cálculo, por isso entram como parâmetro.
+
+	Vazio quando o emitente não informa o grupo (MEI, e optante do Simples em 2026).
 	"""
+	if resultado.fora_da_nota:
+		return {}
+
 	if not cst or not classificacao_tributaria:
 		raise ValueError(
 			"CST e cClassTrib são obrigatórios no grupo IBSCBS: sem eles o documento é "
@@ -137,6 +142,9 @@ def grupo_totais_ibscbs(resultados: list[ResultadoIBSCBS]) -> dict:
 	"""
 	if not resultados:
 		raise ValueError("Não há itens para totalizar")
+
+	if all(r.fora_da_nota for r in resultados):
+		return {}
 
 	base = sum((r.base for r in resultados), Decimal("0.00"))
 	ibs_uf = sum((r.ibs_uf for r in resultados), Decimal("0.00"))

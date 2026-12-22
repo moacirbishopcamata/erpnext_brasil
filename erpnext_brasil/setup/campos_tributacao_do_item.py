@@ -3,7 +3,7 @@
 
 """Os campos do `Item` com a tributação padrão da venda dentro do estado. Ver `fiscal/tributacao_padrao.py`."""
 
-from erpnext_brasil.setup.custom_fields import OPCOES_CST_ICMS
+from erpnext_brasil.setup.custom_fields import OPCOES_CSOSN, OPCOES_CST_ICMS
 
 __all__ = ["get_custom_fields"]
 
@@ -17,7 +17,7 @@ def get_custom_fields() -> dict[str, list[dict]]:
 			"collapsible": 1,
 			"description": (
 				"Preenche a venda, inclusive a do caixa, quando a linha ainda não tem tributação. O que for "
-				"digitado na venda prevalece. Não vale para outro estado, devolução nem Simples Nacional."
+				"digitado na venda prevalece. Não vale para outro estado nem devolução."
 			),
 		},
 		{
@@ -25,6 +25,7 @@ def get_custom_fields() -> dict[str, list[dict]]:
 			"label": "CST do ICMS",
 			"fieldtype": "Select",
 			"options": OPCOES_CST_ICMS,
+			"description": "Para empresa do regime normal ou com excesso de sublimite.",
 		},
 		{
 			"fieldname": "br_aliquota_icms_venda",
@@ -39,6 +40,16 @@ def get_custom_fields() -> dict[str, list[dict]]:
 			"fieldtype": "Percent",
 			"depends_on": "eval:doc.br_cst_icms_venda == '20' || doc.br_reducao_icms_venda",
 			"description": "Obrigatória no CST 20.",
+		},
+		{
+			"fieldname": "br_csosn_venda",
+			"label": "CSOSN",
+			"fieldtype": "Select",
+			"options": OPCOES_CSOSN,
+			"description": (
+				"Para empresa do Simples Nacional ou MEI, no lugar do CST. O 101 vira 102 na venda a não "
+				"contribuinte, que não aproveita crédito."
+			),
 		},
 		{"fieldname": "br_coluna_tributacao_venda", "fieldtype": "Column Break"},
 		{

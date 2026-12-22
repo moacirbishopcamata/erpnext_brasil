@@ -14,9 +14,10 @@ import frappe
 from frappe.tests.utils import FrappeTestCase
 
 from erpnext_brasil.fiscal.documento.porta import Autorizacao, RespostaTransmissao
+from erpnext_brasil.integracao import efd_escrituracao
 from erpnext_brasil.integracao.emissao_nfe import emitir_nfe
 from erpnext_brasil.integracao.transporte_pagamento import pag_do_documento
-from erpnext_brasil.setup.custom_fields import MODALIDADES_FRETE
+from erpnext_brasil.setup.custom_fields import MODALIDADES_FRETE, ORIGENS_MERCADORIA
 from erpnext_brasil.tests_bench import test_cte_documento as base
 from erpnext_brasil.tests_bench.test_cfop_sugestao import ITEM, MATRIZ
 
@@ -30,6 +31,7 @@ TRIBUTOS = {
 	"br_cst_ibs_cbs": "000",
 	"br_cclasstrib": "000001",
 }
+ORIGEM_IMPORTADA = next(o for o in ORIGENS_MERCADORIA.splitlines() if o.startswith("1"))
 SEM_FRETE = next(rotulo for rotulo, codigo in MODALIDADES_FRETE.items() if str(codigo) == "9")
 
 
@@ -81,7 +83,9 @@ class TestEmissaoNfe(FrappeTestCase):
 		super().setUpClass()
 		base.TestCteDocumento.setUpClass()
 		frappe.db.set_value("Company", MATRIZ, "br_serie_nfe", SERIE, update_modified=False)
-		frappe.db.set_value("Item", ITEM, {"br_ncm": "22030000"}, update_modified=False)
+		fiscais = {"br_ncm": "22030000", "br_origem_mercadoria": ORIGEM_IMPORTADA}
+		frappe.db.set_value("Item", ITEM, fiscais, update_modified=False)
+		frappe.clear_document_cache("Item", ITEM)
 		frappe.db.commit()
 
 	def setUp(self):
@@ -132,6 +136,7 @@ class TestEmissaoNfe(FrappeTestCase):
 		(enviada,) = TransporteFalso.enviados
 		self.assertEqual(grupos_aninhados(enviada), [])
 		self.assertEqual(enviada["NFe"]["infNFe"]["ide"]["indFinal"], "1")
+		self.assertEqual(enviada["NFe"]["infNFe"]["det"][0]["imposto"]["ICMS"]["ICMS00"]["orig"], "1")
 		self.assertEqual((registro.situacao, registro.protocolo), ("Autorizado", PROTOCOLO))
 		self.assertEqual({chave, registro.chave_acesso}, {resultado["chave_acesso"]})
 		self.assertEqual((len(chave), chave[20:22], int(chave[25:34])), (44, "55", int(numero)))
@@ -158,6 +163,26 @@ class TestEmissaoNfe(FrappeTestCase):
 		self.assertIn("539", str(contexto.exception))
 		self.assertEqual([(r.situacao, r.codigo_status) for r in self._registros()], [("Rejeitado", "539")])
 		self.assertFalse(self._gravado("br_chave_acesso"))
+
+	def test_a_efd_repete_a_origem_da_nota_mesmo_que_o_cadastro_mude(self):
+		nacional = next(o for o in ORIGENS_MERCADORIA.splitlines() if o.startswith("0"))
+		frappe.db.set_value("Item", ITEM, "br_origem_mercadoria", nacional, update_modified=False)
+		frappe.clear_document_cache("Item", ITEM)
+		self.addCleanup(frappe.clear_document_cache, "Item", ITEM)
+		(analitico,) = efd_escrituracao._analiticos(frappe.get_doc("Sales Invoice", self.fatura))
+
+		self.assertEqual(analitico.cst_icms, "100")
+
+	def test_item_sem_origem_nao_emite_como_nacional(self):
+		frappe.db.set_value("Item", ITEM, "br_origem_mercadoria", "", update_modified=False)
+		frappe.db.set_value("Sales Invoice Item", {"parent": self.fatura}, "br_origem_mercadoria", "")
+		frappe.clear_document_cache("Item", ITEM)
+		self.addCleanup(frappe.clear_document_cache, "Item", ITEM)
+
+		with self.assertRaisesRegex(ValueError, "origem da mercadoria"):
+			emitir_nfe("Sales Invoice", self.fatura)
+
+		self.assertEqual(TransporteFalso.enviados, [])
 
 	def test_fatura_consolidada_do_caixa_nao_emite(self):
 		frappe.db.set_value("Sales Invoice", self.fatura, "is_consolidated", 1)

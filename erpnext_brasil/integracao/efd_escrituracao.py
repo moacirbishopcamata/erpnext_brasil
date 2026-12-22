@@ -57,6 +57,7 @@ from erpnext_brasil.contabil.efd_bloco_c import (
 	montar_c990,
 )
 from erpnext_brasil.fiscal.documento.chave_acesso import ler_chave
+from erpnext_brasil.fiscal.documento.situacao_icms import origem_da_mercadoria
 from erpnext_brasil.integracao.configuracao_fiscal import serie_padrao
 
 __all__ = ["SITUACAO_CANCELADO", "SITUACAO_REGULAR", "bloco_c_do_periodo"]
@@ -144,10 +145,9 @@ def _somar_linhas(doc, campo: str) -> Decimal:
 def _cst_de_tres_digitos(linha) -> str:
 	"""`CST_ICMS` do `C190`: origem da mercadoria + CST, três dígitos.
 
-	    O usuário preenche os dois em telas diferentes — a origem é atributo do `Item` (não
-	    muda de nota para nota), o CST é da linha (a mesma mercadoria pode ser tributada
-	    diferente conforme a operação). Juntá-los aqui é o que evita pedir a mesma informação
-	    duas vezes, ou pior, guardá-la em dois lugares que divergem.
+	O usuário informa a origem no `Item`, e a linha guarda a cópia do momento da venda: a escrituração repete o que
+	a nota disse, mesmo que o cadastro mude depois. Documento anterior ao campo usa o cadastro e, sem ele, "0", que
+	era o que o XML levava.
 
 	Sem CST na linha não há analítico possível — quem chama pula a linha, porque o `C190`
 	não admite o campo vazio e inventar um valor seria declarar tributação que ninguém
@@ -158,9 +158,9 @@ def _cst_de_tres_digitos(linha) -> str:
 	if not cst:
 		return ""
 
-	origem = str(linha.get("br_origem_mercadoria") or "0").strip()[:1] or "0"
+	item = frappe.get_cached_doc("Item", linha.item_code) if linha.get("item_code") else {}
 
-	return f"{origem}{cst}"
+	return f"{origem_da_mercadoria(linha, item) or '0'}{cst}"
 
 
 def _analiticos(doc) -> list[RegistroAnalitico]:

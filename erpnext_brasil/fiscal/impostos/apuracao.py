@@ -33,6 +33,12 @@ from erpnext_brasil.fiscal.impostos.pis_cofins import (
 	calcular_pis_cofins,
 	contribuicao_extinta,
 )
+from erpnext_brasil.fiscal.impostos.simples_nacional import (
+	CRT_COM_CSOSN,
+	CRT_COM_FEDERAIS_NO_DAS,
+	contribuicao_no_das,
+	ibs_cbs_fora_da_nota,
+)
 
 __all__ = ["ApuracaoItem", "ItemFiscal", "Operacao", "apurar", "apurar_documento"]
 
@@ -72,6 +78,8 @@ class ItemFiscal:
 	aliquota_icms: Decimal = ZERO
 	reducao_icms: Decimal = ZERO
 	aliquota_ipi: Decimal = ZERO
+	aliquota_credito_sn: Decimal = ZERO
+	"""Crédito de ICMS que o optante do Simples transfere no CSOSN 101 (LC 123/2006, art. 23)."""
 	imposto_seletivo: Decimal = ZERO
 
 	aliquota_ibs_uf: Decimal | None = None
@@ -129,11 +137,15 @@ def apurar(item: ItemFiscal, operacao: Operacao | None = None) -> ApuracaoItem:
 	if item.valor_liquido < 0:
 		raise ValueError("O valor líquido do item ficou negativo; verifique descontos")
 
+	# 0. O que o optante do Simples recolhe no DAS não é apurado na nota, mesmo com alíquota na linha.
+	aliquota_ipi = ZERO if operacao.crt in CRT_COM_FEDERAIS_NO_DAS else item.aliquota_ipi
+	aliquota_icms = ZERO if operacao.crt in CRT_COM_CSOSN else item.aliquota_icms
+
 	# 1. IPI sobre o valor da operação. O resultado carrega a decisão constitucional
 	#    sobre entrar ou não na base do ICMS.
 	ipi = calcular_ipi(
 		item.valor_produtos,
-		item.aliquota_ipi,
+		aliquota_ipi,
 		frete=item.frete,
 		seguro=item.seguro,
 		outras_despesas=item.outras_despesas,
@@ -142,23 +154,28 @@ def apurar(item: ItemFiscal, operacao: Operacao | None = None) -> ApuracaoItem:
 		destinado_a_industrializacao_ou_comercio=(operacao.destinado_a_industrializacao_ou_comercio),
 	)
 
-	# 2. Base do ICMS: o valor da operação, mais o IPI quando ele compõe.
-	base_icms = item.valor_liquido + (ipi.valor if ipi.compoe_base_icms else ZERO)
-	icms = calcular_icms(base_icms, item.aliquota_icms, item.reducao_icms)
+	# 2. Base do ICMS: o valor da operação, mais o IPI quando ele compõe. Sem alíquota não há base: o item
+	#    isento não a informa, e o total da nota tem de bater com a soma dos itens (rejeição 531).
+	base_icms = item.valor_liquido + (ipi.valor if ipi.compoe_base_icms else ZERO) if aliquota_icms else ZERO
+	icms = calcular_icms(base_icms, aliquota_icms, item.reducao_icms)
 
 	# 3. PIS/COFINS sobre a receita, com o ICMS destacado fora da base.
 	#    A partir de 2027 as duas não existem, qualquer que seja o regime cadastrado.
-	pis_cofins = contribuicao_extinta(operacao.ano) or calcular_pis_cofins(
-		item.valor_liquido,
-		operacao.regime_pis_cofins,
-		icms_destacado=icms.valor,
-		excluir_icms=operacao.excluir_icms_de_pis_cofins,
+	pis_cofins = (
+		contribuicao_extinta(operacao.ano)
+		or contribuicao_no_das(operacao.crt)
+		or calcular_pis_cofins(
+			item.valor_liquido,
+			operacao.regime_pis_cofins,
+			icms_destacado=icms.valor,
+			excluir_icms=operacao.excluir_icms_de_pis_cofins,
+		)
 	)
 
 	# 4. IBS e CBS por fora, sobre o valor da operação sem os tributos que eles substituem,
 	#    acrescido do Imposto Seletivo.
 	excluidos = icms.valor + pis_cofins.total if operacao.ano <= ULTIMO_ANO_DE_EXCLUSAO_DA_BASE else ZERO
-	ibs_cbs = calcular_ibs_cbs(
+	ibs_cbs = ibs_cbs_fora_da_nota(operacao.crt, operacao.ano) or calcular_ibs_cbs(
 		item.valor_liquido - excluidos,
 		ano=operacao.ano,
 		aliquota_ibs_uf=item.aliquota_ibs_uf,
@@ -169,7 +186,7 @@ def apurar(item: ItemFiscal, operacao: Operacao | None = None) -> ApuracaoItem:
 		classificacao=item.classificacao_tributaria,
 	)
 
-	if operacao.compra_publica:
+	if operacao.compra_publica and not ibs_cbs.fora_da_nota:
 		ibs_cbs = destinar_ao_ente(
 			ibs_cbs, operacao.compra_publica, operacao.ano, item.classificacao_tributaria
 		)

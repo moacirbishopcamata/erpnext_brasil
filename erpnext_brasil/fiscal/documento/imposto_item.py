@@ -14,7 +14,8 @@ recorte. Estão cobertas as variantes que `fiscal/impostos/icms.py` já sabe cal
 - **ICMS20** — redução de base;
 - **ICMS40/41/60** — isenta / não tributada / cobrado anteriormente por ST (mesma forma,
   o que muda é só o CST e a eventual desoneração);
-- **ICMSSN101/102** — Simples Nacional, com e sem crédito.
+- **ICMSSN101/102/500** — Simples Nacional: com crédito, sem crédito (o grupo 102 também leva 103, 300 e 400)
+  e ICMS cobrado anteriormente por ST.
 
 **Fora do escopo, e não finja que está coberto**: ICMS-ST nas variantes próprias
 (`ICMSPart`, `ICMSST`), `PISST`/`COFINSST`, `II` (imposto de importação). Adicionar
@@ -53,11 +54,14 @@ como irmão de `ICMS`/`ISSQN` dentro de `imposto` — não duplica a lógica.
 
 from decimal import Decimal
 
+from erpnext_brasil.fiscal.codigos.tabelas import ORIGEM_MERCADORIA
 from erpnext_brasil.fiscal.documento.ibs_cbs_xml import grupo_ibscbs_item
 from erpnext_brasil.fiscal.impostos.apuracao import ApuracaoItem
 from erpnext_brasil.fiscal.impostos.icms import arredondar
 
 __all__ = [
+	"CSOSN_COM_CREDITO",
+	"CSOSN_SUPORTADOS",
 	"CST_COM_ICMS_DESONERADO",
 	"CST_ICMS_SUPORTADOS",
 	"ImpostoInvalido",
@@ -76,6 +80,22 @@ Fora daqui ficam, entre outros, o `10`/`70` (ICMS-ST na própria operação) e o
 (diferimento) — cada um exige grupo XML próprio, com campos que este projeto ainda não
 modela. Ampliar a lista sem implementar o grupo é o erro que a constante evita.
 """
+
+CSOSN_COM_CREDITO = "101"
+
+_GRUPO_DO_CSOSN = {
+	CSOSN_COM_CREDITO: "ICMSSN101",
+	"102": "ICMSSN102",
+	"103": "ICMSSN102",
+	"300": "ICMSSN102",
+	"400": "ICMSSN102",
+	"500": "ICMSSN500",
+}
+
+CSOSN_SUPORTADOS = tuple(_GRUPO_DO_CSOSN)
+"""Os CSOSN que `montar_imposto_item` monta. Fora ficam 201 a 203 (ST na própria operação) e 900 (outros)."""
+
+ORIGENS_VALIDAS = tuple(ORIGEM_MERCADORIA.codigos)
 
 CENQ_TRIBUTACAO_NORMAL = "999"
 
@@ -107,11 +127,11 @@ def _percentual(fracao: Decimal) -> str:
 	return str((fracao * 100).quantize(Decimal("0.0001")))
 
 
-def _grupo_icms_integral(apuracao: ApuracaoItem, cst: str) -> dict:
+def _grupo_icms_integral(apuracao: ApuracaoItem, origem: str) -> dict:
 	"""ICMS00 — tributação integral. Também serve de base para as demais variantes."""
 	return {
-		"orig": "0",
-		"CST": cst,
+		"orig": origem,
+		"CST": "00",
 		"modBC": "3",  # valor da operação — as demais modalidades não são calculadas aqui
 		"vBC": _valor(apuracao.base_icms),
 		"pICMS": _percentual(apuracao.icms.aliquota),
@@ -119,14 +139,14 @@ def _grupo_icms_integral(apuracao: ApuracaoItem, cst: str) -> dict:
 	}
 
 
-def _grupo_icms_reduzido(apuracao: ApuracaoItem, cst: str = "20") -> dict:
+def _grupo_icms_reduzido(apuracao: ApuracaoItem, origem: str) -> dict:
 	"""ICMS20 — redução de base. `pRedBC` é obrigatório nesta variante."""
 	if apuracao.item.reducao_icms <= 0:
 		raise ImpostoInvalido("ICMS20 exige percentual de redução de base maior que zero", "reducao_icms")
 
 	return {
-		"orig": "0",
-		"CST": cst,
+		"orig": origem,
+		"CST": "20",
 		"modBC": "3",
 		"pRedBC": _percentual(apuracao.item.reducao_icms),
 		"vBC": _valor(apuracao.icms.base),
@@ -135,7 +155,7 @@ def _grupo_icms_reduzido(apuracao: ApuracaoItem, cst: str = "20") -> dict:
 	}
 
 
-def _grupo_icms_isento_ou_nao_tributado(cst: str) -> dict:
+def _grupo_icms_isento_ou_nao_tributado(cst: str, origem: str) -> dict:
 	"""ICMS40/41/60 — isenta, não tributada, ou ST cobrada anteriormente.
 
 	Sem base nem alíquota: por definição não há ICMS a destacar. `vICMSDeson` e
@@ -144,16 +164,24 @@ def _grupo_icms_isento_ou_nao_tributado(cst: str) -> dict:
 	if cst not in ("40", "41", "60"):
 		raise ImpostoInvalido(f"CST {cst} não é isenção/não tributação/ST anterior", "cst")
 
-	return {"orig": "0", "CST": cst}
+	return {"orig": origem, "CST": cst}
 
 
-def _grupo_icms_simples_nacional(apuracao: ApuracaoItem, csosn: str) -> dict:
-	"""ICMSSN101 (com crédito) ou ICMSSN102 (sem crédito), conforme o CSOSN."""
-	grupo = {"orig": "0", "CSOSN": csosn}
+def _grupo_icms_simples_nacional(apuracao: ApuracaoItem, csosn: str, origem: str) -> dict:
+	"""Os grupos do CSOSN. O crédito do 101 não é ICMS destacado: não soma em `vICMS` nem entra na apuração."""
+	grupo = {"orig": origem, "CSOSN": csosn}
 
-	if csosn == "101":
-		grupo["pCredSN"] = _percentual(apuracao.icms.aliquota)
-		grupo["vCredICMSSN"] = _valor(apuracao.icms.valor)
+	if csosn == CSOSN_COM_CREDITO:
+		aliquota = apuracao.item.aliquota_credito_sn
+
+		if aliquota <= 0:
+			raise ImpostoInvalido(
+				"CSOSN 101 exige a alíquota do crédito de ICMS (cadastro da empresa ou linha)",
+				"aliquota_credito_sn",
+			)
+
+		grupo["pCredSN"] = _percentual(aliquota)
+		grupo["vCredICMSSN"] = _valor(apuracao.item.valor_liquido * aliquota)
 
 	return grupo
 
@@ -181,7 +209,14 @@ def _grupo_ipi(apuracao: ApuracaoItem, tributado: bool) -> dict:
 
 
 def _grupo_pis(apuracao: ApuracaoItem) -> dict:
-	"""PIS, variante `PISAliq` — alíquota por percentual, sem substituição."""
+	"""PIS: `PISAliq`, ou `PISOutr` com CST 99 zerado para o optante do Simples.
+
+	O 99 segue a orientação da SEFAZ-PB aos optantes (que remete à NT 2009/004); há quem use 49. Declarar CST 01
+	afirmaria uma contribuição destacada, que o optante não tem.
+	"""
+	if apuracao.pis_cofins.no_das:
+		return {"PISOutr": {"CST": "99", "vBC": "0.00", "pPIS": "0.0000", "vPIS": "0.00"}}
+
 	return {
 		"PISAliq": {
 			"CST": "01",
@@ -193,7 +228,10 @@ def _grupo_pis(apuracao: ApuracaoItem) -> dict:
 
 
 def _grupo_cofins(apuracao: ApuracaoItem) -> dict:
-	"""COFINS, variante `COFINSAliq` — mesmo padrão do PIS."""
+	"""COFINS, mesmo padrão do PIS."""
+	if apuracao.pis_cofins.no_das:
+		return {"COFINSOutr": {"CST": "99", "vBC": "0.00", "pCOFINS": "0.0000", "vCOFINS": "0.00"}}
+
 	return {
 		"COFINSAliq": {
 			"CST": "01",
@@ -283,6 +321,7 @@ def montar_imposto_item(
 	ipi_tributado: bool | None = None,
 	issqn: dict | None = None,
 	icms_uf_dest: dict | None = None,
+	origem: str = "0",
 ) -> dict:
 	"""Monta o grupo `imposto` de um item.
 
@@ -294,6 +333,9 @@ def montar_imposto_item(
 	    do grupo `ICMS` — irmão de `ICMS00`/`ICMSSN101`/etc, não fora dele (confirmado
 	    contra o caminho oficial `det/imposto/ICMS/ICMSUFDest`, não um grupo separado no
 	    nível de `imposto`). Incompatível com ISSQN pela mesma razão que ICMS em si é.
+
+	    `origem` é o dígito da Tabela A (`ORIGEM_MERCADORIA`). Quem emite tem de informá-lo: o padrão "0" afirma
+	    que a mercadoria é nacional.
 
 	    O grupo IBS/CBS entra sempre que a apuração o tiver calculado, independente do item
 	ser mercadoria ou serviço: a reforma tributária alcança os dois.
@@ -312,18 +354,24 @@ def montar_imposto_item(
 			"issqn",
 		)
 
+	if origem not in ORIGENS_VALIDAS:
+		raise ImpostoInvalido(f"Origem da mercadoria {origem!r} não existe na Tabela A", "origem")
+
+	if csosn and csosn not in CSOSN_SUPORTADOS:
+		raise ImpostoInvalido(f"CSOSN {csosn!r} não é montado por este módulo", "csosn")
+
 	grupo: dict = {}
 
 	if issqn:
 		grupo["ISSQN"] = _grupo_issqn(**issqn)
 	elif csosn:
-		grupo["ICMS"] = {f"ICMSSN{csosn}": _grupo_icms_simples_nacional(apuracao, csosn)}
+		grupo["ICMS"] = {_GRUPO_DO_CSOSN[csosn]: _grupo_icms_simples_nacional(apuracao, csosn, origem)}
 	elif cst_icms == "00":
-		grupo["ICMS"] = {"ICMS00": _grupo_icms_integral(apuracao, "00")}
+		grupo["ICMS"] = {"ICMS00": _grupo_icms_integral(apuracao, origem)}
 	elif cst_icms == "20":
-		grupo["ICMS"] = {"ICMS20": _grupo_icms_reduzido(apuracao)}
+		grupo["ICMS"] = {"ICMS20": _grupo_icms_reduzido(apuracao, origem)}
 	elif cst_icms in ("40", "41", "60"):
-		grupo["ICMS"] = {f"ICMS{cst_icms}": _grupo_icms_isento_ou_nao_tributado(cst_icms)}
+		grupo["ICMS"] = {f"ICMS{cst_icms}": _grupo_icms_isento_ou_nao_tributado(cst_icms, origem)}
 	else:
 		raise ImpostoInvalido(
 			f"CST de ICMS {cst_icms!r} não é montado por este módulo — ver docstring para o escopo coberto",

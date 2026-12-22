@@ -115,7 +115,7 @@ class TestSimplesNacional(unittest.TestCase):
 		self.assertNotIn("pCredSN", bloco)
 
 	def test_csosn_101_com_credito(self):
-		grupo = montar_imposto_item(apuracao(), csosn="101")["imposto"]
+		grupo = montar_imposto_item(apuracao(aliquota_credito_sn=Decimal("0.0125")), csosn="101")["imposto"]
 		bloco = grupo["ICMS"]["ICMSSN101"]
 
 		self.assertIn("pCredSN", bloco)
@@ -257,7 +257,7 @@ class TestConformidadeDeTags(unittest.TestCase):
 		self.assertEqual(desconhecidas, set(), f"fora do layout: {sorted(desconhecidas)}")
 
 	def test_simples_nacional(self):
-		grupo = montar_imposto_item(apuracao(), csosn="101")
+		grupo = montar_imposto_item(apuracao(aliquota_credito_sn=Decimal("0.0125")), csosn="101")
 		self.assertEqual(self._tags(grupo) - self.elementos, set())
 
 	def test_servico(self):

@@ -32,6 +32,10 @@ O quadro completo de 2026-10-26 está em [situacao-rt](reanalise/situacao-rt.md)
 | RA-26 | Crítico | corrigido: com conta de ICMS, PIS ou COFINS configurada, a fatura não passava da segunda gravação | `tests_bench/test_tributacao_sugestao.py` |
 | RA-27 | Crítico | corrigido: os tributos apareciam na fatura e não chegavam ao razão | idem |
 | RA-28 | Alto | corrigido: IBS e CBS informativos de 2026 somavam 1% ao total quando tinham conta | `tests/test_mapeamento.py` |
+| RA-29 | Crítico | corrigido: Simples Nacional e MEI não emitiam nota nenhuma, porque a integração só mandava CST | `tests_bench/test_emissao_nfce.py` |
+| RA-30 | Alto | corrigido: a venda do Simples apurava e lançava IPI, PIS e COFINS que já estão no DAS | `tests/test_simples_e_origem.py` |
+| RA-31 | Alto | corrigido: a mercadoria importada saía como nacional na nota e na EFD | `tests_bench/test_emissao_nfe.py` |
+| RA-32 | Alto | corrigido: com CST 40, 41 ou 60, o total da nota somava base de ICMS que o item não tem (rejeição 531) | `tests/test_simples_e_origem.py` |
 | RA-11 | Médio | corrigido | [docker](reanalise/docker-e-instalador.md) |
 | RA-14 | Médio | corrigido, resta janela curta | [persistência](reanalise/persistencia.md) |
 | RA-16 | Médio | corrigido | [cherry e soda](reanalise/cherry-e-soda.md) |

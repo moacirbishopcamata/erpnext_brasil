@@ -69,6 +69,8 @@ class ResultadoContribuicao:
 	cofins: Decimal
 	extinto: bool = False
 	"""True quando a competência é posterior à extinção: não há tributo a destacar."""
+	no_das: bool = False
+	"""True para optante do Simples: devido, mas recolhido no DAS (`simples_nacional.py`)."""
 
 	@property
 	def total(self) -> Decimal:

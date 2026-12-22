@@ -31,13 +31,9 @@ Falha alto em vez de escolher por conta própria:
   não há documento. Cada ausência levanta `DadosInsuficientes` dizendo qual campo falta e
   **em qual cadastro** — mensagem que manda a pessoa ao lugar certo, não "erro ao emitir".
 
-O **CST do ICMS** entrou nessa lista em 2026-09-05, e vale registrar como: `montar_imposto_item`
-recebe o CST por parâmetro e **recusa** o que não sabe montar. A primeira versão deste
-módulo não o passava, e a emissão teria falhado no primeiro clique — com `ImpostoInvalido`
-no meio da montagem, depois de o usuário confirmar. Não havia campo nenhum guardando o
-CST; `br_cst_icms` foi criado junto, como `Select` restrito a
-`imposto_item.CST_ICMS_SUPORTADOS`, para que a recusa vire uma opção que não existe na
-tela em vez de erro em tempo de execução.
+O **CST ou CSOSN do ICMS** depende do regime de quem emite, e a escolha é conferida em
+`fiscal/documento/situacao_icms.py`. Os `Select` só oferecem o que `montar_imposto_item` monta.
+A **origem da mercadoria** também é exigida: até 2026-12-22 saía sempre como nacional.
 
 Já o **código numérico** (`cNF`) é sorteado aqui, e isso não é inventar dado de negócio: o
 leiaute pede um número cuja única regra é não repetir o `nNF` nem ter todos os dígitos
@@ -74,6 +70,7 @@ from erpnext_brasil.fiscal.documento.nfe import (
 	sortear_codigo_numerico,
 )
 from erpnext_brasil.fiscal.documento.produto import montar_prod, montar_totais
+from erpnext_brasil.fiscal.documento.situacao_icms import origem_da_mercadoria, situacao_do_icms
 from erpnext_brasil.fiscal.impostos.apuracao import apurar_documento
 from erpnext_brasil.fiscal.impostos.transicao_reforma import conferir_ano_de_emissao
 from erpnext_brasil.integracao.configuracao_fiscal import agora_da_emissao
@@ -234,7 +231,7 @@ def _identificacao(
 	)
 
 
-def itens_do_documento(doc, emissao: datetime):
+def itens_do_documento(doc, emissao: datetime, modelo: str = MODELO_NFE):
 	"""Os itens e as apurações, na mesma ordem — devolvidos juntos porque `montar_totais`
 	precisa dos dois e emparelhá-los de novo lá fora abriria espaço para desalinhar."""
 	cabecalho = {campo: doc.get(campo) for campo in _CAMPOS_DO_CABECALHO}
@@ -244,6 +241,7 @@ def itens_do_documento(doc, emissao: datetime):
 	conferir_ano_de_emissao(operacao.ano, emissao)
 	apuracao = apurar_documento([item_fiscal_de_linha(linha.as_dict()) for linha in doc.items], operacao)
 
+	nao_contribuinte = INDICADOR_IE_POR_ROTULO.get(doc.get("br_indicador_ie"), "9") == "9"
 	itens = []
 	produtos = []
 
@@ -277,7 +275,10 @@ def itens_do_documento(doc, emissao: datetime):
 				"prod": prod,
 				**montar_imposto_item(
 					resultado,
-					cst_icms=_exigir(linha.get("br_cst_icms"), "CST do ICMS", f"linha do {onde}"),
+					origem=_exigir(origem_da_mercadoria(linha, item), "origem da mercadoria", onde),
+					**situacao_do_icms(
+						linha, cabecalho["crt_empresa"], nao_contribuinte, modelo, f"linha do {onde}"
+					),
 				),
 			}
 		)

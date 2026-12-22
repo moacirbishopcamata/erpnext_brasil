@@ -10,9 +10,19 @@ Não há regra fiscal aqui: quem escolhe a tributação é quem cadastra o item.
 completa e a leva a linhas que ainda não têm nenhuma.
 """
 
-from erpnext_brasil.fiscal.documento.imposto_item import CST_ICMS_SUPORTADOS
+from erpnext_brasil.fiscal.documento.imposto_item import (
+	CSOSN_COM_CREDITO,
+	CSOSN_SUPORTADOS,
+	CST_ICMS_SUPORTADOS,
+)
 
-__all__ = ["CAMPOS_DO_IBS_CBS", "CAMPOS_DO_ICMS", "problemas_do_padrao", "sugestao_para_linha"]
+__all__ = [
+	"CAMPOS_DO_IBS_CBS",
+	"CAMPOS_DO_ICMS",
+	"CAMPOS_DO_SIMPLES",
+	"problemas_do_padrao",
+	"sugestao_para_linha",
+]
 
 CAMPOS_DO_ICMS = {
 	"br_cst_icms": "br_cst_icms_venda",
@@ -20,6 +30,12 @@ CAMPOS_DO_ICMS = {
 	"br_reducao_icms": "br_reducao_icms_venda",
 }
 """Campo da linha → campo do `Item`."""
+
+CAMPOS_DO_SIMPLES = {"br_csosn": "br_csosn_venda"}
+"""No lugar de `CAMPOS_DO_ICMS` quando quem vende é do Simples ou MEI. O mesmo item pode ter os dois padrões, um
+para cada empresa."""
+
+CSOSN_SEM_CREDITO = "102"
 
 CAMPOS_DO_IBS_CBS = {
 	"br_cst_ibs_cbs": "br_cst_ibs_cbs_venda",
@@ -40,6 +56,11 @@ def problemas_do_padrao(item: dict) -> list[str]:
 	if cst and cst not in CST_ICMS_SUPORTADOS:
 		problemas.append(f"o CST {cst} do ICMS não é emitido por este app")
 
+	csosn = item.get("br_csosn_venda") or ""
+
+	if csosn and csosn not in CSOSN_SUPORTADOS:
+		problemas.append(f"o CSOSN {csosn} não é emitido por este app")
+
 	if cst in CST_COM_ALIQUOTA and aliquota <= 0:
 		problemas.append(f"o CST {cst} do ICMS pede a alíquota: sem ela a nota sairia com ICMS de 0%")
 
@@ -55,15 +76,26 @@ def problemas_do_padrao(item: dict) -> list[str]:
 	return problemas
 
 
-def sugestao_para_linha(linha: dict, item: dict) -> dict:
-	"""Os campos a preencher na linha. Bloco em que a linha já tem algo digitado fica como está."""
+def sugestao_para_linha(
+	linha: dict, item: dict, simples: bool = False, nao_contribuinte: bool = False
+) -> dict:
+	"""Os campos a preencher na linha. Bloco em que a linha já tem algo digitado fica como está.
+
+	O CSOSN 101 cadastrado vira 102 na venda a não contribuinte: a diferença entre os dois é só a permissão de
+	crédito, que o consumidor não tem, e a SEFAZ recusa o 101 (600 e 383).
+	"""
 	if problemas_do_padrao(item):
 		return {}
 
-	return {
+	sugestao = {
 		destino: item.get(origem)
-		for campos in (CAMPOS_DO_ICMS, CAMPOS_DO_IBS_CBS)
+		for campos in (CAMPOS_DO_SIMPLES if simples else CAMPOS_DO_ICMS, CAMPOS_DO_IBS_CBS)
 		if not any(linha.get(destino) for destino in campos)
 		for destino, origem in campos.items()
 		if item.get(origem)
 	}
+
+	if nao_contribuinte and sugestao.get("br_csosn") == CSOSN_COM_CREDITO:
+		sugestao["br_csosn"] = CSOSN_SEM_CREDITO
+
+	return sugestao

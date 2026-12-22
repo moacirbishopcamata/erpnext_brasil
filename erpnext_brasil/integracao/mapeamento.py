@@ -104,6 +104,7 @@ def item_fiscal_de_linha(linha: dict) -> ItemFiscal:
 		aliquota_icms=fracao(linha.get("br_aliquota_icms")),
 		reducao_icms=fracao(linha.get("br_reducao_icms")),
 		aliquota_ipi=fracao(linha.get("br_aliquota_ipi")),
+		aliquota_credito_sn=fracao(linha.get("br_aliquota_credito_sn")),
 		imposto_seletivo=_decimal(linha.get("br_imposto_seletivo")),
 		aliquota_ibs_uf=fracao(linha["br_aliquota_ibs_uf"])
 		if linha.get("br_aliquota_ibs_uf") not in (None, "")
