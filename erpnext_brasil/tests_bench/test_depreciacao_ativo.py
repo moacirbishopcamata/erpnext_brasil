@@ -202,6 +202,8 @@ class TestDepreciacaoFiscalDoAtivo(FrappeTestCase):
 			{
 				"finance_book": LIVRO_SOCIETARIO,
 				"depreciation_method": "Written Down Value",
+				# Exigido pelo ERPNext 16.64 neste método.
+				"rate_of_depreciation": 20,
 				"total_number_of_depreciations": 60,
 				"frequency_of_depreciation": 1,
 				"depreciation_start_date": "2026-10-31",

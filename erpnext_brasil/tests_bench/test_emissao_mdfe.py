@@ -30,7 +30,7 @@ from erpnext_brasil.fiscal.documento.porta import Autorizacao, RespostaTransmiss
 from erpnext_brasil.integracao.emissao_mdfe import emitir_mdfe
 from erpnext_brasil.integracao.eventos_sefaz import TransporteIndisponivel
 from erpnext_brasil.tests_bench.test_cfop_sugestao import MATRIZ
-from erpnext_brasil.tests_bench.test_mdfe_documento import CONTADOR, TestMdfeDocumento
+from erpnext_brasil.tests_bench.test_mdfe_documento import CONTADOR, TestMdfeDocumento, apagar_criados
 
 MODULOS_COBERTOS = ("emissao_mdfe", "guarda_de_relogio")
 """Declarados, não inferidos — ver `scripts/cobertura_de_bench.py`."""
@@ -126,8 +126,7 @@ class TestEmissaoMdfe(FrappeTestCase):
 		for shipment in self._shipments:
 			frappe.db.delete("Transmissao Fiscal", {"documento": shipment})
 
-		for doctype, nome in reversed(self._criados):
-			frappe.delete_doc(doctype, nome, force=True, ignore_permissions=True)
+		apagar_criados(self._criados)
 
 		frappe.db.commit()
 

@@ -8,7 +8,7 @@ Bench `~/frappe-bench-16` (WSL2), quatro sites: `v16` (MariaDB) e `v16pg`, `fr16
 | ERPNext | 16.64.0 | branch `erpnext-v16.64-pg-patches`, com 1 patch novo |
 | HRMS | 16.61.0 | |
 | healthcare, sus_brasil | sem mudança | |
-| erpnext_brasil | **sem mudança** (0.226.0) | o clone tem trabalho local não versionado |
+| erpnext_brasil | branch `teste-virada-2027` | igual à branch do PR; ver abaixo |
 
 A situação anterior está em [atualizacao-do-bench-2026-10-26.md](atualizacao-do-bench-2026-10-26.md).
 
@@ -52,9 +52,31 @@ As duas falhas reais de `test_query`:
   auditoria.
 - 🔴 `pdfkit` 1.0.0: CVE-2025-26240 (alta), sem correção.
 
+## `erpnext_brasil` atualizado e testado no `v16`
+
+O clone tinha 443 arquivos alterados e outros não versionados. Antes da troca, tudo foi guardado na branch
+`trabalho-local-20261222` e em `app-antes-do-teste/erpnext_brasil-completo.tar.gz`, dentro da pasta de backup, junto com
+um backup novo do `v16`. Os únicos cinco arquivos cujo conteúdo não aparecia na branch nova não têm nenhuma linha
+própria: são versões anteriores.
+
+A migração do `v16` levou 116 s. Na primeira execução, 23 dos 28 módulos de `tests_bench/` passaram. As cinco falhas
+eram dos testes, não do app:
+
+| Módulo | Causa |
+|---|---|
+| `test_folha` | esperava os R$ 23,77 de IRRF do cálculo antigo; o site calcula zero para R$ 5.000,00 |
+| `test_mdfe_documento`, `test_emissao_mdfe`, `test_eventos_mdfe` | o ERPNext 16.64 só aceita no `Shipment` nota de entrega submetida e endereço do próprio participante |
+| `test_depreciacao_ativo` | o ERPNext 16.64 exige taxa ou valor residual em *Written Down Value* |
+
+Corrigidos os cinco, foram acrescentados testes em banco real para: PIS e COFINS até 28/02/2027 e zero a partir de
+01/03, devolução em 2027 de venda de 2026, dependentes no IRRF, carga de CNAE e CBO e falha de gravação na carga.
+
+⚠️ Consequência para o uso: o MDF-e agora só parte de nota de entrega **submetida**, por regra do ERPNext.
+
 ## O que não foi feito
 
-- **Testes de bench do `erpnext_brasil`:** exigem atualizar o clone do app, e isso apagaria trabalho local.
+- **`v16pg` com o app novo:** o código do bench é um só, mas apenas o `v16` foi migrado com ele. Rode
+  `bench --site v16pg.localhost migrate` antes de usar o `v16pg`.
 - **Interface:** o `bench build` terminou, mas nenhuma tela foi aberta com `bench start`.
 - **Infraestrutura:** MariaDB, Python, Node, Redis e o próprio `bench` seguem em versões menores atrasadas.
 

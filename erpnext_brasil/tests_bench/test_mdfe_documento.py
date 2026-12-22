@@ -54,6 +54,18 @@ ENDERECO_ENTREGA = f"{DESTINATARIO}-endereco-Billing"
 CHAVE_NFE = montar_chave("11", "2610", "11222333000181", "55", "1", "77", "1", "12345678")
 
 
+def apagar_criados(criados: list[tuple[str, str]]) -> None:
+	"""Do último para o primeiro; a nota submetida é cancelada antes, como o Frappe exige."""
+	for doctype, nome in reversed(criados):
+		doc = frappe.get_doc(doctype, nome)
+
+		if doc.docstatus.is_submitted():
+			doc.flags.ignore_permissions = True
+			doc.cancel()
+
+		frappe.delete_doc(doctype, nome, force=True, ignore_permissions=True)
+
+
 class TestMdfeDocumento(FrappeTestCase):
 	@classmethod
 	def setUpClass(cls):
@@ -75,8 +87,7 @@ class TestMdfeDocumento(FrappeTestCase):
 		self._criados: list[tuple[str, str]] = []
 
 	def tearDown(self):
-		for doctype, nome in reversed(self._criados):
-			frappe.delete_doc(doctype, nome, force=True, ignore_permissions=True)
+		apagar_criados(self._criados)
 
 		frappe.db.commit()
 
@@ -97,6 +108,8 @@ class TestMdfeDocumento(FrappeTestCase):
 		nota.flags.ignore_permissions = True
 		nota.flags.ignore_mandatory = True
 		nota.insert()
+		# Desde o ERPNext 16.64 o `Shipment` só aceita nota submetida.
+		nota.submit()
 		self._criados.append(("Delivery Note", nota.name))
 
 		if chave:
@@ -229,7 +242,11 @@ class TestMdfeDocumento(FrappeTestCase):
 		self._recusa("peso_carga", "qCarga", shipment)
 
 	def test_coleta_que_nao_parte_de_uma_company_e_recusada(self):
-		shipment = self._shipment(pickup_from_type="Customer", pickup_customer=DESTINATARIO)
+		shipment = self._shipment(
+			pickup_from_type="Customer",
+			pickup_customer=DESTINATARIO,
+			pickup_address_name=ENDERECO_ENTREGA,
+		)
 
 		self._recusa("pickup_from_type", "Company", shipment)
 

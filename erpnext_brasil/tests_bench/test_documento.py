@@ -72,6 +72,15 @@ um campo removido do dicionário sairia da lista sem que nada acusasse.
 """
 
 
+ITEM_TRIBUTADO = {
+	"item_code": ITEM,
+	"qty": 2,
+	"rate": 500,
+	"uom": "Unidade",
+	"br_aliquota_icms": 17.5,
+}
+
+
 class TestApuracaoNoDocumento(FrappeTestCase):
 	@classmethod
 	def setUpClass(cls):
@@ -219,3 +228,52 @@ class TestApuracaoNoDocumento(FrappeTestCase):
 		self.assertEqual(lidos.br_valor_pis, 0)
 		self.assertEqual(lidos.br_valor_cofins, 0)
 		self.assertGreater(lidos.br_valor_cbs, 0)
+
+	def _exercicio_de_2027(self) -> None:
+		if not frappe.db.exists("Fiscal Year", {"year_start_date": "2027-01-01"}):
+			frappe.get_doc(
+				{
+					"doctype": "Fiscal Year",
+					"year": "_Teste 2027",
+					"year_start_date": "2027-01-01",
+					"year_end_date": "2027-12-31",
+				}
+			).insert(ignore_permissions=True)
+
+	def _nota_em(self, data: str, **extras) -> str:
+		return self._nota(
+			set_posting_time=1, posting_date=data, due_date=data, items=[dict(ITEM_TRIBUTADO)], **extras
+		)
+
+	def test_pis_e_cofins_valem_ate_fevereiro_de_2027(self):
+		"""A cobrança de CBS e IBS começa em 01/03/2027: um dia separa os dois regimes."""
+		self._exercicio_de_2027()
+		fevereiro = self._linha(self._nota_em("2027-02-28"), ["br_valor_pis", "br_valor_cofins"])
+		marco = self._linha(self._nota_em("2027-03-01"), ["br_valor_pis", "br_valor_cofins"])
+
+		self.assertGreater(fevereiro.br_valor_pis, 0)
+		self.assertGreater(fevereiro.br_valor_cofins, 0)
+		self.assertEqual((marco.br_valor_pis, marco.br_valor_cofins), (0, 0))
+
+	def test_a_devolucao_estorna_pelas_regras_da_nota_original(self):
+		"""Venda de 2026 devolvida em março de 2027: o PIS e a COFINS da venda voltam negativos."""
+		self._exercicio_de_2027()
+		original = frappe.get_doc("Sales Invoice", self._nota_em("2026-12-10"))
+		original.flags.ignore_permissions = True
+		original.submit()
+
+		devolucao = self._nota(
+			is_return=1,
+			return_against=original.name,
+			set_posting_time=1,
+			posting_date="2027-03-10",
+			due_date="2027-03-10",
+			items=[{**ITEM_TRIBUTADO, "qty": -2, "sales_invoice_item": original.items[0].name}],
+		)
+		campos = ["br_valor_icms", "br_valor_pis", "br_valor_cofins"]
+		venda, estorno = self._linha(original.name, campos), self._linha(devolucao, campos)
+
+		for campo in campos:
+			with self.subTest(campo):
+				self.assertGreater(venda[campo], 0)
+				self.assertEqual(estorno[campo], -venda[campo])

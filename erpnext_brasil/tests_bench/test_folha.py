@@ -25,7 +25,7 @@ from frappe.tests.utils import FrappeTestCase
 
 from erpnext_brasil import hooks
 from erpnext_brasil.folha.inss import calcular_inss
-from erpnext_brasil.folha.irrf import calcular_irrf
+from erpnext_brasil.folha.irrf import calcular_base_mensal, calcular_irrf
 from erpnext_brasil.integracao import folha
 from erpnext_brasil.integracao.folha import apply_regional_deductions
 
@@ -93,9 +93,37 @@ class TestFolhaNoBench(FrappeTestCase):
 
 		valores = {linha.salary_component: linha.amount for linha in holerite.deductions}
 		inss = calcular_inss(Decimal(BRUTO), ano=2026)
-		irrf = calcular_irrf(Decimal(BRUTO), Decimal(BRUTO) - inss, ano=2026)
 
-		self.assertEqual(valores, {"INSS": float(inss), "IRRF": float(irrf)})
+		# R$ 5.000,00 é isento (Lei 15.270/2025): zero fixado, e não recalculado pela mesma função.
+		self.assertEqual(valores, {"INSS": float(inss), "IRRF": 0.0})
+
+	def test_os_dependentes_do_empregado_reduzem_o_irrf(self):
+		empregado = frappe.get_doc(
+			{
+				"doctype": "Employee",
+				"first_name": "_Teste IRRF",
+				"company": frappe.db.get_value("Company", {"country": "Brazil"}),
+				"gender": frappe.db.get_value("Gender", {}),
+				"date_of_birth": "1990-01-01",
+				"date_of_joining": "2020-01-01",
+				"status": "Active",
+				"br_dependentes_irrf": 2,
+			}
+		).insert(ignore_permissions=True, ignore_mandatory=True)
+		holerite = self._holerite(8000)
+		holerite.employee = empregado.name
+
+		self._aplicar(holerite)
+
+		irrf = {linha.salary_component: linha.amount for linha in holerite.deductions}["IRRF"]
+		bruto = Decimal(8000)
+		inss = calcular_inss(bruto, ano=2026)
+		com, sem = (
+			calcular_irrf(bruto, calcular_base_mensal(bruto, inss, n, ano=2026), ano=2026) for n in (2, 0)
+		)
+
+		self.assertEqual(irrf, float(com))
+		self.assertLess(com, sem)
 
 	def test_holerite_de_ano_sem_tabela_recusa_em_vez_de_usar_a_de_2026(self):
 		"""RT-01: com o ano padrão das funções puras, a folha de 2027 saía com a tabela de 2026 e sem erro."""

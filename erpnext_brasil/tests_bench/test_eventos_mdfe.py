@@ -24,7 +24,7 @@ from erpnext_brasil.integracao.emissao_mdfe import emitir_mdfe
 from erpnext_brasil.integracao.eventos_mdfe import cancelar_mdfe, encerrar_mdfe, estado_do_mdfe
 from erpnext_brasil.tests_bench.test_cfop_sugestao import MATRIZ
 from erpnext_brasil.tests_bench.test_emissao_mdfe import TransporteFalso, substituir_envio
-from erpnext_brasil.tests_bench.test_mdfe_documento import TestMdfeDocumento
+from erpnext_brasil.tests_bench.test_mdfe_documento import TestMdfeDocumento, apagar_criados
 
 MODULOS_COBERTOS = ("eventos_mdfe", "situacao_fiscal")
 """Declarados, não inferidos — ver `scripts/cobertura_de_bench.py`."""
@@ -50,8 +50,7 @@ class TestEventosMdfe(FrappeTestCase):
 		for shipment in self._shipments:
 			frappe.db.delete("Transmissao Fiscal", {"documento": shipment})
 
-		for doctype, nome in reversed(self._criados):
-			frappe.delete_doc(doctype, nome, force=True, ignore_permissions=True)
+		apagar_criados(self._criados)
 
 		frappe.db.commit()
 

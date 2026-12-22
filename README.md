@@ -72,7 +72,7 @@ quando a fonte é secundária.
 | Transmissão real ao SEFAZ (certificado A1 de verdade) | bloqueado — sem certificado/homologação disponível para testar |
 | **NFS-e**, modais aquaviário/aéreo/ferroviário de CT-e/MDF-e | só os identificadores da NFS-e; emissão e modais **propostos** (change `nfse-e-modais-de-transporte`). A NFS-e nacional é obrigatória para ME/EPP do Simples a partir de 01/11/2026 (Resolução CGSN 191/2026, fonte secundária); ver `docs/nfse-estado.md` |
 | **Saúde** — Marley Health verificado em site de teste; laboratório SUS (exames, farmácia, armazém, LGPD) como módulo avulso | `sus_brasil` e as extensões `*_Brasil` vivem em **repositórios próprios**; ver `docs/healthcare-estado.md`, `docs/laboratorio-sus.md` e `docs/como-subir-os-modulos.md` |
-| **Bench de teste** (WSL2) | `version-16`: Frappe 16.68.0, ERPNext 16.64.0, HRMS 16.61.0 (atualizado em 2026-12-22); o clone do `erpnext_brasil` dentro dele está atrasado — ver `docs/atualizacao-do-bench-2026-12-22.md` |
+| **Bench de teste** (WSL2) | `version-16`: Frappe 16.68.0, ERPNext 16.64.0, HRMS 16.61.0 (atualizado em 2026-12-22); o site `v16` roda o código atual do `erpnext_brasil` — ver `docs/atualizacao-do-bench-2026-12-22.md` |
 
 ### CNPJ alfanumérico
 
