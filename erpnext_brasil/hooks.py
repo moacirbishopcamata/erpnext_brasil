@@ -47,7 +47,8 @@ doctype_js = {
 	# ver `docs/consulta-cnpj.md`. O mesmo arquivo serve às três telas, que têm o mesmo campo.
 	"Customer": "public/js/consulta_cnpj.js",
 	"Supplier": "public/js/consulta_cnpj.js",
-	"Company": "public/js/consulta_cnpj.js",
+	"Company": ["public/js/consulta_cnpj.js", "public/js/esocial_empresa.js"],
+	"Employee": "public/js/esocial_admissao.js",
 }
 
 # O leitor GS1 vale para toda tela de estoque que tem `scan_barcode`, e por isso o mesmo

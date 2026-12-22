@@ -1,213 +1,268 @@
 # Copyright (c) 2026, ERPNext Brasil contributors
 # License: MIT. See license.txt
 
-"""Monta e assina um `Lote eSocial` a partir de holerites — a última peça antes da tela.
+"""Monta, assina e grava um `Lote eSocial`. São os pontos de entrada das telas.
 
-O que fecha
-------------------
-A cadeia do eSocial estava assim depois dos incrementos anteriores:
+Cada método lê um cadastro diferente e termina em `gravar_lote`, que decide o destino de cada
+evento (`folha/esocial_historico.py`): incluir, alterar, retificar, ou não enviar o que já foi
+aceito igual.
 
-```text
-folha_esocial.evento_do_holerite      Salary Slip → árvore do S-1200        ✅
-esocial_id.gerar_id_evento            o `Id` de 36 caracteres                ✅
-esocial_montagem.montar_evento_assinado   assina cada evento                 ✅
-esocial_lote.montar_xml_lote          envelopa os eventos assinados          ✅
-transmissao_lote_esocial              transmite o `Lote eSocial`             ✅
-```
+O certificado é aberto **uma vez** por lote: o `with` fica em volta do laço. Dentro dele, a
+chave privada seria decifrada uma vez por empregado.
 
-Cada peça pronta, e **nada que as compusesse**. Este módulo é a composição: recebe
-holerites, produz o `Lote eSocial` gravado, com o XML pronto para transmitir.
+Montar não transmite
+--------------------
+O lote nasce "Montado". O que foi transmitido ao eSocial não se desfaz, só se retifica, e
+separar as duas ações dá o momento de conferir.
 
-⚠️ O certificado é aberto **uma vez** para o lote inteiro
------------------------------------------------------------------
-`TransporteEsocial` expõe `assinador` de propósito — e é aqui que isso se paga. Abrir o
-PKCS#12 por evento significaria decifrar a chave privada cem vezes numa folha de cem
-empregados, e cada abertura é operação cara de criptografia.
-
-Por isso o transporte entra como `with` **em volta do laço**, não dentro dele.
-
-Por que o lote nasce em rascunho, e não transmitido
-------------------------------------------------------------
-Montar e transmitir são decisões diferentes. Um lote montado pode ser conferido antes de
-sair — e, em eSocial, **o que foi transmitido não se desfaz**: retificar exige outro evento,
-com o número do recibo do primeiro.
-
-Separar as duas coisas dá ao usuário o momento de olhar, e é o mesmo motivo de
-`importar_nfe` não criar o documento sozinho.
-
-⚠️ O limite do lote é do leiaute, não escolha
-------------------------------------------------------
-`esocial_lote` recusa mais de `LIMITE_MAXIMO_EVENTOS_POR_LOTE` eventos, e este módulo
-**não fatia automaticamente** em vários lotes. Fatiar sem pedir produziria vários
-`Lote eSocial` de um clique, e quem transmitisse o primeiro acharia que transmitiu tudo.
-
-Estado de verificação: camada Frappe, **não** exercitada contra bench real.
+O lote não é fatiado
+--------------------
+Acima do limite do leiaute a montagem é recusada, com o número. Fatiar sem pedir produziria
+vários lotes de um clique, e quem transmitisse o primeiro acharia que transmitiu tudo.
 """
 
 from datetime import datetime
 
 import frappe
 from frappe import _
+from frappe.utils import getdate
 
+from erpnext_brasil.folha.esocial_evento import grupo_do_evento, normalizar_inscricao
+from erpnext_brasil.folha.esocial_historico import EventoPreparado, decidir, resumo_do_evento
 from erpnext_brasil.folha.esocial_id import TIPO_INSCRICAO_CNPJ, gerar_id_evento
 from erpnext_brasil.folha.esocial_lote import (
+	LIMITE_MAXIMO_EVENTOS_POR_LOTE,
 	EventoLote,
 	IdeEmpregadorLote,
 	IdeTransmissorLote,
 	LoteEventos,
 	montar_xml_lote,
 )
+from erpnext_brasil.folha.esocial_lote_registro import SITUACAO_MONTADO
 from erpnext_brasil.folha.esocial_montagem import montar_evento_assinado
 from erpnext_brasil.integracao.certificado_a1 import carregar_certificado_da_empresa
-from erpnext_brasil.integracao.configuracao_fiscal import (
-	ambiente_esocial_da_empresa,
-	transmissor_esocial_da_empresa,
+from erpnext_brasil.integracao.configuracao_fiscal import transmissor_esocial_da_empresa
+from erpnext_brasil.integracao.empregador_esocial import (
+	AMBIENTE_POR_CODIGO,
+	EmpregadorEsocial,
+	empregador_da_empresa,
 )
-from erpnext_brasil.integracao.folha_esocial import evento_do_holerite
+from erpnext_brasil.integracao.esocial_admissao import evento_de_admissao
+from erpnext_brasil.integracao.esocial_fechamento import (
+	evento_de_fechamento,
+	evento_de_reabertura,
+	exigir_periodo_aberto,
+)
+from erpnext_brasil.integracao.esocial_pagamento import avisos_do_irrf, eventos_de_pagamento
+from erpnext_brasil.integracao.esocial_registro import envios_anteriores
+from erpnext_brasil.integracao.esocial_tabelas import eventos_das_tabelas
+from erpnext_brasil.integracao.folha_esocial import carregar_holerites, eventos_de_remuneracao
 from erpnext_brasil.integracao.transporte_esocial import TransporteEsocial
 
-__all__ = ["GRUPO_PADRAO", "VERSAO_PROCESSO", "montar_lote_de_holerites"]
+__all__ = [
+	"gravar_lote",
+	"montar_admissao",
+	"montar_fechamento",
+	"montar_lote",
+	"montar_pagamentos",
+	"montar_reabertura",
+	"montar_tabelas",
+]
 
-GRUPO_PADRAO = 1
-"""`grupo` do `envioLoteEventos`.
-
-⚠️ O significado exato dos valores **não foi confirmado** em fonte primária — está anotado
-assim em `esocial_lote.py` desde o primeiro incremento, e continua. `1` é o valor usado para
-eventos periódicos nas implementações de referência; quem souber o contrário passa outro.
-"""
-
-VERSAO_PROCESSO = "erpnext_brasil"
-"""`verProc` — identifica o software que gerou o evento, para o Fisco.
-
-Nome do app, não a versão: `verProc` admite 20 caracteres, e amarrar a versão aqui faria
-cada `bump` mudar o conteúdo de eventos idênticos.
-"""
-
-SITUACAO_INICIAL = "Enviado"
-"""Situação com que o lote nasce.
-
-⚠️ Nome herdado do `Select` do DocType, e ele **mente um pouco**: o lote nasce montado, não
-enviado. Trocar o rótulo mudaria dado já gravado em sites existentes, então o que se faz é
-declarar aqui — e `transmitir_lote_esocial` é quem de fato envia.
-"""
+_SEMPRE_NOVOS = frozenset({"S-1298", "S-1299"})
+"""Eventos sem retificação: fechar de novo, depois de reabrir, é outro fechamento."""
 
 
-def _digitos(valor: str | None) -> str:
-	import re
+def _destinos(empregador: EmpregadorEsocial, eventos: list[EventoPreparado]) -> list[tuple]:
+	"""`(evento, resumo, decisão)` do que há para enviar. Recusa se houver envio sem resposta."""
+	destinos, pendentes = [], set()
 
-	return re.sub(r"\D", "", valor or "")
+	for evento in eventos:
+		try:
+			resumo = resumo_do_evento(evento)
+		except ValueError as e:
+			frappe.throw(_("{0} de {1}: {2}").format(evento.tipo, evento.referencia, e))
 
+		anteriores = envios_anteriores(empregador, (evento.tipo,), evento.periodo, evento.referencia)
 
-def _conferir_mesma_empresa(holerites: list[str]) -> str:
-	"""Todos os holerites do lote pertencem à mesma `Company`.
+		if evento.tipo in _SEMPRE_NOVOS:
+			anteriores = [envio for envio in anteriores if not envio.nr_recibo]
 
-	O `ideEmpregador` é **um por lote**: misturar empresas produziria um envelope que
-	declara uma e contém eventos de outra — aceito pelo montador, recusado pelo eSocial, e
-	com uma mensagem que não diria qual holerite é o intruso.
-	"""
-	empresas = {frappe.db.get_value("Salary Slip", nome, "company") for nome in holerites}
+		decisao = decidir(anteriores, resumo)
 
-	if len(empresas) > 1:
+		if decisao.lote_pendente:
+			pendentes.add(decisao.lote_pendente)
+		elif not decisao.repetido:
+			destinos.append((evento, resumo, decisao))
+
+	if pendentes:
 		frappe.throw(
-			_("Um lote do eSocial é de uma empresa só; a seleção tem {0}: {1}.").format(
-				len(empresas), ", ".join(sorted(str(e) for e in empresas))
+			_(
+				"Já há lote com estes eventos, sem resposta: {0}. Transmita, consulte ou exclua-o antes."
+			).format(", ".join(sorted(pendentes)))
+		)
+
+	if not destinos:
+		frappe.throw(_("Nada a enviar: tudo já foi aceito pelo eSocial, sem mudança desde então."))
+
+	if len(destinos) > LIMITE_MAXIMO_EVENTOS_POR_LOTE:
+		frappe.throw(
+			_("São {0} eventos, e o lote aceita {1}. Selecione menos registros.").format(
+				len(destinos), LIMITE_MAXIMO_EVENTOS_POR_LOTE
 			)
 		)
 
-	empresa = empresas.pop() if empresas else None
-
-	if not empresa:
-		frappe.throw(_("Não foi possível determinar a empresa dos holerites selecionados."))
-
-	return empresa
+	return destinos
 
 
-def montar_lote_de_holerites(holerites: list[str] | str, momento: datetime | None = None) -> str:
-	"""Monta, assina e grava um `Lote eSocial` com o S-1200 de cada holerite.
+def gravar_lote(
+	empregador: EmpregadorEsocial, eventos: list[EventoPreparado], momento: datetime | None = None
+) -> dict:
+	"""Assina os eventos e grava o `Lote eSocial`. Devolve `{"lote", "eventos", "retificacoes"}`.
 
-	`momento` é injetável para que o `Id` do evento seja determinístico em teste — mesma
-	razão de `gerar_id_evento` receber o horário em vez de chamar `now()` por dentro.
-
-	Devolve o nome do `Lote eSocial` criado, **em rascunho**: montar e transmitir são
-	decisões diferentes.
-	"""
-	if isinstance(holerites, str):
-		holerites = frappe.parse_json(holerites)
-
-	if not holerites:
-		frappe.throw(_("Selecione ao menos um holerite."))
-
-	empresa = _conferir_mesma_empresa(holerites)
-
-	cnpj = _digitos(frappe.db.get_value("Company", empresa, "tax_id"))
-
-	if not cnpj:
-		frappe.throw(_("A empresa {0} não tem CNPJ preenchido.").format(empresa))
-
-	ambiente = ambiente_esocial_da_empresa(empresa)
-	transmissor = _digitos(transmissor_esocial_da_empresa(empresa)) or cnpj
+	`momento` é injetável para que o `Id` dos eventos seja determinístico em teste."""
+	destinos = _destinos(empregador, eventos)
+	grupo = grupo_do_evento(destinos[0][0].tipo)
 	quando = momento or datetime.now()
+	transmissor = normalizar_inscricao(transmissor_esocial_da_empresa(empregador.company))
+	pfx, senha = carregar_certificado_da_empresa(empregador.company)
+	assinados, linhas = [], []
 
-	pfx, senha = carregar_certificado_da_empresa(empresa)
-
-	eventos: list[EventoLote] = []
-
-	# Um `with` em volta do laço, não dentro: abrir o PKCS#12 por evento decifraria a
-	# chave privada uma vez por empregado — ver docstring do módulo.
-	with TransporteEsocial(pfx=pfx, senha=senha, ambiente=ambiente) as transporte:
-		for sequencial, holerite in enumerate(holerites, start=1):
+	with TransporteEsocial(pfx=pfx, senha=senha, ambiente=empregador.ambiente) as transporte:
+		for sequencial, (evento, resumo, decisao) in enumerate(destinos, start=1):
 			id_evento = gerar_id_evento(
 				tp_insc=TIPO_INSCRICAO_CNPJ,
-				nr_insc=cnpj,
+				nr_insc=empregador.nr_insc,
 				momento=quando,
 				sequencial=sequencial,
 			)
-
-			arvore = evento_do_holerite(
-				holerite_nome=holerite,
-				id_evento=id_evento,
-				ambiente=ambiente,
-				ver_proc=VERSAO_PROCESSO,
-			)
-
-			eventos.append(
+			arvore = evento.montar(id_evento, decisao)
+			assinados.append(
 				EventoLote(
 					id_evento=id_evento,
 					xml_assinado=montar_evento_assinado(arvore, id_evento, transporte.assinador),
 				)
 			)
+			linhas.append(
+				{
+					"id_evento": id_evento,
+					"tipo_evento": evento.tipo,
+					"referencia": evento.referencia,
+					"periodo": evento.periodo,
+					"resumo": resumo,
+				}
+			)
 
 	lote = LoteEventos(
-		grupo=GRUPO_PADRAO,
-		ide_empregador=IdeEmpregadorLote(tp_insc=TIPO_INSCRICAO_CNPJ, nr_insc=cnpj),
+		grupo=grupo,
+		ide_empregador=IdeEmpregadorLote(tp_insc=TIPO_INSCRICAO_CNPJ, nr_insc=empregador.nr_insc),
 		ide_transmissor=IdeTransmissorLote(tp_insc=TIPO_INSCRICAO_CNPJ, nr_insc=transmissor),
-		eventos=tuple(eventos),
+		eventos=tuple(assinados),
 	)
-
 	registro = frappe.get_doc(
 		{
 			"doctype": "Lote eSocial",
-			"company": empresa,
-			"grupo": GRUPO_PADRAO,
-			"ambiente": "Produção" if ambiente == 1 else "Produção restrita",
-			"situacao": SITUACAO_INICIAL,
+			"company": empregador.company,
+			"grupo": grupo,
+			"ambiente": AMBIENTE_POR_CODIGO[empregador.ambiente],
+			"situacao": SITUACAO_MONTADO,
 			"xml_enviado": montar_xml_lote(lote),
-			# As linhas nascem com o `id_evento` e sem retorno: é o retorno que as
-			# preenche, e `transmissao_lote_esocial` as substitui inteiras ao gravar.
-			"eventos": [{"id_evento": evento.id_evento, "tipo_evento": "S-1200"} for evento in eventos],
+			"eventos": linhas,
 		}
 	)
 	registro.insert()
 
-	return registro.name
+	return {
+		"lote": registro.name,
+		"eventos": len(linhas),
+		"retificacoes": sum(1 for _evento, _resumo, decisao in destinos if decisao.nr_recibo),
+		"avisos": [],
+	}
+
+
+def _da_empresa(company: str) -> EmpregadorEsocial:
+	frappe.has_permission("Lote eSocial", "create", throw=True)
+	frappe.has_permission("Company", "read", company, throw=True)
+
+	return empregador_da_empresa(company)
+
+
+def _dos_holerites(holerites: list[str] | str) -> tuple[list, EmpregadorEsocial]:
+	"""Lê os holerites, que têm de ser de uma empresa só: o empregador é um por lote."""
+	nomes = frappe.parse_json(holerites) if isinstance(holerites, str) else holerites
+
+	if not nomes:
+		frappe.throw(_("Selecione ao menos um holerite."))
+
+	documentos = carregar_holerites(nomes)
+	empresas = {documento.company for documento in documentos}
+
+	if len(empresas) > 1:
+		frappe.throw(
+			_("Um lote do eSocial é de uma empresa só; a seleção tem {0}: {1}.").format(
+				len(empresas), ", ".join(sorted(empresas))
+			)
+		)
+
+	return documentos, _da_empresa(empresas.pop())
 
 
 @frappe.whitelist()
 def montar_lote(holerites: list[str] | str) -> dict:
-	"""Ponto de entrada da tela. Devolve `{"lote", "eventos"}`."""
-	nome = montar_lote_de_holerites(holerites)
+	"""S-1200 dos holerites selecionados: o que é devido."""
+	frappe.has_permission("Lote eSocial", "create", throw=True)
+	documentos, empregador = _dos_holerites(holerites)
+	eventos = eventos_de_remuneracao(documentos, empregador)
+	exigir_periodo_aberto(empregador, {evento.periodo for evento in eventos})
 
-	return {
-		"lote": nome,
-		"eventos": frappe.db.count("Evento do Lote eSocial", {"parent": nome}),
-	}
+	return gravar_lote(empregador, eventos)
+
+
+@frappe.whitelist()
+def montar_pagamentos(holerites: list[str] | str, data_pagamento: str | None = None) -> dict:
+	"""S-1210 dos holerites selecionados: o que foi pago, e quando."""
+	frappe.has_permission("Lote eSocial", "create", throw=True)
+	documentos, empregador = _dos_holerites(holerites)
+	eventos = eventos_de_pagamento(
+		documentos, empregador, getdate(data_pagamento) if data_pagamento else None
+	)
+	exigir_periodo_aberto(empregador, {evento.periodo for evento in eventos})
+
+	return {**gravar_lote(empregador, eventos), "avisos": avisos_do_irrf(documentos)}
+
+
+@frappe.whitelist()
+def montar_tabelas(company: str) -> dict:
+	"""S-1000 e, depois de ele ser aceito, S-1005, S-1010 e S-1020."""
+	frappe.has_permission("Lote eSocial", "create", throw=True)
+	empregador = _da_empresa(company)
+
+	return gravar_lote(empregador, eventos_das_tabelas(empregador))
+
+
+@frappe.whitelist()
+def montar_admissao(employee: str) -> dict:
+	"""S-2200 de um empregado."""
+	frappe.has_permission("Lote eSocial", "create", throw=True)
+	frappe.has_permission("Employee", "read", employee, throw=True)
+	empregador = _da_empresa(frappe.db.get_value("Employee", employee, "company"))
+
+	return gravar_lote(empregador, [evento_de_admissao(employee, empregador)])
+
+
+@frappe.whitelist()
+def montar_fechamento(company: str, periodo: str) -> dict:
+	"""S-1299: fecha a folha do período."""
+	frappe.has_permission("Lote eSocial", "create", throw=True)
+	empregador = _da_empresa(company)
+
+	return gravar_lote(empregador, [evento_de_fechamento(empregador, periodo)])
+
+
+@frappe.whitelist()
+def montar_reabertura(company: str, periodo: str) -> dict:
+	"""S-1298: reabre um período fechado."""
+	frappe.has_permission("Lote eSocial", "create", throw=True)
+	empregador = _da_empresa(company)
+
+	return gravar_lote(empregador, [evento_de_reabertura(empregador, periodo)])

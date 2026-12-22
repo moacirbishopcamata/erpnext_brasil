@@ -26,6 +26,7 @@ Módulo puro: roda sem bench.
 """
 
 import ast
+import json
 import unittest
 from pathlib import Path
 
@@ -39,9 +40,8 @@ from erpnext_brasil.setup.leituras_do_erpnext import (
 RAIZ = Path(__file__).resolve().parent.parent
 
 DOCTYPES_PROPRIOS = frozenset(
-	p.name.replace("_", " ").title().replace("Sefaz", "Sefaz").replace("Sped", "SPED")
-	for p in (RAIZ / "registros_fiscais" / "doctype").iterdir()
-	if p.is_dir() and not p.name.startswith("__")
+	json.loads(arquivo.read_text(encoding="utf-8"))["name"]
+	for arquivo in (RAIZ / "registros_fiscais" / "doctype").glob("*/*.json")
 )
 """Os DocTypes que este app cria. Derivados da pasta, e não listados: uma lista à parte
 divergiria no dia em que alguém criasse o sétimo."""
@@ -56,6 +56,8 @@ FRAPPE_E_HRMS = frozenset(
 		"Employee",
 		"Salary Component",
 		"Salary Slip",
+		"Salary Structure",
+		"Salary Structure Assignment",
 		"File",
 		"User",
 		"Error Log",

@@ -91,16 +91,18 @@ function chamar(frm, metodo, mensagem) {
 function anunciar(frm, resultado) {
 	frm.reload_doc();
 
-	// Laranja quando o lote ainda não terminou: verde diria "pronto" sobre algo que ainda
-	// vai mudar, e o usuário fecharia sem voltar para consultar.
-	const concluido = resultado.situacao === "Processado";
+	// O lote pode ser processado com sucesso e trazer evento recusado: verde só quando os dois
+	// níveis deram certo.
+	const concluido = resultado.situacao === "Processado" && !resultado.recusados;
 
 	frappe.msgprint({
 		title: __("Lote {0}", [__(resultado.situacao)]),
-		message: __("Protocolo {0}. {1} evento(s). Resposta {2}: {3}", [
-			resultado.protocolo || "—",
+		message: __("{0} evento(s): {1} aceito(s), {2} recusado(s).<br><br>Protocolo {3}. Resposta {4}: {5}", [
 			resultado.eventos,
-			resultado.codigo,
+			resultado.aceitos,
+			resultado.recusados,
+			resultado.protocolo || "—",
+			resultado.codigo || "—",
 			frappe.utils.escape_html(resultado.descricao || ""),
 		]),
 		indicator: concluido ? "green" : "orange",

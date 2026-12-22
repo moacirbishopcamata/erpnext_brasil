@@ -40,7 +40,7 @@ class TestDadosRubrica(unittest.TestCase):
 			nat_rubr="1000",
 			tp_rubr=TIPO_RUBRICA_DESCONTO,
 			cod_inc_cp="00",
-			cod_inc_irrf=1,
+			cod_inc_irrf="1",
 			cod_inc_fgts="00",
 		)
 		base.update(overrides)
@@ -92,11 +92,11 @@ class TestDadosRubrica(unittest.TestCase):
 
 	def test_cod_inc_irrf_negativo_e_erro(self):
 		with self.assertRaises(EsocialS1010Invalido):
-			DadosRubrica(**self._base(cod_inc_irrf=-1))
+			DadosRubrica(**self._base(cod_inc_irrf="-1"))
 
 	def test_cod_inc_irrf_acima_de_4_digitos_e_erro(self):
 		with self.assertRaises(EsocialS1010Invalido):
-			DadosRubrica(**self._base(cod_inc_irrf=10000))
+			DadosRubrica(**self._base(cod_inc_irrf="10000"))
 
 	def test_teto_remun_valido(self):
 		DadosRubrica(**self._base(teto_remun="S"))

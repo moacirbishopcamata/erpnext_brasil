@@ -15,7 +15,7 @@
  *
  * Montar não transmite
  * --------------------
- * O lote nasce em rascunho, de propósito: em eSocial, o que foi transmitido **não se
+ * O lote nasce "Montado", de propósito: em eSocial, o que foi transmitido **não se
  * desfaz** — retificar exige outro evento, com o número do recibo do primeiro. Separar as
  * duas ações dá ao usuário o momento de conferir, e é a mesma razão de a importação de XML
  * não criar o documento sozinha.
@@ -32,9 +32,8 @@ frappe.listview_settings["Salary Slip"].onload = function (listview) {
 		configuracao_anterior(listview);
 	}
 
-	listview.page.add_actions_menu_item(__("Montar Lote eSocial (Brasil)"), () =>
-		montar(listview),
-	);
+	listview.page.add_actions_menu_item(__("eSocial: remuneração (S-1200)"), () => montar(listview));
+	listview.page.add_actions_menu_item(__("eSocial: pagamento (S-1210)"), () => pagar(listview));
 };
 
 function montar(listview) {
@@ -48,10 +47,41 @@ function montar(listview) {
 
 	frappe.confirm(
 		__(
-			"Montar um lote do eSocial com <b>{0}</b> holerite(s)?<br><br>O lote é criado em rascunho — <b>nada é transmitido agora</b>.",
+			"Montar o S-1200 de <b>{0}</b> holerite(s)?<br><br>O lote fica montado para conferência. <b>Nada é transmitido agora</b>.",
 			[selecionados.length],
 		),
 		() => chamar(selecionados),
+	);
+}
+
+function pagar(listview) {
+	const holerites = listview.get_checked_items(true);
+
+	if (!holerites.length) {
+		frappe.msgprint(__("Selecione ao menos um holerite."));
+
+		return;
+	}
+
+	frappe.prompt(
+		{
+			fieldname: "data_pagamento",
+			fieldtype: "Date",
+			label: __("Data do pagamento"),
+			description: __(
+				"Fica gravada nos holerites que ainda não a têm. Em branco, vale a de cada holerite.",
+			),
+		},
+		({ data_pagamento }) =>
+			frappe.call({
+				method: "erpnext_brasil.integracao.montagem_lote_esocial.montar_pagamentos",
+				args: { holerites, data_pagamento: data_pagamento || null },
+				freeze: true,
+				freeze_message: __("Montando e assinando os eventos…"),
+				callback: anunciar_lote,
+			}),
+		__("Pagamento da folha (S-1210)"),
+		__("Montar lote"),
 	);
 }
 
@@ -59,29 +89,32 @@ function chamar(holerites) {
 	frappe.call({
 		method: "erpnext_brasil.integracao.montagem_lote_esocial.montar_lote",
 		args: { holerites },
-		// A montagem assina cada evento, e assinar custa: com dezenas de holerites, leva
-		// segundos. Diferente da transmissão, aqui não há rede — por isso ainda vale o
-		// `freeze` em vez de fila.
+		// Assinar custa: por isso o `freeze`. Não há rede aqui.
 		freeze: true,
 		freeze_message: __("Montando e assinando os eventos…"),
-		callback(resposta) {
-			if (!resposta.message) {
-				return;
-			}
+		callback: anunciar_lote,
+	});
+}
 
-			const { lote, eventos } = resposta.message;
+function anunciar_lote({ message }) {
+	if (!message) {
+		return;
+	}
 
-			frappe.msgprint({
-				title: __("Lote montado"),
-				message: __(
-					"Lote {0} criado com {1} evento(s), em rascunho.<br><br>Confira e transmita pelo próprio lote.",
-					[
-						`<a href="/app/lote-esocial/${encodeURIComponent(lote)}">${frappe.utils.escape_html(lote)}</a>`,
-						eventos,
-					],
-				),
-				indicator: "green",
-			});
-		},
+	const { lote, eventos, retificacoes, avisos } = message;
+	const partes = [
+		__("Lote {0} montado com {1} evento(s), dos quais {2} retificam evento já aceito.", [
+			`<a href="/app/lote-esocial/${encodeURIComponent(lote)}">${frappe.utils.escape_html(lote)}</a>`,
+			eventos,
+			retificacoes,
+		]),
+		...avisos.map((aviso) => frappe.utils.escape_html(aviso)),
+		__("Confira e transmita pelo próprio lote."),
+	];
+
+	frappe.msgprint({
+		title: __("Lote montado"),
+		message: partes.join("<br><br>"),
+		indicator: avisos.length ? "orange" : "green",
 	});
 }

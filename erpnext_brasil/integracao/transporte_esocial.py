@@ -119,17 +119,19 @@ class TransporteEsocial:
 			arquivo_chave=self._tls.chave,
 		)
 
-	def enviar(self, xml_lote_assinado: str):
+	def enviar(self, xml_lote_assinado: str, ao_receber=None):
 		"""Envia o lote e resolve até um estado final.
 
 		Devolve `RetornoProcessamentoLote` — nunca o `RetornoEnvioLote` cru: a resposta
 		imediata do eSocial só confirma a recepção, e o resultado por evento vem da
-		consulta. Quem trata isso é `transmissao_esocial.enviar_lote`.
+		consulta. Quem trata isso, e chama `ao_receber(protocolo)`, é
+		`transmissao_esocial.enviar_lote`.
 		"""
 		return enviar_lote(
 			xml_lote_assinado,
 			self._contexto(),
 			dormir=self._dormir,
+			ao_receber=ao_receber,
 			tentativas_consulta=self._tentativas_consulta,
 			intervalo_consulta=self._intervalo_consulta,
 		)

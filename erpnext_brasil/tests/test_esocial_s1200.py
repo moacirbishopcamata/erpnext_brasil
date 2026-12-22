@@ -20,6 +20,7 @@ from erpnext_brasil.folha.esocial_s1200 import (
 	IdeEstabLot,
 	IdeEvento,
 	IdeTrabalhador,
+	InfoComplCont,
 	InfoComplem,
 	InfoPerApur,
 	ItemRemuneracao,
@@ -108,7 +109,7 @@ class TestIdeEmpregador(unittest.TestCase):
 
 	def test_nr_insc_nao_numerico_e_erro(self):
 		with self.assertRaises(EsocialInvalido):
-			IdeEmpregador(tp_insc=1, nr_insc="1234567A000199")
+			IdeEmpregador(tp_insc=1, nr_insc="12.345.678/0001")
 
 	def test_tp_insc_fora_do_digito_unico_e_erro(self):
 		with self.assertRaises(EsocialInvalido):
@@ -119,24 +120,11 @@ class TestItemRemuneracao(unittest.TestCase):
 	def test_valor_direto_sem_quantidade_e_valido(self):
 		ItemRemuneracao(cod_rubr="1001", vr_rubr=d("500.00"))
 
-	def test_quantidade_fator_valor_consistentes(self):
-		ItemRemuneracao(
-			cod_rubr="1002",
-			qtd_rubr=d("10.00"),
-			fator_rubr=d("1.00"),
-			vr_unit=d("50.00"),
-			vr_rubr=d("500.00"),
-		)
-
-	def test_quantidade_fator_valor_inconsistentes_e_erro(self):
-		with self.assertRaises(EsocialInvalido):
-			ItemRemuneracao(
-				cod_rubr="1002",
-				qtd_rubr=d("10.00"),
-				fator_rubr=d("1.00"),
-				vr_unit=d("50.00"),
-				vr_rubr=d("999.00"),
-			)
+	def test_valor_zero_ou_negativo_e_erro(self):
+		"""O leiaute exige `vrRubr` maior que zero; o sentido da verba está na rubrica."""
+		for valor in ("0.00", "-10.00"):
+			with self.subTest(valor=valor), self.assertRaises(EsocialInvalido):
+				ItemRemuneracao(cod_rubr="1002", vr_rubr=d(valor))
 
 	def test_cod_rubr_vazio_e_erro(self):
 		with self.assertRaises(EsocialInvalido):
@@ -148,36 +136,31 @@ class TestItemRemuneracao(unittest.TestCase):
 
 
 class TestLinhasDeInssIrrf(unittest.TestCase):
-	def test_gera_duas_linhas_com_os_codigos_informados(self):
+	def test_gera_uma_linha_por_valor_apurado(self):
+		linhas = linhas_de_inss_irrf(
+			d("155.68"), d("10.00"), cod_rubrica_inss="9001", cod_rubrica_irrf="9002"
+		)
+
+		self.assertEqual(["9001", "9002"], [linha.cod_rubr for linha in linhas])
+
+	def test_valor_zero_nao_gera_linha(self):
 		linhas = linhas_de_inss_irrf(d("155.68"), d("0.00"), cod_rubrica_inss="9001", cod_rubrica_irrf="9002")
 
-		self.assertEqual(len(linhas), 2)
-		self.assertEqual(linhas[0].cod_rubr, "9001")
-		self.assertEqual(linhas[0].vr_rubr, d("155.68"))
-		self.assertEqual(linhas[1].cod_rubr, "9002")
-		self.assertEqual(linhas[1].vr_rubr, d("0.00"))
-
-	def test_valor_zero_ainda_gera_linha(self):
-		linhas = linhas_de_inss_irrf(d("0.00"), d("0.00"), cod_rubrica_inss="9001", cod_rubrica_irrf="9002")
-
-		self.assertEqual(len(linhas), 2)
+		self.assertEqual(["9001"], [linha.cod_rubr for linha in linhas])
 
 
 class TestInfoComplem(unittest.TestCase):
 	def test_valido(self):
-		InfoComplem(nm_trab="Maria Silva", dt_nascto=date(1990, 5, 1), cod_cbo="252105")
+		InfoComplem(nm_trab="Maria Silva", dt_nascto=date(1990, 5, 1))
 
 	def test_nome_curto_demais_e_erro(self):
 		with self.assertRaises(EsocialInvalido):
-			InfoComplem(nm_trab="M", dt_nascto=date(1990, 5, 1), cod_cbo="252105")
+			InfoComplem(nm_trab="M", dt_nascto=date(1990, 5, 1))
 
-	def test_cbo_fora_do_tamanho_e_erro(self):
-		with self.assertRaises(EsocialInvalido):
-			InfoComplem(nm_trab="Maria Silva", dt_nascto=date(1990, 5, 1), cod_cbo="12")
-
-	def test_cbo_nao_numerico_e_erro(self):
-		with self.assertRaises(EsocialInvalido):
-			InfoComplem(nm_trab="Maria Silva", dt_nascto=date(1990, 5, 1), cod_cbo="ABCDEF")
+	def test_cbo_fora_do_formato_e_erro(self):
+		for cbo in ("12", "ABCDEF"):
+			with self.subTest(cbo=cbo), self.assertRaises(EsocialInvalido):
+				InfoComplCont(cod_cbo=cbo)
 
 
 class TestIdeTrabalhador(unittest.TestCase):
@@ -187,7 +170,7 @@ class TestIdeTrabalhador(unittest.TestCase):
 	def test_com_info_complem(self):
 		IdeTrabalhador(
 			cpf_trab="12345678901",
-			info_complem=InfoComplem(nm_trab="Maria Silva", dt_nascto=date(1990, 5, 1), cod_cbo="252105"),
+			info_complem=InfoComplem(nm_trab="Maria Silva", dt_nascto=date(1990, 5, 1)),
 		)
 
 	def test_cpf_fora_do_tamanho_e_erro(self):
@@ -197,10 +180,6 @@ class TestIdeTrabalhador(unittest.TestCase):
 	def test_cpf_nao_numerico_e_erro(self):
 		with self.assertRaises(EsocialInvalido):
 			IdeTrabalhador(cpf_trab="1234567890A")
-
-	def test_nis_trab_fora_do_tamanho_e_erro(self):
-		with self.assertRaises(EsocialInvalido):
-			IdeTrabalhador(cpf_trab="12345678901", nis_trab="123")
 
 
 class TestRemunPerApur(unittest.TestCase):
@@ -260,9 +239,9 @@ class TestInfoPerApur(unittest.TestCase):
 		with self.assertRaises(EsocialInvalido):
 			InfoPerApur(ide_estab_lot=())
 
-	def test_mais_de_24_estab_lot_e_erro(self):
+	def test_mais_de_500_estab_lot_e_erro(self):
 		with self.assertRaises(EsocialInvalido):
-			InfoPerApur(ide_estab_lot=tuple(self._estab_lot() for _ in range(25)))
+			InfoPerApur(ide_estab_lot=tuple(self._estab_lot() for _ in range(501)))
 
 
 class TestDmDev(unittest.TestCase):

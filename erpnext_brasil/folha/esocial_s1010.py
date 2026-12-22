@@ -54,11 +54,14 @@ Funções puras: nenhuma dependência do Frappe.
 
 from dataclasses import dataclass
 
+from erpnext_brasil.folha.esocial_evento import montar_raiz, sem_vazios
+
 __all__ = [
 	"CODIGOS_INCIDENCIA_CP",
 	"CODIGOS_INCIDENCIA_CPRP",
 	"CODIGOS_INCIDENCIA_FGTS",
 	"CODIGOS_INCIDENCIA_PIS_PASEP",
+	"TABELA_DE_RUBRICAS_PADRAO",
 	"TIPO_RUBRICA_DESCONTO",
 	"TIPO_RUBRICA_INFORMATIVA",
 	"TIPO_RUBRICA_INFORMATIVA_DEDUTORA",
@@ -66,6 +69,7 @@ __all__ = [
 	"DadosRubrica",
 	"EsocialS1010Invalido",
 	"IdeRubrica",
+	"montar_evento_s1010",
 ]
 
 # Confirmados diretamente no XSD (evtTabRubrica.xsd) — não uma lista feita à mão.
@@ -78,6 +82,13 @@ CODIGOS_INCIDENCIA_CP = frozenset(
 CODIGOS_INCIDENCIA_FGTS = frozenset({"00", "11", "12", "21", "31", "91", "92", "93"})
 CODIGOS_INCIDENCIA_CPRP = frozenset({"00", "11", "12", "31", "32", "91", "92"})
 CODIGOS_INCIDENCIA_PIS_PASEP = frozenset({"00", "11", "12", "91", "92"})
+
+TABELA_DE_RUBRICAS_PADRAO = "ERPNEXT"
+"""`ideTabRubr` usado quando o componente não informa outro.
+
+O identificador é livre, escolhido pelo empregador, e obrigatório no S-1010 e no S-1200. O
+que importa é os dois usarem o mesmo: por isso a constante é uma só.
+"""
 
 TIPO_RUBRICA_VENCIMENTO = 1
 TIPO_RUBRICA_DESCONTO = 2
@@ -128,7 +139,7 @@ class DadosRubrica:
 	"""`dadosRubrica` — a definição da rubrica em si: descrição, natureza e como ela
 	incide sobre INSS/IRRF/FGTS/PIS-PASEP.
 
-	`cod_inc_irrf` não tem enumeração no XSD (é um inteiro livre de 1 a 4 dígitos) —
+	`cod_inc_irrf` não tem enumeração no XSD (são de 1 a 4 dígitos, da Tabela 21) —
 	só o formato é validado, não um domínio de valores (diferente dos outros três
 	códigos de incidência, que têm tabela fechada confirmada)."""
 
@@ -136,7 +147,7 @@ class DadosRubrica:
 	nat_rubr: str
 	tp_rubr: int
 	cod_inc_cp: str
-	cod_inc_irrf: int
+	cod_inc_irrf: str
 	cod_inc_fgts: str
 	cod_inc_cprp: str | None = None
 	cod_inc_pis_pasep: str | None = None
@@ -149,8 +160,8 @@ class DadosRubrica:
 				f"dscRubr deve ter entre 1 e 100 caracteres, recebido {self.dsc_rubr!r}"
 			)
 
-		if not self.nat_rubr:
-			raise EsocialS1010Invalido("natRubr não pode ser vazio")
+		if not self.nat_rubr.isdigit() or len(self.nat_rubr) != 4:
+			raise EsocialS1010Invalido(f"natRubr deve ter 4 dígitos, recebido {self.nat_rubr!r}")
 
 		if self.tp_rubr not in _TIPOS_RUBRICA_VALIDOS:
 			raise EsocialS1010Invalido(f"tpRubr deve ser 1, 2, 3 ou 4, recebido {self.tp_rubr}")
@@ -160,8 +171,10 @@ class DadosRubrica:
 				f"codIncCP {self.cod_inc_cp!r} não está na tabela de domínio conhecida"
 			)
 
-		if not (0 <= self.cod_inc_irrf <= 9999):
-			raise EsocialS1010Invalido(f"codIncIRRF deve ter de 1 a 4 dígitos, recebido {self.cod_inc_irrf}")
+		if not self.cod_inc_irrf.isdigit() or len(self.cod_inc_irrf) > 4:
+			raise EsocialS1010Invalido(
+				f"codIncIRRF deve ter de 1 a 4 dígitos, recebido {self.cod_inc_irrf!r}"
+			)
 
 		if self.cod_inc_fgts not in CODIGOS_INCIDENCIA_FGTS:
 			raise EsocialS1010Invalido(
@@ -180,3 +193,55 @@ class DadosRubrica:
 
 		if self.teto_remun is not None and self.teto_remun not in ("S", "N"):
 			raise EsocialS1010Invalido(f"tetoRemun deve ser 'S' ou 'N', recebido {self.teto_remun!r}")
+
+
+def montar_evento_s1010(
+	id_evento: str,
+	ide_evento,
+	ide_empregador,
+	ide_rubrica: IdeRubrica,
+	dados: DadosRubrica,
+	operacao: str = "inclusao",
+) -> dict:
+	"""Monta `evtTabRubrica` completo.
+
+	`ide_evento` e `ide_empregador` são os do S-1000: todo evento de tabela usa os mesmos.
+	`operacao` é `inclusao` ou `alteracao`; a exclusão não é modelada.
+	"""
+	if operacao not in ("inclusao", "alteracao"):
+		raise EsocialS1010Invalido(f"operação deve ser inclusao ou alteracao, recebido {operacao!r}")
+
+	return montar_raiz(
+		"evtTabRubrica",
+		id_evento,
+		{
+			"ideEvento": ide_evento.como_grupo(),
+			"ideEmpregador": ide_empregador.como_grupo(),
+			"infoRubrica": {
+				operacao: {
+					"ideRubrica": sem_vazios(
+						{
+							"codRubr": ide_rubrica.cod_rubr,
+							"ideTabRubr": ide_rubrica.ide_tab_rubr,
+							"iniValid": ide_rubrica.ini_valid,
+							"fimValid": ide_rubrica.fim_valid,
+						}
+					),
+					"dadosRubrica": sem_vazios(
+						{
+							"dscRubr": dados.dsc_rubr,
+							"natRubr": dados.nat_rubr,
+							"tpRubr": dados.tp_rubr,
+							"codIncCP": dados.cod_inc_cp,
+							"codIncIRRF": dados.cod_inc_irrf,
+							"codIncFGTS": dados.cod_inc_fgts,
+							"codIncCPRP": dados.cod_inc_cprp,
+							"codIncPisPasep": dados.cod_inc_pis_pasep,
+							"tetoRemun": dados.teto_remun,
+							"observacao": dados.observacao,
+						}
+					),
+				}
+			},
+		},
+	)

@@ -36,13 +36,14 @@ from erpnext_brasil.folha.esocial_retorno import (
 	DadosRecepcaoLote,
 	EsocialRetornoInvalido,
 	Ocorrencia,
+	ResultadoEvento,
 	RetornoEnvioLote,
 	RetornoEvento,
 	RetornoProcessamentoLote,
 	StatusRetorno,
 )
 
-__all__ = ["ler_retorno_envio_lote", "ler_retorno_processamento_lote"]
+__all__ = ["ler_resultado_do_evento", "ler_retorno_envio_lote", "ler_retorno_processamento_lote"]
 
 
 def _raiz(xml: str | bytes):
@@ -68,9 +69,9 @@ def _texto(no, nome: str) -> str | None:
 	return elemento.text.strip() if elemento is not None and elemento.text else None
 
 
-def _ler_status(no_status) -> StatusRetorno:
+def _ler_ocorrencias(no) -> tuple[Ocorrencia, ...]:
 	ocorrencias = []
-	no_ocorrencias = _filho(no_status, "ocorrencias")
+	no_ocorrencias = _filho(no, "ocorrencias")
 
 	if no_ocorrencias is not None:
 		for no_ocorrencia in no_ocorrencias.xpath("*[local-name()='ocorrencia']"):
@@ -83,10 +84,14 @@ def _ler_status(no_status) -> StatusRetorno:
 				)
 			)
 
+	return tuple(ocorrencias)
+
+
+def _ler_status(no_status) -> StatusRetorno:
 	return StatusRetorno(
 		cd_resposta=int(_texto(no_status, "cdResposta")),
 		desc_resposta=_texto(no_status, "descResposta") or "",
-		ocorrencias=tuple(ocorrencias),
+		ocorrencias=_ler_ocorrencias(no_status),
 	)
 
 
@@ -162,8 +167,7 @@ def ler_retorno_processamento_lote(xml_resposta: str | bytes) -> RetornoProcessa
 
 def _conteudo_opaco(no) -> str:
 	"""Serializa o conteúdo de `retornoEvento` (`TArquivoEsocial`, `xs:any`) como XML
-	opaco — mesma decisão já registrada em `esocial_retorno.RetornoEvento`: o schema
-	de verdade por dentro não foi localizado, então não se finge de interpretado."""
+	opaco. Quem o interpreta é `ler_resultado_do_evento`."""
 	from lxml import etree
 
 	filhos = list(no) if no is not None else []
@@ -172,3 +176,28 @@ def _conteudo_opaco(no) -> str:
 		return (no.text or "").strip() if no is not None else ""
 
 	return etree.tostring(filhos[0], encoding="unicode")
+
+
+def ler_resultado_do_evento(xml_retorno: str) -> ResultadoEvento | None:
+	"""Interpreta o `xml_retorno` de um `RetornoEvento` (`retornoEvento-v1_2_1.xsd`).
+
+	Devolve `None` quando não há `processamento`: enquanto o lote está na fila, o evento
+	ainda não tem resultado."""
+	if not (xml_retorno or "").strip():
+		return None
+
+	raiz = _raiz(xml_retorno)
+	processamentos = raiz.xpath("//*[local-name()='retornoEvento']/*[local-name()='processamento']")
+
+	if not processamentos:
+		return None
+
+	processamento = processamentos[0]
+	recibo = _filho(processamento.getparent(), "recibo")
+
+	return ResultadoEvento(
+		cd_resposta=int(_texto(processamento, "cdResposta")),
+		desc_resposta=_texto(processamento, "descResposta") or "",
+		nr_recibo=_texto(recibo, "nrRecibo") if recibo is not None else None,
+		ocorrencias=_ler_ocorrencias(processamento),
+	)

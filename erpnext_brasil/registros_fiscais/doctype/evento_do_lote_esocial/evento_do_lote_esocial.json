@@ -8,7 +8,13 @@
  "field_order": [
   "id_evento",
   "tipo_evento",
+  "referencia",
+  "periodo",
   "evento_duplicado",
+  "nr_recibo",
+  "codigo_resposta",
+  "descricao_resposta",
+  "resumo",
   "xml_retorno"
  ],
  "fields": [
@@ -30,14 +36,64 @@
    "length": 10
   },
   {
+   "description": "O que o evento declara: CPF, código da rubrica, CNPJ do estabelecimento ou código da lotação.",
+   "fieldname": "referencia",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Referência",
+   "read_only": 1,
+   "search_index": 1
+  },
+  {
+   "description": "perApur do evento periódico, ou início de validade da tabela.",
+   "fieldname": "periodo",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Período",
+   "length": 7,
+   "read_only": 1
+  },
+  {
    "description": "O eSocial já tinha recebido este evento antes (reenvio).",
    "fieldname": "evento_duplicado",
    "fieldtype": "Check",
-   "in_list_view": 1,
    "label": "Duplicado"
   },
   {
-   "description": "Conteúdo de `retornoEvento`, guardado sem interpretação: o schema por dentro dele não foi localizado em fonte (ver esocial_retorno.RetornoEvento).",
+   "description": "Só existe quando o evento foi aceito. É o número que uma retificação cita.",
+   "fieldname": "nr_recibo",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Recibo",
+   "length": 40,
+   "read_only": 1
+  },
+  {
+   "description": "cdResposta deste evento. O do lote diz só se o lote foi processado.",
+   "fieldname": "codigo_resposta",
+   "fieldtype": "Int",
+   "label": "Código de Resposta",
+   "read_only": 1
+  },
+  {
+   "description": "Resposta e ocorrências deste evento.",
+   "fieldname": "descricao_resposta",
+   "fieldtype": "Small Text",
+   "in_list_view": 1,
+   "label": "Resposta",
+   "read_only": 1
+  },
+  {
+   "description": "Resumo do conteúdo enviado: permite saber se o cadastro mudou desde o envio aceito.",
+   "fieldname": "resumo",
+   "fieldtype": "Data",
+   "hidden": 1,
+   "label": "Resumo do Conteúdo",
+   "length": 64,
+   "read_only": 1
+  },
+  {
+   "description": "Conteúdo de `retornoEvento`, como veio.",
    "fieldname": "xml_retorno",
    "fieldtype": "Code",
    "label": "XML de Retorno",
@@ -47,7 +103,7 @@
  "index_web_pages_for_search": 0,
  "istable": 1,
  "links": [],
- "modified": "2026-09-03 00:00:00.000000",
+ "modified": "2026-12-22 00:00:00.000000",
  "modified_by": "Administrator",
  "module": "Registros Fiscais",
  "name": "Evento do Lote eSocial",

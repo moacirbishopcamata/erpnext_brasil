@@ -11,7 +11,7 @@ uma fatia primeiro).
 O que esta fatia cobre, e o que não cobre
 ------------------------------------------------
 Este módulo modela os grupos verificados contra o XSD literal do evento —
-`ideEvento`, `ideEmpregador`, `ideTrabalhador` (com `infoComplem`), `TItemRemuneracao`,
+`ideEvento`, `ideEmpregador`, `ideTrabalhador` (com `infoComplem`), `ItemRemuneracao`,
 `RemunPerApur`, `IdeEstabLot`, `InfoPerApur` e `DmDev` — a árvore inteira que aninha
 uma linha de rubrica dentro do período/estabelecimento/lotação/categoria do
 trabalhador. **Não modela**: `infoMV` (múltiplos vínculos empregatícios) e
@@ -24,6 +24,13 @@ uma fatia à parte (ver `docs/rh-estado-esocial.md`). O objetivo aqui é ter a �
 negócio pronta e testada antes de montar o envelope XML, mesmo espírito de
 `fiscal/documento/nfe.py` ter modelado `Identificacao`/`montar_ide` antes de qualquer
 assinatura ou envio.
+
+Correção de 2026-12-22: o leiaute era o anterior
+------------------------------------------------
+A primeira versão deste módulo seguia um XSD mais antigo, e o evento seria recusado. A
+árvore foi refeita contra o `evtRemun.xsd` de `v_S_01_03_00`: saíram `nisTrab` e `vrUnit`,
+`codCBO` foi para `infoComplCont` (dentro de `dmDev`), `ideTabRubr` é obrigatório, e
+`vrRubr` tem de ser maior que zero.
 
 Fonte do XSD: não o oficial `gov.br/esocial` diretamente
 ------------------------------------------------------------------
@@ -49,13 +56,18 @@ teste... 1-Produção deve ser usado quando o envio for efetivamente oficial".
 Funções puras: nenhuma dependência do Frappe.
 """
 
+import re
 from dataclasses import dataclass
 from datetime import date
-from decimal import ROUND_HALF_UP, Decimal
+from decimal import Decimal
+
+from erpnext_brasil.folha.esocial_evento import montar_raiz, sem_vazios
+from erpnext_brasil.folha.esocial_s1010 import TABELA_DE_RUBRICAS_PADRAO
 
 __all__ = [
 	"AMBIENTE_PRODUCAO",
 	"AMBIENTE_PRODUCAO_RESTRITA",
+	"CATEGORIAS_SEM_CADASTRO",
 	"INDICADOR_APURACAO_DECIMO_TERCEIRO",
 	"INDICADOR_APURACAO_MENSAL",
 	"DmDev",
@@ -64,6 +76,7 @@ __all__ = [
 	"IdeEstabLot",
 	"IdeEvento",
 	"IdeTrabalhador",
+	"InfoComplCont",
 	"InfoComplem",
 	"InfoPerApur",
 	"ItemRemuneracao",
@@ -76,15 +89,20 @@ __all__ = [
 AMBIENTE_PRODUCAO = 1
 AMBIENTE_PRODUCAO_RESTRITA = 2
 
-_TOLERANCIA_ARREDONDAMENTO = Decimal("0.01")
+_PADRAO_NR_INSC_EMPREGADOR = re.compile(r"[A-Z0-9]{8}|\d{11}|[A-Z0-9]{12}\d{2}")
+_PADRAO_NR_INSC_ESTABELECIMENTO = re.compile(r"\d{12}|[A-Z0-9]{12}\d{2}")
+
+
+CATEGORIAS_SEM_CADASTRO = frozenset({701, 711, 712, 741})
+"""Autônomos e MEI: não têm S-2200 e, em regra, nem S-2300.
+
+Só para eles vão `infoComplem` e `infoComplCont`. Nos demais o leiaute **proíbe** o grupo,
+porque os dados já estão no cadastro do trabalhador.
+"""
 
 
 class EsocialInvalido(ValueError):
 	"""Dado que impede a montagem do evento — campo fora do padrão do XSD."""
-
-
-def _arredondar(valor: Decimal) -> Decimal:
-	return valor.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
 
 
 def validar_digito_unico(valor: int, campo: str) -> None:
@@ -94,12 +112,11 @@ def validar_digito_unico(valor: int, campo: str) -> None:
 		raise EsocialInvalido(f"{campo} deve ser um dígito único (0-9), recebido {valor}")
 
 
-def _validar_nr_insc(valor: str, campo: str = "nrInsc") -> None:
-	"""`nrInsc` (`TEmpregador`/`IdeEstabLot`) — mesmo formato XSD nos dois grupos:
-	8 a 15 dígitos numéricos. Só o formato; o dígito verificador de CNPJ/CPF é
-	responsabilidade de `fiscal/validators`, chamado por quem monta o evento."""
-	if not valor.isdigit() or not (8 <= len(valor) <= 15):
-		raise EsocialInvalido(f"{campo} deve ter entre 8 e 15 dígitos numéricos, recebido {valor!r}")
+def _validar_nr_insc(valor: str, padrao: re.Pattern, campo: str = "nrInsc") -> None:
+	"""Só o formato do XSD, que já admite o CNPJ alfanumérico. O dígito verificador é
+	responsabilidade de quem monta o evento."""
+	if not padrao.fullmatch(valor):
+		raise EsocialInvalido(f"{campo} fora do formato do leiaute, recebido {valor!r}")
 
 
 # indApuracao — confirmado por busca agregada, ausente do XSD (que só declara
@@ -193,7 +210,7 @@ class IdeEmpregador:
 
 	def __post_init__(self):
 		validar_digito_unico(self.tp_insc, "tpInsc")
-		_validar_nr_insc(self.nr_insc)
+		_validar_nr_insc(self.nr_insc, _PADRAO_NR_INSC_EMPREGADOR)
 
 
 @dataclass(frozen=True)
@@ -202,73 +219,69 @@ class ItemRemuneracao:
 	rubrica no período.
 
 	`cod_rubr`/`ide_tab_rubr` vêm da tabela de rubricas do próprio empregador (evento
-	S-1010, cadastro prévio) — este módulo nunca infere um código de rubrica, mesma
-	disciplina de `boleto.montar_codigo_barras` não inferir o `campo_livre`: dado que
-	depende de uma tabela externa ao alcance de quem chama, não deste módulo.
+	S-1010, cadastro prévio): este módulo nunca infere um código de rubrica.
 
-	Duas formas válidas de uma linha, mutuamente exclusivas na prática (o XSD marca
-	`qtd_rubr`/`fator_rubr`/`vr_unit` como opcionais, `vr_rubr` como obrigatório):
-	quantidade × fator × valor unitário (uma verba calculada, ex. horas extras), ou só
-	o valor final já pronto (ex. um desconto informado diretamente, como INSS/IRRF) —
-	`__post_init__` confere a consistência apenas quando os três primeiros estão
-	presentes; quando ausentes, `vr_rubr` é aceito como está.
+	`vr_rubr` tem de ser maior que zero (validação do campo em `T_itensRemun`). O sentido da
+	verba, provento ou desconto, está no cadastro da rubrica e nunca no sinal do valor.
 	"""
 
 	cod_rubr: str
 	vr_rubr: Decimal
-	ide_tab_rubr: str | None = None
+	ide_tab_rubr: str = TABELA_DE_RUBRICAS_PADRAO
 	qtd_rubr: Decimal | None = None
 	fator_rubr: Decimal | None = None
-	vr_unit: Decimal | None = None
 
 	def __post_init__(self):
 		if not (1 <= len(self.cod_rubr) <= 30):
 			raise EsocialInvalido(f"codRubr deve ter entre 1 e 30 caracteres, recebido {self.cod_rubr!r}")
 
-		if self.ide_tab_rubr is not None and not (1 <= len(self.ide_tab_rubr) <= 8):
+		if not (1 <= len(self.ide_tab_rubr) <= 8):
 			raise EsocialInvalido(
 				f"ideTabRubr deve ter entre 1 e 8 caracteres, recebido {self.ide_tab_rubr!r}"
 			)
 
-		if self.qtd_rubr is not None and self.fator_rubr is not None and self.vr_unit is not None:
-			calculado = _arredondar(self.qtd_rubr * self.fator_rubr * self.vr_unit)
-
-			if abs(calculado - self.vr_rubr) > _TOLERANCIA_ARREDONDAMENTO:
-				raise EsocialInvalido(
-					f"vrRubr ({self.vr_rubr}) não bate com qtdRubr*fatorRubr*vrUnit "
-					f"({calculado}) além da tolerância de arredondamento"
-				)
+		for campo, valor in (
+			("vrRubr", self.vr_rubr),
+			("qtdRubr", self.qtd_rubr),
+			("fatorRubr", self.fator_rubr),
+		):
+			if valor is not None and valor <= 0:
+				raise EsocialInvalido(f"{campo} da rubrica {self.cod_rubr} deve ser maior que zero: {valor}")
 
 
 @dataclass(frozen=True)
 class InfoComplem:
-	"""Grupo `infoComplem` de `ideTrabalhador` — dados cadastrais complementares do
-	trabalhador exigidos apenas em admissões/situações específicas; quando presente,
-	os quatro campos abaixo (fora os dois opcionais) são obrigatórios pelo XSD."""
+	"""Grupo `infoComplem`: identifica o trabalhador que **não** está cadastrado no eSocial.
+
+	Não preencher para quem tem admissão (S-2200) ou início de TSVE (S-2300): a condição do
+	grupo no leiaute é "N" quando há cadastro ativo no período."""
 
 	nm_trab: str
 	dt_nascto: date
-	cod_cbo: str
-	nat_atividade: int | None = None
-	qtd_dias_trab: int | None = None
 
 	def __post_init__(self):
 		if not (2 <= len(self.nm_trab) <= 70):
 			raise EsocialInvalido(f"nmTrab deve ter entre 2 e 70 caracteres, recebido {self.nm_trab!r}")
 
-		if not self.cod_cbo.isdigit() or not (4 <= len(self.cod_cbo) <= 6):
-			raise EsocialInvalido(f"codCBO deve ter entre 4 e 6 dígitos numéricos, recebido {self.cod_cbo!r}")
 
-		if self.nat_atividade is not None:
-			validar_digito_unico(self.nat_atividade, "natAtividade")
+@dataclass(frozen=True)
+class InfoComplCont:
+	"""Grupo `infoComplCont` de `dmDev`: o CBO de quem não tem S-2300 correspondente."""
 
-		if self.qtd_dias_trab is not None and not (0 <= self.qtd_dias_trab <= 99):
-			raise EsocialInvalido(f"qtdDiasTrab deve ter 1 ou 2 dígitos, recebido {self.qtd_dias_trab}")
+	cod_cbo: str
+	nat_atividade: int | None = None
+
+	def __post_init__(self):
+		if not self.cod_cbo.isdigit() or len(self.cod_cbo) != 6:
+			raise EsocialInvalido(f"codCBO deve ter 6 dígitos numéricos, recebido {self.cod_cbo!r}")
+
+		if self.nat_atividade not in (None, 1, 2):
+			raise EsocialInvalido(f"natAtividade deve ser 1 ou 2, recebido {self.nat_atividade}")
 
 
 @dataclass(frozen=True)
 class IdeTrabalhador:
-	"""Grupo `ideTrabalhador` — cobre `cpfTrab`/`nisTrab`/`infoComplem`.
+	"""Grupo `ideTrabalhador` — cobre `cpfTrab`/`infoComplem`.
 
 	**Fora de escopo, deliberadamente**: `infoMV` (o trabalhador tem outros vínculos
 	simultâneos que afetam o teto do INSS) e `procJudTrab` (uma decisão judicial muda
@@ -277,18 +290,12 @@ class IdeTrabalhador:
 	módulo arriscaria uma modelagem errada silenciosa, pior que não ter nenhuma."""
 
 	cpf_trab: str
-	nis_trab: str | None = None
 	info_complem: InfoComplem | None = None
 
 	def __post_init__(self):
 		if not self.cpf_trab.isdigit() or len(self.cpf_trab) != 11:
 			raise EsocialInvalido(
 				f"cpfTrab deve ter exatamente 11 dígitos numéricos, recebido {self.cpf_trab!r}"
-			)
-
-		if self.nis_trab is not None and (not self.nis_trab.isdigit() or len(self.nis_trab) != 11):
-			raise EsocialInvalido(
-				f"nisTrab deve ter exatamente 11 dígitos numéricos, recebido {self.nis_trab!r}"
 			)
 
 
@@ -321,7 +328,7 @@ class RemunPerApur:
 @dataclass(frozen=True)
 class IdeEstabLot:
 	"""Grupo `ideEstabLot` — identifica o estabelecimento/lotação tributária a que
-	pertence cada `RemunPerApur`. Limite do XSD: até 24 lotações por período, até 8
+	pertence cada `RemunPerApur`. Limite do XSD: até 500 lotações por período, até 8
 	`RemunPerApur` por lotação (competências concorrentes, ex. mês normal + rescisão
 	no mesmo período)."""
 
@@ -333,7 +340,7 @@ class IdeEstabLot:
 
 	def __post_init__(self):
 		validar_digito_unico(self.tp_insc, "tpInsc")
-		_validar_nr_insc(self.nr_insc)
+		_validar_nr_insc(self.nr_insc, _PADRAO_NR_INSC_ESTABELECIMENTO)
 
 		if not (1 <= len(self.cod_lotacao) <= 30):
 			raise EsocialInvalido(
@@ -355,7 +362,7 @@ class IdeEstabLot:
 @dataclass(frozen=True)
 class InfoPerApur:
 	"""Grupo `infoPerApur` — a lista de estabelecimentos/lotações do período. Limite
-	do XSD: até 24 `ideEstabLot`."""
+	do XSD: até 500 `ideEstabLot`."""
 
 	ide_estab_lot: tuple[IdeEstabLot, ...]
 
@@ -363,9 +370,9 @@ class InfoPerApur:
 		if not self.ide_estab_lot:
 			raise EsocialInvalido("infoPerApur precisa de ao menos um ideEstabLot")
 
-		if len(self.ide_estab_lot) > 24:
+		if len(self.ide_estab_lot) > 500:
 			raise EsocialInvalido(
-				f"ideEstabLot aceita no máximo 24 ocorrências, recebido {len(self.ide_estab_lot)}"
+				f"ideEstabLot aceita no máximo 500 ocorrências, recebido {len(self.ide_estab_lot)}"
 			)
 
 
@@ -384,6 +391,7 @@ class DmDev:
 	ide_dm_dev: str
 	cod_categ: int
 	info_per_apur: InfoPerApur | None = None
+	info_compl_cont: InfoComplCont | None = None
 
 	def __post_init__(self):
 		if not (1 <= len(self.ide_dm_dev) <= 30):
@@ -401,43 +409,30 @@ def linhas_de_inss_irrf(
 
 	`cod_rubrica_inss`/`cod_rubrica_irrf` vêm de quem chama — a tabela de rubricas
 	(evento S-1010) é configuração do empregador, este módulo não a modela (ver
-	docstring de `ItemRemuneracao`). Uma rubrica com valor zero ainda gera linha: o
-	eSocial espera o INSS/IRRF do período mesmo quando o valor apurado for zero,
-	tornar a linha condicional ao valor esconderia o cálculo em vez de mostrar
-	"apurado como zero" (mesmo espírito de "toda ação precisa de confirmação visual
-	do que mudou" — aqui, "todo período tem um valor apurado", zero incluso).
+	docstring de `ItemRemuneracao`). Valor zero **não** gera linha: o leiaute exige
+	`vrRubr` maior que zero, e uma linha zerada recusaria o evento inteiro.
 	"""
-	return (
-		ItemRemuneracao(cod_rubr=cod_rubrica_inss, vr_rubr=inss),
-		ItemRemuneracao(cod_rubr=cod_rubrica_irrf, vr_rubr=irrf),
+	return tuple(
+		ItemRemuneracao(cod_rubr=codigo, vr_rubr=valor)
+		for codigo, valor in ((cod_rubrica_inss, inss), (cod_rubrica_irrf, irrf))
+		if valor
 	)
 
 
-def _sem_vazios(grupo: dict) -> dict:
-	"""Tira as chaves de valor `None`.
-
-	O leiaute distingue **ausente** de **vazio**: um `<nisTrab/>` vazio é diferente de não
-	haver `nisTrab`, e o segundo é o que se quer quando o campo é opcional e não veio.
-	Serializar `None` produziria a primeira forma, que o eSocial rejeita.
-	"""
-	return {chave: valor for chave, valor in grupo.items() if valor is not None}
-
-
 def _item_remuneracao(item: ItemRemuneracao) -> dict:
-	return _sem_vazios(
+	return sem_vazios(
 		{
 			"codRubr": item.cod_rubr,
 			"ideTabRubr": item.ide_tab_rubr,
 			"qtdRubr": item.qtd_rubr,
 			"fatorRubr": item.fator_rubr,
-			"vrUnit": item.vr_unit,
 			"vrRubr": item.vr_rubr,
 		}
 	)
 
 
 def _remun_per_apur(remun: RemunPerApur) -> dict:
-	return _sem_vazios(
+	return sem_vazios(
 		{
 			"matricula": remun.matricula,
 			"indSimples": remun.ind_simples,
@@ -447,7 +442,7 @@ def _remun_per_apur(remun: RemunPerApur) -> dict:
 
 
 def _ide_estab_lot(estab: IdeEstabLot) -> dict:
-	return _sem_vazios(
+	return sem_vazios(
 		{
 			"tpInsc": estab.tp_insc,
 			"nrInsc": estab.nr_insc,
@@ -469,22 +464,21 @@ def _dm_dev(dm: DmDev) -> dict:
 			"ideEstabLot": [_ide_estab_lot(estab) for estab in dm.info_per_apur.ide_estab_lot]
 		}
 
+	if dm.info_compl_cont is not None:
+		grupo["infoComplCont"] = sem_vazios(
+			{
+				"codCBO": dm.info_compl_cont.cod_cbo,
+				"natAtividade": dm.info_compl_cont.nat_atividade,
+			}
+		)
+
 	return grupo
 
 
 def _info_complem(info: InfoComplem) -> dict:
-	return _sem_vazios(
-		{
-			"nmTrab": info.nm_trab,
-			# `TSData`: o leiaute do eSocial usa AAAA-MM-DD, com hífen — diferente do SPED,
-			# que usa DDMMAAAA sem separador. Dois formatos de data no mesmo projeto, e
-			# trocá-los é rejeição que não diz qual campo está errado.
-			"dtNascto": info.dt_nascto.isoformat(),
-			"codCBO": info.cod_cbo,
-			"natAtividade": info.nat_atividade,
-			"qtdDiasTrab": info.qtd_dias_trab,
-		}
-	)
+	# O eSocial usa AAAA-MM-DD; o SPED usa DDMMAAAA. Trocá-los é rejeição que não diz qual
+	# campo está errado.
+	return {"nmTrab": info.nm_trab, "dtNascto": info.dt_nascto.isoformat()}
 
 
 def montar_evento_s1200(
@@ -517,35 +511,33 @@ def montar_evento_s1200(
 	if not dm_dev:
 		raise EsocialInvalido("evtRemun precisa de ao menos um demonstrativo (dmDev)")
 
-	return {
-		"eSocial": {
-			"evtRemun": {
-				"Id": id_evento,
-				"ideEvento": _sem_vazios(
-					{
-						"indRetif": ide_evento.ind_retif,
-						"nrRecibo": ide_evento.nr_recibo,
-						"indApuracao": ide_evento.ind_apuracao,
-						"perApur": ide_evento.per_apur,
-						"tpAmb": ide_evento.tp_amb,
-						"procEmi": ide_evento.proc_emi,
-						"verProc": ide_evento.ver_proc,
-					}
-				),
-				"ideEmpregador": {
-					"tpInsc": ide_empregador.tp_insc,
-					"nrInsc": ide_empregador.nr_insc,
-				},
-				"ideTrabalhador": _sem_vazios(
-					{
-						"cpfTrab": ide_trabalhador.cpf_trab,
-						"nisTrab": ide_trabalhador.nis_trab,
-						"infoComplem": _info_complem(ide_trabalhador.info_complem)
-						if ide_trabalhador.info_complem is not None
-						else None,
-					}
-				),
-				"dmDev": [_dm_dev(dm) for dm in dm_dev],
-			}
-		}
-	}
+	return montar_raiz(
+		"evtRemun",
+		id_evento,
+		{
+			"ideEvento": sem_vazios(
+				{
+					"indRetif": ide_evento.ind_retif,
+					"nrRecibo": ide_evento.nr_recibo,
+					"indApuracao": ide_evento.ind_apuracao,
+					"perApur": ide_evento.per_apur,
+					"tpAmb": ide_evento.tp_amb,
+					"procEmi": ide_evento.proc_emi,
+					"verProc": ide_evento.ver_proc,
+				}
+			),
+			"ideEmpregador": {
+				"tpInsc": ide_empregador.tp_insc,
+				"nrInsc": ide_empregador.nr_insc,
+			},
+			"ideTrabalhador": sem_vazios(
+				{
+					"cpfTrab": ide_trabalhador.cpf_trab,
+					"infoComplem": _info_complem(ide_trabalhador.info_complem)
+					if ide_trabalhador.info_complem is not None
+					else None,
+				}
+			),
+			"dmDev": [_dm_dev(dm) for dm in dm_dev],
+		},
+	)

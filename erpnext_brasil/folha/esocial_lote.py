@@ -40,6 +40,11 @@ Funções puras: nenhuma dependência do Frappe, nenhuma chamada de rede.
 
 from dataclasses import dataclass
 
+from erpnext_brasil.folha.esocial_evento import (
+	GRUPO_NAO_PERIODICOS,
+	GRUPO_PERIODICOS,
+	GRUPO_TABELAS,
+)
 from erpnext_brasil.folha.esocial_s1200 import AMBIENTE_PRODUCAO, AMBIENTE_PRODUCAO_RESTRITA
 
 __all__ = [
@@ -162,9 +167,8 @@ class LoteEventos:
 	"""`envioLoteEventos` — o envelope que agrupa até `LIMITE_MAXIMO_EVENTOS_POR_LOTE`
 	eventos assinados para um único envio.
 
-	`grupo` é um atributo obrigatório do elemento raiz — o significado exato dos
-	valores (categorias de grupo de eventos) não foi confirmado nesta rodada; só o
-	formato (inteiro não negativo) é validado."""
+	`grupo` é um atributo obrigatório do elemento raiz: 1 tabelas, 2 não periódicos, 3
+	periódicos. Quem sabe o grupo de cada evento é `esocial_evento.grupo_do_evento`."""
 
 	grupo: int
 	ide_empregador: IdeEmpregadorLote
@@ -172,8 +176,8 @@ class LoteEventos:
 	eventos: tuple[EventoLote, ...]
 
 	def __post_init__(self):
-		if self.grupo < 0:
-			raise EsocialLoteInvalido(f"grupo deve ser um inteiro não negativo, recebido {self.grupo}")
+		if self.grupo not in (GRUPO_TABELAS, GRUPO_NAO_PERIODICOS, GRUPO_PERIODICOS):
+			raise EsocialLoteInvalido(f"grupo deve ser 1, 2 ou 3, recebido {self.grupo}")
 
 		if not self.eventos:
 			raise EsocialLoteInvalido("um lote precisa de ao menos um evento")
