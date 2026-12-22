@@ -21,7 +21,7 @@ from erpnext_brasil.fiscal.documento.compra_publica_xml import (
 from erpnext_brasil.fiscal.documento.ibs_cbs_xml import grupo_ibscbs_item
 from erpnext_brasil.fiscal.ente_publico import ESTADO, MUNICIPIO, UNIAO, classificar
 from erpnext_brasil.fiscal.impostos.apuracao import ItemFiscal, Operacao, apurar
-from erpnext_brasil.fiscal.impostos.compra_publica import CompraPublica
+from erpnext_brasil.fiscal.impostos.compra_publica import CompraPublica, redutor_do_ano
 from erpnext_brasil.fiscal.impostos.retencao_publica import (
 	DISPENSADO,
 	NATUREZAS,
@@ -162,6 +162,12 @@ class TestIbsCbs(unittest.TestCase):
 
 	def test_antes_da_cobranca_nada_muda(self):
 		self.assertEqual(_apurar("4", ano=2026), _apurar(None, ano=2026))
+
+	def test_redutor_nao_publicado_e_recusado(self):
+		self.assertEqual(redutor_do_ano(2027), D("0.397"))
+
+		with self.assertRaisesRegex(ValueError, "2028"):
+			redutor_do_ano(2028)
 
 	def test_ano_sem_regra_e_classificacao_sem_suporte_sao_recusados(self):
 		with self.assertRaises(ValueError):

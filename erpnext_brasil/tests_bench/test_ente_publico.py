@@ -11,7 +11,7 @@ Relê tudo do banco: atribuir a um campo que a instalação não criou não leva
 import frappe
 from frappe.tests.utils import FrappeTestCase
 
-from erpnext_brasil.integracao.ente_publico import grupos_da_nota
+from erpnext_brasil.integracao.ente_publico import apurar_retencao, grupos_da_nota
 from erpnext_brasil.tests_bench import test_cfop_sugestao
 from erpnext_brasil.tests_bench._cadastros import garantir_ano_fiscal
 from erpnext_brasil.tests_bench.test_cfop_sugestao import ITEM, LISTA, MATRIZ, OUTRO_GRUPO
@@ -135,6 +135,20 @@ class TestEntePublico(FrappeTestCase):
 	def test_nfe_exige_a_escolha_da_operacao(self):
 		with self.assertRaisesRegex(frappe.ValidationError, "Operação com ente público"):
 			grupos_da_nota(self._venda(), CNPJ)
+
+	def test_nota_de_ano_sem_redutor_e_recusada_com_mensagem(self):
+		nota = self._venda(br_operacao_governo=A_PRAZO)
+		nota.posting_date = "2028-03-10"
+
+		with self.assertRaisesRegex(frappe.ValidationError, "2028"):
+			grupos_da_nota(nota, CNPJ)
+
+	def test_cliente_inexistente_e_recusado_com_mensagem(self):
+		nota = self._venda()
+		nota.customer = "_Teste cliente que não existe"
+
+		with self.assertRaisesRegex(frappe.DoesNotExistError, "não existe"):
+			apurar_retencao(nota)
 
 	def test_grupos_da_nfe(self):
 		grupos = grupos_da_nota(
