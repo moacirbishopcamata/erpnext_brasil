@@ -245,7 +245,24 @@ class TestSqlite(_EmArquivo, ContratoDeRepositorio, unittest.TestCase):
 		return sa.RepositorioSqlite(self.pasta / "dados.sqlite")
 
 	def reabrir(self):
-		return sa.RepositorioSqlite(self.pasta / "dados.sqlite")
+		# Espera folgada: num disco lento (81 ms por `fsync` no WSL2), quatro fios sem pausa passam dos 5 s padrão, e
+		# o que se prova aqui é que nada se perde, não a rapidez.
+		return sa.RepositorioSqlite(self.pasta / "dados.sqlite", espera=40)
+
+	def test_banco_existente_nunca_e_aberto_por_fora_do_sqlite(self):
+		"""No POSIX, fechar um descritor do arquivo soltaria as travas do SQLite no processo inteiro (RA-19)."""
+		self.repo.gravar("c", "a", {"v": 1})
+		reais, abertos = sa.os.open, []
+
+		def espiar(caminho, *resto):
+			descritor = reais(caminho, *resto)
+			abertos.append(caminho)
+			return descritor
+
+		with mock.patch.object(sa.os, "open", side_effect=espiar):
+			self.reabrir().gravar("c", "b", {"v": 2})
+
+		self.assertEqual(abertos, [])
 
 
 class TestJsonDoArquivo(unittest.TestCase):
@@ -274,6 +291,12 @@ class TestJsonDoArquivo(unittest.TestCase):
 		self.repo.gravar("c", "a", {})
 		self.repo.remover("c", "a")
 		self.assertEqual(json.loads(self.caminho.read_text(encoding="utf-8"))["colecoes"], {})
+
+	def test_colecao_que_nao_e_um_conjunto_de_documentos_e_ilegivel(self):
+		self.caminho.write_text('{"versao_esquema": 1, "colecoes": {"c": []}}', encoding="utf-8")
+
+		with self.assertRaises(doc.ArquivoIlegivel):
+			self.repo.obter("c", "k")
 
 	def test_arquivo_ilegivel_nunca_e_sobrescrito(self):
 		casos = ["{quebrado", "[1, 2]", '{"colecoes": {}}', '{"versao_esquema": 1, "colecoes": []}']
@@ -534,6 +557,16 @@ class TestArquivos(unittest.TestCase):
 	def test_trava_que_some_entre_o_erro_e_a_conferencia_nao_e_obsoleta(self):
 		trava = arquivos.Trava(self.pasta / "inexistente.trava")
 		self.assertFalse(trava._obsoleta())
+
+	def test_quem_perdeu_a_trava_por_tempo_nao_apaga_a_do_novo_dono(self):
+		caminho = self.pasta / "x.trava"
+
+		with arquivos.Trava(caminho) as lenta:
+			caminho.unlink()  # outro processo a julgou obsoleta
+
+			with arquivos.Trava(caminho):
+				lenta.__exit__(None, None, None)
+				self.assertTrue(caminho.exists(), "apagou a trava do outro processo")
 
 	def test_quarentena_move_com_data_no_nome(self):
 		alvo = self.pasta / "dados.json"

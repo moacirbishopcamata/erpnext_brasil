@@ -71,6 +71,9 @@ class RepositorioJson:
 		if not isinstance(bruto, dict) or not isinstance(bruto.get("colecoes"), dict):
 			raise ArquivoIlegivel(self.caminho, "não tem o formato de documentos esperado")
 
+		if not all(isinstance(documentos, dict) for documentos in bruto["colecoes"].values()):
+			raise ArquivoIlegivel(self.caminho, "tem uma coleção que não é um conjunto de documentos")
+
 		versao = bruto.get("versao_esquema")
 
 		if not isinstance(versao, int):

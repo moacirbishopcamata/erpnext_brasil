@@ -31,6 +31,7 @@ Dependências, imports tardios e segurança: mesma disciplina de `assinador_loca
 
 import base64
 
+from erpnext_brasil.fiscal.documento.xml_seguro import ler_xml
 from erpnext_brasil.folha.esocial_assinatura import AssinaturaInvalida, MaterialAssinatura, montar_signed_info
 from erpnext_brasil.integracao.assinador_local import carregar_certificado
 
@@ -54,7 +55,7 @@ class AssinadorLocalEsocial:
 		from cryptography.hazmat.primitives.serialization import Encoding
 		from lxml import etree
 
-		raiz = etree.fromstring(xml)
+		raiz = ler_xml(xml)
 		alvo = self._localizar(raiz, id_elemento)
 
 		# C14N 1.0 sem comentários, não exclusive — mesma canonicalização da NF-e,
@@ -99,6 +100,6 @@ class AssinadorLocalEsocial:
 		from erpnext_brasil.fiscal.documento.serializacao import para_xml
 
 		texto = para_xml(signed_info, namespace="http://www.w3.org/2000/09/xmldsig#")
-		elemento = etree.fromstring(texto.encode("utf-8"))
+		elemento = ler_xml(texto.encode("utf-8"))
 
 		return etree.tostring(elemento, method="c14n", exclusive=False, with_comments=False)

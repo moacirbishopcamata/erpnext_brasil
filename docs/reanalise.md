@@ -1,0 +1,40 @@
+# Reanálise do sistema — síntese
+
+Partida: revisão total (`c1ef23d`, `0.227.0`, 2026-10-11). Feita em duas etapas: 2026-10-26 (linha de base, situação dos achados, arquitetura) e **2026-12-22** (persistência, Docker, Cherry e Soda, e provas em site).
+
+## Achados da revisão total (RT)
+
+O quadro completo de 2026-10-26 está em [situacao-rt](reanalise/situacao-rt.md). Mudou desde então:
+
+| ID | Agora | Prova |
+|---|---|---|
+| RT-01 | **provado** | `tests_bench/test_folha.py` no site `v16`: 2027 é recusado, 2026 mantém os valores |
+| RT-02, RT-03 | **provados**, com um furo a mais corrigido | `tests_bench/test_permissoes.py`. Sem informar a empresa, o navegador de estoque mostrava o saldo de todas |
+| RT-05 | **provado** | `fiscal/documento/xml_seguro.py`; `tests/test_xml_seguro.py` recusa DTD e leitura por fora |
+| RT-07 | **provado** | `tests/test_auditar_pilha.py` |
+| RT-06 | **aberto** | `integracao/eventos_cte.py:80` e `eventos_mdfe.py:74` ainda usam o fuso do servidor |
+| RT-04, RT-08 a RT-13, RT-15 a RT-18 | não reconferidos em 2026-12-22 | ver o quadro de outubro |
+
+## Achados novos (RA)
+
+| ID | Severidade | Situação | Anexo |
+|---|---|---|---|
+| RA-02 | Alto | tratado em 2026-10-26 e na atualização do bench | [arquitetura](reanalise/arquitetura-ci-docs.md) |
+| RA-09 | Alto | corrigido | [docker](reanalise/docker-e-instalador.md) |
+| RA-10 | Alto | corrigido | [docker](reanalise/docker-e-instalador.md) |
+| RA-19 | Alto | corrigido | [persistência](reanalise/persistencia.md) |
+| RA-11 | Médio | corrigido | [docker](reanalise/docker-e-instalador.md) |
+| RA-14 | Médio | corrigido, resta janela curta | [persistência](reanalise/persistencia.md) |
+| RA-16 | Médio | corrigido | [cherry e soda](reanalise/cherry-e-soda.md) |
+| RA-01, RA-03 a RA-08 | Baixo a Médio | ver anexo | [arquitetura](reanalise/arquitetura-ci-docs.md) |
+| RA-12, RA-13, RA-15, RA-17, RA-18 | Baixo | ver anexos | — |
+
+As correções foram feitas direto, sem proposta própria: são pequenas e cada uma tem teste. Por isso esta segunda etapa, ao contrário da primeira, **alterou código**.
+
+## Pontos de entrada
+
+Os 25 caminhos citados em `hooks.py` existem e apontam para função ou classe real. Os scripts de `docker/` e `scripts/` são chamados só à mão ou pelo CI. Nenhum caminho novo alcança código antigo de um jeito diferente, até onde a leitura mostra.
+
+## O que não foi executado
+
+Imagem Docker, homologação na SEFAZ e no eSocial, PVA da EFD e da ECF, e clique nos botões num navegador.

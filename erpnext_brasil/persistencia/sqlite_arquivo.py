@@ -20,6 +20,7 @@ existe também `imutavel=True` (instantâneo, sem trava), a opção para ler um 
 import json
 import os
 import sqlite3
+import threading
 import time
 from collections.abc import Iterator, Mapping
 from contextlib import contextmanager
@@ -49,6 +50,8 @@ MIGRACOES: dict[int, tuple[str, ...]] = {
 """Versão do esquema → instruções que a levam da anterior a ela. Só se acrescenta; nunca se reescreve."""
 
 ESQUEMA_ATUAL = max(MIGRACOES)
+
+_CRIACAO = threading.Lock()
 
 
 class RepositorioSqlite:
@@ -87,6 +90,19 @@ class RepositorioSqlite:
 
 				time.sleep(0.01)
 
+	def _criar_so_do_dono(self) -> None:
+		"""Cria o arquivo vazio com `0600`: o SQLite usaria a permissão padrão, e o WAL herda a deste arquivo.
+
+		Um banco que já existe **nunca** é aberto por aqui: no POSIX, fechar qualquer descritor do arquivo solta as
+		travas que o SQLite mantém nele em todo o processo, o que pode corromper o banco. A trava entre fios cobre
+		o instante da criação.
+		"""
+		with _CRIACAO:
+			try:
+				os.close(os.open(self.caminho, os.O_CREAT | os.O_EXCL | os.O_RDWR, 0o600))
+			except FileExistsError:
+				pass
+
 	def _abrir(self) -> sqlite3.Connection:
 		if self._somente_leitura:
 			sufixo = "?mode=ro&immutable=1" if self._imutavel else "?mode=ro"
@@ -95,8 +111,7 @@ class RepositorioSqlite:
 			)
 		else:
 			self.caminho.parent.mkdir(parents=True, exist_ok=True)
-			# Criado antes pelo dono: o SQLite criaria com a permissão padrão, e o WAL herda a deste arquivo.
-			os.close(os.open(self.caminho, os.O_CREAT | os.O_RDWR, 0o600))
+			self._criar_so_do_dono()
 			conexao = sqlite3.connect(self.caminho, timeout=self._espera, isolation_level=None)
 
 		try:

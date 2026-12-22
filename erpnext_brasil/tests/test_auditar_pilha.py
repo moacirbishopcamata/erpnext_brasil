@@ -17,6 +17,7 @@ import unittest
 
 from scripts.auditar_pilha import (
 	Relatorio,
+	_da_mais_nova,
 	auditar,
 	classificar_advisories,
 	comparar_versoes,
@@ -404,6 +405,15 @@ class TestAuditar(unittest.TestCase):
 class TestRelatorio(unittest.TestCase):
 	def test_relatorio_vazio_sai_zero(self):
 		self.assertEqual(Relatorio().codigo_de_saida, 0)
+
+
+class TestMaisNova(unittest.TestCase):
+	def test_ordena_pela_versao_e_nao_pelo_texto(self):
+		"""RT-07: com os dois na máquina, o relatório dizia 10.11.9."""
+		caminhos = [f"/home/x/mariadb-10.11.{n}-linux/bin/mariadbd" for n in (9, 19, 2)]
+
+		self.assertIn("10.11.19", _da_mais_nova(caminhos)[0])
+		self.assertEqual(_da_mais_nova([]), [])
 
 
 if __name__ == "__main__":

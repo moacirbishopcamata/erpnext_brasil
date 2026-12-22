@@ -35,6 +35,8 @@ Funções puras: nenhuma dependência do Frappe.
 from dataclasses import dataclass
 from datetime import datetime
 
+from erpnext_brasil.fiscal.documento.xml_seguro import ler_xml
+
 __all__ = [
 	"AUTORIZADOS",
 	"DENEGADOS",
@@ -96,7 +98,7 @@ def interpretar_retorno_cte(xml: str | bytes) -> RetornoCte:
 	bruto = xml.encode("utf-8") if isinstance(xml, str) else xml
 
 	try:
-		raiz = etree.fromstring(bruto)
+		raiz = ler_xml(bruto)
 	except etree.XMLSyntaxError as e:
 		raise RetornoCteInvalido(f"Resposta do CT-e não é XML válido: {e}") from e
 
@@ -175,7 +177,7 @@ def interpretar_retorno_evento_cte(xml: str | bytes) -> RetornoEventoCte:
 	bruto = xml.encode("utf-8") if isinstance(xml, str) else xml
 
 	try:
-		raiz = etree.fromstring(bruto)
+		raiz = ler_xml(bruto)
 	except etree.XMLSyntaxError as e:
 		raise RetornoCteInvalido(f"Resposta do evento do CT-e não é XML válido: {e}") from e
 

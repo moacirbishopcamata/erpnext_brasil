@@ -60,6 +60,7 @@ from erpnext_brasil.fiscal.documento.assinatura import Assinador, montar_signatu
 from erpnext_brasil.fiscal.documento.nfe import NAMESPACE_NFE
 from erpnext_brasil.fiscal.documento.resposta_sefaz import RespostaSefazInvalida
 from erpnext_brasil.fiscal.documento.serializacao import para_xml
+from erpnext_brasil.fiscal.documento.xml_seguro import ler_xml
 from erpnext_brasil.fiscal.validators import validar_cnpj
 
 __all__ = [
@@ -271,7 +272,7 @@ def interpretar_retorno_inutilizacao(xml_resposta: str | bytes) -> RetornoInutil
 	bruto = xml_resposta.encode("utf-8") if isinstance(xml_resposta, str) else xml_resposta
 
 	try:
-		raiz = etree.fromstring(bruto)
+		raiz = ler_xml(bruto)
 	except etree.XMLSyntaxError as e:
 		raise RespostaSefazInvalida(f"Resposta da SEFAZ não é XML válido: {e}") from e
 

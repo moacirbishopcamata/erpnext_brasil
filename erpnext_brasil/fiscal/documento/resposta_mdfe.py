@@ -37,6 +37,8 @@ Funções puras: nenhuma dependência do Frappe.
 from dataclasses import dataclass
 from datetime import datetime
 
+from erpnext_brasil.fiscal.documento.xml_seguro import ler_xml
+
 __all__ = [
 	"AUTORIZADO",
 	"EM_PROCESSAMENTO",
@@ -139,7 +141,7 @@ def _raiz(xml: str | bytes, nome: str, o_que: str):
 	bruto = xml.encode("utf-8") if isinstance(xml, str) else xml
 
 	try:
-		raiz = etree.fromstring(bruto)
+		raiz = ler_xml(bruto)
 	except etree.XMLSyntaxError as e:
 		raise RespostaMdfeInvalida(f"Resposta do MDF-e não é XML válido: {e}") from e
 

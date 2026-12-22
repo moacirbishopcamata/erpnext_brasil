@@ -31,6 +31,8 @@ justificativa de `soap.py`: regex sobre XML esconde bug em vez de acusar).
 
 from dataclasses import dataclass
 
+from erpnext_brasil.fiscal.documento.xml_seguro import ler_xml
+
 __all__ = ["RespostaSefazInvalida", "RetornoAutorizacao", "interpretar_autorizacao"]
 
 # Status do lote que indicam processamento concluído — só a partir daqui faz sentido
@@ -90,7 +92,7 @@ def interpretar_autorizacao(xml_resposta: str | bytes) -> RetornoAutorizacao:
 	bruto = xml_resposta.encode("utf-8") if isinstance(xml_resposta, str) else xml_resposta
 
 	try:
-		raiz = etree.fromstring(bruto)
+		raiz = ler_xml(bruto)
 	except etree.XMLSyntaxError as e:
 		raise RespostaSefazInvalida(f"Resposta da SEFAZ não é XML válido: {e}") from e
 

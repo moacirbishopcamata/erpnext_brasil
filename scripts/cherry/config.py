@@ -38,10 +38,10 @@ import os
 import re
 import shutil
 import socket
-import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
 
+from erpnext_brasil.persistencia.arquivos import escrever_atomico
 from erpnext_brasil.sistema.execucao import executar as executar_comando
 
 __all__ = [
@@ -202,38 +202,11 @@ def gravar_apps_txt(caminho: Path, apps: list[str]) -> str:
 
 
 def _gravar_texto(caminho: Path, texto: str) -> None:
-	"""Sempre `\n`, nunca `\r\n` — e **atômico**: o destino nunca fica pela metade.
+	"""Sempre `\n`, nunca `\r\n`, e **atômico** (CH-02): o destino nunca fica pela metade.
 
-	`Path.write_text` no Windows traduz `\n` para `\r\n`, e um `apps.txt` com CRLF faria o
-	Frappe enxergar um app chamado `erpnext\r`. Foi o teste de costura — que relê os bytes,
-	não a lista devolvida — que pegou isto antes de qualquer bench ser tocado.
-
-	Abrir o destino com `"w"` o trunca na hora: uma falha no meio da escrita (disco cheio, queda
-	do compartilhamento `\\wsl.localhost`) deixava o `common_site_config.json` com poucos bytes e
-	JSON inválido (CH-02 da revisão do Cherry, medido). Por isso o texto vai para um arquivo
-	temporário **na mesma pasta** e só então troca o original com `os.replace`; se qualquer passo
-	falhar, o original continua como estava e o temporário é apagado.
+	É a escrita comum das ferramentas, que no Windows ainda tenta de novo enquanto outro programa lê o arquivo.
 	"""
-	caminho.parent.mkdir(parents=True, exist_ok=True)
-
-	descritor, nome_temporario = tempfile.mkstemp(
-		dir=caminho.parent, prefix=f".{caminho.name}.", suffix=".tmp"
-	)
-	temporario = Path(nome_temporario)
-
-	try:
-		with os.fdopen(descritor, "w", encoding="utf-8", newline="\n") as arquivo:
-			arquivo.write(texto)
-			arquivo.flush()
-			os.fsync(arquivo.fileno())
-
-		if caminho.exists():
-			shutil.copymode(caminho, temporario)
-
-		os.replace(temporario, caminho)
-	except BaseException:
-		temporario.unlink(missing_ok=True)
-		raise
+	escrever_atomico(caminho, texto)
 
 
 # ---------------------------------------------------------------------------

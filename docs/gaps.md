@@ -1,5 +1,8 @@
 # Inventário de gaps — varredura de 2026-09-04
 
+> **Atualização de 2026-12-22:** RT-01, RT-02, RT-03, RT-05 e RT-07 estão provados; a síntese vigente é
+> [`reanalise.md`](reanalise.md). O parágrafo abaixo é o retrato de outubro.
+>
 > **Reconciliação de 2026-10-26 (versão `0.228.0`):** o inventário abaixo é de 2026-09-04 e não foi reescrito.
 > Desde então: RT-01, RT-02 e RT-03 foram corrigidos no código mas **seguem sem prova em bench**; os outros
 > 13 achados seguem abertos e o RT-08 está parcial (RT-14 e RT-19 provados); a lista, com evidência, está

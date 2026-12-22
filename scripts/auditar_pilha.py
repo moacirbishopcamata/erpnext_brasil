@@ -438,6 +438,15 @@ def _versao(texto: str) -> str | None:
 	return achado.group(1) if achado else None
 
 
+def _da_mais_nova(caminhos: list[str]) -> list[str]:
+	"""Ordena pela versão no nome da pasta: como texto, `10.11.9` viria antes de `10.11.19` (RT-07)."""
+	return sorted(
+		caminhos,
+		key=functools.cmp_to_key(lambda a, b: comparar_versoes(_versao(a) or "0", _versao(b) or "0")),
+		reverse=True,
+	)
+
+
 def ler_instalados(bench: str) -> dict:
 	"""O que está instalado no bench. Componente que não se consegue ler vira ausente (e o relatório o acusa)."""
 	bench = os.path.expanduser(bench)
@@ -461,7 +470,7 @@ def ler_instalados(bench: str) -> dict:
 		"redis-server",
 	)
 	mariadb = next(
-		iter(sorted(glob.glob(os.path.join(home, "mariadb-*", "bin", "mariadbd")), reverse=True)), "mariadbd"
+		iter(_da_mais_nova(glob.glob(os.path.join(home, "mariadb-*", "bin", "mariadbd")))), "mariadbd"
 	)
 	listagem = _executar([python, "-m", "pip", "list", "--format=json"])
 

@@ -1,0 +1,10 @@
+# O Dockerfile copia o repositório inteiro para a imagem. Nada daqui pode ir junto: segredo, histórico e lixo local.
+.git
+.claude
+.cto-toolkit
+**/__pycache__
+**/*.log
+**/.env
+docker/segredos
+docker/apps.local.json
+scripts/_tmp_*
