@@ -12,7 +12,7 @@ O quadro completo de 2026-10-26 está em [situacao-rt](reanalise/situacao-rt.md)
 | RT-02, RT-03 | **provados**, com um furo a mais corrigido | `tests_bench/test_permissoes.py`. Sem informar a empresa, o navegador de estoque mostrava o saldo de todas |
 | RT-05 | **provado** | `fiscal/documento/xml_seguro.py`; `tests/test_xml_seguro.py` recusa DTD e leitura por fora |
 | RT-07 | **provado** | `tests/test_auditar_pilha.py` |
-| RT-06 | **aberto** | `integracao/eventos_cte.py:80` e `eventos_mdfe.py:74` ainda usam o fuso do servidor |
+| RT-06 | **provado** | Eventos de NF-e, CT-e e MDF-e e o ano da inutilização usam o fuso do site; `tests/test_transporte_sefaz.py` e `tests_bench/test_eventos_mdfe.py` |
 | RT-04, RT-08 a RT-13, RT-15 a RT-18 | não reconferidos em 2026-12-22 | ver o quadro de outubro |
 
 ## Achados novos (RA)
@@ -23,6 +23,9 @@ O quadro completo de 2026-10-26 está em [situacao-rt](reanalise/situacao-rt.md)
 | RA-09 | Alto | corrigido | [docker](reanalise/docker-e-instalador.md) |
 | RA-10 | Alto | corrigido | [docker](reanalise/docker-e-instalador.md) |
 | RA-19 | Alto | corrigido | [persistência](reanalise/persistencia.md) |
+| RA-20 | Alto | corrigido: a NF-e não era emitida quando a venda não tinha forma de pagamento reconhecida (`99` sem `xPag`) | `tests_bench/test_emissao_nfe.py` |
+| RA-21 | Alto | corrigido: a fatura consolidada do caixa podia ser emitida, tributando de novo as vendas | `tests_bench/test_emissao_nfe.py` |
+| RA-22 | Médio | corrigido: a inscrição estadual nunca aparecia no cadastro do cliente e do fornecedor | `tests/test_prefixo_dos_campos.py` |
 | RA-11 | Médio | corrigido | [docker](reanalise/docker-e-instalador.md) |
 | RA-14 | Médio | corrigido, resta janela curta | [persistência](reanalise/persistencia.md) |
 | RA-16 | Médio | corrigido | [cherry e soda](reanalise/cherry-e-soda.md) |

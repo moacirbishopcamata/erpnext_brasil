@@ -24,7 +24,6 @@ transporte, que não o devolve. O `xml_retorno` é gravado normalmente.
 Estado de verificação: camada Frappe, **não** exercitada contra a SEFAZ real.
 """
 
-from datetime import datetime
 from functools import partial
 
 import frappe
@@ -49,6 +48,7 @@ from erpnext_brasil.integracao.certificado_a1 import (
 	ambiente_sefaz_da_empresa,
 	carregar_certificado_da_empresa,
 )
+from erpnext_brasil.integracao.configuracao_fiscal import agora_da_emissao
 from erpnext_brasil.integracao.consumo_indevido import garantir_liberado, registrar_resposta
 from erpnext_brasil.integracao.emissao_nfe import AMBIENTE_POR_CHAVE
 from erpnext_brasil.integracao.eventos_nfe import autorizacao_do_documento
@@ -77,7 +77,7 @@ def _transporte(chave: str, company: str, ambiente: str) -> TransporteSefaz:
 
 
 def _agora() -> str:
-	return datetime.now().astimezone().isoformat(timespec="seconds")
+	return agora_da_emissao().isoformat(timespec="seconds")
 
 
 def _eventos_aceitos(doc, tipo: str, situacao: str) -> int:

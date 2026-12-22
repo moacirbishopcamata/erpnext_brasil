@@ -17,8 +17,8 @@
 
 ## 4. Versão, documentação e CI
 
-- [ ] 4.1 Versão `0.3.0` e `docs/cherry.md` com a seção de instâncias — verificar pelo teste de versão e relendo o documento.
-- [ ] 4.2 Manter os pisos de cobertura do Cherry (95% no núcleo e 87% na interface) — verificar com o job do Cherry verde no PR, e o log mostrando a interface rodada.
-- [ ] 4.3 Rodar os testes do Cherry, `coverage` e `ruff` em `scripts/` e `openspec validate cherry-instancias-por-uuid` — verificar com a saída verde.
+- [x] 4.1 Versão `0.3.0` e `docs/cherry.md` com a seção de instâncias — verificar pelo teste de versão e relendo o documento.
+- [x] 4.2 (job do Cherry verde no PR 41) Manter os pisos de cobertura do Cherry (95% no núcleo e 87% na interface) — verificar com o job do Cherry verde no PR, e o log mostrando a interface rodada.
+- [x] 4.3 Rodar os testes do Cherry, `coverage` e `ruff` em `scripts/` e `openspec validate cherry-instancias-por-uuid` — verificar com a saída verde.
 - [ ] 4.4 Gate de padrões antes de fechar: contratos (pré, pós e invariante) listados por módulo no documento da ferramenta, dependências injetadas por porta, teste na costura em cada gravação, cobertura do núcleo a 100% e pisos de CI cumpridos, `ruff check`, `ruff format --check` e `tests/test_arquitetura.py` verdes — verificar com a saída dos comandos e a lista de contratos no documento.
 - [ ] 4.5 Gate de resiliência e segurança (mudança `resiliencia-e-seguranca-das-ferramentas`): desfazer e retomar, idempotência, prazos em todo comando externo, tratamento de exceção na interface, validação de entrada, nenhum vazamento de segredo, varredura de padrões proibidos, confinamento de caminhos, permissões e limites — verificar com a saída dos comandos e a tabela de requisitos.

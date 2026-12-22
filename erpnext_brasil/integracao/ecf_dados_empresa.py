@@ -39,9 +39,7 @@ campo de cadastro. Mesmo raciocínio de `cnpj_emitente` entrar no construtor de
 `TransporteSefaz` (estável) enquanto `protocolo`/`justificativa` entram na chamada
 (mudam a cada operação) — aqui o cadastro é estável, o período/situação da declaração não.
 
-Sem teste dedicado — depende do Frappe (mesma disciplina de `certificado_a1.py`)
-------------------------------------------------------------------------------------------
-`frappe.get_doc`/`frappe.db.get_value` só funcionam dentro de um site real.
+O teste é de bench (`tests_bench/test_ecf_dados_empresa.py`): só um site real prova que cada campo lido existe.
 """
 
 from datetime import date

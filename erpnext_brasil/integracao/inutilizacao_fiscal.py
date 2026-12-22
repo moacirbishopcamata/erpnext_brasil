@@ -17,7 +17,6 @@ Estado de verificação: o envio real depende de certificado A1 e homologação;
 falso (`tests_bench/test_inutilizacao_fiscal.py`).
 """
 
-from datetime import datetime
 from functools import partial
 
 import frappe
@@ -33,6 +32,7 @@ from erpnext_brasil.integracao.certificado_a1 import (
 	ambiente_sefaz_da_empresa,
 	carregar_certificado_da_empresa,
 )
+from erpnext_brasil.integracao.configuracao_fiscal import agora_da_emissao
 from erpnext_brasil.integracao.consumo_indevido import garantir_liberado, registrar_resposta
 from erpnext_brasil.integracao.emissao_nfe import AMBIENTE_POR_CHAVE
 from erpnext_brasil.integracao.nfe_documento import emitente_da_empresa
@@ -91,7 +91,7 @@ def inutilizar_faixa(numeracao: str, numero_inicial: int, numero_final: int, jus
 	try:
 		with _transporte(serie.company, ambiente, cnpj, uf) as transporte:
 			resposta = transporte.inutilizar(
-				ano=datetime.now().astimezone().strftime("%y"),
+				ano=agora_da_emissao().strftime("%y"),
 				cnpj=cnpj,
 				modelo=serie.modelo,
 				serie=serie.serie,

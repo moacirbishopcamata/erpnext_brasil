@@ -18,6 +18,7 @@ Módulo puro: roda sem bench.
 """
 
 import ast
+import re
 import unittest
 from pathlib import Path
 
@@ -51,6 +52,20 @@ class TestOPrefixo(unittest.TestCase):
 		)
 
 		self.assertEqual([], duplicados)
+
+	def test_nenhuma_expressao_de_formulario_usa_o_nome_sem_prefixo(self):
+		"""`depends_on` com o nome antigo esconde o campo para sempre, sem erro: foi o caso da inscrição estadual."""
+		nossos = {campo["fieldname"] for campos in todos_os_campos().values() for campo in campos}
+		quebradas = [
+			(doctype, campo["fieldname"], nome)
+			for doctype, campos in todos_os_campos().items()
+			for campo in campos
+			for chave in ("depends_on", "mandatory_depends_on", "read_only_depends_on")
+			for nome in re.findall(r"doc\.(\w+)", campo.get(chave) or "")
+			if PREFIXO + nome in nossos
+		]
+
+		self.assertEqual([], quebradas)
 
 	def test_todo_insert_after_de_campo_nosso_aponta_para_nome_com_prefixo(self):
 		"""`insert_after` que aponta para o nome antigo põe o campo no lugar errado — e

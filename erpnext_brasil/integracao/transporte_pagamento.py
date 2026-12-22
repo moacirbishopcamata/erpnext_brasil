@@ -32,7 +32,7 @@ Fisco não distingue". O que seria desonesto é chutar `01` (Dinheiro).
 Quem quiser precisão cadastra o código no `Mode of Payment` (campo `br_tpag`), e a
 tradução por nome vira só o fallback.
 
-Estado de verificação: camada Frappe, **não** exercitada contra bench real.
+Exercitada em site real por `tests_bench/test_emissao_nfe.py`.
 """
 
 from decimal import Decimal
@@ -55,6 +55,9 @@ ZERO = Decimal("0.00")
 
 FORMA_OUTROS = "99"
 """`tPag` "Outros" — código válido da tabela, não um erro de tradução."""
+
+FORMA_NAO_INFORMADA = "Forma não informada"
+"""`xPag` de um documento que não diz como será pago."""
 
 FORMA_POR_MODO = {
 	"Cash": "01",
@@ -135,6 +138,22 @@ def _forma_do_modo(nome: str) -> str:
 	return FORMA_POR_MODO.get(nome, FORMA_OUTROS)
 
 
+def _pagamento(modo: str | None, valor: Decimal) -> dict:
+	"""Um `detPag`. Em `99` o leiaute exige `xPag` (2 a 60 posições): vai o nome que o documento traz, sem inventar."""
+	forma = _forma_do_modo(modo or "")
+
+	if forma != FORMA_OUTROS:
+		return {"forma": forma, "valor": valor}
+
+	descricao = (modo or "").strip()
+
+	return {
+		"forma": forma,
+		"valor": valor,
+		"descricao": descricao[:60].strip() if len(descricao) > 1 else FORMA_NAO_INFORMADA,
+	}
+
+
 def pag_do_documento(doc) -> dict:
 	"""O grupo `pag` a partir do documento.
 
@@ -155,13 +174,13 @@ def pag_do_documento(doc) -> dict:
 
 	if parcelas:
 		pagamentos = [
-			{
-				"forma": _forma_do_modo(parcela.get("mode_of_payment") or doc.get("mode_of_payment")),
-				"valor": Decimal(str(parcela.get("payment_amount") or 0)),
-			}
+			_pagamento(
+				parcela.get("mode_of_payment") or doc.get("mode_of_payment"),
+				Decimal(str(parcela.get("payment_amount") or 0)),
+			)
 			for parcela in parcelas
 		]
 	else:
-		pagamentos = [{"forma": _forma_do_modo(doc.get("mode_of_payment")), "valor": total}]
+		pagamentos = [_pagamento(doc.get("mode_of_payment"), total)]
 
 	return montar_pag(pagamentos)

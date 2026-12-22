@@ -15,7 +15,7 @@
       que o POS já preenche — **feito em 2026-09-09** no `bench console`: `items` →
       `POS Invoice Item`; nenhum campo `br_*` no cabeçalho nem no item; o POS consolida em
       `Sales Invoice` via `consolidated_invoice` (Link somente-leitura) e `POS Invoice Merge Log`
-- [ ] 1.2a Recusar emissão sobre `Sales Invoice` com `is_consolidated = 1` — verificar com teste
+- [x] 1.2a (feito em 2026-12-22: `emissao_nfe._recusar_consolidada`, `tests_bench/test_emissao_nfe.py`) Recusar emissão sobre `Sales Invoice` com `is_consolidated = 1` — verificar com teste
       de bench que a recusa nomeia o motivo e que uma fatura de venda comum continua emitindo
 - [ ] 1.3 Levantar quais DocTypes do POS a emissão vai ler (`POS Invoice`, `POS Profile`,
       fechamento de caixa) — verificar que cada um entrou em `setup/leituras_do_erpnext.py` com
@@ -35,10 +35,10 @@
 
 ## 3. Campos e ligação do POS
 
-- [ ] 3.1 Incluir `POS Invoice` na lista de entrada do laço de `setup/campos_documento.py` —
+- [x] 3.1 (já estava no código em 2026-12-22) Incluir `POS Invoice` na lista de entrada do laço de `setup/campos_documento.py` —
       verificar que os campos aparecem no formulário após `bench migrate` e que a geração
       continua num laço só, sem bloco duplicado
-- [ ] 3.2 Ligar `POS Invoice` no `hooks.py` às validações fiscais **e** migrar a entrada
+- [x] 3.2 (já estava no código em 2026-12-22) Ligar `POS Invoice` no `hooks.py` às validações fiscais **e** migrar a entrada
       `POS Invoice: indNFCe` de `INDICADOR_QUANDO_LIGARMOS` para `INDICADOR_POR_DOCUMENTO`, no
       mesmo commit — verificar que `tests/test_indicador_por_documento.py` passa nos dois eixos
 - [ ] 3.3 Teste de bench que salva um `POS Invoice` real, relê do banco e confere que os campos
@@ -110,12 +110,3 @@
 - [ ] 8.2 Rodar a suíte pura, a de bench e o `ruff`, e conferir o bump de versão em
       `erpnext_brasil/__init__.py` no mesmo commit — verificar que tudo está verde antes do
       commit local
-
-## ⚠️ Diff não commitado (registrado em 2026-09-15)
-
-Existe um diff não commitado em:
-- `setup/custom_fields.py`
-- `tests/test_costura_campos_e_hooks.py`
-
-**Não commitar** até que as tarefas correspondentes (3.1, 3.2, 3.3) estejam completas.
-O diff é trabalho em andamento deste change.

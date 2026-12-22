@@ -355,6 +355,34 @@ JUSTIFICATIVA_TESTE = "justificativa de teste com mais de 15 caracteres"
 
 @unittest.skipUnless(TEM_DEPENDENCIAS, "requer cryptography")
 class TestCancelar(unittest.TestCase):
+	def test_a_hora_do_evento_e_a_do_relogio_injetado_com_o_fuso_dele(self):
+		"""RT-06: num servidor em UTC, o evento das 23h30 de Rondônia sairia com a data do dia seguinte."""
+		from datetime import datetime, timedelta, timezone
+
+		from erpnext_brasil.integracao.transporte_sefaz import TransporteSefaz
+
+		instante = datetime(2026, 12, 31, 23, 30, tzinfo=timezone(timedelta(hours=-4)))
+		operacoes = {
+			"cancelar": lambda t: t.cancelar(CHAVE_VALIDA, "135260000000001", JUSTIFICATIVA_TESTE),
+			"corrigir": lambda t: t.corrigir(CHAVE_VALIDA, TEXTO_CORRECAO_TESTE),
+		}
+
+		for nome, operar in operacoes.items():
+			with self.subTest(operacao=nome):
+				sessao = SessaoFalsa(
+					[_resposta_soap("retEnvEventoResult", _ret_env_evento(inf_evento=_inf_evento()))]
+				)
+
+				with TransporteSefaz(
+					_gerar_pfx(), "teste123", "RO", "11222333000181", sessao=sessao, agora=lambda: instante
+				) as transporte:
+					operar(transporte)
+
+				self.assertIn(
+					"<dhEvento>2026-12-31T23:30:00-04:00</dhEvento>",
+					sessao.chamadas[0]["data"].decode("utf-8"),
+				)
+
 	def test_homologado_devolve_autorizacao_com_protocolo_do_cancelamento(self):
 		from erpnext_brasil.integracao.transporte_sefaz import TransporteSefaz
 

@@ -52,6 +52,7 @@ from functools import partial
 import frappe
 from frappe import _
 
+from erpnext_brasil.fiscal.codigos_de_erro import DOCUMENTO_CONSOLIDADO_NAO_EMITE, formatar
 from erpnext_brasil.fiscal.documento.nfe import MODELO_NFE, assinar_nfe
 from erpnext_brasil.fiscal.documento.serializacao import para_xml
 from erpnext_brasil.fiscal.documento.transmissao_registro import (
@@ -124,6 +125,19 @@ def _registrar(
 	return registro.name
 
 
+def _recusar_consolidada(doc) -> None:
+	"""A fatura que o fechamento do caixa consolida repete vendas que já têm cupom: emitir tributaria duas vezes."""
+	if doc.get("is_consolidated"):
+		frappe.throw(
+			formatar(
+				DOCUMENTO_CONSOLIDADO_NAO_EMITE,
+				_(
+					"A fatura {0} consolida vendas do ponto de venda. O documento fiscal é o de cada venda, não o dela."
+				).format(doc.name),
+			)
+		)
+
+
 @frappe.whitelist()
 def emitir_nfe(
 	doctype: str,
@@ -147,6 +161,7 @@ def emitir_nfe(
 
 	doc = frappe.get_doc(doctype, name)
 	doc.check_permission("submit")
+	_recusar_consolidada(doc)
 
 	ambiente = ambiente_sefaz_da_empresa(doc.company)
 	serie = serie_padrao(doc.company, MODELO_NFE)

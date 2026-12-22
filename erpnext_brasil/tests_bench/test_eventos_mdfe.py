@@ -93,6 +93,17 @@ class TestEventosMdfe(FrappeTestCase):
 		self.assertTrue(estado["encerrado"])
 		self.assertEqual(estado["situacao"], "Autorizado", "encerrar não cancela: o manifesto segue válido")
 
+	def test_a_hora_do_evento_segue_o_fuso_do_site_e_nao_o_do_servidor(self):
+		"""RT-06: nos dois documentos de transporte, com um fuso que servidor nenhum daqui usa."""
+		from datetime import datetime, timedelta
+		from unittest import mock
+
+		from erpnext_brasil.integracao import eventos_cte, eventos_mdfe
+
+		with mock.patch("frappe.utils.get_system_timezone", return_value="Asia/Tokyo"):
+			for instante in (eventos_mdfe._agora(), datetime.fromisoformat(eventos_cte._agora())):
+				self.assertEqual(instante.utcoffset(), timedelta(hours=9))
+
 	def test_encerrar_duas_vezes_recusa_sem_reenviar(self):
 		shipment = self._autorizado()
 		encerrar_mdfe(shipment)

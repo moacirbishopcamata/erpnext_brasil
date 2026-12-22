@@ -137,8 +137,8 @@ def _campos_de_parte(insert_after: str) -> list[dict]:
 			"label": "Inscrição Estadual",
 			"fieldtype": "Data",
 			"insert_after": "br_indicador_ie",
-			"depends_on": "eval:doc.indicador_ie=='Contribuinte ICMS'",
-			"mandatory_depends_on": "eval:doc.indicador_ie=='Contribuinte ICMS'",
+			"depends_on": "eval:doc.br_indicador_ie=='Contribuinte ICMS'",
+			"mandatory_depends_on": "eval:doc.br_indicador_ie=='Contribuinte ICMS'",
 		},
 		{
 			"fieldname": "br_coluna_fiscal_br",
