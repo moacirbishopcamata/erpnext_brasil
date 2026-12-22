@@ -148,8 +148,8 @@ def calcular_csrf_do_pagamento(base: Decimal, pagamento: date) -> Retencao:
 	"""CSRF pela **data do pagamento**, não a da nota: 4,65% até a extinção de PIS/COFINS, 1% depois.
 
 	Fonte: Lei 10.833/2003, arts. 30 e 31, na redação do art. 509 da LC 214/2025 (só CSLL, 1%).
-	A data segue o adiamento de `transicao_reforma.INICIO_DA_COBRANCA`: nenhuma fonte lida trata
-	da retenção em janeiro e fevereiro de 2027 em separado.
+	A data segue o adiamento de `transicao_reforma.INICIO_DA_COBRANCA`. Há conflito aberto: a IN RFB
+	2.356/2026, publicada antes do acordo do STF, manda reter só a CSLL já em 01/01/2027 (docs/gaps.md).
 	"""
 	if ano_de_regime(pagamento) < ANO_EXTINCAO:
 		return calcular_csrf(base)

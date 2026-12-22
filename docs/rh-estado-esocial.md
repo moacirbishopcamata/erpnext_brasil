@@ -1,5 +1,8 @@
 # Levantamento de estado: eSocial
 
+> Levantamento de 2026-08-30, mantido como histórico. O estado atual está em
+> [`esocial-ciclo-da-folha.md`](esocial-ciclo-da-folha.md).
+
 Mesma disciplina de `docs/rh-estado-hrms.md` — levantar antes de implementar. Este
 documento não implementa nada; registra o que existe, o tamanho real do problema, e
 que decisão de escopo ele levanta antes do próximo incremento.

@@ -1,7 +1,7 @@
 # Relatórios e escriturações obrigatórios — o que o app entrega (2026-12-22)
 
 **Conclusão: nenhuma escrituração periódica sai pronta para entrega.** Há muito leiaute implementado e testado, mas só
-dois itens têm botão na tela (EFD-ICMS/IPI e o S-1200 do eSocial), e nenhum dos dois fecha a obrigação. Até lá, a
+dois itens têm botão na tela: a EFD-ICMS/IPI, parcial, e o eSocial, que fecha a folha mensal mas nunca foi transmitido. Até lá, a
 entrega depende do sistema do contador.
 
 Critério: "entrega" é o usuário conseguir gerar, a partir dos dados do site, um arquivo ou evento completo. Função pura
@@ -14,7 +14,7 @@ que ninguém chama não conta.
 | **EFD-ICMS/IPI** | botão na lista de `Arquivo SPED`; blocos 0, C, E, H, K e 9 | cadastros do Bloco 0 (participantes, unidades, itens), Bloco D e Bloco 1; validar no PVA | 🟡 parcial, com aviso na tela |
 | **EFD-Contribuições** | `M200`, `M210`, `M600`, `M610` | blocos 0, A, C, D, F e 1, arquivo e botão | 🔴 não gera |
 | **EFD-Reinf** | trechos do R-4020 e do R-2099 | R-1000, R-2010, R-2020, R-4010, R-4099, lote, envio e botão | 🔴 não gera |
-| **eSocial** | S-1200 a partir do `Salary Slip`, lote, assinatura e envio | S-1210, S-1298, S-1005, S-1020, S-2300 e afastamentos; ligar S-1000, S-1010, S-1299, S-2200 e S-2299 ao site | 🔴 não fecha a folha |
+| **eSocial** | tabelas, admissão, remuneração, pagamento, fechamento e reabertura, pelas [telas](esocial-ciclo-da-folha.md) | testar em produção restrita; 13º, desligamento, afastamentos e S-2300 | 🟡 fecha a folha mensal; nunca transmitido |
 | **DCTFWeb e MIT** | nada | a DCTFWeb nasce do fechamento do eSocial e da Reinf; o MIT recebe IRPJ, CSLL, IPI, PIS e COFINS | 🔴 não gera |
 | **ECD** | `I050`, `I051`, `I150`, `I155`, `I200`, `I250` | blocos 0, J (balanço e DRE), 9, termos e signatários, arquivo e botão | 🔴 não gera |
 | **ECF** | bloco 0, trechos de J e K; L, M, N e P só com abertura e encerramento | proposta `openspec/changes/finalizar-ecf`, nenhuma tarefa concluída | 🔴 não gera |
@@ -55,7 +55,7 @@ encontrada. Os prazos do eSocial, do PGDAS-D e da DEFIS não foram conferidos.
 ## Ordem sugerida
 
 1. **EFD-ICMS/IPI:** é a mais próxima. Faltam os cadastros do Bloco 0, o Bloco 1 e o Bloco D.
-2. **eSocial até o fechamento** (S-1000, S-1010, S-2200, S-1210, S-1299): sem ele não há DCTFWeb da folha.
+2. **eSocial em produção restrita**, com certificado real: o ciclo até o fechamento está pronto, e sem ele não há DCTFWeb da folha.
 3. **EFD-Reinf** (R-1000, R-4010, R-4020, R-4099): completa a DCTFWeb e cobre os dividendos.
 4. **ECD** até junho e **ECF** até julho de 2027, nesta ordem, porque a ECF recupera os dados da ECD.
 5. **EFD-Contribuições** por último: restam poucos meses de apuração.

@@ -880,3 +880,36 @@ no bench está atrasado.
   até 31/12/2028 (Ato Conjunto RFB/CGIBS 6/2026) foi lida só em fonte secundária.
 - 🟡 **IRRF:** faltam 13º, férias, pensão alimentícia e a retenção de 10% sobre dividendos acima de R$ 50 mil no mês.
 - 🟡 **CSRF** (`calcular_csrf_do_pagamento`) não está ligada a nenhum documento.
+
+## Entes públicos: o que fica de fora — 2026-12-22
+
+Ver [`entes-publicos.md`](entes-publicos.md).
+
+- 🔴 **Retenção de PIS, COFINS e CSLL entre empresas privadas em janeiro e fevereiro de 2027.** `calcular_csrf_do_pagamento` mantém
+  4,65% por causa do acordo do STF (homologado em 21/12/2026), mas a IN RFB 2.356, publicada em 16/12, manda reter só
+  1% de CSLL desde 01/01/2027. As duas fontes conflitam; confirme com o contador antes de pagar em janeiro.
+- 🔴 **Redutor de 2028 em diante** e a redistribuição da CBS de 2029 a 2032: sem regra carregada, o cálculo é recusado.
+- 🟡 **Nota de recebimento de pagamento** (`tpOperGov` 2 e 4) não é emitida.
+- 🟡 **Compra pública** só com `cClassTrib` 000001.
+- 🟡 **Compra feita por ente público que usa o app:** as alíquotas redistribuídas do fornecedor não são conferidas.
+- 🟡 **Retenção federal antes de 2027** (IN RFB 1.234/2012) é recusada: a tabela não foi carregada.
+- 🟡 **CSLL por convênio** com estados e municípios não é coberta.
+- 🟡 **IBS e CBS na base da retenção:** interpretação de "valor a ser pago"; a IN não trata do ponto.
+- 🟡 **A retenção não gera lançamento contábil** nem reduz o saldo da fatura.
+- 🟡 **CGIBS** reconhecido pela natureza 135-0 por inferência.
+- 🟡 **MCASP** não foi lido; as naturezas do PCASP vêm de fonte secundária.
+- ⚪ **Servidores públicos** (S-1202, S-1207, RPPS), SICONFI e execução orçamentária ficam no sistema do ente.
+
+## eSocial: o que fica de fora — 2026-12-22
+
+Ver [`esocial-ciclo-da-folha.md`](esocial-ciclo-da-folha.md).
+
+- 🔴 **Nunca transmitido**, nem em produção restrita.
+- 🔴 **13º salário** (`indApuracao` 2) não é montado.
+- 🔴 **Desligamento (S-2299), afastamento (S-2230), alteração contratual (S-2206) e sem vínculo (S-2300)** não têm tela.
+- 🟡 **Uma empresa por raiz de CNPJ;** filiais em cadastros separados não são reunidas.
+- 🟡 **`infoIRComplem`** (dependentes, plano de saúde, previdência complementar) não é enviado no S-1210.
+- 🟡 **Uma data de pagamento por holerite.**
+- 🟡 **Aprendiz, doméstico, temporário e intermitente** não são cobertos.
+- 🟡 **Transmissão sem fila:** a tela espera até cinco consultas de 5 segundos.
+- 🟡 **Certificado de procurador** não é suportado.
