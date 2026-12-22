@@ -56,7 +56,6 @@ class TestAliquotasPadraoDe2027(unittest.TestCase):
 		casos = {
 			"outra classificação": (item(classificacao_tributaria="200001"), NORMAL_2027),
 			"sem classificação": (item(classificacao_tributaria=""), NORMAL_2027),
-			"Simples": (item(), Operacao(ano=2027, crt="1")),
 			"regime não informado": (item(), Operacao(ano=2027)),
 		}
 		for nome, (linha, operacao) in casos.items():

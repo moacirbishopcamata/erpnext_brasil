@@ -6,6 +6,7 @@
 Teste-âncora: `test_uma_venda_so_tem_um_documento_fiscal`. A SEFAZ aceitaria a NF-e e a NFC-e da mesma venda.
 """
 
+from datetime import datetime, timedelta, timezone
 from unittest import mock
 
 import frappe
@@ -18,10 +19,13 @@ from erpnext_brasil.integracao import efd_escrituracao
 from erpnext_brasil.integracao.emissao_nfce import emitir_nfce
 from erpnext_brasil.integracao.emissao_nfe import emitir_nfe
 from erpnext_brasil.integracao.eventos_nfe import enviar_carta_correcao
+from erpnext_brasil.integracao.nfce_documento import montar_nfce_do_documento
+from erpnext_brasil.setup.custom_fields import TIPO_DO_REGIME_IBS_CBS
 from erpnext_brasil.tests_bench import test_emissao_nfe as base
+from erpnext_brasil.tests_bench._cadastros import garantir_ano_fiscal
 from erpnext_brasil.tests_bench.test_cfop_sugestao import ITEM, LISTA, MATRIZ
 
-MODULOS_COBERTOS = ("emissao_nfce", "nfce_documento")
+MODULOS_COBERTOS = ("emissao_nfce", "nfce_documento", "regime_ibs_cbs")
 
 CONSUMIDOR = "Consumidor de Balcão BR"
 
@@ -116,13 +120,64 @@ class TestEmissaoNfce(FrappeTestCase):
 		self.assertEqual(item["imposto"]["ICMS"]["ICMS00"]["vICMS"], "19.50")
 		self.assertEqual(item["imposto"]["IBSCBS"]["cClassTrib"], "000001")
 
-	def _regime(self, regime: str) -> None:
-		anterior = frappe.db.get_value("Company", MATRIZ, "br_regime_tributario")
+	def _regime(self, regime: str, **campos) -> None:
+		self._cadastro("Company", MATRIZ, br_regime_tributario=regime, **campos)
+
+	def _cadastro(self, doctype: str, nome: str, **campos) -> None:
+		"""Muda o cadastro e devolve o que havia ao fim do teste."""
+		anterior = frappe.db.get_value(doctype, nome, list(campos), as_dict=True)
 		self.addCleanup(frappe.db.commit)
-		self.addCleanup(frappe.clear_document_cache, "Company", MATRIZ)
-		self.addCleanup(frappe.db.set_value, "Company", MATRIZ, "br_regime_tributario", anterior)
-		frappe.db.set_value("Company", MATRIZ, "br_regime_tributario", regime)
-		frappe.clear_document_cache("Company", MATRIZ)
+		self.addCleanup(frappe.clear_document_cache, doctype, nome)
+		self.addCleanup(frappe.db.set_value, doctype, nome, dict(anterior))
+		frappe.db.set_value(doctype, nome, campos)
+		frappe.clear_document_cache(doctype, nome)
+
+	def _nota_de_marco_de_2027(self) -> tuple:
+		"""A venda relida do banco e a nota montada, sem transmitir."""
+		garantir_ano_fiscal("2027")
+		tributos = {"br_csosn": "102", "br_cst_ibs_cbs": "000", "br_cclasstrib": "000001"}
+		data = {"set_posting_time": 1, "posting_date": "2027-03-10", "due_date": "2027-03-10"}
+		venda = frappe.get_doc("Sales Invoice", self._venda(tributos=tributos, **data))
+		venda.br_numero_nfce = "1"
+		agora = datetime(2027, 3, 10, 12, tzinfo=timezone(timedelta(hours=-3)))
+
+		return venda, montar_nfce_do_documento(venda, "2", "homologacao", agora)["NFe"]["infNFe"]
+
+	def test_optante_em_2027_informa_ibs_e_cbs_do_das_com_as_aliquotas_do_cadastro(self):
+		self._cadastro("Item", ITEM, br_atividade_sn="01 - Revenda ou venda de produção própria (Anexo I)")
+		self._regime("Simples Nacional", br_aliquota_ibs_sn=0.0068, br_aliquota_cbs_sn=0.6132)
+		venda, inf = self._nota_de_marco_de_2027()
+		(det,) = inf["det"]
+		(linha,) = venda.items
+
+		self.assertEqual(det["prod"]["cAtivSN"], "01")
+		no_das = det["imposto"]["IBSCBS"]["gTribSN"]
+		self.assertEqual(no_das["gIBSSN"], {"pIBSSN": "0.0068", "vIBSSN": "0.01"})
+		self.assertEqual(no_das["gCBSSN"], {"pCBSSN": "0.6132", "vCBSSN": "0.61"})
+		self.assertNotIn("gIBSCBS", det["imposto"]["IBSCBS"])
+		self.assertEqual(inf["total"]["IBSCBSTot"]["gTribSN"], {"vIBSSN": "0.01", "vCBSSN": "0.61"})
+		self.assertNotIn("tpRegimeIBSCBS", inf["emit"])
+		self.assertAlmostEqual(linha.br_aliquota_ibs_sn, 0.0068, 6)
+		self.assertAlmostEqual(linha.br_valor_cbs_sn, 0.61, 2)
+		self.assertEqual((linha.br_valor_cbs, venda.grand_total), (0, 100))
+
+	def test_optante_no_regime_regular_destaca_ibs_e_cbs(self):
+		self._cadastro("Item", ITEM, br_atividade_sn="01 - Revenda ou venda de produção própria (Anexo I)")
+		regular = next(iter(TIPO_DO_REGIME_IBS_CBS))
+		self._regime("Simples Nacional", br_regime_ibs_cbs=regular)
+		_venda, inf = self._nota_de_marco_de_2027()
+		grupo = inf["det"][0]["imposto"]["IBSCBS"]
+
+		self.assertEqual((inf["emit"]["CRT"], inf["emit"]["tpRegimeIBSCBS"]), ("1", "1"))
+		self.assertEqual(grupo["gIBSCBS"]["gCBS"]["pCBS"], "10.4000")
+		self.assertNotIn("gTribSN", grupo)
+
+	def test_optante_sem_as_aliquotas_do_mes_salva_a_venda_e_nao_monta_a_nota(self):
+		self._cadastro("Item", ITEM, br_atividade_sn="01 - Revenda ou venda de produção própria (Anexo I)")
+		self._regime("Simples Nacional", br_aliquota_ibs_sn=0, br_aliquota_cbs_sn=0)
+
+		with self.assertRaisesRegex(ValueError, "alíquotas efetivas"):
+			self._nota_de_marco_de_2027()
 
 	def test_simples_e_mei_emitem_com_csosn_e_sem_tributo_destacado(self):
 		for regime, crt in (("Simples Nacional", "1"), ("Simples Nacional - MEI", "4")):

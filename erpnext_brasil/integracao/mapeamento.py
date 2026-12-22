@@ -65,6 +65,8 @@ CAMPOS_RESULTADO = (
 	"br_base_ibs_cbs",
 	"br_valor_ibs",
 	"br_valor_cbs",
+	"br_valor_ibs_sn",
+	"br_valor_cbs_sn",
 )
 
 
@@ -105,6 +107,9 @@ def item_fiscal_de_linha(linha: dict) -> ItemFiscal:
 		reducao_icms=fracao(linha.get("br_reducao_icms")),
 		aliquota_ipi=fracao(linha.get("br_aliquota_ipi")),
 		aliquota_credito_sn=fracao(linha.get("br_aliquota_credito_sn")),
+		aliquota_ibs_sn=fracao(linha.get("br_aliquota_ibs_sn")),
+		aliquota_cbs_sn=fracao(linha.get("br_aliquota_cbs_sn")),
+		atividade_sn=str(linha.get("br_atividade_sn") or "")[:2],
 		imposto_seletivo=_decimal(linha.get("br_imposto_seletivo")),
 		aliquota_ibs_uf=fracao(linha["br_aliquota_ibs_uf"])
 		if linha.get("br_aliquota_ibs_uf") not in (None, "")
@@ -161,6 +166,7 @@ def operacao_de_documento(documento: dict) -> Operacao:
 		ano=_ano_da_operacao(documento),
 		excluir_icms_de_pis_cofins=bool(documento.get("br_excluir_icms_pis_cofins", True)),
 		crt=documento.get("crt_empresa") or "",
+		regime_ibs_cbs=documento.get("regime_ibs_cbs") or "",
 		devolucao=bool(documento.get("is_return")),
 		compra_publica=documento.get("compra_publica"),
 	)
@@ -168,6 +174,8 @@ def operacao_de_documento(documento: dict) -> Operacao:
 
 def resultado_para_campos(apuracao: ApuracaoItem) -> dict:
 	"""Traduz a apuração nos campos gravados de volta na linha do item."""
+	no_das = apuracao.ibs_cbs.simples
+
 	return {
 		"br_base_icms": apuracao.base_icms,
 		"br_valor_icms": apuracao.icms.valor,
@@ -179,6 +187,8 @@ def resultado_para_campos(apuracao: ApuracaoItem) -> dict:
 		"br_base_ibs_cbs": apuracao.ibs_cbs.base,
 		"br_valor_ibs": apuracao.ibs_cbs.ibs,
 		"br_valor_cbs": apuracao.ibs_cbs.cbs,
+		"br_valor_ibs_sn": no_das.ibs if no_das else ZERO,
+		"br_valor_cbs_sn": no_das.cbs if no_das else ZERO,
 	}
 
 

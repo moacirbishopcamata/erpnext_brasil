@@ -30,9 +30,10 @@ cobrança (01/03/2027).
 | CBS em 2027 e 2028 | **não** é redistribuída | LC 214/2025, art. 372 |
 | Consórcio público e CGIBS | alíquotas normais, com redutor | regra UB18-10 |
 
-A NF-e leva `gCompraGov`, `gRed` e `gTribCompraGov`. Fornecedor do Simples Nacional não entra, e a compra presencial com
-dispensa de licitação também não: para ela, escolha **Não se aplica**. O sistema não consegue saber disso sozinho; por
-isso a NF-e é recusada enquanto a operação não for escolhida.
+A NF-e leva `gCompraGov`, `gRed` e `gTribCompraGov`. O optante do Simples Nacional que recolhe IBS e CBS no DAS informa
+redutor zero (art. 472, parágrafo único, III), e a nota do MEI não leva esses grupos. A compra presencial com dispensa
+de licitação também não entra: para ela, escolha **Não se aplica**. O sistema não consegue saber disso sozinho; por isso
+a NF-e é recusada enquanto a operação não for escolhida.
 
 O redutor foi fixado para a CBS. A NF-e tem um único `pRedutor`, e a fórmula da SEFAZ o aplica também ao IBS; seguimos a
 fórmula.
@@ -63,8 +64,8 @@ A lista está em [`gaps.md`](gaps.md#entes-públicos-o-que-fica-de-fora--2026-12
 
 ## Verificação
 
-- `tests/test_ente_publico.py` (regra pura) e `tests_bench/test_ente_publico.py` (site real, 10 testes).
-- `scripts/conferir_compra_publica_no_xsd.py`: cinco tipos de ente e uma venda comum válidos contra o PL_010_V1.30. Foi
+- `tests/test_ente_publico.py` (regra pura) e `tests_bench/test_ente_publico.py` (site real, 13 testes).
+- `scripts/conferir_compra_publica_no_xsd.py`: cinco tipos de ente e uma venda comum válidos contra o PL_010i. Foi
   ele que revelou que `vPag` é obrigatório mesmo sem pagamento, defeito que atingia qualquer NF-e.
 - Nada foi transmitido à SEFAZ, e a faixa não foi conferida visualmente em navegador.
 

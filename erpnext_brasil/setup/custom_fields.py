@@ -15,6 +15,7 @@ definições sem duplicar, o que torna seguro rodar a cada `bench migrate`.
 from erpnext_brasil.contabil.efd_bloco_0 import TIPOS_ITEM
 from erpnext_brasil.fiscal.codigos.tabelas import ORIGEM_MERCADORIA, opcoes_select
 from erpnext_brasil.fiscal.documento.imposto_item import CSOSN_SUPORTADOS, CST_ICMS_SUPORTADOS
+from erpnext_brasil.fiscal.impostos.ibs_cbs_do_simples import ATIVIDADES
 from erpnext_brasil.fiscal.impostos.pis_cofins import REGIMES_VALIDOS
 from erpnext_brasil.fiscal.natureza_operacao import TAMANHO_MAXIMO as TAMANHO_MAXIMO_NATUREZA
 
@@ -58,6 +59,22 @@ CRT_POR_REGIME = {
 }
 """`CRT` da NF-e e do CT-e. MEI é 4 desde a NT 2024.001 (exigido desde 02/09/2024; por fonte
 secundária, o texto da NT não foi lido)."""
+
+TIPO_DO_REGIME_IBS_CBS = {
+	"Optante do Simples no regime regular de IBS e CBS": "1",
+	"Opção pelo Simples em discussão": "2",
+	"Opção pelo Simples em discussão, com excesso de sublimite": "3",
+	"Opção pelo Simples em discussão, no regime regular de IBS e CBS": "4",
+}
+"""Rótulo do Select → `tpRegimeIBSCBS` (NT 2026.005). Vazio é o caso da maioria das empresas."""
+
+DEPENDE_DE_IBS_CBS_NO_DAS = (
+	"eval:(doc.br_regime_tributario || '').startsWith('Simples Nacional') && !doc.br_regime_tributario.endsWith('MEI')"
+	" && !doc.br_regime_ibs_cbs || (doc.br_regime_ibs_cbs || '').startsWith('Opção')"
+	" && !doc.br_regime_ibs_cbs.endsWith('regular de IBS e CBS')"
+)
+
+OPCOES_ATIVIDADE_SN = "\n".join(["", *(f"{codigo} - {texto}" for codigo, texto in ATIVIDADES.items())])
 
 # Rótulo do Select → `modFrete` da NF-e. Mora aqui, junto das demais tabelas de tradução,
 # porque a camada de integração importa `frappe` e a suíte pura não a alcançaria — mesmo
@@ -374,6 +391,9 @@ def _campos_de_apuracao_da_linha() -> list[dict]:
 	entradas.append(("br_csosn", "CSOSN", "Select"))
 	entradas.append(("br_aliquota_credito_sn", "Crédito de ICMS do Simples (%)", "Percent"))
 	entradas.append(("br_origem_mercadoria", "Origem da mercadoria", "Select"))
+	entradas.append(("br_atividade_sn", "Atividade no Simples Nacional", "Select"))
+	entradas.append(("br_aliquota_ibs_sn", "IBS dentro do DAS (%)", "Percent"))
+	entradas.append(("br_aliquota_cbs_sn", "CBS dentro do DAS (%)", "Percent"))
 
 	saidas = [
 		("br_base_icms", "Base do ICMS", "Currency"),
@@ -386,6 +406,8 @@ def _campos_de_apuracao_da_linha() -> list[dict]:
 		("br_base_ibs_cbs", "Base de IBS/CBS", "Currency"),
 		("br_valor_ibs", "Valor do IBS", "Currency"),
 		("br_valor_cbs", "Valor da CBS", "Currency"),
+		("br_valor_ibs_sn", "IBS dentro do DAS", "Currency"),
+		("br_valor_cbs_sn", "CBS dentro do DAS", "Currency"),
 	]
 
 	campos: list[dict] = [
@@ -416,6 +438,18 @@ def _campos_de_apuracao_da_linha() -> list[dict]:
 			"fetch_from": "item_code.br_origem_mercadoria",
 			"read_only": 1,
 		},
+		"br_atividade_sn": {
+			"options": OPCOES_ATIVIDADE_SN,
+			"fetch_from": "item_code.br_atividade_sn",
+			"fetch_if_empty": 1,
+			"description": "Só para optante do Simples. Use 90 em operação não tributável.",
+		},
+		# Quatro casas: na primeira faixa o IBS é de 0,0068%, que com três viraria 0,007%.
+		"br_aliquota_ibs_sn": {
+			"precision": "4",
+			"description": "Alíquota efetiva. Vazia, usa a do cadastro da empresa (Anexo I).",
+		},
+		"br_aliquota_cbs_sn": {"precision": "4"},
 	}
 
 	for nome, rotulo, tipo in entradas:
@@ -668,10 +702,44 @@ def get_custom_fields() -> dict[str, list[dict]]:
 				),
 			},
 			{
+				"fieldname": "br_regime_ibs_cbs",
+				"label": "Regime de IBS e CBS",
+				"fieldtype": "Select",
+				"options": "\n".join(["", *TIPO_DO_REGIME_IBS_CBS]),
+				"insert_after": "br_aliquota_credito_sn",
+				"depends_on": "eval:doc.br_regime_tributario && !doc.br_regime_tributario.endsWith('MEI')",
+				"description": (
+					"Deixe vazio na maioria dos casos. Preencha se o optante do Simples escolheu o regime regular, ou "
+					"se a empresa do regime normal discute o indeferimento da opção pelo Simples. Vale a partir da "
+					"cobrança, em 01/03/2027 (NT 2026.005)."
+				),
+			},
+			{
+				"fieldname": "br_aliquota_ibs_sn",
+				"label": "IBS dentro do DAS (%)",
+				"fieldtype": "Percent",
+				"precision": "4",
+				"insert_after": "br_regime_ibs_cbs",
+				"depends_on": DEPENDE_DE_IBS_CBS_NO_DAS,
+				"description": (
+					"Alíquota efetiva do mês no Anexo I: a alíquota efetiva do Simples vezes a parcela do IBS. "
+					"Atualize todo mês. Não se aplica no excesso de sublimite."
+				),
+			},
+			{
+				"fieldname": "br_aliquota_cbs_sn",
+				"label": "CBS dentro do DAS (%)",
+				"fieldtype": "Percent",
+				"precision": "4",
+				"insert_after": "br_aliquota_ibs_sn",
+				"depends_on": DEPENDE_DE_IBS_CBS_NO_DAS,
+				"description": "Alíquota efetiva do mês no Anexo I, calculada como a do IBS. Atualize todo mês.",
+			},
+			{
 				"fieldname": "br_inscricao_estadual",
 				"label": "Inscrição Estadual",
 				"fieldtype": "Data",
-				"insert_after": "br_aliquota_credito_sn",
+				"insert_after": "br_aliquota_cbs_sn",
 			},
 			{
 				"fieldname": "br_coluna_fiscal_br",
@@ -1019,10 +1087,18 @@ def get_custom_fields() -> dict[str, list[dict]]:
 				"insert_after": "br_coluna_fiscal_br",
 			},
 			{
+				"fieldname": "br_atividade_sn",
+				"label": "Atividade no Simples Nacional",
+				"fieldtype": "Select",
+				"options": OPCOES_ATIVIDADE_SN,
+				"insert_after": "br_origem_mercadoria",
+				"description": "Obrigatória na nota do optante do Simples a partir de 01/03/2027 (NT 2026.005).",
+			},
+			{
 				"fieldname": "br_codigo_servico_lc116",
 				"label": "Código de Serviço (LC 116)",
 				"fieldtype": "Data",
-				"insert_after": "br_origem_mercadoria",
+				"insert_after": "br_atividade_sn",
 				"depends_on": "eval:!doc.is_stock_item",
 				"description": "Usado na NFS-e. Só se aplica a itens de serviço.",
 			},

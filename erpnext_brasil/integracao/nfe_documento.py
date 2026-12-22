@@ -37,8 +37,7 @@ A **origem da mercadoria** também é exigida: até 2026-12-22 saía sempre como
 
 Já o **código numérico** (`cNF`) é sorteado aqui, e isso não é inventar dado de negócio: o
 leiaute pede um número cuja única regra é não repetir o `nNF` nem ter todos os dígitos
-iguais (rejeição 897, regra B03-10). É ruído por definição — pedi-lo ao usuário seria
-transferir uma exigência de formato a quem não tem como responder.
+iguais (rejeição 897, regra B03-10).
 
 O indicador de IE é traduzido, não repassado
 ----------------------------------------------------
@@ -47,9 +46,6 @@ escolhe numa tela. O `indIEDest` do leiaute é `"1"`/`"2"`/`"9"`. `INDICADOR_IE_
 faz a ponte, e há teste garantindo que ela cobre exatamente as opções que
 `setup/custom_fields.INDICADORES_IE` oferece — se alguém acrescentar uma opção na tela sem
 mapeá-la aqui, o teste falha em vez de a emissão quebrar no cliente.
-
-Estado de verificação: camada Frappe, ainda **não** exercitada contra bench real — é a
-lacuna registrada em `docs/gaps.md`, seção 2.
 """
 
 from datetime import datetime
@@ -72,12 +68,18 @@ from erpnext_brasil.fiscal.documento.nfe import (
 from erpnext_brasil.fiscal.documento.produto import montar_prod, montar_totais
 from erpnext_brasil.fiscal.documento.situacao_icms import origem_da_mercadoria, situacao_do_icms
 from erpnext_brasil.fiscal.impostos.apuracao import apurar_documento
+from erpnext_brasil.fiscal.impostos.ibs_cbs_do_simples import atividade_na_nota
 from erpnext_brasil.fiscal.impostos.transicao_reforma import conferir_ano_de_emissao
 from erpnext_brasil.integracao.configuracao_fiscal import agora_da_emissao
 from erpnext_brasil.integracao.documento import crt_da_empresa
 from erpnext_brasil.integracao.ente_publico import compra_publica_do_documento, grupos_da_nota
 from erpnext_brasil.integracao.mapeamento import item_fiscal_de_linha, operacao_de_documento
 from erpnext_brasil.integracao.rastreabilidade import montar_rastro_da_linha
+from erpnext_brasil.integracao.regime_ibs_cbs import (
+	composicao_da_empresa,
+	emitente_com_regime_ibs_cbs,
+	tipo_do_regime_ibs_cbs,
+)
 from erpnext_brasil.setup.custom_fields import CRT_POR_REGIME, INDICADOR_IE_POR_ROTULO
 
 __all__ = ["DadosInsuficientes", "emitente_da_empresa", "itens_do_documento", "montar_nfe_do_documento"]
@@ -236,11 +238,13 @@ def itens_do_documento(doc, emissao: datetime, modelo: str = MODELO_NFE):
 	precisa dos dois e emparelhá-los de novo lá fora abriria espaço para desalinhar."""
 	cabecalho = {campo: doc.get(campo) for campo in _CAMPOS_DO_CABECALHO}
 	cabecalho["crt_empresa"] = crt_da_empresa(doc.company)
+	cabecalho["regime_ibs_cbs"] = tipo_do_regime_ibs_cbs(doc.company)
 	cabecalho["compra_publica"] = compra_publica_do_documento(doc)
 	operacao = operacao_de_documento(cabecalho)
 	conferir_ano_de_emissao(operacao.ano, emissao)
 	apuracao = apurar_documento([item_fiscal_de_linha(linha.as_dict()) for linha in doc.items], operacao)
 
+	composicao = composicao_da_empresa(doc.company, emissao.date())
 	nao_contribuinte = INDICADOR_IE_POR_ROTULO.get(doc.get("br_indicador_ie"), "9") == "9"
 	itens = []
 	produtos = []
@@ -259,11 +263,9 @@ def itens_do_documento(doc, emissao: datetime, modelo: str = MODELO_NFE):
 			valor_unitario=linha.get("rate"),
 			valor_total=linha.get("amount"),
 			cest=str(item.get("br_cest") or "").strip(),
-			# Rastreabilidade: `montar_rastro_da_linha` devolve lista vazia quando a linha
-			# não tem lote, que é o caso da maioria dos produtos. Passar a lista vazia é o
-			# mesmo que não passar — `montar_prod` omite o grupo, e ausência de rastro não
-			# é erro, é a norma.
+			# Vazio na maioria dos produtos: linha sem lote não leva o grupo.
 			lotes=montar_rastro_da_linha(linha),
+			atividade_sn=atividade_na_nota(composicao, linha.get("br_atividade_sn"), f"linha do {onde}"),
 		)
 
 		produtos.append(prod)
@@ -299,6 +301,7 @@ def montar_nfe_do_documento(
 
 	emitente, endereco_emitente = _emitente(_exigir(doc.get("company"), "empresa", doc.name))
 	emissao = agora or agora_da_emissao()
+	emitente = emitente_com_regime_ibs_cbs(emitente, doc.company, emissao.date())
 	itens, produtos, apuracao = itens_do_documento(doc, emissao)
 	publicos = grupos_da_nota(doc, emitente.cnpj)
 

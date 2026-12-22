@@ -29,6 +29,7 @@ from erpnext_brasil.integracao.mapeamento import (
 	reconciliar_tabela_de_impostos,
 	resultado_para_campos,
 )
+from erpnext_brasil.integracao.regime_ibs_cbs import tipo_do_regime_ibs_cbs
 from erpnext_brasil.setup.custom_fields import CRT_POR_REGIME
 
 # Documentos cujos itens recebem apuração fiscal.
@@ -122,6 +123,7 @@ def apurar_impostos(doc, method=None):
 	}
 
 	cabecalho["crt_empresa"] = "" if doc.doctype in DOCTYPES_DE_COMPRA else crt_da_empresa(doc.company)
+	cabecalho["regime_ibs_cbs"] = cabecalho["crt_empresa"] and tipo_do_regime_ibs_cbs(doc.company)
 	cabecalho["posting_date"] = _data_da_nota_original(doc) or cabecalho["posting_date"]
 
 	try:

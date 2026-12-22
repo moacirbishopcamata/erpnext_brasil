@@ -29,8 +29,10 @@ from erpnext_brasil.fiscal.impostos.compra_publica import (
 	redutor_do_ano,
 )
 from erpnext_brasil.fiscal.impostos.retencao_publica import calcular_retencao_publica
+from erpnext_brasil.fiscal.impostos.simples_nacional import CRT_DO_MEI
 from erpnext_brasil.fiscal.impostos.transicao_reforma import ano_de_regime
 from erpnext_brasil.integracao.mapeamento import item_fiscal_de_linha
+from erpnext_brasil.integracao.regime_ibs_cbs import composicao_da_empresa
 from erpnext_brasil.setup.custom_fields import CRT_POR_REGIME
 
 CRT_NORMAL = "3"
@@ -90,11 +92,13 @@ def grupos_da_nota(doc, cnpj_emitente: str) -> dict:
 	_exigir_operacao(doc)
 
 	try:
-		compra = compra_publica_do_documento(doc) if _ano(doc) >= INICIO else None
+		# A nota do MEI não leva IBS e CBS, e sem eles não há o que destinar.
+		destina = _ano(doc) >= INICIO and _crt(doc.company) != CRT_DO_MEI
+		compra = compra_publica_do_documento(doc) if destina else None
 
 		return {
 			"compra_governamental": compra
-			and grupo_compra_governamental(compra, redutor_do_ano(_ano(doc)), cnpj_emitente),
+			and grupo_compra_governamental(compra, _redutor(doc), cnpj_emitente),
 			"compra": grupo_compra(
 				doc.get("br_nota_empenho"), doc.get("po_no"), doc.get("br_contrato_publico")
 			)
@@ -110,6 +114,13 @@ def grupos_da_nota(doc, cnpj_emitente: str) -> dict:
 		frappe.throw(str(erro), title=_("Venda a ente público"))
 
 
+def _redutor(doc) -> Decimal:
+	"""Zero quando IBS e CBS estão no DAS: a compra de fornecedor do Simples não tem redutor (art. 472)."""
+	composicao = composicao_da_empresa(doc.company, getdate(doc.posting_date))
+
+	return redutor_do_ano(_ano(doc)) if composicao.regular else Decimal(0)
+
+
 def _exigir_operacao(doc) -> None:
 	"""A partir da cobrança de 2027, só quem vende sabe se a compra foi presencial e dispensada."""
 	ente = _ente("Customer", doc.get("customer"))
@@ -117,7 +128,7 @@ def _exigir_operacao(doc) -> None:
 	if not ente or not ente.direito_publico or doc.get("br_operacao_governo"):
 		return
 
-	if _ano(doc) >= INICIO and _crt(doc.company) == CRT_NORMAL:
+	if _ano(doc) >= INICIO and _crt(doc.company) != CRT_DO_MEI:
 		frappe.throw(
 			_("O cliente é ente público: escolha a Operação com ente público antes de emitir a NF-e."),
 			title=_("Venda a ente público"),

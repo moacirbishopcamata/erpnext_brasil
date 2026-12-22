@@ -930,9 +930,13 @@ Ver [`tributacao-do-item.md`](tributacao-do-item.md).
   (rejeição 938).
 - 🟡 **CFOP permitido ao MEI** (rejeição 337) não é conferido.
 - 🟡 **EFD de empresa do Simples:** a linha com CSOSN não gera `C190`. Falta confirmar no guia como informá-la.
-- 🔴 **IBS e CBS do Simples a partir de 01/03/2027:** a NT 2026.005 v1.01 criou os campos `tpRegimeIBSCBS`, `cAtivSN`
-  e `gTribSN` (CRT 1 e 2), que não são montados. Até lá o grupo fica fora da nota do optante. Conhecida por
-  [análise de terceiro](https://www.esimplesauditoria.com/nt-2026-005-v1-01); falta ler a NT.
+- 🟡 **NT 2026.005 (IBS e CBS do Simples):** implementada na NF-e e na NFC-e por análises de terceiros e pelo XSD.
+  Falta ler o PDF oficial e transmitir em homologação antes de 01/03/2027.
+- 🟡 **Alíquota efetiva de IBS e CBS no Simples** não é calculada a partir da receita de 12 meses: é digitada todo mês
+  na empresa. O app não avisa quando ela é do mês anterior.
+- 🟡 **Simples com CST 620 (monofásico)** e **excesso de sublimite vendendo a ente público** são recusados com mensagem.
+- 🟡 **Venda do Simples a ente público** leva `pRedutor` zero, leitura do art. 472 da LC 214/2025 não confirmada na NT.
+- 🔴 **NT 2026.005 em CT-e, BP-e e NFCom:** os campos equivalentes não são montados.
 - 🟡 **O DAS** não é calculado nem provisionado.
 - 🟡 **Origem da nota de entrada importada** vem do cadastro do item, não do XML do fornecedor.
 - 🟡 **ICMS, PIS e COFINS da compra** não são lançados no razão: falta decidir o direito ao crédito.

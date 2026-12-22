@@ -162,6 +162,7 @@ def montar_prod(
 	desconto=None,
 	outras_despesas=None,
 	compoe_total: bool = True,
+	atividade_sn: str = "",
 ) -> dict:
 	"""Monta o grupo `prod` de um item.
 
@@ -228,6 +229,9 @@ def montar_prod(
 			grupo[nome] = _valor(quantia)
 
 	grupo["indTot"] = "1" if compoe_total else "0"
+
+	if atividade_sn:
+		grupo["cAtivSN"] = atividade_sn
 
 	return grupo
 
