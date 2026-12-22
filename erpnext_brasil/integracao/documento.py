@@ -21,6 +21,7 @@ from erpnext_brasil.fiscal.codigos_de_erro import (
 from erpnext_brasil.fiscal.impostos.apuracao import apurar_documento
 from erpnext_brasil.fiscal.impostos.ibs_cbs import aviso_sem_aliquota
 from erpnext_brasil.fiscal.impostos.ipi import aviso_de_ipi
+from erpnext_brasil.integracao.ente_publico import compra_publica_do_documento
 from erpnext_brasil.integracao.mapeamento import (
 	item_fiscal_de_linha,
 	linhas_de_imposto,
@@ -112,9 +113,10 @@ def apurar_impostos(doc, method=None):
 
 	cabecalho["crt_empresa"] = "" if doc.doctype in DOCTYPES_DE_COMPRA else crt_da_empresa(doc.company)
 	cabecalho["posting_date"] = _data_da_nota_original(doc) or cabecalho["posting_date"]
-	operacao = operacao_de_documento(cabecalho)
 
 	try:
+		cabecalho["compra_publica"] = compra_publica_do_documento(doc)
+		operacao = operacao_de_documento(cabecalho)
 		itens = [item_fiscal_de_linha(linha.as_dict()) for linha in doc.items]
 		apuracao = apurar_documento(itens, operacao)
 	except ValueError as e:

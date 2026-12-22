@@ -78,6 +78,7 @@ from erpnext_brasil.fiscal.impostos.apuracao import apurar_documento
 from erpnext_brasil.fiscal.impostos.transicao_reforma import conferir_ano_de_emissao
 from erpnext_brasil.integracao.configuracao_fiscal import agora_da_emissao
 from erpnext_brasil.integracao.documento import crt_da_empresa
+from erpnext_brasil.integracao.ente_publico import compra_publica_do_documento, grupos_da_nota
 from erpnext_brasil.integracao.mapeamento import item_fiscal_de_linha, operacao_de_documento
 from erpnext_brasil.integracao.rastreabilidade import montar_rastro_da_linha
 from erpnext_brasil.setup.custom_fields import CRT_POR_REGIME, INDICADOR_IE_POR_ROTULO
@@ -236,6 +237,7 @@ def _itens(doc, emissao: datetime):
 	precisa dos dois e emparelhá-los de novo lá fora abriria espaço para desalinhar."""
 	cabecalho = {campo: doc.get(campo) for campo in _CAMPOS_DO_CABECALHO}
 	cabecalho["crt_empresa"] = crt_da_empresa(doc.company)
+	cabecalho["compra_publica"] = compra_publica_do_documento(doc)
 	operacao = operacao_de_documento(cabecalho)
 	conferir_ano_de_emissao(operacao.ano, emissao)
 	apuracao = apurar_documento([item_fiscal_de_linha(linha.as_dict()) for linha in doc.items], operacao)
@@ -295,6 +297,7 @@ def montar_nfe_do_documento(
 	emitente, endereco_emitente = _emitente(_exigir(doc.get("company"), "empresa", doc.name))
 	emissao = agora or agora_da_emissao()
 	itens, produtos, apuracao = _itens(doc, emissao)
+	publicos = grupos_da_nota(doc, emitente.cnpj)
 
 	return montar_nfe(
 		montar_infnfe(
@@ -302,9 +305,10 @@ def montar_nfe_do_documento(
 			emitente=emitente,
 			destinatario=_destinatario(doc),
 			itens=itens,
-			totais=montar_totais(apuracao.itens, produtos),
+			totais=montar_totais(apuracao.itens, produtos, publicos.pop("retencao")),
 			transp=transp,
 			pag=pag,
 			cobr=cobr,
+			**publicos,
 		)
 	)

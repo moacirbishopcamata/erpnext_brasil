@@ -291,9 +291,10 @@ def montar_icmstot(apuracoes: list, produtos: list[dict] | None = None) -> dict:
 	return {"ICMSTot": {nome: _valor(quantia) for nome, quantia in campos.items()}}
 
 
-def montar_totais(apuracoes: list, produtos: list[dict] | None = None) -> dict:
-	"""O grupo `total` inteiro: `ICMSTot` seguido de `IBSCBSTot`, na ordem do leiaute."""
+def montar_totais(apuracoes: list, produtos: list[dict] | None = None, retencao: dict | None = None) -> dict:
+	"""O grupo `total` inteiro: `ICMSTot`, `retTrib` se houver e `IBSCBSTot`, na ordem do leiaute."""
 	return {
 		**montar_icmstot(apuracoes, produtos),
+		**({"retTrib": retencao} if retencao else {}),
 		**grupo_totais_ibscbs([apuracao.ibs_cbs for apuracao in apuracoes]),
 	}

@@ -68,6 +68,24 @@ for _tela_de_leitura in (
 ):
 	doctype_js[_tela_de_leitura] = "public/js/leitura_gs1.js"
 
+# O destaque de ente público soma-se ao que cada tela já carrega.
+for _tela_com_parte in (
+	"Customer",
+	"Supplier",
+	"Company",
+	"Sales Order",
+	"Delivery Note",
+	"Sales Invoice",
+	"Purchase Order",
+	"Purchase Receipt",
+	"Purchase Invoice",
+):
+	_atuais = doctype_js.get(_tela_com_parte, [])
+	doctype_js[_tela_com_parte] = [
+		*([_atuais] if isinstance(_atuais, str) else _atuais),
+		"public/js/ente_publico.js",
+	]
+
 # `doctype_list_js` e não `doctype_js`: o `Arquivo SPED` é o **resultado** da geração, não
 # a entrada dela. Um botão no formulário só existiria depois de o registro existir, o que
 # é tarde demais — a lista é onde se está quando se quer um arquivo novo.
@@ -104,18 +122,21 @@ doc_events = {
 		"validate": [
 			"erpnext_brasil.integracao.party.validar_tax_id",
 			"erpnext_brasil.integracao.party.validar_ie",
+			"erpnext_brasil.integracao.ente_publico.classificar_parte",
 		]
 	},
 	"Customer": {
 		"validate": [
 			"erpnext_brasil.integracao.party.validar_tax_id",
 			"erpnext_brasil.integracao.party.validar_ie",
+			"erpnext_brasil.integracao.ente_publico.classificar_parte",
 		]
 	},
 	"Supplier": {
 		"validate": [
 			"erpnext_brasil.integracao.party.validar_tax_id",
 			"erpnext_brasil.integracao.party.validar_ie",
+			"erpnext_brasil.integracao.ente_publico.classificar_parte",
 		]
 	},
 	"Address": {"validate": "erpnext_brasil.integracao.party.validar_codigo_municipio"},
@@ -173,6 +194,17 @@ for _doctype in (
 		# de rascunho, e alerta repetido é alerta ignorado.
 		"on_submit": ["erpnext_brasil.integracao.alerta_fiscal.avisar_ambiente_de_homologacao"],
 	}
+
+# Depois da apuração: a retenção do ente público incide sobre o valor a ser pago, com os tributos.
+for _doctype in ("Sales Invoice", "Purchase Invoice"):
+	doc_events[_doctype]["validate"].append("erpnext_brasil.integracao.ente_publico.apurar_retencao")
+
+doc_events["Purchase Invoice"]["on_submit"].append(
+	"erpnext_brasil.integracao.ente_publico.avisar_sem_empenho"
+)
+doc_events["Journal Entry"] = {
+	"validate": "erpnext_brasil.integracao.ente_publico.conferir_naturezas_do_lancamento"
+}
 
 for _doctype in ("Sales Order", "Purchase Order"):
 	doc_events[_doctype] = {"validate": ["erpnext_brasil.integracao.cfop_sugestao.sugerir_cfop_compra_venda"]}

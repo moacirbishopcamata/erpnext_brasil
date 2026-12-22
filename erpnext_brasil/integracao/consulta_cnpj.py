@@ -40,6 +40,7 @@ from frappe import _
 from frappe.rate_limiter import rate_limit
 
 from erpnext_brasil.fiscal.cadastro_cnpj import (
+	CAMPO_NATUREZA,
 	CAMPO_NOME_POR_DOCTYPE,
 	MODELOS_PADRAO,
 	CadastroCnpj,
@@ -127,7 +128,7 @@ def _modelos() -> list[str]:
 
 
 def _atual(valor, doctype: str) -> dict[str, str]:
-	"""Os valores do formulário, filtrados para o campo de nome da parte (vem do navegador)."""
+	"""Os valores do formulário, filtrados para os campos que a consulta sugere (vem do navegador)."""
 	if isinstance(valor, str):
 		try:
 			valor = frappe.parse_json(valor) if valor.strip() else {}
@@ -136,7 +137,10 @@ def _atual(valor, doctype: str) -> dict[str, str]:
 
 	campo = CAMPO_NOME_POR_DOCTYPE.get(doctype)
 
-	return {campo: str(valor.get(campo) or "")} if campo and isinstance(valor, dict) else {}
+	if not campo or not isinstance(valor, dict):
+		return {}
+
+	return {nome: str(valor.get(nome) or "") for nome in (campo, CAMPO_NATUREZA)}
 
 
 def _guardar(cadastro: CadastroCnpj, fonte: str) -> None:

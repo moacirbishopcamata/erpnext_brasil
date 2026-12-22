@@ -55,6 +55,7 @@ from erpnext_brasil.fiscal.validators import ValidacaoFiscalError, validar_cnpj
 
 __all__ = [
 	"AVISO_DE_DEFASAGEM",
+	"CAMPO_NATUREZA",
 	"CAMPO_NOME_POR_DOCTYPE",
 	"MODELOS_PADRAO",
 	"SITUACAO_ATIVA",
@@ -97,6 +98,7 @@ CAMPO_NOME_POR_DOCTYPE = {
 	"Supplier": "supplier_name",
 	"Company": "company_name",
 }
+CAMPO_NATUREZA = "br_natureza_juridica"
 
 _CPF_NO_FIM = re.compile(r"(?:^|\s)\d{11}$")
 _CPF_FORMATADO = re.compile(r"\b\d{3}\.\d{3}\.\d{3}-\d{2}\b")
@@ -150,6 +152,8 @@ class CadastroCnpj:
 	mei: bool | None
 	matriz: bool | None
 	endereco: EnderecoCnpj
+	natureza_juridica_codigo: str = ""
+	"""`124-4`: é por ele que se reconhece o ente público."""
 
 	@property
 	def ativo(self) -> bool:
@@ -232,6 +236,13 @@ def _logradouro(tipo: str, nome: str) -> str:
 	return nome
 
 
+def natureza_formatada(valor) -> str:
+	"""`1244` -> `124-4`, como a Receita escreve. Vazio quando não são 4 dígitos."""
+	digitos = str(valor if valor is not None else "").strip()
+
+	return f"{digitos[:3]}-{digitos[3]}" if len(digitos) == 4 and digitos.isdigit() else ""
+
+
 def _cep(valor) -> str:
 	digitos = "".join(ch for ch in str(valor or "") if ch.isdigit())
 
@@ -272,6 +283,7 @@ def _cadastro(dados: dict) -> CadastroCnpj:
 		cnae_codigo=_texto(dados, "cnae_fiscal"),
 		cnae_descricao=_texto(dados, "cnae_fiscal_descricao"),
 		natureza_juridica=_texto(dados, "natureza_juridica"),
+		natureza_juridica_codigo=natureza_formatada(dados.get("codigo_natureza_juridica")),
 		porte=_texto(dados, "porte"),
 		optante_simples=_logico(dados, "opcao_pelo_simples"),
 		mei=_logico(dados, "opcao_pelo_mei"),
@@ -327,12 +339,13 @@ def _vazio(valor) -> bool:
 def lacunas_da_parte(doctype: str, atual: dict, cadastro: CadastroCnpj) -> dict[str, str]:
 	"""O que cabe preencher no cadastro da parte: só campo **vazio**, nunca o já informado."""
 	campo = CAMPO_NOME_POR_DOCTYPE.get(doctype)
-	nome = razao_social_sugerida(cadastro)
 
-	if not campo or not nome or not _vazio((atual or {}).get(campo)):
+	if not campo:
 		return {}
 
-	return {campo: nome}
+	sugestoes = {campo: razao_social_sugerida(cadastro), CAMPO_NATUREZA: cadastro.natureza_juridica_codigo}
+
+	return {nome: valor for nome, valor in sugestoes.items() if valor and _vazio((atual or {}).get(nome))}
 
 
 def data_br(data: str) -> str:

@@ -161,6 +161,7 @@ def operacao_de_documento(documento: dict) -> Operacao:
 		excluir_icms_de_pis_cofins=bool(documento.get("br_excluir_icms_pis_cofins", True)),
 		crt=documento.get("crt_empresa") or "",
 		devolucao=bool(documento.get("is_return")),
+		compra_publica=documento.get("compra_publica"),
 	)
 
 

@@ -45,6 +45,8 @@ from erpnext_brasil.fiscal.codigos.classificacao import (
 	formato_valido_cclasstrib,
 	formato_valido_cst,
 )
+from erpnext_brasil.fiscal.documento.compra_publica_xml import detalhar_item
+from erpnext_brasil.fiscal.impostos.compra_publica import ResultadoCompraPublica
 from erpnext_brasil.fiscal.impostos.ibs_cbs import ResultadoIBSCBS
 
 __all__ = ["grupo_ibscbs_item", "grupo_totais_ibscbs", "percentual", "valor"]
@@ -90,7 +92,7 @@ def grupo_ibscbs_item(
 	if not formato_valido_cclasstrib(classificacao_tributaria):
 		raise ValueError(f"cClassTrib deve ter exatamente 6 dígitos, recebido {classificacao_tributaria!r}")
 
-	return {
+	grupo = {
 		"IBSCBS": {
 			"CST": cst,
 			"cClassTrib": classificacao_tributaria,
@@ -112,6 +114,11 @@ def grupo_ibscbs_item(
 			},
 		}
 	}
+
+	if isinstance(resultado, ResultadoCompraPublica):
+		grupo["IBSCBS"]["gIBSCBS"] = detalhar_item(grupo["IBSCBS"]["gIBSCBS"], resultado)
+
+	return grupo
 
 
 def grupo_totais_ibscbs(resultados: list[ResultadoIBSCBS]) -> dict:

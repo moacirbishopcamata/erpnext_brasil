@@ -24,6 +24,7 @@ Funções puras: nenhuma dependência do Frappe.
 from dataclasses import dataclass, field, replace
 from decimal import Decimal
 
+from erpnext_brasil.fiscal.impostos.compra_publica import CompraPublica, destinar_ao_ente
 from erpnext_brasil.fiscal.impostos.ibs_cbs import ANO_TESTE, ResultadoIBSCBS, calcular_ibs_cbs
 from erpnext_brasil.fiscal.impostos.icms import ResultadoICMS, arredondar, calcular_icms
 from erpnext_brasil.fiscal.impostos.ipi import ResultadoIPI, calcular_ipi
@@ -54,6 +55,8 @@ class Operacao:
 	crt: str = ""
 	devolucao: bool = False
 	"""Valores chegam negativos e o resultado estorna o que a nota original apurou."""
+	compra_publica: CompraPublica | None = None
+	"""Venda a ente público: redutor e destinação de IBS e CBS (LC 214/2025, arts. 472 e 473)."""
 
 
 @dataclass(frozen=True)
@@ -165,6 +168,11 @@ def apurar(item: ItemFiscal, operacao: Operacao | None = None) -> ApuracaoItem:
 		crt=operacao.crt,
 		classificacao=item.classificacao_tributaria,
 	)
+
+	if operacao.compra_publica:
+		ibs_cbs = destinar_ao_ente(
+			ibs_cbs, operacao.compra_publica, operacao.ano, item.classificacao_tributaria
+		)
 
 	return ApuracaoItem(
 		item=item,

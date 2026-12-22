@@ -265,22 +265,27 @@ class TestNomeSugerido(unittest.TestCase):
 		self.assertEqual(c.razao_social_sugerida(_ler(razao_social="  ACME   LTDA  ")), "ACME LTDA")
 
 
+NATUREZA = {"br_natureza_juridica": "203-8"}
+
+
 class TestLacunas(unittest.TestCase):
 	def test_cada_doctype_tem_o_seu_campo_de_nome(self):
-		cad = _ler()
-
-		self.assertEqual(c.lacunas_da_parte("Customer", {}, cad), {"customer_name": "BANCO DO BRASIL SA"})
-		self.assertEqual(c.lacunas_da_parte("Supplier", {}, cad), {"supplier_name": "BANCO DO BRASIL SA"})
-		self.assertEqual(c.lacunas_da_parte("Company", {}, cad), {"company_name": "BANCO DO BRASIL SA"})
+		for doctype, campo in c.CAMPO_NOME_POR_DOCTYPE.items():
+			with self.subTest(doctype=doctype):
+				self.assertEqual(
+					c.lacunas_da_parte(doctype, {}, _ler()), {campo: "BANCO DO BRASIL SA", **NATUREZA}
+				)
 
 	def test_nunca_sobrescreve_o_que_o_usuario_ja_informou(self):
 		"""Teste-âncora. Cliente costuma ter nome fantasia no cadastro; trocá-lo pela razão social apagaria a escolha."""
-		self.assertEqual(c.lacunas_da_parte("Customer", {"customer_name": "BB Matriz"}, _ler()), {})
+		atual = {"customer_name": "BB Matriz", "br_natureza_juridica": "201-1"}
+
+		self.assertEqual(c.lacunas_da_parte("Customer", atual, _ler()), {})
 
 	def test_espaco_em_branco_conta_como_vazio(self):
 		self.assertEqual(
 			c.lacunas_da_parte("Customer", {"customer_name": "   "}, _ler()),
-			{"customer_name": "BANCO DO BRASIL SA"},
+			{"customer_name": "BANCO DO BRASIL SA", **NATUREZA},
 		)
 
 	def test_doctype_desconhecido_nao_preenche_nada(self):
@@ -288,8 +293,15 @@ class TestLacunas(unittest.TestCase):
 
 	def test_nome_com_cpf_deixa_a_lacuna_aberta(self):
 		self.assertEqual(
-			c.lacunas_da_parte("Customer", {}, _ler(razao_social="FULANO FICTICIO 11122233344")), {}
+			c.lacunas_da_parte("Customer", {}, _ler(razao_social="FULANO FICTICIO 11122233344")),
+			NATUREZA,
 		)
+
+	def test_natureza_malformada_nao_e_sugerida(self):
+		for codigo in (None, "", 12, "12345", "20A8"):
+			with self.subTest(codigo=codigo):
+				sugestao = c.lacunas_da_parte("Customer", {}, _ler(codigo_natureza_juridica=codigo))
+				self.assertNotIn("br_natureza_juridica", sugestao)
 
 
 class TestSituacao(unittest.TestCase):

@@ -147,6 +147,7 @@ frappe.provide("erpnext_brasil.consulta_cnpj");
 		const campo = CAMPO_NOME[frm.doctype];
 		const atual = {};
 		atual[campo] = frm.doc[campo] || "";
+		atual.br_natureza_juridica = frm.doc.br_natureza_juridica || "";
 
 		frappe.call({
 			method: METODO_CNPJ,

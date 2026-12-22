@@ -25,13 +25,14 @@ Sem dependência do Frappe.
 """
 
 from erpnext_brasil.setup.campos_documento import get_custom_fields as _campos_documento
+from erpnext_brasil.setup.campos_ente_publico import get_custom_fields as _campos_ente_publico
 from erpnext_brasil.setup.campos_estoque import get_custom_fields as _campos_estoque
 from erpnext_brasil.setup.campos_folha import get_custom_fields as _campos_folha
 from erpnext_brasil.setup.custom_fields import get_custom_fields as _campos_cadastro
 
 __all__ = ["MAPAS", "todos_os_campos"]
 
-MAPAS = (_campos_cadastro, _campos_documento, _campos_folha, _campos_estoque)
+MAPAS = (_campos_cadastro, _campos_documento, _campos_folha, _campos_estoque, _campos_ente_publico)
 """As fontes, em ordem de aplicação.
 
 Declarado como tupla para que acrescentar um quarto mapa seja uma linha aqui — e não uma
