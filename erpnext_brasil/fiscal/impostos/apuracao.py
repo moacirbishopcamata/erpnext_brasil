@@ -29,6 +29,7 @@ from erpnext_brasil.fiscal.impostos.ipi import ResultadoIPI, calcular_ipi
 from erpnext_brasil.fiscal.impostos.pis_cofins import (
 	ResultadoContribuicao,
 	calcular_pis_cofins,
+	contribuicao_extinta,
 )
 
 __all__ = ["ApuracaoItem", "ItemFiscal", "Operacao", "apurar", "apurar_documento"]
@@ -132,7 +133,8 @@ def apurar(item: ItemFiscal, operacao: Operacao | None = None) -> ApuracaoItem:
 	icms = calcular_icms(base_icms, item.aliquota_icms, item.reducao_icms)
 
 	# 3. PIS/COFINS sobre a receita, com o ICMS destacado fora da base.
-	pis_cofins = calcular_pis_cofins(
+	#    A partir de 2027 as duas não existem, qualquer que seja o regime cadastrado.
+	pis_cofins = contribuicao_extinta(operacao.ano) or calcular_pis_cofins(
 		item.valor_liquido,
 		operacao.regime_pis_cofins,
 		icms_destacado=icms.valor,

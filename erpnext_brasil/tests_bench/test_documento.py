@@ -196,3 +196,26 @@ class TestApuracaoNoDocumento(FrappeTestCase):
 		nota = self._nota()
 
 		self.assertGreater(float(self._linha(nota, ["br_base_icms"])["br_base_icms"] or 0), 0)
+
+	def test_competencia_2027_grava_pis_e_cofins_zerados(self):
+		"""PIS e COFINS foram extintos em 2027 (LC 214/2025): a linha volta zerada do banco."""
+		nota = self._nota(
+			br_ano_competencia=2027,
+			items=[
+				{
+					"item_code": ITEM,
+					"qty": 2,
+					"rate": 500,
+					"uom": "Unidade",
+					"br_aliquota_ibs_uf": 0.05,
+					"br_aliquota_ibs_mun": 0.05,
+					"br_aliquota_cbs": 10.4,
+				}
+			],
+		)
+		lidos = self._linha(nota, ["br_base_pis_cofins", "br_valor_pis", "br_valor_cofins", "br_valor_cbs"])
+
+		self.assertEqual(lidos.br_base_pis_cofins, 0)
+		self.assertEqual(lidos.br_valor_pis, 0)
+		self.assertEqual(lidos.br_valor_cofins, 0)
+		self.assertGreater(lidos.br_valor_cbs, 0)

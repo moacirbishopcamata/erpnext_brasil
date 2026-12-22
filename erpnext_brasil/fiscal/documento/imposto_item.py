@@ -328,6 +328,10 @@ def montar_imposto_item(
 
 	if not issqn:
 		grupo["IPI"] = _grupo_ipi(apuracao, ipi_tributado)
+
+	# Contribuição extinta não vai ao XML nem zerada: `PISAliq` com CST 01 afirmaria
+	# uma operação tributada que não existe. ICMSTot continua com vPIS/vCOFINS 0.00.
+	if not issqn and not apuracao.pis_cofins.extinto:
 		grupo["PIS"] = _grupo_pis(apuracao)
 		grupo["COFINS"] = _grupo_cofins(apuracao)
 
