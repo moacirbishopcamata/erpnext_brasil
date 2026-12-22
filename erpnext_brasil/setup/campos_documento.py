@@ -364,6 +364,7 @@ def _campos_de_transporte() -> list[dict]:
 			"label": "Número do CT-e",
 			"fieldtype": "Data",
 			"read_only": 1,
+			"no_copy": 1,
 			"insert_after": "br_uf_fim",
 			"description": "Preenchido na emissão. Controle de numeração sequencial por série.",
 		},

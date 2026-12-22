@@ -45,6 +45,7 @@ import frappe
 from erpnext_brasil.contabil.efd_bloco_c import (
 	EMISSAO_PROPRIA,
 	EMISSAO_TERCEIROS,
+	MODELO_NFCE,
 	MODELO_NFE,
 	OPERACAO_ENTRADA,
 	OPERACAO_SAIDA,
@@ -55,6 +56,7 @@ from erpnext_brasil.contabil.efd_bloco_c import (
 	montar_c190,
 	montar_c990,
 )
+from erpnext_brasil.fiscal.documento.chave_acesso import ler_chave
 from erpnext_brasil.integracao.configuracao_fiscal import serie_padrao
 
 __all__ = ["SITUACAO_CANCELADO", "SITUACAO_REGULAR", "bloco_c_do_periodo"]
@@ -87,13 +89,24 @@ def _data_sped(valor) -> str:
 
 def _documento_fiscal(doc, doctype: str, serie: str) -> DocumentoFiscal:
 	operacao, emissao, campo_parte = _ORIGENS[doctype]
+	chave = str(doc.get("br_chave_acesso") or "").strip()
+	modelo, numero = MODELO_NFE, str(doc.get("br_numero_nfe") or "").strip()
+	participante = doc.get(campo_parte) or ""
+	# A Exceção 9 do guia proíbe participante, IPI, PIS e COFINS no `C100` da NFC-e.
+	campos_federais = ("valor_ipi", "valor_pis", "valor_cofins")
+	federais = {campo: _somar_linhas(doc, f"br_{campo}") for campo in campos_federais}
+
+	if chave[20:22] == MODELO_NFCE:
+		lida = ler_chave(chave)
+		modelo, serie, numero = MODELO_NFCE, lida.serie, lida.numero
+		participante, federais = "", {}
 
 	return DocumentoFiscal(
 		operacao=operacao,
 		emissao=emissao,
-		codigo_modelo=MODELO_NFE,
+		codigo_modelo=modelo,
 		codigo_situacao=SITUACAO_CANCELADO if doc.docstatus == 2 else SITUACAO_REGULAR,
-		numero=str(doc.get("br_numero_nfe") or "").strip() or doc.name,
+		numero=numero or doc.name,
 		serie=serie,
 		data_emissao=_data_sped(doc.posting_date),
 		valor_documento=_decimal(doc.grand_total),
@@ -101,15 +114,13 @@ def _documento_fiscal(doc, doctype: str, serie: str) -> DocumentoFiscal:
 		# `transporte_pagamento` também usa, e o registro recusa valor fora do domínio.
 		indicador_pagamento="1" if doc.get("payment_schedule") else "0",
 		indicador_frete=_indicador_frete(doc),
-		codigo_participante=doc.get(campo_parte) or "",
-		chave_acesso=str(doc.get("br_chave_acesso") or "").strip(),
+		codigo_participante=participante,
+		chave_acesso=chave,
 		valor_mercadorias=_decimal(doc.net_total),
 		valor_desconto=_decimal(doc.get("discount_amount")),
 		valor_bc_icms=_somar_linhas(doc, "br_base_icms"),
 		valor_icms=_somar_linhas(doc, "br_valor_icms"),
-		valor_ipi=_somar_linhas(doc, "br_valor_ipi"),
-		valor_pis=_somar_linhas(doc, "br_valor_pis"),
-		valor_cofins=_somar_linhas(doc, "br_valor_cofins"),
+		**federais,
 	)
 
 

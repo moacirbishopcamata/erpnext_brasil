@@ -253,6 +253,7 @@ def _campos_de_apuracao_do_documento() -> list[dict]:
 			"label": "Número da NF-e",
 			"fieldtype": "Data",
 			"read_only": 1,
+			"no_copy": 1,
 			"insert_after": "br_chave_acesso",
 			"description": (
 				"nNF do leiaute. Preenchido na emissão. O controle de numeração sequencial "
@@ -261,11 +262,21 @@ def _campos_de_apuracao_do_documento() -> list[dict]:
 			),
 		},
 		{
+			"fieldname": "br_numero_nfce",
+			"label": "Número da NFC-e",
+			"fieldtype": "Data",
+			"read_only": 1,
+			"no_copy": 1,
+			"insert_after": "br_numero_nfe",
+			"depends_on": "eval:doc.br_numero_nfce",
+			"description": "nNF da NFC-e da venda do caixa. Separado do número da NF-e porque a série é outra.",
+		},
+		{
 			"fieldname": "br_modalidade_frete",
 			"label": "Modalidade do Frete",
 			"fieldtype": "Select",
 			"options": OPCOES_MODALIDADE_FRETE,
-			"insert_after": "br_numero_nfe",
+			"insert_after": "br_numero_nfce",
 			"description": (
 				'modFrete da NF-e. Sem padrão de propósito: "sem ocorrência de transporte" '
 				"é uma afirmação sobre a operação, não a ausência de resposta."

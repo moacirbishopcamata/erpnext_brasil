@@ -58,6 +58,23 @@ class TransporteFalso:
 		)
 
 
+def grupos_aninhados(no, caminho: str = "") -> list[str]:
+	"""Elementos dentro de outro com o mesmo nome. O leiaute da NF-e não tem nenhum; um grupo embrulhado tem."""
+	if isinstance(no, list):
+		return [achado for filho in no for achado in grupos_aninhados(filho, caminho)]
+
+	if not isinstance(no, dict):
+		return []
+
+	achados = []
+
+	for nome, filho in no.items():
+		aqui = f"{caminho}/{nome}"
+		achados += [aqui] if caminho.endswith(f"/{nome}") else grupos_aninhados(filho, aqui)
+
+	return achados
+
+
 class TestEmissaoNfe(FrappeTestCase):
 	@classmethod
 	def setUpClass(cls):
@@ -112,6 +129,9 @@ class TestEmissaoNfe(FrappeTestCase):
 		chave, numero = self._gravado("br_chave_acesso"), self._gravado("br_numero_nfe")
 		(registro,) = self._registros()
 
+		(enviada,) = TransporteFalso.enviados
+		self.assertEqual(grupos_aninhados(enviada), [])
+		self.assertEqual(enviada["NFe"]["infNFe"]["ide"]["indFinal"], "1")
 		self.assertEqual((registro.situacao, registro.protocolo), ("Autorizado", PROTOCOLO))
 		self.assertEqual({chave, registro.chave_acesso}, {resultado["chave_acesso"]})
 		self.assertEqual((len(chave), chave[20:22], int(chave[25:34])), (44, "55", int(numero)))

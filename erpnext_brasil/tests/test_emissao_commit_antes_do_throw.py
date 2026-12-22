@@ -28,7 +28,7 @@ def _chamadas(modulo: str, funcao: str) -> list[tuple[int, str]]:
 
 class TestCommitAntesDoThrow(unittest.TestCase):
 	def test_a_rejeicao_e_commitada_antes_de_virar_erro(self):
-		for modulo, funcao in (("emissao_nfe", "emitir_nfe"), ("emissao_cte", "emitir_cte")):
+		for modulo, funcao in (("emissao_nfe", "concluir_emissao"), ("emissao_cte", "emitir_cte")):
 			with self.subTest(modulo=modulo):
 				nomes = [nome for _, nome in _chamadas(modulo, funcao)]
 				ultimo_throw = len(nomes) - 1 - nomes[::-1].index("frappe.throw")

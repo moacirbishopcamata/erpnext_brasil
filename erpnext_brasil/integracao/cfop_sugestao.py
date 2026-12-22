@@ -84,6 +84,11 @@ def _mesmo_estado(doc, campo_parte: str, doctype_parte: str) -> bool | None:
 	uf_empresa = uf_da_parte(frappe.get_cached_doc("Company", doc.company))
 	uf_parte = uf_da_parte(frappe.get_cached_doc(doctype_parte, nome_parte))
 
+	# Consumidor de balcão não tem endereço, e a mercadoria sai dali com ele: a venda do caixa é interna. Sem isto a
+	# linha ficava sem CFOP e a NFC-e nunca podia ser emitida. Com UF conhecida, vale a do cadastro.
+	if uf_empresa and not uf_parte and doc.get("is_pos"):
+		return True
+
 	if not uf_empresa or not uf_parte:
 		return None
 

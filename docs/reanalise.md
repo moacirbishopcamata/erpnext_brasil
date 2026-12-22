@@ -26,6 +26,9 @@ O quadro completo de 2026-10-26 está em [situacao-rt](reanalise/situacao-rt.md)
 | RA-20 | Alto | corrigido: a NF-e não era emitida quando a venda não tinha forma de pagamento reconhecida (`99` sem `xPag`) | `tests_bench/test_emissao_nfe.py` |
 | RA-21 | Alto | corrigido: a fatura consolidada do caixa podia ser emitida, tributando de novo as vendas | `tests_bench/test_emissao_nfe.py` |
 | RA-22 | Médio | corrigido: a inscrição estadual nunca aparecia no cadastro do cliente e do fornecedor | `tests/test_prefixo_dos_campos.py` |
+| RA-23 | Crítico | corrigido: toda NF-e saía com `<transp><transp>` e `<pag><pag>`, que o XSD recusa | `tests_bench/test_emissao_nfe.py` (`grupos_aninhados`) |
+| RA-24 | Alto | corrigido: a NF-e a não contribuinte saía com `indFinal=0` (rejeição 696), e em homologação sem o texto exigido (598) | `tests_bench/test_emissao_nfe.py`, `tests/test_nfce.py` |
+| RA-25 | Alto | corrigido: duplicar ou emendar uma fatura copiava o número da NF-e ou do CT-e | `no_copy` em `setup/` |
 | RA-11 | Médio | corrigido | [docker](reanalise/docker-e-instalador.md) |
 | RA-14 | Médio | corrigido, resta janela curta | [persistência](reanalise/persistencia.md) |
 | RA-16 | Médio | corrigido | [cherry e soda](reanalise/cherry-e-soda.md) |

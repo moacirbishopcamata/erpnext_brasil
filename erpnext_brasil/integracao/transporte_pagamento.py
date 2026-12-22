@@ -48,6 +48,7 @@ __all__ = [
 	"FORMA_POR_MODO",
 	"TransporteIndefinido",
 	"pag_do_documento",
+	"pagamento_do_modo",
 	"transp_do_documento",
 ]
 
@@ -138,7 +139,7 @@ def _forma_do_modo(nome: str) -> str:
 	return FORMA_POR_MODO.get(nome, FORMA_OUTROS)
 
 
-def _pagamento(modo: str | None, valor: Decimal) -> dict:
+def pagamento_do_modo(modo: str | None, valor: Decimal) -> dict:
 	"""Um `detPag`. Em `99` o leiaute exige `xPag` (2 a 60 posições): vai o nome que o documento traz, sem inventar."""
 	forma = _forma_do_modo(modo or "")
 
@@ -174,13 +175,13 @@ def pag_do_documento(doc) -> dict:
 
 	if parcelas:
 		pagamentos = [
-			_pagamento(
+			pagamento_do_modo(
 				parcela.get("mode_of_payment") or doc.get("mode_of_payment"),
 				Decimal(str(parcela.get("payment_amount") or 0)),
 			)
 			for parcela in parcelas
 		]
 	else:
-		pagamentos = [_pagamento(doc.get("mode_of_payment"), total)]
+		pagamentos = [pagamento_do_modo(doc.get("mode_of_payment"), total)]
 
 	return montar_pag(pagamentos)

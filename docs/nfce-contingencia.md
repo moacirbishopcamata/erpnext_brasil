@@ -28,6 +28,16 @@ e não "emitir sem autorização". **NFC-e nunca usa SVC** — já registrado em
 que já impediu a leitura do Manual de Padrões Técnicos. Antes de a contingência ir para
 produção, conferir os cinco contra o MOC ou contra a SEFAZ-RO, que é a jurisdição do usuário.
 
+### Conferido no Ajuste SINIEF 19/16 (CONFAZ, 2026-12-22)
+
+- **Prazo:** até o **primeiro dia útil subsequente** à emissão (cláusula décima primeira, § 1º, II). As 24 horas acima
+  são mais curtas, então continuam seguras.
+- **Série:** não há série própria; as redações que a criavam ficaram sem efeitos.
+- **É vedado reusar, em contingência, o número de NFC-e transmitida como "Normal"** (§ 2º, I). Se a transmissão normal
+  ficou sem resposta, a contingência precisa de **número novo**, e a primeira nota, se tiver sido autorizada, é
+  cancelada depois (cláusula décima segunda). A chave que se mantém é a da nota **já emitida em contingência**.
+- **EPEC** deixa de existir em 05/04/2027 (Ajuste 43/26).
+
 A **chave igual** é o detalhe que decide o desenho: a retransmissão não é uma emissão nova.
 Se o processamento da fila gerar uma chave nova, vira documento diferente do cupom que o
 consumidor já levou.

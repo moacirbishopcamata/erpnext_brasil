@@ -5,7 +5,7 @@
       2026-09-09**: `tpEmis = 9`, prazo de 24 h, chave e código numérico mantidos, sem série
       distinta, "NFC-e EMITIDA EM CONTINGÊNCIA" no DANFE, e o leiaute v3 literal da NT
       2025.001 v1.03
-- [ ] 1.1a Reconferir os cinco parâmetros de contingência contra o MOC federal ou a SEFAZ-RO —
+- [ ] 1.1a (em 2026-12-22 o Ajuste SINIEF 19/16 confirmou prazo e série; faltam `tpEmis = 9` e a expressão do cupom) Reconferir os cinco parâmetros de contingência contra o MOC federal ou a SEFAZ-RO —
       hoje vêm da SEFAZ-PE (estadual oficial), porque o portal nacional responde com
       redirecionamento em loop; verificar antes de a contingência ir a produção
 - [ ] 1.1b Confirmar se a SEFAZ-RO já aceita o QR Code versão 3 — verificar na SEFAZ-RO, porque
@@ -45,7 +45,7 @@
       fiscais persistiram — verificar declarando `MODULOS_COBERTOS` e que a cobertura de bench
       sobe (`scripts/cobertura_de_bench.py`)
 
-- [ ] 3.4 **Achado de 2026-12-22, a decidir antes da seção 4.** No ERPNext 16 o padrão de fábrica do caixa
+- [ ] 3.4 **Decidido em 2026-12-22: começar pelo `Sales Invoice` do caixa (feito). Falta completar o `POS Invoice`.** No ERPNext 16 o padrão de fábrica do caixa
       (`POS Settings.invoice_type`) é gerar `Sales Invoice` com `is_pos = 1`, não `POS Invoice`. Além disso faltam no
       `POS Invoice` os campos `br_cst_icms` (item), `br_indicador_ie` e `br_natureza_operacao`, sem os quais não há
       NFC-e; o `Sales Invoice` já os tem. Recomendação: emitir primeiro a partir do `Sales Invoice` do caixa, e
@@ -53,21 +53,28 @@
 
 ## 4. Emissão normal, sem contingência
 
-- [ ] 4.1 Emitir NFC-e a partir do `POS Invoice` reusando `integracao/emissao_nfe.py` e o
+- [ ] 4.1 (código e teste em site real feitos em 2026-12-22 a partir do `Sales Invoice`; **falta homologação**, que exige certificado) Emitir NFC-e a partir do `POS Invoice` reusando `integracao/emissao_nfe.py` e o
       `TransporteSefaz` com `guarda`/`registrador` injetados — verificar em homologação que o
       documento é autorizado e que a chave gravada bate com a da camada pura
-- [ ] 4.2 Gravar no documento protocolo, chave e situação; apresentar código e motivo em pt-BR
+- [x] 4.2 (feito em 2026-12-22: `tests_bench/test_emissao_nfce.py`; protocolo e situação ficam em `Transmissao Fiscal`) Gravar no documento protocolo, chave e situação; apresentar código e motivo em pt-BR
       quando a SEFAZ rejeitar — verificar com teste de bench que relê do banco por caminho
       independente
 - [ ] 4.3 Confirmar que o bloqueio por consumo indevido recusa a transmissão do POS **antes** de
       chamar a SEFAZ — verificar com teste que conta as chamadas ao transporte (zero)
-- [ ] 4.3a Chamar `garantir_relogio_confiavel()` (mudança `fonte-de-tempo-ntp-br`) como **primeira
+- [x] 4.3a (feito em 2026-12-22) Chamar `garantir_relogio_confiavel()` (mudança `fonte-de-tempo-ntp-br`) como **primeira
       instrução** da emissão da NFC-e, antes de alocar número — verificar incluindo a função de emissão
       em `tests/test_guarda_de_relogio.py::EMISSOES`, que trava a posição da chamada
-- [ ] 4.4 Fatorar em módulos se `integracao/` passar de 320 linhas — verificar com a conferência
+- [x] 4.4 (feito: `emissao_nfce` e `nfce_documento` separados) Fatorar em módulos se `integracao/` passar de 320 linhas — verificar com a conferência
       de tamanho já existente
 
+- [ ] 4.5 CST do ICMS no caixa: a tela do ponto de venda não o pede e o item não tem padrão, então a NFC-e só emite
+      depois de preenchê-lo na fatura. Definir de onde ele vem antes de usar no balcão
+
 ## 5. Fila de pendências
+
+> **Mudança de desenho (2026-12-22):** o Ajuste SINIEF 19/16 veda reusar em contingência o número já transmitido como
+> "Normal". Ao cair em contingência depois de uma tentativa sem resposta, aloque número novo e deixe a primeira nota
+> para consulta e eventual cancelamento.
 
 - [x] 5.1 Criar o DocType `Pendencia Nfce` em `registros_fiscais/doctype/` com chave, momento de
       entrada, motivo, situação e tentativas — **estrutura feita**: `test_doctypes_estrutura`

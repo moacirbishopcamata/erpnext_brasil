@@ -68,6 +68,7 @@ from frappe import _
 
 from erpnext_brasil.fiscal.codigos.uf import sigla_da_uf
 from erpnext_brasil.fiscal.documento.chave_acesso import ler_chave
+from erpnext_brasil.fiscal.documento.nfe import MODELO_NFCE
 from erpnext_brasil.fiscal.documento.transmissao_registro import (
 	SITUACAO_AUTORIZADO,
 	SITUACAO_CANCELADO,
@@ -246,6 +247,11 @@ def enviar_carta_correcao(doctype: str, name: str, texto_correcao: str) -> dict:
 	doc.check_permission("submit")
 
 	chave, _protocolo = autorizacao_do_documento(doctype, name)
+
+	# A cláusula décima terceira do Ajuste SINIEF 19/16 lista os eventos da NFC-e; a carta não está entre eles.
+	if ler_chave(chave).modelo == MODELO_NFCE:
+		frappe.throw(_("NFC-e não admite carta de correção. Dentro do prazo, cancele e emita de novo."))
+
 	ambiente = ambiente_sefaz_da_empresa(doc.company)
 
 	with _transporte(chave, doc.company, ambiente) as transporte:

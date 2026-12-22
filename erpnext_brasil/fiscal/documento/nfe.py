@@ -68,6 +68,16 @@ NAMESPACE_NFE = "http://www.portalfiscal.inf.br/nfe"
 MODELO_NFE = "55"
 MODELO_NFCE = "65"
 
+# Textos que a SEFAZ exige fora de produção, sem acento: 598 (NT 2011/002, `xNome` do destinatário) e 373 (`xProd` do
+# primeiro item da NFC-e). Sem eles todo teste em homologação é rejeitado.
+DESTINATARIO_EM_HOMOLOGACAO = "NF-E EMITIDA EM AMBIENTE DE HOMOLOGACAO - SEM VALOR FISCAL"
+PRODUTO_EM_HOMOLOGACAO = "NOTA FISCAL EMITIDA EM AMBIENTE DE HOMOLOGACAO - SEM VALOR FISCAL"
+
+AMBIENTE_HOMOLOGACAO = "2"
+
+# `tpImp`: 1 = DANFE retrato; 4 = DANFE NFC-e, o único formato impresso que o modelo 65 aceita (rejeição 709).
+IMPRESSAO_POR_MODELO = {MODELO_NFE: "1", MODELO_NFCE: "4"}
+
 # Identificador de local de destino da operação (campo `idDest`).
 DESTINO_INTERNA = "1"
 DESTINO_INTERESTADUAL = "2"
@@ -331,7 +341,7 @@ def montar_ide(identificacao: Identificacao, chave: str) -> dict:
 		"tpNF": identificacao.tipo_operacao,
 		"idDest": identificacao.destino,
 		"cMunFG": _obrigatorio(identificacao.municipio_fato_gerador, "município do fato gerador"),
-		"tpImp": "1",
+		"tpImp": IMPRESSAO_POR_MODELO[identificacao.modelo],
 		"tpEmis": identificacao.tipo_emissao,
 		"cDV": chave[-1],
 		"tpAmb": identificacao.ambiente,
@@ -430,7 +440,7 @@ def montar_dest(destinatario: Destinatario) -> dict:
 def montar_infnfe(
 	identificacao: Identificacao,
 	emitente: Emitente,
-	destinatario: Destinatario,
+	destinatario: Destinatario | None,
 	itens: list[dict],
 	totais: dict,
 	transp: dict | None = None,
@@ -448,9 +458,14 @@ def montar_infnfe(
 	e o erro só apareceria na validação da SEFAZ.
 
 	O atributo `Id` é a chave prefixada por "NFe", como o layout exige.
+
+	`destinatario` só pode ser `None` na NFC-e, em que o consumidor pode não se identificar.
 	"""
 	if not itens:
 		raise NFeInvalida("A NF-e precisa de ao menos um item", "itens")
+
+	if destinatario is None and identificacao.modelo != MODELO_NFCE:
+		raise NFeInvalida("A NF-e exige destinatário; só a NFC-e admite consumidor não identificado", "dest")
 
 	# transp e pag são obrigatórios no XSD (sem minOccurs="0") — mesmo quando não há
 	# transporte real (modFrete="9") ou pagamento a destacar (tPag="90"), o grupo precisa
@@ -493,15 +508,18 @@ def montar_infnfe(
 		"@Id": f"NFe{chave}",
 		"ide": montar_ide(identificacao, chave),
 		"emit": montar_emit(emitente),
-		"dest": montar_dest(destinatario),
+		**({"dest": montar_dest(destinatario)} if destinatario else {}),
 		"det": detalhes,
 		"total": dict(totais),
 		# A ordem destas linhas é a ordem do XSD (`xs:sequence`), não escolha estética:
 		# `infNFe` é serializado depois, e trocar a ordem produziria XML válido para
 		# outras ferramentas mas rejeitado pelo validador da SEFAZ. Confirmado no
 		# `leiauteNFe_v4.00.xsd`: total → transp → cobr → pag → infAdic.
-		"transp": dict(transp),
+		"transp": _conteudo("transp", transp),
 	}
+
+	if identificacao.ambiente == AMBIENTE_HOMOLOGACAO:
+		_marcar_homologacao(corpo, identificacao.modelo)
 
 	# Venda a ente público: `gCompraGov` fecha o `ide`, e `compra` (empenho) vem depois de `infAdic`.
 	if compra_governamental:
@@ -511,17 +529,36 @@ def montar_infnfe(
 	# Venda à vista não tem duplicata, e inventar uma seria declarar um título de crédito
 	# que não existe — por isso o grupo só aparece quando há parcelamento de verdade.
 	if cobr:
-		corpo["cobr"] = dict(cobr)
+		corpo["cobr"] = _conteudo("cobr", cobr)
 
-	corpo["pag"] = dict(pag)
+	corpo["pag"] = _conteudo("pag", pag)
 
 	if infadic:
-		corpo["infAdic"] = dict(infadic)
+		corpo["infAdic"] = _conteudo("infAdic", infadic)
 
 	if compra:
 		corpo["compra"] = dict(compra)
 
 	return {"infNFe": corpo}
+
+
+def _conteudo(nome: str, grupo: dict) -> dict:
+	"""O conteúdo do grupo, venha ele puro ou já com o próprio nome, como `montar_transp` e `montar_pag` devolvem.
+
+	Sem isto a emissão gerava `<transp><transp>` e `<pag><pag>`, que o XSD recusa: os testes puros desembrulhavam o
+	grupo à mão, e a integração não.
+	"""
+	return dict(grupo.get(nome, grupo))
+
+
+def _marcar_homologacao(corpo: dict, modelo: str) -> None:
+	"""Troca os textos que a SEFAZ confere em homologação. Os itens recebidos não são alterados."""
+	if "dest" in corpo:
+		corpo["dest"]["xNome"] = DESTINATARIO_EM_HOMOLOGACAO
+
+	if modelo == MODELO_NFCE:
+		primeiro = corpo["det"][0]
+		primeiro["prod"] = {**primeiro["prod"], "xProd": PRODUTO_EM_HOMOLOGACAO}
 
 
 def montar_nfe(infnfe: dict) -> dict:

@@ -76,7 +76,14 @@ from erpnext_brasil.integracao.numeracao_fiscal import numero_do_documento
 from erpnext_brasil.integracao.transporte_pagamento import pag_do_documento, transp_do_documento
 from erpnext_brasil.integracao.transporte_sefaz import TransporteSefaz
 
-__all__ = ["AMBIENTE_POR_CHAVE", "emitir_nfe", "situacao_da_resposta"]
+__all__ = [
+	"AMBIENTE_POR_CHAVE",
+	"concluir_emissao",
+	"emitir_nfe",
+	"recusar_consolidada",
+	"recusar_ja_emitido",
+	"situacao_da_resposta",
+]
 
 AMBIENTE_POR_CHAVE = {"producao": "Produção", "homologacao": "Homologação"}
 """Chave interna (`certificado_a1`) → rótulo do DocType `Transmissao Fiscal`."""
@@ -125,7 +132,7 @@ def _registrar(
 	return registro.name
 
 
-def _recusar_consolidada(doc) -> None:
+def recusar_consolidada(doc) -> None:
 	"""A fatura que o fechamento do caixa consolida repete vendas que já têm cupom: emitir tributaria duas vezes."""
 	if doc.get("is_consolidated"):
 		frappe.throw(
@@ -135,6 +142,14 @@ def _recusar_consolidada(doc) -> None:
 					"A fatura {0} consolida vendas do ponto de venda. O documento fiscal é o de cada venda, não o dela."
 				).format(doc.name),
 			)
+		)
+
+
+def recusar_ja_emitido(doc) -> None:
+	"""Uma venda tem um documento fiscal só: NF-e **ou** NFC-e. A SEFAZ aceitaria as duas, e o imposto dobraria."""
+	if doc.get("br_chave_acesso"):
+		frappe.throw(
+			_("{0} já tem documento fiscal emitido, com a chave {1}.").format(doc.name, doc.br_chave_acesso)
 		)
 
 
@@ -161,7 +176,8 @@ def emitir_nfe(
 
 	doc = frappe.get_doc(doctype, name)
 	doc.check_permission("submit")
-	_recusar_consolidada(doc)
+	recusar_consolidada(doc)
+	recusar_ja_emitido(doc)
 
 	ambiente = ambiente_sefaz_da_empresa(doc.company)
 	serie = serie_padrao(doc.company, MODELO_NFE)
@@ -200,10 +216,24 @@ def emitir_nfe(
 		cobr=cobr,
 		agora=instante.momento,
 	)
+
+	return concluir_emissao(doc, arvore, ambiente, instante)
+
+
+def concluir_emissao(
+	doc, arvore: dict, ambiente: str, instante, ao_assinar=None, sigla: str = "NF-e"
+) -> dict:
+	"""Assina, transmite, registra e grava a chave. O trecho que a NF-e e a NFC-e têm em comum.
+
+	`ao_assinar` recebe a árvore assinada e devolve a que será enviada (na NFC-e, com o QR Code).
+	"""
 	chave = arvore["NFe"]["infNFe"]["@Id"].removeprefix("NFe")
 
 	pfx, senha = carregar_certificado_da_empresa(doc.company)
 	assinada = assinar_nfe(arvore, AssinadorLocal(pfx, senha))
+
+	if ao_assinar:
+		assinada = ao_assinar(assinada)
 
 	emitente = arvore["NFe"]["infNFe"]["emit"]
 
@@ -233,8 +263,8 @@ def emitir_nfe(
 		# Mesmo motivo de `consumo_indevido.registrar_resposta`.
 		frappe.db.commit()
 		frappe.throw(
-			_("A SEFAZ recusou a NF-e ({0}): {1}. Detalhes no registro {2}.").format(
-				resposta.codigo, resposta.mensagem, registro
+			_("A SEFAZ recusou a {3} ({0}): {1}. Detalhes no registro {2}.").format(
+				resposta.codigo, resposta.mensagem, registro, sigla
 			)
 		)
 

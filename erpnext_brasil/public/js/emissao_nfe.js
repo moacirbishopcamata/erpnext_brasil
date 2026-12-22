@@ -81,8 +81,11 @@ frappe.ui.form.on("Sales Invoice", {
 });
 
 function montar_area_fiscal(frm, situacao) {
+	// Posições 21-22 da chave: o modelo. 65 é a NFC-e do caixa.
+	const nfce = (situacao.chave_acesso || "").slice(20, 22) === "65";
+
 	frm.dashboard.add_indicator(
-		__("NF-e: {0}", [__(situacao.situacao)]),
+		__("{0}: {1}", [nfce ? "NFC-e" : "NF-e", __(situacao.situacao)]),
 		COR_DA_SITUACAO[situacao.situacao] || "gray",
 	);
 
@@ -110,6 +113,16 @@ function montar_area_fiscal(frm, situacao) {
 	if (!situacao.emitido) {
 		frm.add_custom_button(__("Emitir NF-e"), () => confirmar_e_emitir(frm), __("Brasil"));
 
+		// A venda do caixa pode sair em NFC-e ou, se o cliente for contribuinte, em NF-e. O servidor
+		// recusa a segunda depois da primeira; aqui só se oferece a escolha.
+		if (frm.doc.is_pos && !frm.doc.is_return) {
+			frm.add_custom_button(
+				__("Emitir NFC-e"),
+				() => confirmar_e_emitir_nfce(frm),
+				__("Brasil"),
+			);
+		}
+
 		return;
 	}
 
@@ -124,6 +137,11 @@ function montar_area_fiscal(frm, situacao) {
 		() => pedir_justificativa_e_cancelar(frm),
 		__("Brasil"),
 	);
+
+	// A NFC-e não admite carta de correção (Ajuste SINIEF 19/16, cláusula décima terceira).
+	if (nfce) {
+		return;
+	}
 
 	frm.add_custom_button(
 		__("Carta de Correção"),
@@ -259,6 +277,38 @@ function confirmar_e_emitir(frm) {
 			]),
 			() => emitir(frm),
 		);
+	});
+}
+
+function confirmar_e_emitir_nfce(frm) {
+	frappe.db.get_value("Company", frm.doc.company, "br_ambiente_sefaz").then((resposta) => {
+		const ambiente = (resposta.message || {}).br_ambiente_sefaz || __("não configurado");
+
+		frappe.confirm(__("Emitir a NFC-e no ambiente <b>{0}</b>?", [ambiente]), () => emitir_nfce(frm));
+	});
+}
+
+// Direto, sem a fila: o consumidor espera o cupom no caixa.
+function emitir_nfce(frm) {
+	frappe.call({
+		method: "erpnext_brasil.integracao.emissao_nfce.emitir_nfce",
+		args: { name: frm.docname },
+		freeze: true,
+		freeze_message: __("Emitindo a NFC-e…"),
+		callback(resposta) {
+			if (!resposta.message) {
+				return;
+			}
+
+			frappe.show_alert(
+				{
+					message: __("NFC-e autorizada. Protocolo {0}.", [resposta.message.protocolo]),
+					indicator: "green",
+				},
+				10,
+			);
+			frm.reload_doc();
+		},
 	});
 }
 
