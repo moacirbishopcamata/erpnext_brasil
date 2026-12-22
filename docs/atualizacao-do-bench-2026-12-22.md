@@ -75,8 +75,8 @@ Corrigidos os cinco, foram acrescentados testes em banco real para: PIS e COFINS
 
 ## O que não foi feito
 
-- **`v16pg` com o app novo:** o código do bench é um só, mas apenas o `v16` foi migrado com ele. Rode
-  `bench --site v16pg.localhost migrate` antes de usar o `v16pg`.
+- **Testes do app no `v16pg`:** o site foi migrado com o app novo no mesmo dia, em 95 s, depois de um backup com `pg_dump`
+  18, mas a suíte de bench só rodou no `v16`.
 - **Interface:** o `bench build` terminou, mas nenhuma tela foi aberta com `bench start`.
 - **Infraestrutura:** MariaDB, Python, Node, Redis e o próprio `bench` seguem em versões menores atrasadas.
 
