@@ -20,9 +20,7 @@ class TestTabelasOficiaisNoSite(FrappeTestCase):
 				linhas = len(tabela.conteudo().splitlines()) - 1
 
 				self.assertEqual(frappe.db.count("Common Code", {"code_list": tabela.nome}), linhas)
-				self.assertEqual(
-					frappe.db.get_value("Code List", tabela.nome, "version"), tabela.versao
-				)
+				self.assertEqual(frappe.db.get_value("Code List", tabela.nome, "version"), tabela.versao)
 
 	def test_o_zero_a_esquerda_e_o_acento_chegam_ao_banco(self):
 		titulo = frappe.db.get_value("Common Code", {"code_list": "CBO", "common_code": "010110"}, "title")
