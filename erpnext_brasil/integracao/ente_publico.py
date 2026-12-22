@@ -25,8 +25,8 @@ from erpnext_brasil.fiscal.impostos.compra_publica import (
 	INICIO,
 	NAO_SE_APLICA,
 	OPERACOES,
-	REDUTOR_POR_ANO,
 	CompraPublica,
+	redutor_do_ano,
 )
 from erpnext_brasil.fiscal.impostos.retencao_publica import calcular_retencao_publica
 from erpnext_brasil.fiscal.impostos.transicao_reforma import ano_de_regime
@@ -44,7 +44,12 @@ def _ente(doctype: str, nome: str | None) -> EntePublico | None:
 	if not nome:
 		return None
 
-	natureza, esfera = frappe.get_cached_value(doctype, nome, ["br_natureza_juridica", "br_esfera_estatal"])
+	valores = frappe.get_cached_value(doctype, nome, ["br_natureza_juridica", "br_esfera_estatal"])
+
+	if valores is None:
+		frappe.throw(_("{0} {1} não existe.").format(_(doctype), nome), frappe.DoesNotExistError)
+
+	natureza, esfera = valores
 
 	return classificar(natureza, esfera or "")
 
@@ -89,7 +94,7 @@ def grupos_da_nota(doc, cnpj_emitente: str) -> dict:
 
 		return {
 			"compra_governamental": compra
-			and grupo_compra_governamental(compra, REDUTOR_POR_ANO[_ano(doc)], cnpj_emitente),
+			and grupo_compra_governamental(compra, redutor_do_ano(_ano(doc)), cnpj_emitente),
 			"compra": grupo_compra(
 				doc.get("br_nota_empenho"), doc.get("po_no"), doc.get("br_contrato_publico")
 			)

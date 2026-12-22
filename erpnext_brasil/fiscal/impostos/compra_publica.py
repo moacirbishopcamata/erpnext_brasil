@@ -33,12 +33,22 @@ __all__ = [
 	"CompraPublica",
 	"ResultadoCompraPublica",
 	"destinar_ao_ente",
+	"redutor_do_ano",
 ]
 
 INICIO = 2027
 FIM_SO_DO_IBS = 2028
 
 REDUTOR_POR_ANO = {2027: Decimal("0.397")}
+
+
+def redutor_do_ano(ano: int) -> Decimal:
+	"""O redutor do ano; recusa o que ainda não foi publicado em vez de supor o anterior."""
+	if ano not in REDUTOR_POR_ANO:
+		raise ValueError(f"O redutor de compras públicas de {ano} não está embutido")
+
+	return REDUTOR_POR_ANO[ano]
+
 
 FORNECIMENTO_A_PAGAR = "1"
 FORNECIMENTO_JA_PAGO = "3"
@@ -122,10 +132,7 @@ def destinar_ao_ente(
 	if ano > FIM_SO_DO_IBS:
 		raise ValueError(f"A destinação de IBS e CBS a ente público em {ano} ainda não está implementada")
 
-	redutor = REDUTOR_POR_ANO.get(ano) if redutor is None else redutor
-
-	if redutor is None:
-		raise ValueError(f"O redutor de compras públicas de {ano} não está embutido")
+	redutor = redutor_do_ano(ano) if redutor is None else redutor
 
 	if classificacao != CCLASSTRIB_INTEGRAL:
 		raise ValueError(
