@@ -41,9 +41,15 @@
 - [x] 3.2 (já estava no código em 2026-12-22) Ligar `POS Invoice` no `hooks.py` às validações fiscais **e** migrar a entrada
       `POS Invoice: indNFCe` de `INDICADOR_QUANDO_LIGARMOS` para `INDICADOR_POR_DOCUMENTO`, no
       mesmo commit — verificar que `tests/test_indicador_por_documento.py` passa nos dois eixos
-- [ ] 3.3 Teste de bench que salva um `POS Invoice` real, relê do banco e confere que os campos
+- [x] 3.3 (feito em 2026-12-22: `tests_bench/test_pos_invoice.py`) Teste de bench que salva um `POS Invoice` real, relê do banco e confere que os campos
       fiscais persistiram — verificar declarando `MODULOS_COBERTOS` e que a cobertura de bench
       sobe (`scripts/cobertura_de_bench.py`)
+
+- [ ] 3.4 **Achado de 2026-12-22, a decidir antes da seção 4.** No ERPNext 16 o padrão de fábrica do caixa
+      (`POS Settings.invoice_type`) é gerar `Sales Invoice` com `is_pos = 1`, não `POS Invoice`. Além disso faltam no
+      `POS Invoice` os campos `br_cst_icms` (item), `br_indicador_ie` e `br_natureza_operacao`, sem os quais não há
+      NFC-e; o `Sales Invoice` já os tem. Recomendação: emitir primeiro a partir do `Sales Invoice` do caixa, e
+      depois completar o `POS Invoice`, que só serve a quem mudou a configuração
 
 ## 4. Emissão normal, sem contingência
 
