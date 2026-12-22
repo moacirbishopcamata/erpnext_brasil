@@ -925,9 +925,15 @@ Ver [`esocial-ciclo-da-folha.md`](esocial-ciclo-da-folha.md).
 
 Ver [`tributacao-do-item.md`](tributacao-do-item.md).
 
-- 🔴 **Simples Nacional e MEI não emitem NF-e nem NFC-e:** a montagem sabe usar o CSOSN, mas a integração sempre manda o
-  CST e não há campo para o CSOSN.
-- 🔴 **Origem da mercadoria** sai sempre como nacional (`orig` 0) no XML, e a EFD a procura na linha, onde o campo não
-  existe. Afeta quem vende importado.
+- 🟡 **CSOSN 201 a 203 e 900** não são montados. O 900 é o que o MEI usa em remessas.
+- 🟡 **ICMS-ST anterior (CST 60 e CSOSN 500)** vai sem os valores retidos. Na venda a contribuinte, a UF pode recusar
+  (rejeição 938).
+- 🟡 **CFOP permitido ao MEI** (rejeição 337) não é conferido.
+- 🟡 **EFD de empresa do Simples:** a linha com CSOSN não gera `C190`. Falta confirmar no guia como informá-la.
+- 🔴 **IBS e CBS do Simples a partir de 01/03/2027:** a NT 2026.005 v1.01 criou os campos `tpRegimeIBSCBS`, `cAtivSN`
+  e `gTribSN` (CRT 1 e 2), que não são montados. Até lá o grupo fica fora da nota do optante. Conhecida por
+  [análise de terceiro](https://www.esimplesauditoria.com/nt-2026-005-v1-01); falta ler a NT.
+- 🟡 **O DAS** não é calculado nem provisionado.
+- 🟡 **Origem da nota de entrada importada** vem do cadastro do item, não do XML do fornecedor.
 - 🟡 **ICMS, PIS e COFINS da compra** não são lançados no razão: falta decidir o direito ao crédito.
 - 🟡 **Alíquota interestadual** não tem padrão no item; é digitada na linha.

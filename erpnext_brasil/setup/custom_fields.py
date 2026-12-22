@@ -14,7 +14,7 @@ definições sem duplicar, o que torna seguro rodar a cada `bench migrate`.
 
 from erpnext_brasil.contabil.efd_bloco_0 import TIPOS_ITEM
 from erpnext_brasil.fiscal.codigos.tabelas import ORIGEM_MERCADORIA, opcoes_select
-from erpnext_brasil.fiscal.documento.imposto_item import CST_ICMS_SUPORTADOS
+from erpnext_brasil.fiscal.documento.imposto_item import CSOSN_SUPORTADOS, CST_ICMS_SUPORTADOS
 from erpnext_brasil.fiscal.impostos.pis_cofins import REGIMES_VALIDOS
 from erpnext_brasil.fiscal.natureza_operacao import TAMANHO_MAXIMO as TAMANHO_MAXIMO_NATUREZA
 
@@ -196,6 +196,8 @@ OPCOES_CST_ICMS = "\n".join(["", *CST_ICMS_SUPORTADOS])
 """Derivado de `CST_ICMS_SUPORTADOS`: um valor a mais na tela vira `ImpostoInvalido` no
 meio da emissão, depois de o usuário já ter escolhido."""
 
+OPCOES_CSOSN = "\n".join(["", *CSOSN_SUPORTADOS])
+
 REGIMES_PIS_COFINS = "\n".join(["", *REGIMES_VALIDOS])
 """Os dois valores que `fiscal/impostos/pis_cofins.py` aceita, escritos como ele os lê.
 
@@ -343,7 +345,7 @@ def _campos_de_apuracao_do_documento() -> list[dict]:
 
 
 def _campos_de_apuracao_da_linha() -> list[dict]:
-	"""Os 13 campos de entrada e 10 de saída que a apuração usa em cada linha de item.
+	"""Os campos de entrada e de saída que a apuração e a nota usam em cada linha de item.
 
 	Os de saída são **somente leitura**: são resultado calculado, e deixá-los editáveis
 	convidaria a corrigir o número em vez de corrigir a alíquota que o produziu.
@@ -369,6 +371,9 @@ def _campos_de_apuracao_da_linha() -> list[dict]:
 	# de o usuário ter escolhido e clicado. Oferecer só o que o código monta transforma um
 	# erro de tempo de execução em uma opção que não existe na tela.
 	entradas.append(("br_cst_icms", "CST do ICMS", "Select"))
+	entradas.append(("br_csosn", "CSOSN", "Select"))
+	entradas.append(("br_aliquota_credito_sn", "Crédito de ICMS do Simples (%)", "Percent"))
+	entradas.append(("br_origem_mercadoria", "Origem da mercadoria", "Select"))
 
 	saidas = [
 		("br_base_icms", "Base do ICMS", "Currency"),
@@ -395,7 +400,23 @@ def _campos_de_apuracao_da_linha() -> list[dict]:
 
 	anterior = "br_secao_apuracao_br"
 
-	opcoes_por_campo = {"br_cst_icms": OPCOES_CST_ICMS}
+	extras_por_campo = {
+		"br_cst_icms": {"options": OPCOES_CST_ICMS},
+		"br_csosn": {
+			"options": OPCOES_CSOSN,
+			"description": "No lugar do CST quando a empresa é do Simples Nacional ou MEI.",
+		},
+		"br_aliquota_credito_sn": {
+			"depends_on": "eval:doc.br_csosn == '101'",
+			"description": "Vazia, usa a do cadastro da empresa.",
+		},
+		# Cópia do cadastro no momento da venda: a EFD lê a mesma origem que foi na nota.
+		"br_origem_mercadoria": {
+			"options": ORIGENS_MERCADORIA,
+			"fetch_from": "item_code.br_origem_mercadoria",
+			"read_only": 1,
+		},
+	}
 
 	for nome, rotulo, tipo in entradas:
 		campo = {
@@ -403,10 +424,8 @@ def _campos_de_apuracao_da_linha() -> list[dict]:
 			"label": rotulo,
 			"fieldtype": tipo,
 			"insert_after": anterior,
+			**extras_por_campo.get(nome, {}),
 		}
-
-		if nome in opcoes_por_campo:
-			campo["options"] = opcoes_por_campo[nome]
 
 		campos.append(campo)
 		anterior = nome
@@ -638,10 +657,21 @@ def get_custom_fields() -> dict[str, list[dict]]:
 				"description": "Define o CRT informado na NF-e e como o ICMS é apurado.",
 			},
 			{
+				"fieldname": "br_aliquota_credito_sn",
+				"label": "Crédito de ICMS transferido (%)",
+				"fieldtype": "Percent",
+				"insert_after": "br_regime_tributario",
+				"depends_on": "eval:doc.br_regime_tributario == 'Simples Nacional'",
+				"description": (
+					"Só para vendas com CSOSN 101. É a parcela do ICMS na alíquota efetiva do mês anterior ao da "
+					"venda; atualize todo mês (Resolução CGSN 140/2018)."
+				),
+			},
+			{
 				"fieldname": "br_inscricao_estadual",
 				"label": "Inscrição Estadual",
 				"fieldtype": "Data",
-				"insert_after": "br_regime_tributario",
+				"insert_after": "br_aliquota_credito_sn",
 			},
 			{
 				"fieldname": "br_coluna_fiscal_br",

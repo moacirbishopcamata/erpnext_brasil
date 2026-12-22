@@ -116,6 +116,39 @@ class TestEmissaoNfce(FrappeTestCase):
 		self.assertEqual(item["imposto"]["ICMS"]["ICMS00"]["vICMS"], "19.50")
 		self.assertEqual(item["imposto"]["IBSCBS"]["cClassTrib"], "000001")
 
+	def _regime(self, regime: str) -> None:
+		anterior = frappe.db.get_value("Company", MATRIZ, "br_regime_tributario")
+		self.addCleanup(frappe.db.commit)
+		self.addCleanup(frappe.clear_document_cache, "Company", MATRIZ)
+		self.addCleanup(frappe.db.set_value, "Company", MATRIZ, "br_regime_tributario", anterior)
+		frappe.db.set_value("Company", MATRIZ, "br_regime_tributario", regime)
+		frappe.clear_document_cache("Company", MATRIZ)
+
+	def test_simples_e_mei_emitem_com_csosn_e_sem_tributo_destacado(self):
+		for regime, crt in (("Simples Nacional", "1"), ("Simples Nacional - MEI", "4")):
+			with self.subTest(regime=regime):
+				base.TransporteFalso.enviados = []
+				self._regime(regime)
+				venda = self._venda(tributos={"br_csosn": "102"})
+				emitir_nfce(venda)
+				inf = base.TransporteFalso.enviados[0]["NFe"]["infNFe"]
+				imposto, total = inf["det"][0]["imposto"], inf["total"]["ICMSTot"]
+
+				self.assertEqual(inf["emit"]["CRT"], crt)
+				self.assertEqual(imposto["ICMS"], {"ICMSSN102": {"orig": "1", "CSOSN": "102"}})
+				self.assertEqual(imposto["PIS"]["PISOutr"]["CST"], "99")
+				self.assertNotIn("IBSCBS", imposto)
+				self.assertNotIn("IBSCBSTot", inf["total"])
+				self.assertEqual({total[t] for t in ("vBC", "vICMS", "vPIS", "vCOFINS")}, {"0.00"})
+
+	def test_simples_com_cst_e_recusado_antes_da_sefaz(self):
+		self._regime("Simples Nacional")
+
+		with self.assertRaisesRegex(ValueError, "CSOSN"):
+			emitir_nfce(self._venda())
+
+		self.assertEqual(base.TransporteFalso.enviados, [])
+
 	def _gravado(self, venda: str, campo: str):
 		return frappe.db.get_value("Sales Invoice", venda, campo)
 

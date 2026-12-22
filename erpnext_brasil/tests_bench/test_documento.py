@@ -145,15 +145,16 @@ class TestApuracaoNoDocumento(FrappeTestCase):
 					f"{campo} não é coluna de Sales Invoice Item",
 				)
 
-	def test_a_base_do_icms_acompanha_o_valor_da_linha(self):
-		"""Duas unidades a 500 dão 1.000 de mercadoria. A base do ICMS parte daí — o número
-		exato depende de CST e alíquota, mas **zero** significaria que o cálculo não rodou.
+	def test_as_bases_acompanham_o_valor_da_linha(self):
+		"""Duas unidades a 500 dão 1.000 de mercadoria, e a base das contribuições parte daí. A do ICMS fica
+		zerada enquanto a linha não tem alíquota: item sem imposto não informa base na nota (rejeição 531).
 		"""
 		nota = self._nota()
-		lidos = self._linha(nota, ["br_base_icms", "amount"])
+		lidos = self._linha(nota, ["br_base_icms", "br_base_pis_cofins", "amount"])
 
 		self.assertEqual(1000.0, float(lidos["amount"]))
-		self.assertGreater(float(lidos["br_base_icms"]), 0, "base zerada: a apuração não rodou")
+		self.assertEqual(1000.0, float(lidos["br_base_pis_cofins"]), "a apuração não rodou")
+		self.assertEqual(0.0, float(lidos["br_base_icms"]))
 
 	def test_o_escape_desliga_a_apuracao(self):
 		"""`br_apurar_impostos = 0` é o escape consciente para documento importado de
@@ -163,16 +164,16 @@ class TestApuracaoNoDocumento(FrappeTestCase):
 		O teste prova que o escape **desliga de verdade**, e não só está escrito.
 		"""
 		nota = self._nota(br_apurar_impostos=0)
-		lidos = self._linha(nota, ["br_base_icms", "br_valor_icms"])
+		lidos = self._linha(nota, ["br_base_pis_cofins", "br_valor_pis"])
 
-		self.assertEqual(0.0, float(lidos["br_base_icms"] or 0))
-		self.assertEqual(0.0, float(lidos["br_valor_icms"] or 0))
+		self.assertEqual(0.0, float(lidos["br_base_pis_cofins"] or 0))
+		self.assertEqual(0.0, float(lidos["br_valor_pis"] or 0))
 
 	def test_com_aliquota_o_imposto_sai_calculado(self):
 		"""A alíquota do ICMS vive **na linha**, não no item nem na empresa.
 
 		⚠️ Consequência que este teste registra: uma linha sem `br_aliquota_icms` produz
-		base calculada e **imposto zero**, sem aviso. É correto — a alíquota depende de CST,
+		**base e imposto zero**, sem aviso. É correto — a alíquota depende de CST,
 		UF e produto, e inventar um padrão seria pior —, mas explica por que a primeira
 		versão deste teste esperava imposto onde não havia: ele media um documento sem
 		classificação fiscal.
@@ -200,11 +201,11 @@ class TestApuracaoNoDocumento(FrappeTestCase):
 
 		Se o padrão fosse desligado, todo documento novo sairia sem imposto, e o sintoma
 		seria idêntico ao do gap 1.2-bis: hook ligado, nada acontecendo. Mede-se pela
-		**base**, que é calculada mesmo sem alíquota — ver o teste acima.
+		**base de PIS/COFINS**, que é calculada mesmo sem alíquota de ICMS.
 		"""
 		nota = self._nota()
 
-		self.assertGreater(float(self._linha(nota, ["br_base_icms"])["br_base_icms"] or 0), 0)
+		self.assertGreater(float(self._linha(nota, ["br_base_pis_cofins"])["br_base_pis_cofins"] or 0), 0)
 
 	def test_competencia_2027_grava_pis_e_cofins_zerados(self):
 		"""PIS e COFINS foram extintos em 2027 (LC 214/2025): a linha volta zerada do banco."""

@@ -44,7 +44,7 @@ Qualquer outro caso e qualquer ano seguinte **não são inventados**: entram por
 Funções puras, `Decimal`, alíquota como fração — mesmas regras de `icms.py`.
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from decimal import Decimal
 
 from erpnext_brasil.fiscal.impostos.icms import arredondar
@@ -99,6 +99,8 @@ class ResultadoIBSCBS:
 	cbs: Decimal
 	informativo: bool
 	"""True enquanto a apuração não gera recolhimento (ano-teste)."""
+	fora_da_nota: bool = field(default=False, kw_only=True)
+	"""True quando a nota não leva o grupo `IBSCBS` (`simples_nacional.py`)."""
 
 	@property
 	def aliquota_ibs(self) -> Decimal:

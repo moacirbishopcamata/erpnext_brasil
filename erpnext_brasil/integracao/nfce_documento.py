@@ -95,7 +95,7 @@ def _consumidor(doc) -> Destinatario | None:
 def montar_nfce_do_documento(doc, serie: str, ambiente: str, agora: datetime) -> dict:
 	"""A árvore `NFe` modelo 65, conferida e **ainda não assinada**. O QR Code entra depois da assinatura."""
 	emitente, endereco = emitente_da_empresa(doc.company)
-	itens, produtos, apuracao = itens_do_documento(doc, agora)
+	itens, produtos, apuracao = itens_do_documento(doc, agora, MODELO_NFCE)
 	numero = str(doc.get(CAMPO_DO_NUMERO) or "")
 
 	arvore = montar_nfe(
