@@ -43,7 +43,9 @@ _LOTE_PROCESSADO = {"104"}
 # indevido, 108 serviço paralisado): tratá-los como pendentes escondia o motivo e o bloqueio do 656.
 _LOTE_EM_ANDAMENTO = {"103", "105"}
 
-AUTORIZADO = "100"
+# 150 é "Autorizado o uso da NF-e, autorização fora de prazo" (tabela de cStat do nfephp): é o que a NFC-e em
+# contingência transmitida com atraso recebe. Lê-la como rejeição negaria uma nota que vale.
+AUTORIZADO = {"100", "150"}
 DENEGADO = {"110", "301", "302", "303"}
 
 
@@ -73,7 +75,7 @@ class RetornoAutorizacao:
 
 	@property
 	def autorizado(self) -> bool:
-		return self.cstat_nfe == AUTORIZADO
+		return self.cstat_nfe in AUTORIZADO
 
 	@property
 	def denegado(self) -> bool:

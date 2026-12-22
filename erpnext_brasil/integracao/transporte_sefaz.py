@@ -43,6 +43,11 @@ import time
 from datetime import datetime
 
 from erpnext_brasil.fiscal.documento.chave_acesso import ler_chave
+from erpnext_brasil.fiscal.documento.evento import (
+	montar_evento_cancelamento,
+	montar_evento_cancelamento_por_substituicao,
+	montar_evento_correcao,
+)
 from erpnext_brasil.fiscal.documento.porta import (
 	RespostaTransmissao,
 	ResultadoConsulta,
@@ -177,9 +182,7 @@ class TransporteSefaz:
 	def transmitir(self, documento: dict) -> RespostaTransmissao:
 		"""Envia `documento` (a árvore `NFe` já assinada) e resolve até um estado final.
 
-		Delega a `autorizacao_sefaz.enviar_autorizacao` — modelo (`"55"`/`"65"`) é lido
-		lá dentro de `ide.mod`, não passado por parâmetro à parte: uma só fonte, sem
-		risco de documento e parâmetro divergirem.
+		Delega a `autorizacao_sefaz.enviar_autorizacao`, que lê o modelo de `ide.mod`: uma só fonte.
 		"""
 		return self._registrar(
 			enviar_autorizacao(
@@ -194,19 +197,15 @@ class TransporteSefaz:
 	def transmitir_cte(self, documento: dict) -> RespostaTransmissao:
 		"""Envia o CT-e (a árvore `CTe` já assinada) por `CTeRecepcaoSincV4` — síncrono e unitário.
 
-		Método **próprio**, e não `transmitir` generalizado por modelo (`design.md`, decisão 3):
-		`transmitir` fala `NFeAutorizacao4` com lote e recibo, e fazê-lo conhecer um segundo envelope
-		deixaria o teste da NF-e dependente de o CT-e não regredir. A guarda de consumo indevido e o
-		registrador do `656` são os mesmos: `_contexto` e `_registrar` valem para os três documentos.
+		Método próprio, e não `transmitir` generalizado por modelo: o envelope é outro, e o teste da NF-e
+		passaria a depender do CT-e. A guarda e o registrador do `656` valem para os três documentos.
 		"""
 		return self._registrar(enviar_autorizacao_cte(documento, self._contexto()))
 
 	def transmitir_evento_cte(self, evento: dict, chave_acesso: str) -> RespostaTransmissao:
 		"""Assina e envia um `eventoCTe` (cancelamento, CC-e) por `CTeRecepcaoEventoV4`.
 
-		Um método só para os dois eventos, e fora de `cancelar`/`corrigir`: aqueles montam o evento
-		da NF-e e `test_arquitetura` limita este arquivo. Quem monta o evento é a camada Frappe
-		(`eventos_cte.py`), que lê o autor e o protocolo; o transporte só assina e envia.
+		Quem monta o evento é a camada Frappe (`eventos_cte.py`); o transporte só assina e envia.
 		"""
 		return self._registrar(
 			enviar_evento_cte(evento, self._contexto(), chave_acesso=chave_acesso, assinador=self._assinador)
@@ -252,17 +251,25 @@ class TransporteSefaz:
 			)
 		)
 
-	def cancelar(self, chave_acesso: str, protocolo: str, justificativa: str) -> RespostaTransmissao:
-		"""Envia o evento de cancelamento (110111) via `NFeRecepcaoEvento4`."""
-		from erpnext_brasil.fiscal.documento.evento import montar_evento_cancelamento
+	def _do_evento(self, chave_acesso: str) -> dict:
+		"""O que todo evento leva: autor, hora e o ambiente **deste** transporte (o montador supõe homologação)."""
+		return {
+			"chave_acesso": chave_acesso,
+			"cnpj_autor": self._cnpj_emitente,
+			"data_evento": self._agora().isoformat(timespec="seconds"),
+			"ambiente": "1" if self._ambiente == "producao" else "2",
+		}
 
-		evento = montar_evento_cancelamento(
-			chave_acesso=chave_acesso,
-			protocolo=protocolo,
-			justificativa=justificativa,
-			cnpj_autor=self._cnpj_emitente,
-			data_evento=self._agora().isoformat(timespec="seconds"),
-		)
+	def cancelar(
+		self, chave_acesso: str, protocolo: str, justificativa: str, substituta: str = ""
+	) -> RespostaTransmissao:
+		"""Envia o cancelamento (110111) ou, com a chave da `substituta`, o por substituição da NFC-e (110112)."""
+		dados = {**self._do_evento(chave_acesso), "protocolo": protocolo, "justificativa": justificativa}
+
+		if substituta:
+			evento = montar_evento_cancelamento_por_substituicao(**dados, chave_substituta=substituta)
+		else:
+			evento = montar_evento_cancelamento(**dados)
 
 		return self._enviar_evento(evento, chave_acesso, protocolo_padrao=protocolo)
 
@@ -273,14 +280,7 @@ class TransporteSefaz:
 		só emenda o texto de um documento já autorizado; `aplicar_resposta` não se aplica
 		ao retorno deste método.
 		"""
-		from erpnext_brasil.fiscal.documento.evento import montar_evento_correcao
-
-		evento = montar_evento_correcao(
-			chave_acesso=chave_acesso,
-			texto_correcao=texto_correcao,
-			cnpj_autor=self._cnpj_emitente,
-			data_evento=self._agora().isoformat(timespec="seconds"),
-		)
+		evento = montar_evento_correcao(**self._do_evento(chave_acesso), texto_correcao=texto_correcao)
 
 		return self._enviar_evento(evento, chave_acesso)
 

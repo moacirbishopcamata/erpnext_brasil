@@ -47,6 +47,7 @@ __all__ = [
 	"MODELO_NFE",
 	"NAMESPACE_NFE",
 	"TIPO_EMISSAO_NORMAL",
+	"TIPO_EMISSAO_OFFLINE",
 	"TIPO_EMISSAO_SVCAN",
 	"TIPO_EMISSAO_SVCRS",
 	"Destinatario",
@@ -88,6 +89,7 @@ DESTINO_EXTERIOR = "3"
 TIPO_EMISSAO_NORMAL = "1"
 TIPO_EMISSAO_SVCAN = "6"
 TIPO_EMISSAO_SVCRS = "7"
+TIPO_EMISSAO_OFFLINE = "9"  # "Contingência off-line da NFC-e" (XSD PL_010i)
 
 # `xJust` (ide) reusa o mesmo tipo/limite de caracteres do `xJust` de cancelamento
 # (evento.py) — confirmado no XSD para o campo de cancelamento, e corroborado aqui por
@@ -220,6 +222,11 @@ class Identificacao:
 			raise NFeInvalida(
 				"Contingência SVC-AN/SVC-RS é exclusiva de NF-e (modelo 55), nunca de NFC-e",
 				"tipo_emissao",
+			)
+
+		if self.tipo_emissao == TIPO_EMISSAO_OFFLINE and self.modelo != MODELO_NFCE:
+			raise NFeInvalida(
+				"Contingência off-line é exclusiva de NFC-e (modelo 65), nunca de NF-e", "tipo_emissao"
 			)
 
 		if self.tipo_emissao != TIPO_EMISSAO_NORMAL:

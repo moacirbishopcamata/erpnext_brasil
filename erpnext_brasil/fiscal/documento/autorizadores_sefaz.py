@@ -73,7 +73,7 @@ internet, a NF-e pode ser emitida via um dos dois "Sistemas Virtuais de Conting�
 nacionais: **SVC-AN** (`tpEmis=6`, Ambiente Nacional, hospedado em `sefazvirtual.
 fazenda.gov.br`) ou **SVC-RS** (`tpEmis=7`, hospedado na própria infraestrutura do RS).
 Confirmado que **isso não existe para NFC-e**: a contingência de NFC-e é sempre offline
-(`tpEmis=9`, ver `qrcode_nfce.py`), exceto em SP, que exige SAT/EPEC-NFCe — não há SVC de
+(`tpEmis=9`, ver `qrcode_nfce.py`), inclusive em SP desde 10/07/2024 (Portaria SRE 40/2024) — não há SVC de
 NFC-e em lugar nenhum. Isso resolve, ao contrário do que a implementação do QR Code havia
 deixado como pendência (`docs/nfce-qrcode.md`), que a premissa de "diferença de
 transporte de contingência para NFC-e" estava errada: não existe SVC para modelo 65, o

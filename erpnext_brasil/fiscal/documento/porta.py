@@ -34,7 +34,9 @@ __all__ = [
 	"RespostaTransmissao",
 	"ResultadoConsulta",
 	"ResultadoInutilizacao",
+	"SefazSemResposta",
 	"TransporteFiscal",
+	"TransporteIndisponivel",
 	"aplicar_resposta",
 ]
 
@@ -75,6 +77,7 @@ class ResultadoConsulta:
 	codigo: str
 	mensagem: str
 	estado_sefaz: str = ""
+	protocolo: str = ""
 
 
 @dataclass(frozen=True)
@@ -89,6 +92,18 @@ class ResultadoInutilizacao:
 	homologada: bool = False
 	protocolo: str = ""
 	recebido_em: datetime | None = None
+
+
+class TransporteIndisponivel(RuntimeError):
+	"""A SEFAZ não respondeu de forma decidida dentro do que o adaptador tenta, ou não há para onde enviar."""
+
+
+class SefazSemResposta(TransporteIndisponivel):
+	"""Houve tentativa e nenhuma resposta conclusiva: queda, tempo esgotado, HTTP 5xx, lote que não sai da fila.
+
+	Separada da mãe porque é o **único** caso de contingência. Falta de endereço cadastrado e certificado
+	recusado são defeitos de configuração: contingenciar neles entregaria cupons que nunca seriam autorizados.
+	"""
 
 
 @runtime_checkable

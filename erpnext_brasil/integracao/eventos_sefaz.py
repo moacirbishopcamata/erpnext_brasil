@@ -24,20 +24,12 @@ from erpnext_brasil.fiscal.documento.evento import (
 	interpretar_retorno_evento,
 	montar_env_evento,
 )
-from erpnext_brasil.fiscal.documento.porta import Autorizacao, RespostaTransmissao
+from erpnext_brasil.fiscal.documento.porta import Autorizacao, RespostaTransmissao, TransporteIndisponivel
 from erpnext_brasil.fiscal.documento.serializacao import para_xml
 from erpnext_brasil.fiscal.documento.soap import extrair_resultado, montar_envelope
 from erpnext_brasil.integracao.contexto_sefaz import ContextoSefaz
 
 __all__ = ["TransporteIndisponivel", "enviar_evento"]
-
-
-class TransporteIndisponivel(RuntimeError):
-	"""A SEFAZ não respondeu de forma decidida dentro do que este adaptador tenta.
-
-	Definida aqui e reexportada por `transporte_sefaz.py`, que também a levanta para
-	`transmitir`/`consultar` — uma classe só para o mesmo problema, não duas iguais.
-	"""
 
 
 def enviar_evento(
