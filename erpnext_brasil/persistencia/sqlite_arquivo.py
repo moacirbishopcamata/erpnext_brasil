@@ -18,6 +18,7 @@ existe também `imutavel=True` (instantâneo, sem trava), a opção para ler um 
 """
 
 import json
+import os
 import sqlite3
 import time
 from collections.abc import Iterator, Mapping
@@ -94,6 +95,8 @@ class RepositorioSqlite:
 			)
 		else:
 			self.caminho.parent.mkdir(parents=True, exist_ok=True)
+			# Criado antes pelo dono: o SQLite criaria com a permissão padrão, e o WAL herda a deste arquivo.
+			os.close(os.open(self.caminho, os.O_CREAT | os.O_RDWR, 0o600))
 			conexao = sqlite3.connect(self.caminho, timeout=self._espera, isolation_level=None)
 
 		try:

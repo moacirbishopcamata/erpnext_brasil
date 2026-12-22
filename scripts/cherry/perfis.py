@@ -18,7 +18,6 @@ Sem tkinter e sem Frappe: testável com `unittest` puro.
 
 from __future__ import annotations
 
-import subprocess
 from collections.abc import Callable, Sequence
 from pathlib import Path
 
@@ -27,6 +26,7 @@ from erpnext_brasil.bancos.perfis import NOME_DO_ARQUIVO
 from erpnext_brasil.bancos.repositorio import PerfisDeBanco, Uso, adotar_configuracao_existente
 from erpnext_brasil.bancos.uso import usos_pelas_instancias
 from erpnext_brasil.persistencia import fabrica
+from erpnext_brasil.sistema.execucao import executar as executar_comando
 from scripts.cherry import config as cfg
 from scripts.cherry.instancias import instancias_no_ar, leitor_do_soda
 
@@ -89,7 +89,7 @@ def testar_perfil(
 	nome: str,
 	senha: str,
 	bench: cfg.Bench | None = None,
-	executar=subprocess.run,
+	executar=executar_comando,
 ) -> cfg.ResultadoConexao:
 	"""Testa a conexão do perfil com a senha informada agora e guarda no perfil só data, nível e resultado."""
 	perfil = perfis.obter(nome)

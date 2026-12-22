@@ -13,10 +13,10 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
-from unittest import mock
 
 from erpnext_brasil.bancos import perfis as leitor_de_perfis
 from erpnext_brasil.bancos.repositorio import PerfilEmUso
+from erpnext_brasil.sistema.execucao import ResultadoDoComando
 from erpnext_brasil.soda import configuracao as soda_configuracao
 from erpnext_brasil.soda.modelo import Estado
 from scripts.cherry import config as cfg
@@ -44,10 +44,10 @@ class _Executor:
 
 	def __call__(self, comando, **opcoes):
 		self.comandos.append(list(comando))
-		self.ambientes.append(opcoes.get("env") or {})
+		self.ambientes.append(opcoes.get("ambiente") or {})
 		saida = self.respostas.pop(0)
 
-		return mock.Mock(stdout=saida, stderr="", returncode=0)
+		return ResultadoDoComando(tuple(comando), 0, saida=saida)
 
 
 class _ComBench(unittest.TestCase):

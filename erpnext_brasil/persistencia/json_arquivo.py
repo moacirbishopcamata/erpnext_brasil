@@ -65,7 +65,7 @@ class RepositorioJson:
 
 		try:
 			bruto = json.loads(self._texto())
-		except (OSError, ValueError) as erro:
+		except (OSError, ValueError, RecursionError) as erro:
 			raise ArquivoIlegivel(self.caminho, str(erro)) from erro
 
 		if not isinstance(bruto, dict) or not isinstance(bruto.get("colecoes"), dict):

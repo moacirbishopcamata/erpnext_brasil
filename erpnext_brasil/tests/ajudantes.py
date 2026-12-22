@@ -20,9 +20,33 @@ que se usa, e porque não tem serventia para o app em produção.
 """
 
 import ast
+import random
 import re
+from collections.abc import Iterator
 
-__all__ = ["sem_comentarios_js", "sem_docstrings"]
+__all__ = ["entradas_malformadas", "sem_comentarios_js", "sem_docstrings"]
+
+
+def entradas_malformadas(
+	valida: bytes, *, aleatorias: int = 1000, semente: int = 20261222
+) -> Iterator[bytes]:
+	"""O que um leitor de texto externo precisa aguentar: vazio, cada corte da entrada válida, bytes inválidos,
+	aninhamento sem fim e mil entradas aleatórias. A semente é fixa, para a falha se repetir."""
+	sorteio = random.Random(semente)
+	yield from (b"", b" ", b"\xff\xfe\x00", b"\x00" * 64, b"[" * 100_000)
+	yield from (valida[:corte] for corte in range(len(valida)))
+
+	for _ in range(aleatorias):
+		if sorteio.random() < 0.5:
+			yield sorteio.randbytes(sorteio.randrange(200))
+			continue
+
+		trocada = bytearray(valida)
+
+		for _ in range(sorteio.randrange(1, 6)):
+			trocada[sorteio.randrange(len(trocada))] = sorteio.randrange(256)
+
+		yield bytes(trocada)
 
 
 def sem_docstrings(fonte: str) -> str:

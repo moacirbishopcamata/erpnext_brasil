@@ -89,7 +89,7 @@ class Trava:
 
 		while True:
 			try:
-				descritor = os.open(self.caminho, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+				descritor = os.open(self.caminho, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
 			except (FileExistsError, PermissionError):
 				# No Windows, criar o arquivo enquanto outro processo o apaga falha com `PermissionError`.
 				if self._obsoleta():

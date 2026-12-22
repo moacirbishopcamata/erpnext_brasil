@@ -169,6 +169,14 @@ Ainda não feito nesta versão: a opção de **SQLite** para os perfis nas prefe
 
 Testes: 124 (eram 77); `config.py` e `perfis.py` a 100%, interface 91% (piso do CI subiu de 87% para 89%).
 
+## Versão 0.5.0 — resiliência (2026-12-22)
+
+- **Exceção inesperada num botão** vira aviso na tela e detalhe técnico em `~/.cherry.log` (teto de 5 MB, três arquivos). A janela continua viva.
+- **Senhas digitadas na tela são mascaradas** em toda mensagem e no registro.
+- **JSON cortado, fora de UTF-8 ou aninhado demais** é recusado com o nome do arquivo e nunca sobrescrito. Antes, bytes inválidos faziam o botão falhar sem dizer nada.
+- **A sonda de conexão usa o executor comum** (`erpnext_brasil/sistema/execucao.py`): prazo de 30 s, saída com teto, nunca shell.
+- **Instâncias por UUID** (proposta `cherry-instancias-por-uuid`): já implementadas; a lista da aba Sites, a proteção da identidade, o alcance da configuração comum e as portas têm teste.
+
 ## Revisão de 2026-10-11
 
 A primeira revisão do Cherry (`0.1.0`) está em [`revisao-do-cherry.md`](revisao-do-cherry.md). Os números deste documento (55 testes; núcleo 100%, interface 83%, total 88%) **conferem** com o código. Achados que mudam o que está dito aqui: a seção "Padrões seguros" não vale para a senha de administrador, que vem pré-preenchida com `admin` (CH-04); a regra de vocabulário "nunca inválido" tem duas exceções em `config.py` (CH-07); e a senha de root da sonda de conexão trafega como argumento de processo (CH-01). A correção está proposta em `openspec/changes/endurecer-segredo-e-escrita-do-cherry`.
@@ -182,7 +190,7 @@ O Cherry passa a conviver com duas ferramentas irmãs, descritas em [`ferramenta
 
 Mudanças que tocam o Cherry:
 
-- **`cherry-instancias-por-uuid`:** o Cherry identifica cada instância pelo **UUID com o descritivo único**, lidos do contrato de identidade do Soda (somente leitura). A aba Sites passa a mostrar descritivo, UUID abreviado, porta e estado; as chaves `soda_instance_id` e `soda_descritivo` nunca são alteradas pelo Cherry; as abas de configuração **comum** (banco, portas, Redis, `default_site`, `apps.txt`) avisam que a alteração vale para todas as instâncias; o formulário de portas recusa portas alocadas a instâncias; o `bench new-site` gerado avisa que um site criado fora do Soda não terá identidade. Sem o Soda, o Cherry funciona como hoje. Versão prevista: `0.3.0`.
+- **`cherry-instancias-por-uuid`** *(implementado, ver a `0.5.0`)*: o Cherry identifica cada instância pelo **UUID com o descritivo único**, lidos do contrato de identidade do Soda (somente leitura). A aba Sites passa a mostrar descritivo, UUID abreviado, porta e estado; as chaves `soda_instance_id` e `soda_descritivo` nunca são alteradas pelo Cherry; as abas de configuração **comum** (banco, portas, Redis, `default_site`, `apps.txt`) avisam que a alteração vale para todas as instâncias; o formulário de portas recusa portas alocadas a instâncias; o `bench new-site` gerado avisa que um site criado fora do Soda não terá identidade. Sem o Soda, o Cherry funciona como hoje. Versão prevista: `0.3.0`.
 - **`cherry-perfis-de-banco`** *(implementado na `0.4.0`, ver acima)*: a escolha do banco é do Cherry. Ele passa a manter **perfis de banco** nomeados (MariaDB e/ou PostgreSQL; host, porta, usuário; **nunca senha**), com exatamente um padrão, gravado no `common_site_config.json` para o `bench new-site` puro continuar funcionando. O teste de conexão vale por perfil; os perfis são publicados somente para leitura ao Soda e ao Chantilly; um perfil em uso por instância não é removido. Um bench existente vira o perfil padrão sem perder nada. Versão prevista: `0.4.0`.
 - **Docker:** a configuração em `docker/` ([`docker.md`](docker.md)) não substitui o Cherry; ela segue a escolha de banco que o Cherry mantém (o Compose combina o override de MariaDB ou de PostgreSQL). Editar o `docker-compose.yml` continua fora do que o Cherry faz hoje.
 - **`persistencia-sqlite-opcional`:** as preferências (`~/.cherry.json`) ganham SQLite como opção de persistência, ao lado do JSON, com migração sem perda e a mesma suíte de contrato nos dois formatos. Senha continua sem ser persistida em nenhum formato.
