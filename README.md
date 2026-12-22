@@ -61,7 +61,7 @@ quando a fonte é secundária.
 | **Split payment** — simulação na nota de venda | não exercitada no bench; ver `docs/split-payment.md` |
 | **Contábil**: plano de contas, lançamentos, apuração ICMS/IPI, SPED Fiscal, ECD completa | pronto |
 | EFD-Contribuições, EFD-Reinf (R-4020/R-2099), DeSTDA (núcleo mínimo) | pronto |
-| **ECF** — arquivo de importação para o PVA (Bloco 0 completo, `C`/`E` vazios, Bloco 9 derivado), ficha `Respostas ECF` e geração integrada; o PVA recupera a ECD e a ECF anterior e calcula o resto | pronto na regra pura; geração em bench por verificar |
+| **ECF** — arquivo de importação para o PVA (Bloco 0 completo, `C`/`E` vazios, Bloco 9 derivado), ficha `Respostas ECF` e geração integrada; o PVA recupera a ECD e a ECF anterior e calcula o resto | gera e anexa o arquivo, testado em site; não validado no PVA |
 | Boleto bancário (CNAB 240/400, emissão + conciliação de retorno) | pronto |
 | Pix (payload BR Code, `Company.chave_pix`) | pronto |
 | **RH/folha**: eSocial (S-1010/S-1200/S-1299/S-2200/S-2299), INSS, FGTS, IRRF | pronto |

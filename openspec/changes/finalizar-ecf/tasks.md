@@ -33,14 +33,14 @@
 
 ## 6. Respostas regulatórias e geração integrada
 
-> Estado em 2026-10-26: código, DocType (`Respostas ECF`), botão e testes puros prontos (suíte verde, `test_whitelist_com_permissao` incluso); `tests_bench/test_respostas_ecf.py` escrito e **não executado** — o app do bench é uma cópia independente da worktree e rodar exige copiá-lo e migrar o site. As tarefas ficam abertas até a verificação em bench. A ação mora na ficha (empresa + ano), não na tela da `Company`: o CTA pertence ao objeto que a gera.
+> Estado em 2026-12-22: DocType, permissão e geração completa verificados no site `v16` (9 testes). A 6.3 fica aberta: o botão não foi clicado num navegador. A ação mora na ficha (empresa + ano), não na tela da `Company`: o CTA pertence ao objeto que a gera.
 
-- [ ] 6.1 Criar o DocType de respostas regulatórias por empresa e ano‑calendário (`0010`, `0020`, CEBAS), sem padrão, distinguindo sugestão de confirmado e declarando o que cada campo aceita — verificar com bench: salvar, reler por outro caminho e comparar; valor salvo não é sobrescrito por sugestão.
-- [ ] 6.2 Implementar a geração integrada em `integracao/` (aplicabilidade, respostas, montagem, `Arquivo SPED` tipo ECF), com `has_permission` antes de qualquer leitura e sem `ignore_permissions` — verificar com `tests/test_whitelist_com_permissao.py` verde e teste de bench em que usuário sem papel recebe `PermissionError` sem registro criado.
+- [x] 6.1 Criar o DocType de respostas regulatórias por empresa e ano‑calendário (`0010`, `0020`, CEBAS), sem padrão, distinguindo sugestão de confirmado e declarando o que cada campo aceita — verificar com bench: salvar, reler por outro caminho e comparar; valor salvo não é sobrescrito por sugestão.
+- [x] 6.2 Implementar a geração integrada em `integracao/` (aplicabilidade, respostas, montagem, `Arquivo SPED` tipo ECF), com `has_permission` antes de qualquer leitura e sem `ignore_permissions` — verificar com `tests/test_whitelist_com_permissao.py` verde e teste de bench em que usuário sem papel recebe `PermissionError` sem registro criado.
 - [ ] 6.3 Expor a ação na tela da empresa com o resultado listando as etapas fora do sistema (importar no PVA, ECD transmitida, ECF anterior no Lucro Real) — verificar manualmente no bench e registrar em `docs/ecf-estado.md`.
 
 ## 7. Fechamento
 
 - [x] 7.1 Atualizar `docs/ecf-estado.md`, `docs/ecf-bloco-0.md`, `docs/gaps.md`, `docs/README.md` e `CLAUDE.md`, e registrar as changes seguintes propostas (lançamentos facultativos de entrada do Presumido e do Lucro Real) — verificar com `ruff` limpo, suíte pura verde e links conferidos por script.
 - [x] 7.2 Registrar a validação no PVA: gerar o arquivo de uma empresa de teste, validar no programa da ECF e anexar o resultado em `docs/ecf-estado.md`, ou registrar "não executado" e por quê — verificar pelo resultado anexado ou pela declaração explícita.
-- [ ] 7.3 Rodar `python scripts/cobertura_de_bench.py` e os testes de bench dos módulos novos — verificar pela saída anexada ao documento de estado.
+- [x] 7.3 Rodar `python scripts/cobertura_de_bench.py` e os testes de bench dos módulos novos — verificar pela saída anexada ao documento de estado.

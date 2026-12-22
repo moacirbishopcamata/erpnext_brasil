@@ -26,9 +26,10 @@ projeto não gera; assinar e transmitir.
 
 **Não verificado — declarado, não escondido**
 
-- `tests_bench/test_respostas_ecf.py` está escrito e **não foi executado**: o app do bench é uma cópia independente
-  e rodar exigiria copiá-lo e migrar o site. Até lá, nenhum comportamento do DocType, da permissão ou do botão foi
-  visto num site real.
+- **Em site real desde 2026-12-22:** os 9 testes de `tests_bench/test_respostas_ecf.py` passam no `v16`, inclusive a
+  geração completa, relida do disco. O botão ainda não foi clicado num navegador.
+- Até essa data, ECF e EFD montavam o arquivo e guardavam só o hash: o conteúdo se perdia. Agora ele fica anexado, privado,
+  no campo **Arquivo** do `Arquivo SPED`.
 - **Validação no PVA: não executada.** O programa não está disponível neste ambiente; nenhum arquivo gerado foi
   validado por ele. Duas escolhas dependem disso: a contagem do `9990` (inclui o `9999`, como no exemplo do manual,
   contra a convenção da EFD do projeto) e `IND_REC_RECEITA` aceito fora do Lucro Presumido (o exemplo do manual o traz

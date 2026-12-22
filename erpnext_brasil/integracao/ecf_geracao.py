@@ -121,6 +121,7 @@ def gerar_ecf(company: str, address: str, ano_calendario: int) -> dict:
 	)
 	registro.registrar_conteudo(texto)
 	registro.insert()
+	registro.anexar_conteudo(texto)
 
 	return {
 		"registro": registro.name,

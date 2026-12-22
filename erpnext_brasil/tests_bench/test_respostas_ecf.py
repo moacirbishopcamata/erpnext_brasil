@@ -8,6 +8,9 @@ arquivo e o que fica gravado depois. Nenhum teste aqui confere o conteúdo do ar
 que só o bench prova é que o DocType existe com os campos certos e que a geração respeita permissão.
 """
 
+import hashlib
+from pathlib import Path
+
 import frappe
 from frappe.tests.utils import FrappeTestCase
 
@@ -162,3 +165,55 @@ class TestRespostasEcf(FrappeTestCase):
 
 		with self.assertRaises(frappe.ValidationError):
 			gerar_ecf(self.company, "qualquer", ANO)
+
+	def test_gerar_guarda_o_arquivo_que_o_usuario_leva_ao_pva(self):
+		"""O caminho feliz: relê do disco o que foi gerado e confere com o registro."""
+		from erpnext_brasil.integracao.ecf_geracao import gerar_ecf
+
+		frappe.db.set_value(
+			"Company",
+			self.company,
+			{
+				"tax_id": "11222333000181",
+				"br_regime_tributario": "Regime Normal",
+				"br_natureza_juridica": "2062",
+				"br_cnae_principal": "6201501",
+			},
+		)
+		frappe.clear_document_cache("Company", self.company)
+		endereco = frappe.get_doc(
+			{
+				"doctype": "Address",
+				"address_title": "_Teste ECF",
+				"address_type": "Billing",
+				"address_line1": "Avenida São João",
+				"br_numero_endereco": "100",
+				"br_bairro": "Centro",
+				"br_codigo_municipio_ibge": "1100205",
+				"city": "Porto Velho",
+				"state": "RO",
+				"pincode": "76801000",
+				"country": "Brazil",
+				"phone": "6932221111",
+				"email_id": "ecf@example.com",
+				"links": [{"link_doctype": "Company", "link_name": self.company}],
+			}
+		).insert()
+		frappe.get_doc(_ficha(self.company, confirmado=1)).insert()
+
+		retorno = gerar_ecf(self.company, endereco.name, ANO)
+		registro = frappe.db.get_value(
+			"Arquivo SPED",
+			retorno["registro"],
+			["arquivo", "hash_conteudo", "quantidade_de_linhas"],
+			as_dict=True,
+		)
+		anexo = frappe.get_doc("File", {"file_url": registro.arquivo})
+		self.addCleanup(Path(anexo.get_full_path()).unlink, missing_ok=True)
+		conteudo = Path(anexo.get_full_path()).read_bytes()
+
+		self.assertTrue(anexo.is_private)
+		self.assertTrue(conteudo.startswith(b"|0000|LECF|"))
+		self.assertIn("São João".encode("latin-1"), conteudo)
+		self.assertEqual(hashlib.sha256(conteudo).hexdigest(), registro.hash_conteudo)
+		self.assertEqual(conteudo.count(b"\r\n"), registro.quantidade_de_linhas)

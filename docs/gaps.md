@@ -229,7 +229,7 @@ O padrão é claro: quatro dos seis dependem de um orquestrador que não existe 
 
 **Atualização de 2026-09-15**: sobram **quatro** módulos inalcançáveis:
 - `cte_extracao`: será desorfanado pelo change `fechar-laco-cte-mdfe` (MDF-e o consome)
-- `ecf_dados_empresa`: desorfanado em 2026-10-26 por `integracao/ecf_geracao.py` (código pronto; **não exercitado em bench**)
+- `ecf_dados_empresa`: desorfanado em 2026-10-26 por `integracao/ecf_geracao.py` (exercitado em bench em 2026-12-22)
 - `efd_dados_cadastrais`: parcialmente desorfanado (Bloco 0 pronto; blocos C/D/E/H/K dependem de leitura de site)
 - `conta_bancaria`: depende de módulo de campo livre do boleto (tropicalização bancária)
 outros dois esperam um **gerador de arquivo** que junte os blocos já implementados do EFD
