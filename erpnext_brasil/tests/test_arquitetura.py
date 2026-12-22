@@ -97,6 +97,37 @@ class TestPacotesPurosDasFerramentas(unittest.TestCase):
 		)
 
 
+PACOTES_PUROS_DA_REGRA = ("contabil", "folha")
+"""Regra contábil e de folha: puras como `fiscal/`. Até a reanálise de 2026-10-26 só `fiscal/` era vigiado."""
+
+
+class TestPacotesPurosDaRegraContabilEDeFolha(unittest.TestCase):
+	"""`contabil/` e `folha/` não conhecem o framework nem a camada de integração.
+
+	A pureza dos dois valia só por convenção: um `import frappe` em qualquer um passaria na suíte e
+	tiraria a regra contábil e a de folha do que se testa sem bench.
+	"""
+
+	def test_existem_e_nao_estao_vazios(self):
+		for nome in PACOTES_PUROS_DA_REGRA:
+			with self.subTest(pacote=nome):
+				self.assertTrue(_modulos(RAIZ / nome), f"o pacote {nome} sumiu")
+
+	def test_nenhum_importa_frappe_nem_a_integracao(self):
+		proibidos = ("frappe", "erpnext_brasil.integracao")
+		violacoes = [
+			f"{p.relative_to(RAIZ).as_posix()} importa {proibido}"
+			for nome in PACOTES_PUROS_DA_REGRA
+			for p in _modulos(RAIZ / nome)
+			for proibido in proibidos
+			if _importa(p, proibido)
+		]
+
+		self.assertEqual(
+			violacoes, [], "regra contábil ou de folha dependendo de framework ou da camada de integração"
+		)
+
+
 class TestSuiteRodaSemBench(unittest.TestCase):
 	def test_nenhum_teste_importa_frappe(self):
 		"""Se um teste precisar de frappe, a suíte deixa de rodar em qualquer máquina."""

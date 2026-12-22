@@ -61,7 +61,7 @@ quando a fonte é secundária.
 | **Split payment** — simulação na nota de venda | não exercitada no bench; ver `docs/split-payment.md` |
 | **Contábil**: plano de contas, lançamentos, apuração ICMS/IPI, SPED Fiscal, ECD completa | pronto |
 | EFD-Contribuições, EFD-Reinf (R-4020/R-2099), DeSTDA (núcleo mínimo) | pronto |
-| **ECF** — registros avulsos dos Blocos 0/J/K; Blocos L/M/N (Lucro Real) e P (Lucro Presumido) só com abertura e encerramento | **sem arquivo entregável** — change `finalizar-ecf` proposta (OpenSpec); ver `docs/ecf-estado.md` |
+| **ECF** — arquivo de importação para o PVA (Bloco 0 completo, `C`/`E` vazios, Bloco 9 derivado), ficha `Respostas ECF` e geração integrada; o PVA recupera a ECD e a ECF anterior e calcula o resto | gera e anexa o arquivo, testado em site; não validado no PVA |
 | Boleto bancário (CNAB 240/400, emissão + conciliação de retorno) | pronto |
 | Pix (payload BR Code, `Company.chave_pix`) | pronto |
 | **RH/folha**: eSocial (S-1010/S-1200/S-1299/S-2200/S-2299), INSS, FGTS, IRRF | pronto |
@@ -434,7 +434,8 @@ declarando o nível de confiança quando a fonte é secundária. Alguns pontos d
 | [mdfe-estado.md](docs/mdfe-estado.md) | Estado do MDF-e — conteúdo, assinatura, orquestração, os sete eventos |
 | [cte-mdfe-autorizadores.md](docs/cte-mdfe-autorizadores.md) | Autorizador por UF de CT-e (4 grupos) e MDF-e (nacional único) |
 | [certificado-a1-configuracao.md](docs/certificado-a1-configuracao.md) | Certificado A1 e ambiente SEFAZ via `Company` |
-| [ecf-estado.md](docs/ecf-estado.md) | Estado da ECF — registros dos Blocos 0/J/K prontos; L/M/N/P só abertura e encerramento; o que bloqueia o resto |
+| [ecf-estado.md](docs/ecf-estado.md) | Estado da ECF — arquivo de importação (Bloco 0, ficha de respostas, geração), o que fica no PVA e o que falta verificar |
+| [ecf-fontes.md](docs/ecf-fontes.md) | Fontes primárias da ECF (Manual do Leiaute 12 e tabelas), com hash, achados e defeitos do código antigo |
 | [rh-estado-esocial.md](docs/rh-estado-esocial.md) | Estado do eSocial/folha — INSS, FGTS, IRRF |
 | [nfse-estado.md](docs/nfse-estado.md) | NFS-e: dois caminhos (nacional e municipal), o que está verificado e a decisão de escopo |
 | [revisao-total.md](docs/revisao-total.md) · [reanalise/](docs/reanalise/linha-de-base.md) | Revisão total de 2026-10-11 e reanálise incremental de 2026-10-26: achados, situação de cada um e o que não foi executado |

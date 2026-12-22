@@ -127,6 +127,7 @@ def gerar_efd(company: str, address: str, data_inicial: str, data_final: str) ->
 	)
 	registro.registrar_conteudo(texto)
 	registro.insert()
+	registro.anexar_conteudo(texto)
 
 	return {
 		"registro": registro.name,

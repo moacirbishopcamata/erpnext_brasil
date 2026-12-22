@@ -19,3 +19,7 @@ common_site_config.json
 # cobertura local do Cherry (scripts/cherry)
 .coverage
 htmlcov/
+
+# Temporários locais: registros de plugin e scripts avulsos
+.cto-toolkit/
+scripts/_tmp_*

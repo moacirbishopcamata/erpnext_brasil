@@ -43,3 +43,21 @@ class ArquivoSPED(Document):
 
 		self.hash_conteudo = hashlib.sha256(bytes_do_arquivo).hexdigest()
 		self.quantidade_de_linhas = len([linha for linha in texto.split("\n") if linha.strip()])
+
+	def anexar_conteudo(self, texto: str) -> None:
+		"""Guarda o próprio arquivo, privado, no campo `arquivo`: é ele que o usuário leva ao PVA.
+
+		Exige o registro já inserido, porque o anexo aponta para o nome dele. Os bytes são os mesmos do hash.
+		"""
+		anexo = frappe.get_doc(
+			{
+				"doctype": "File",
+				"file_name": f"{self.name}.txt",
+				"attached_to_doctype": self.doctype,
+				"attached_to_name": self.name,
+				"attached_to_field": "arquivo",
+				"is_private": 1,
+				"content": texto.encode(_CODIFICACAO, errors="replace"),
+			}
+		).insert()
+		self.db_set("arquivo", anexo.file_url)

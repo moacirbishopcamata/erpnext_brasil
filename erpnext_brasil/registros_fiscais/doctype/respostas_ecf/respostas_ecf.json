@@ -1,0 +1,764 @@
+{
+ "actions": [],
+ "allow_rename": 0,
+ "autoname": "format:ECF-{company}-{ano_calendario}",
+ "creation": "2026-10-26 00:00:00.000000",
+ "doctype": "DocType",
+ "editable_grid": 0,
+ "engine": "InnoDB",
+ "field_order": [
+  "company",
+  "ano_calendario",
+  "confirmado",
+  "coluna_ficha",
+  "indicador_situacao_inicio_periodo",
+  "secao_aplicabilidade",
+  "orgao_publico",
+  "coluna_aplicabilidade",
+  "inativa_o_ano_todo",
+  "secao_0010",
+  "optante_refis",
+  "forma_tributacao",
+  "forma_apuracao",
+  "qualificacao_pj",
+  "forma_tributacao_periodo",
+  "meses_balanco_reducao",
+  "coluna_0010",
+  "tipo_escrituracao",
+  "tipo_entidade",
+  "forma_apuracao_imune",
+  "apuracao_csll_imune",
+  "criterio_receita",
+  "hash_ecf_anterior",
+  "secao_0020",
+  "aliquota_csll",
+  "coluna_cebas",
+  "possui_cebas",
+  "cebas",
+  "secao_indicadores_0020",
+  "ind_adm_fun_clu",
+  "ind_part_cons",
+  "ind_op_ext",
+  "ind_op_vinc",
+  "ind_pj_enquad",
+  "ind_part_ext",
+  "ind_ativ_rural",
+  "ind_luc_exp",
+  "ind_red_isen",
+  "coluna_ind20_9",
+  "ind_fin",
+  "ind_part_colig",
+  "ind_rec_ext",
+  "ind_ativ_ext",
+  "ind_pgto_ext",
+  "ind_e_com_ti",
+  "ind_roy_rec",
+  "ind_roy_pag",
+  "ind_rend_serv",
+  "coluna_ind20_18",
+  "ind_pgto_rem",
+  "ind_inov_tec",
+  "ind_cap_inf",
+  "ind_pj_hab",
+  "ind_polo_am",
+  "ind_zon_exp",
+  "ind_area_com",
+  "ind_pais_a_pais",
+  "ind_derex",
+  "secao_indicadores_0021",
+  "ind_repes",
+  "ind_recap",
+  "ind_padis",
+  "ind_reidi",
+  "ind_recine",
+  "ind_retid",
+  "coluna_ind21_6",
+  "ind_oleo_bunker",
+  "ind_reporto",
+  "ind_ret_ii",
+  "ind_ret_pmcmv",
+  "ind_ret_eei",
+  "ind_ebas",
+  "coluna_ind21_12",
+  "ind_repetro_industrializacao",
+  "ind_repetro_nacional",
+  "ind_repetro_permanente",
+  "ind_repetro_temporario",
+  "ind_redata",
+  "secao_representante",
+  "representante_nome",
+  "representante_cpf_cnpj",
+  "representante_qualificacao",
+  "coluna_representante",
+  "representante_email",
+  "representante_telefone",
+  "secao_contador",
+  "contador_nome",
+  "contador_cpf",
+  "contador_crc",
+  "coluna_contador",
+  "contador_email",
+  "contador_telefone"
+ ],
+ "fields": [
+  {
+   "fieldname": "company",
+   "fieldtype": "Link",
+   "label": "Empresa",
+   "options": "Company",
+   "reqd": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "set_only_once": 1
+  },
+  {
+   "fieldname": "ano_calendario",
+   "fieldtype": "Int",
+   "label": "Ano-calendário",
+   "reqd": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "set_only_once": 1,
+   "description": "Ex.: 2025. A ECF cobre o ano inteiro (1º de janeiro a 31 de dezembro)."
+  },
+  {
+   "fieldname": "confirmado",
+   "fieldtype": "Check",
+   "label": "Respostas conferidas e confirmadas",
+   "in_list_view": 1,
+   "description": "Marque depois de conferir. Nada aqui é preenchido pelo sistema; a geração só usa fichas confirmadas e, ao confirmar, o conjunto é validado contra as regras do manual."
+  },
+  {
+   "fieldname": "coluna_ficha",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "indicador_situacao_inicio_periodo",
+   "fieldtype": "Select",
+   "label": "Situação no início do período",
+   "options": "\n0\n1\n2\n3\n4\n5\n6\n7",
+   "description": "0 = regular, início no primeiro dia do ano; 1 = abertura, início de atividades no ano-calendário; 2 = resultante de fusão ou cisão total; 3 = resultante de mudança de qualificação; 4 = início de obrigatoriedade no ano (exclusão do Simples); 5 = resultante de desenquadramento como imune ou isenta; 6 = realizou incorporação ou remanescente de cisão parcial; 7 = retorno às atividades de empresa inativa.",
+   "reqd": 1
+  },
+  {
+   "fieldname": "secao_aplicabilidade",
+   "fieldtype": "Section Break",
+   "label": "Quem entrega a ECF"
+  },
+  {
+   "fieldname": "orgao_publico",
+   "fieldtype": "Select",
+   "label": "Órgão público, autarquia ou fundação pública?",
+   "options": "\nSim\nNão",
+   "description": "Dispensa a ECF (manual do leiaute 12, seção 1.1). O optante do Simples Nacional é lido do regime tributário da empresa."
+  },
+  {
+   "fieldname": "coluna_aplicabilidade",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "inativa_o_ano_todo",
+   "fieldtype": "Select",
+   "label": "Inativa durante todo o ano-calendário?",
+   "options": "\nSim\nNão",
+   "description": "Sem nenhuma atividade operacional, não operacional, patrimonial ou financeira no ano inteiro. A inatividade é anual (seção 1.30)."
+  },
+  {
+   "fieldname": "secao_0010",
+   "fieldtype": "Section Break",
+   "label": "Parâmetros de tributação (0010)"
+  },
+  {
+   "fieldname": "optante_refis",
+   "fieldtype": "Select",
+   "label": "Optante pelo Refis?",
+   "options": "\nS\nN",
+   "description": "OPT_REFIS.",
+   "reqd": 1
+  },
+  {
+   "fieldname": "forma_tributacao",
+   "fieldtype": "Select",
+   "label": "Forma de tributação",
+   "options": "\n1\n2\n3\n4\n5\n6\n7\n8\n9",
+   "description": "1 = Lucro Real; 2 = Lucro Real/Arbitrado; 3 = Lucro Presumido/Real; 4 = Lucro Presumido/Real/Arbitrado; 5 = Lucro Presumido; 6 = Lucro Arbitrado; 7 = Lucro Presumido/Arbitrado; 8 = Imune do IRPJ; 9 = Isenta do IRPJ. A tributação do futebol (10) não é suportada.",
+   "reqd": 1
+  },
+  {
+   "fieldname": "forma_apuracao",
+   "fieldtype": "Select",
+   "label": "Forma de apuração do IRPJ e da CSLL",
+   "options": "\nT\nA",
+   "description": "T = trimestral; A = anual. Não se preenche para imune ou isenta."
+  },
+  {
+   "fieldname": "qualificacao_pj",
+   "fieldtype": "Select",
+   "label": "Qualificação da pessoa jurídica",
+   "options": "\n01\n02\n03",
+   "description": "01 = PJ em geral; 02 = PJ componente do sistema financeiro; 03 = seguradora, capitalização ou previdência complementar aberta. Não se preenche para imune ou isenta."
+  },
+  {
+   "fieldname": "forma_tributacao_periodo",
+   "fieldtype": "Data",
+   "label": "Forma de tributação por trimestre",
+   "length": 4,
+   "description": "4 caracteres, um por trimestre, de 0, R, P, A, E ou S (0 = trimestre fora do período). Ex.: RRRR. Não se preenche para imune ou isenta."
+  },
+  {
+   "fieldname": "meses_balanco_reducao",
+   "fieldtype": "Data",
+   "label": "Apuração das estimativas mensais",
+   "length": 12,
+   "description": "12 caracteres, um por mês, de 0, E (estimativa) ou B (balanço de redução). Só na apuração anual."
+  },
+  {
+   "fieldname": "coluna_0010",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "tipo_escrituracao",
+   "fieldtype": "Select",
+   "label": "Tipo de escrituração",
+   "options": "\nC\nL",
+   "description": "C = obrigada à ECD ou entrega facultativa (haverá recuperação dos dados); L = não obrigada à ECD / Livro Caixa. Só Lucro Presumido, imune e isenta."
+  },
+  {
+   "fieldname": "tipo_entidade",
+   "fieldtype": "Select",
+   "label": "Tipo de entidade imune ou isenta",
+   "options": "\n01\n02\n03\n04\n05\n06\n07\n08\n09\n10\n11\n12\n13\n14\n15\n16\n99",
+   "description": "Só imune ou isenta."
+  },
+  {
+   "fieldname": "forma_apuracao_imune",
+   "fieldtype": "Select",
+   "label": "Apuração do IRPJ da imune ou isenta",
+   "options": "\nA\nT\nD",
+   "description": "A = anual; T = trimestral; D = desobrigada."
+  },
+  {
+   "fieldname": "apuracao_csll_imune",
+   "fieldtype": "Select",
+   "label": "Apuração da CSLL da imune ou isenta",
+   "options": "\nA\nT\nD",
+   "description": "A = anual; T = trimestral; D = desobrigada."
+  },
+  {
+   "fieldname": "criterio_receita",
+   "fieldtype": "Select",
+   "label": "Critério de reconhecimento de receitas",
+   "options": "\n1\n2",
+   "description": "1 = regime de caixa; 2 = regime de competência. Obrigatório no Lucro Presumido."
+  },
+  {
+   "fieldname": "hash_ecf_anterior",
+   "fieldtype": "Data",
+   "label": "Hash da ECF anterior",
+   "length": 40,
+   "description": "Hash do arquivo da ECF anterior, quando houver (até 40 caracteres)."
+  },
+  {
+   "fieldname": "secao_0020",
+   "fieldtype": "Section Break",
+   "label": "Parâmetros complementares (0020)"
+  },
+  {
+   "fieldname": "aliquota_csll",
+   "fieldtype": "Select",
+   "label": "Alíquota da CSLL",
+   "options": "\n1\n3\n4\n7\n8",
+   "description": "1 = alíquota de 9%; 3 = alíquota de 20%; 4 = alíquota de 15%; 7 = alíquota de 9% a 12%; 8 = alíquota de 15% a 17,5%.",
+   "reqd": 1
+  },
+  {
+   "fieldname": "coluna_cebas",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "possui_cebas",
+   "fieldtype": "Select",
+   "label": "Possui o CEBAS?",
+   "options": "\nS\nN",
+   "description": "Só entidade imune ou isenta de assistência social, educação ou saúde."
+  },
+  {
+   "fieldname": "cebas",
+   "fieldtype": "Data",
+   "label": "Número do CEBAS",
+   "length": 30,
+   "description": "Só se possui o CEBAS."
+  },
+  {
+   "fieldname": "secao_indicadores_0020",
+   "fieldtype": "Section Break",
+   "label": "Indicadores do 0020 (S ou N)"
+  },
+  {
+   "fieldname": "ind_adm_fun_clu",
+   "fieldtype": "Select",
+   "label": "IND_ADM_FUN_CLU",
+   "options": "\nS\nN",
+   "description": "Indicador IND_ADM_FUN_CLU do registro 0020."
+  },
+  {
+   "fieldname": "ind_part_cons",
+   "fieldtype": "Select",
+   "label": "IND_PART_CONS",
+   "options": "\nS\nN",
+   "description": "Indicador IND_PART_CONS do registro 0020."
+  },
+  {
+   "fieldname": "ind_op_ext",
+   "fieldtype": "Select",
+   "label": "IND_OP_EXT",
+   "options": "\nS\nN",
+   "description": "Indicador IND_OP_EXT do registro 0020."
+  },
+  {
+   "fieldname": "ind_op_vinc",
+   "fieldtype": "Select",
+   "label": "IND_OP_VINC",
+   "options": "\nS\nN",
+   "description": "Indicador IND_OP_VINC do registro 0020."
+  },
+  {
+   "fieldname": "ind_pj_enquad",
+   "fieldtype": "Select",
+   "label": "IND_PJ_ENQUAD",
+   "options": "\nS\nN",
+   "description": "Indicador IND_PJ_ENQUAD do registro 0020."
+  },
+  {
+   "fieldname": "ind_part_ext",
+   "fieldtype": "Select",
+   "label": "IND_PART_EXT",
+   "options": "\nS\nN",
+   "description": "Indicador IND_PART_EXT do registro 0020."
+  },
+  {
+   "fieldname": "ind_ativ_rural",
+   "fieldtype": "Select",
+   "label": "IND_ATIV_RURAL",
+   "options": "\nS\nN",
+   "description": "Indicador IND_ATIV_RURAL do registro 0020."
+  },
+  {
+   "fieldname": "ind_luc_exp",
+   "fieldtype": "Select",
+   "label": "IND_LUC_EXP",
+   "options": "\nS\nN",
+   "description": "Indicador IND_LUC_EXP do registro 0020."
+  },
+  {
+   "fieldname": "ind_red_isen",
+   "fieldtype": "Select",
+   "label": "IND_RED_ISEN",
+   "options": "\nS\nN",
+   "description": "Indicador IND_RED_ISEN do registro 0020."
+  },
+  {
+   "fieldname": "coluna_ind20_9",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "ind_fin",
+   "fieldtype": "Select",
+   "label": "IND_FIN",
+   "options": "\nS\nN",
+   "description": "Indicador IND_FIN do registro 0020."
+  },
+  {
+   "fieldname": "ind_part_colig",
+   "fieldtype": "Select",
+   "label": "IND_PART_COLIG",
+   "options": "\nS\nN",
+   "description": "Indicador IND_PART_COLIG do registro 0020."
+  },
+  {
+   "fieldname": "ind_rec_ext",
+   "fieldtype": "Select",
+   "label": "IND_REC_EXT",
+   "options": "\nS\nN",
+   "description": "Indicador IND_REC_EXT do registro 0020."
+  },
+  {
+   "fieldname": "ind_ativ_ext",
+   "fieldtype": "Select",
+   "label": "IND_ATIV_EXT",
+   "options": "\nS\nN",
+   "description": "Indicador IND_ATIV_EXT do registro 0020."
+  },
+  {
+   "fieldname": "ind_pgto_ext",
+   "fieldtype": "Select",
+   "label": "IND_PGTO_EXT",
+   "options": "\nS\nN",
+   "description": "Indicador IND_PGTO_EXT do registro 0020."
+  },
+  {
+   "fieldname": "ind_e_com_ti",
+   "fieldtype": "Select",
+   "label": "IND_E-COM_TI",
+   "options": "\nS\nN",
+   "description": "Indicador IND_E-COM_TI do registro 0020."
+  },
+  {
+   "fieldname": "ind_roy_rec",
+   "fieldtype": "Select",
+   "label": "IND_ROY_REC",
+   "options": "\nS\nN",
+   "description": "Indicador IND_ROY_REC do registro 0020."
+  },
+  {
+   "fieldname": "ind_roy_pag",
+   "fieldtype": "Select",
+   "label": "IND_ROY_PAG",
+   "options": "\nS\nN",
+   "description": "Indicador IND_ROY_PAG do registro 0020."
+  },
+  {
+   "fieldname": "ind_rend_serv",
+   "fieldtype": "Select",
+   "label": "IND_REND_SERV",
+   "options": "\nS\nN",
+   "description": "Indicador IND_REND_SERV do registro 0020."
+  },
+  {
+   "fieldname": "coluna_ind20_18",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "ind_pgto_rem",
+   "fieldtype": "Select",
+   "label": "IND_PGTO_REM",
+   "options": "\nS\nN",
+   "description": "Indicador IND_PGTO_REM do registro 0020."
+  },
+  {
+   "fieldname": "ind_inov_tec",
+   "fieldtype": "Select",
+   "label": "IND_INOV_TEC",
+   "options": "\nS\nN",
+   "description": "Indicador IND_INOV_TEC do registro 0020."
+  },
+  {
+   "fieldname": "ind_cap_inf",
+   "fieldtype": "Select",
+   "label": "IND_CAP_INF",
+   "options": "\nS\nN",
+   "description": "Indicador IND_CAP_INF do registro 0020."
+  },
+  {
+   "fieldname": "ind_pj_hab",
+   "fieldtype": "Select",
+   "label": "IND_PJ_HAB",
+   "options": "\nS\nN",
+   "description": "Indicador IND_PJ_HAB do registro 0020."
+  },
+  {
+   "fieldname": "ind_polo_am",
+   "fieldtype": "Select",
+   "label": "IND_POLO_AM",
+   "options": "\nS\nN",
+   "description": "Indicador IND_POLO_AM do registro 0020."
+  },
+  {
+   "fieldname": "ind_zon_exp",
+   "fieldtype": "Select",
+   "label": "IND_ZON_EXP",
+   "options": "\nS\nN",
+   "description": "Indicador IND_ZON_EXP do registro 0020."
+  },
+  {
+   "fieldname": "ind_area_com",
+   "fieldtype": "Select",
+   "label": "IND_AREA_COM",
+   "options": "\nS\nN",
+   "description": "Indicador IND_AREA_COM do registro 0020."
+  },
+  {
+   "fieldname": "ind_pais_a_pais",
+   "fieldtype": "Select",
+   "label": "IND_PAIS_A_PAIS",
+   "options": "\nS\nN",
+   "description": "Indicador IND_PAIS_A_PAIS do registro 0020."
+  },
+  {
+   "fieldname": "ind_derex",
+   "fieldtype": "Select",
+   "label": "IND_DEREX",
+   "options": "\nS\nN",
+   "description": "Indicador IND_DEREX do registro 0020."
+  },
+  {
+   "fieldname": "secao_indicadores_0021",
+   "fieldtype": "Section Break",
+   "label": "Programas de incentivo (0021) — só se IND_PJ_HAB = S"
+  },
+  {
+   "fieldname": "ind_repes",
+   "fieldtype": "Select",
+   "label": "IND_REPES",
+   "options": "\nS\nN",
+   "description": "Indicador IND_REPES do registro 0021.",
+   "depends_on": "eval:doc.ind_pj_hab=='S'"
+  },
+  {
+   "fieldname": "ind_recap",
+   "fieldtype": "Select",
+   "label": "IND_RECAP",
+   "options": "\nS\nN",
+   "description": "Indicador IND_RECAP do registro 0021.",
+   "depends_on": "eval:doc.ind_pj_hab=='S'"
+  },
+  {
+   "fieldname": "ind_padis",
+   "fieldtype": "Select",
+   "label": "IND_PADIS",
+   "options": "\nS\nN",
+   "description": "Indicador IND_PADIS do registro 0021.",
+   "depends_on": "eval:doc.ind_pj_hab=='S'"
+  },
+  {
+   "fieldname": "ind_reidi",
+   "fieldtype": "Select",
+   "label": "IND_REIDI",
+   "options": "\nS\nN",
+   "description": "Indicador IND_REIDI do registro 0021.",
+   "depends_on": "eval:doc.ind_pj_hab=='S'"
+  },
+  {
+   "fieldname": "ind_recine",
+   "fieldtype": "Select",
+   "label": "IND_RECINE",
+   "options": "\nS\nN",
+   "description": "Indicador IND_RECINE do registro 0021.",
+   "depends_on": "eval:doc.ind_pj_hab=='S'"
+  },
+  {
+   "fieldname": "ind_retid",
+   "fieldtype": "Select",
+   "label": "IND_RETID",
+   "options": "\nS\nN",
+   "description": "Indicador IND_RETID do registro 0021.",
+   "depends_on": "eval:doc.ind_pj_hab=='S'"
+  },
+  {
+   "fieldname": "coluna_ind21_6",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "ind_oleo_bunker",
+   "fieldtype": "Select",
+   "label": "IND_OLEO_BUNKER",
+   "options": "\nS\nN",
+   "description": "Indicador IND_OLEO_BUNKER do registro 0021.",
+   "depends_on": "eval:doc.ind_pj_hab=='S'"
+  },
+  {
+   "fieldname": "ind_reporto",
+   "fieldtype": "Select",
+   "label": "IND_REPORTO",
+   "options": "\nS\nN",
+   "description": "Indicador IND_REPORTO do registro 0021.",
+   "depends_on": "eval:doc.ind_pj_hab=='S'"
+  },
+  {
+   "fieldname": "ind_ret_ii",
+   "fieldtype": "Select",
+   "label": "IND_RET_II",
+   "options": "\nS\nN",
+   "description": "Indicador IND_RET_II do registro 0021.",
+   "depends_on": "eval:doc.ind_pj_hab=='S'"
+  },
+  {
+   "fieldname": "ind_ret_pmcmv",
+   "fieldtype": "Select",
+   "label": "IND_RET_PMCMV",
+   "options": "\nS\nN",
+   "description": "Indicador IND_RET_PMCMV do registro 0021.",
+   "depends_on": "eval:doc.ind_pj_hab=='S'"
+  },
+  {
+   "fieldname": "ind_ret_eei",
+   "fieldtype": "Select",
+   "label": "IND_RET_EEI",
+   "options": "\nS\nN",
+   "description": "Indicador IND_RET_EEI do registro 0021.",
+   "depends_on": "eval:doc.ind_pj_hab=='S'"
+  },
+  {
+   "fieldname": "ind_ebas",
+   "fieldtype": "Select",
+   "label": "IND_EBAS",
+   "options": "\nS\nN",
+   "description": "Indicador IND_EBAS do registro 0021.",
+   "depends_on": "eval:doc.ind_pj_hab=='S'"
+  },
+  {
+   "fieldname": "coluna_ind21_12",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "ind_repetro_industrializacao",
+   "fieldtype": "Select",
+   "label": "IND_REPETRO_INDUSTRIALIZACAO",
+   "options": "\nS\nN",
+   "description": "Indicador IND_REPETRO_INDUSTRIALIZACAO do registro 0021.",
+   "depends_on": "eval:doc.ind_pj_hab=='S'"
+  },
+  {
+   "fieldname": "ind_repetro_nacional",
+   "fieldtype": "Select",
+   "label": "IND_REPETRO_NACIONAL",
+   "options": "\nS\nN",
+   "description": "Indicador IND_REPETRO_NACIONAL do registro 0021.",
+   "depends_on": "eval:doc.ind_pj_hab=='S'"
+  },
+  {
+   "fieldname": "ind_repetro_permanente",
+   "fieldtype": "Select",
+   "label": "IND_REPETRO_PERMANENTE",
+   "options": "\nS\nN",
+   "description": "Indicador IND_REPETRO_PERMANENTE do registro 0021.",
+   "depends_on": "eval:doc.ind_pj_hab=='S'"
+  },
+  {
+   "fieldname": "ind_repetro_temporario",
+   "fieldtype": "Select",
+   "label": "IND_REPETRO_TEMPORARIO",
+   "options": "\nS\nN",
+   "description": "Indicador IND_REPETRO_TEMPORARIO do registro 0021.",
+   "depends_on": "eval:doc.ind_pj_hab=='S'"
+  },
+  {
+   "fieldname": "ind_redata",
+   "fieldtype": "Select",
+   "label": "IND_REDATA",
+   "options": "\nS\nN",
+   "description": "Indicador IND_REDATA do registro 0021.",
+   "depends_on": "eval:doc.ind_pj_hab=='S'"
+  },
+  {
+   "fieldname": "secao_representante",
+   "fieldtype": "Section Break",
+   "label": "Signatário: representante da empresa (0930)"
+  },
+  {
+   "fieldname": "representante_nome",
+   "fieldtype": "Data",
+   "label": "Nome",
+   "length": 60
+  },
+  {
+   "fieldname": "representante_cpf_cnpj",
+   "fieldtype": "Data",
+   "label": "CPF ou CNPJ",
+   "length": 14,
+   "description": "Somente dígitos."
+  },
+  {
+   "fieldname": "representante_qualificacao",
+   "fieldtype": "Data",
+   "label": "Qualificação do assinante",
+   "length": 3,
+   "description": "Código da tabela do 0930 (ex.: 203 diretor, 204 conselheiro). Não use 900: é do contador."
+  },
+  {
+   "fieldname": "coluna_representante",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "representante_email",
+   "fieldtype": "Data",
+   "label": "E-mail",
+   "options": "Email"
+  },
+  {
+   "fieldname": "representante_telefone",
+   "fieldtype": "Data",
+   "label": "Telefone",
+   "options": "Phone"
+  },
+  {
+   "fieldname": "secao_contador",
+   "fieldtype": "Section Break",
+   "label": "Signatário: contador (0930, qualificação 900)"
+  },
+  {
+   "fieldname": "contador_nome",
+   "fieldtype": "Data",
+   "label": "Nome",
+   "length": 60,
+   "description": "Obrigatório, salvo imune ou isenta que não entrega ECD (p. 104)."
+  },
+  {
+   "fieldname": "contador_cpf",
+   "fieldtype": "Data",
+   "label": "CPF",
+   "length": 11,
+   "description": "Somente dígitos."
+  },
+  {
+   "fieldname": "contador_crc",
+   "fieldtype": "Data",
+   "label": "CRC",
+   "length": 15
+  },
+  {
+   "fieldname": "coluna_contador",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "contador_email",
+   "fieldtype": "Data",
+   "label": "E-mail",
+   "options": "Email"
+  },
+  {
+   "fieldname": "contador_telefone",
+   "fieldtype": "Data",
+   "label": "Telefone",
+   "options": "Phone"
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-10-26 00:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Registros Fiscais",
+ "name": "Respostas ECF",
+ "naming_rule": "Expression",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 0,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Accounts User",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Accounts Manager",
+   "share": 1,
+   "write": 1
+  }
+ ],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 1
+}

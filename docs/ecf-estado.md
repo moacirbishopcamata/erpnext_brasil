@@ -4,6 +4,46 @@ Mesma disciplina de `docs/mdfe-estado.md`/`docs/rh-estado-esocial.md` — levant
 implementar, recortar uma fatia. Registrado desde 2026-08-31 como "potencialmente do tamanho do
 bloco fiscal inteiro sozinho" — confirmado nesta investigação.
 
+## Estado em 2026-10-26 (change `finalizar-ecf`)
+
+Leitura do Manual do Leiaute 12 (fonte primária, `docs/ecf-fontes.md`) mudou o recorte: o PVA da ECF
+**recupera** a ECD (Bloco C) e a ECF anterior (Bloco E, Parte B) e **calcula** L100/L300/P100/P150/U100/U150 e a
+apuração. Na entrada só o Bloco 0 e as aberturas de `C`/`E` são obrigatórios; o resto é facultativo. O projeto
+passou a gerar o **arquivo de importação**, e não a calcular o IRPJ/CSLL.
+
+| Peça | Onde | Verificação |
+|---|---|---|
+| `0000`, `0001`, `0030`, `0930`, `0990` | `contabil/ecf_bloco_0.py` | exemplos literais do manual (suíte pura) |
+| `0010`, `0020`, `0021` sem valor padrão | `contabil/ecf_parametros.py` | exemplos do manual e regras `REGRA_*` (suíte pura) |
+| quem entrega / o que não se gera (SCP, TEF) | `contabil/ecf_aplicabilidade.py` | suíte pura |
+| arquivo: Bloco 0, `C`/`E` vazios, Bloco 9 derivado, CR LF, ISO‑8859‑1 | `contabil/ecf_arquivo.py` | contagens recalculadas a partir do texto (suíte pura) |
+| ficha por empresa e ano, conversão das respostas | DocType `Respostas ECF`, `contabil/ecf_respostas.py` | JSON do DocType × módulo conferidos por teste |
+| geração integrada com permissão | `integracao/ecf_geracao.py`, botão em `public/js/geracao_ecf.js` | `test_whitelist_com_permissao` verde |
+
+**O que o arquivo deixa para fora do sistema** (listado ao usuário a cada geração): importar no PVA; ter a ECD do
+ano transmitida; ter a ECF anterior transmitida (Lucro Real); informar no PVA os registros facultativos que o
+projeto não gera; assinar e transmitir.
+
+**Não verificado — declarado, não escondido**
+
+- **Em site real desde 2026-12-22:** os 9 testes de `tests_bench/test_respostas_ecf.py` passam no `v16`, inclusive a
+  geração completa, relida do disco. O botão ainda não foi clicado num navegador.
+- Até essa data, ECF e EFD montavam o arquivo e guardavam só o hash: o conteúdo se perdia. Agora ele fica anexado, privado,
+  no campo **Arquivo** do `Arquivo SPED`.
+- **Validação no PVA: não executada.** O programa não está disponível neste ambiente; nenhum arquivo gerado foi
+  validado por ele. Duas escolhas dependem disso: a contagem do `9990` (inclui o `9999`, como no exemplo do manual,
+  contra a convenção da EFD do projeto) e `IND_REC_RECEITA` aceito fora do Lucro Presumido (o exemplo do manual o traz
+  num Real).
+- Seções 1.31/1.32 do manual e a existência de versão mais nova no portal (tarefa 1.5) não foram conferidas.
+
+**Fora do escopo, para changes seguintes**: lançamentos facultativos de entrada (e-Lalur/e-Lacs, `P200`), Blocos
+L/M/N/P calculados, `0035` (SCP) e Bloco S (TEF/SAF). Os blocos J/K existentes não entram no arquivo padrão.
+
+## Levantamento histórico (anterior à leitura do manual)
+
+As seções abaixo registram o levantamento feito com fonte secundária; onde divergirem do estado acima, vale o estado
+acima.
+
 ## Dimensão confirmada
 
 Leiaute 12 (2026), blocos: `0` (abertura/identificação), `C` (dados do lucro real anteriores,

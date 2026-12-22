@@ -1,7 +1,8 @@
 # Relatórios e escriturações obrigatórios — o que o app entrega (2026-12-22)
 
 **Conclusão: nenhuma escrituração periódica sai pronta para entrega.** Há muito leiaute implementado e testado, mas só
-dois itens têm botão na tela: a EFD-ICMS/IPI, parcial, e o eSocial, que fecha a folha mensal mas nunca foi transmitido. Até lá, a
+três itens têm botão na tela: a EFD-ICMS/IPI, parcial; a ECF, que gera a entrada do PVA; e o eSocial, que fecha a folha
+mensal mas nunca foi transmitido. Até lá, a
 entrega depende do sistema do contador.
 
 Critério: "entrega" é o usuário conseguir gerar, a partir dos dados do site, um arquivo ou evento completo. Função pura
@@ -17,7 +18,7 @@ que ninguém chama não conta.
 | **eSocial** | tabelas, admissão, remuneração, pagamento, fechamento e reabertura, pelas [telas](esocial-ciclo-da-folha.md) | testar em produção restrita; 13º, desligamento, afastamentos e S-2300 | 🟡 fecha a folha mensal; nunca transmitido |
 | **DCTFWeb e MIT** | nada | a DCTFWeb nasce do fechamento do eSocial e da Reinf; o MIT recebe IRPJ, CSLL, IPI, PIS e COFINS | 🔴 não gera |
 | **ECD** | `I050`, `I051`, `I150`, `I155`, `I200`, `I250` | blocos 0, J (balanço e DRE), 9, termos e signatários, arquivo e botão | 🔴 não gera |
-| **ECF** | bloco 0, trechos de J e K; L, M, N e P só com abertura e encerramento | proposta `openspec/changes/finalizar-ecf`, nenhuma tarefa concluída | 🔴 não gera |
+| **ECF** | ficha **Respostas ECF** e botão que gera o [arquivo de importação](ecf-estado.md) | validar no PVA, que recupera a ECD e calcula o resto; a ECD tem de vir de outro sistema | 🟡 gera a entrada do PVA; não validada nele |
 | **DeSTDA** (Simples) | registros 0 e G | arquivo e botão | 🔴 não gera |
 | **DeRE** (regimes específicos de IBS/CBS) | nada | verificar se a empresa se enquadra | ⚪ não coberta |
 | **DIRBI** (benefícios fiscais) | nada | só para quem usa os benefícios listados | ⚪ não coberta |
