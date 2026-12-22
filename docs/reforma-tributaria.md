@@ -66,22 +66,22 @@ como parcela somada, e não como tributo calculado à parte.
 
 ## Alíquotas de 2027 em diante
 
-**Não estão embutidas no código, e pedi-las levanta erro explícito.** Dependem de lei
-ainda por fixar; inventar um número seria pior que exigir que o usuário informe o vigente.
-Só 2026 tem valor em norma.
+Embutidas em 2027 **só** para a tributação integral (`cClassTrib` 000001) do regime normal (CRT 3):
+CBS 10,4% e IBS 0,05% estadual + 0,05% municipal. Fontes: Resolução do Senado nº 61/2026 (referência
+de 10,5%) e LC 214/2025, arts. 344 e 347, conferidos no texto compilado em 2026-12-22 (a LC 227/2026
+não mudou as alíquotas). Premissa: a União não fixou alíquota própria diferente da de referência
+(art. 14, § 2º). Nos demais casos e de 2028 em diante, informe as alíquotas.
 
-## Cronograma
+## O que já mudou para 2027
 
-| Ano | O que acontece |
-|---|---|
-| **2026** | Alíquota-teste de 1%, informativa. Campos obrigatórios desde 03/08. |
-| **2027** | CBS plena. PIS e COFINS extintos. IPI a zero (salvo Zona Franca de Manaus). Entra o Imposto Seletivo. |
-| **2029–2032** | IBS sobe gradualmente enquanto ICMS e ISS descem. |
-| **2033** | ICMS e ISS extintos. IBS pleno. |
-
-Consequência para este app: a aritmética de ICMS, IPI e PIS/COFINS **continua necessária
-por mais seis anos**, convivendo com o novo regime. O que mudou é que ela deixou de ser
-suficiente sozinha.
+- **PIS e COFINS:** com competência de 2027 em diante, `apurar` devolve a contribuição zerada
+  e marcada como extinta; o XML omite os grupos `PIS` e `COFINS`, e não há lançamento. Vale o
+  ano do documento: 2026 reprocessado mantém as contribuições. Falta validar o XML contra o
+  XSD oficial e a nota técnica vigente.
+- **IPI:** há aviso para item com alíquota maior que zero; o valor não muda.
+- **Limite conhecido:** fora da tributação integral do regime normal, o Frappe entrega alíquota vazia
+  como zero, e a apuração grava zero sem recusar.
+- **Split payment:** há só uma simulação, em [split-payment.md](split-payment.md).
 
 ## Grupos do XML
 

@@ -46,6 +46,7 @@ class Operacao:
 	regime_pis_cofins: str = "cumulativo"
 	ano: int = ANO_TESTE
 	excluir_icms_de_pis_cofins: bool = True
+	crt: str = ""
 
 
 @dataclass(frozen=True)
@@ -149,6 +150,8 @@ def apurar(item: ItemFiscal, operacao: Operacao | None = None) -> ApuracaoItem:
 		aliquota_ibs_mun=item.aliquota_ibs_mun,
 		aliquota_cbs=item.aliquota_cbs,
 		imposto_seletivo=item.imposto_seletivo,
+		crt=operacao.crt,
+		classificacao=item.classificacao_tributaria,
 	)
 
 	return ApuracaoItem(

@@ -23,14 +23,17 @@ class TestAvaliarTransicao(unittest.TestCase):
 		self.assertTrue(situacao.aliquotas_embutidas)
 		self.assertFalse(situacao.deve_alertar)
 
-	def test_ano_seguinte_alerta(self):
-		situacao = avaliar_transicao(ANO_TESTE + 1)
+	def test_2027_esta_coberto(self):
+		self.assertFalse(avaliar_transicao(2027).deve_alertar)
+
+	def test_2028_alerta(self):
+		situacao = avaliar_transicao(2028)
 
 		self.assertFalse(situacao.aliquotas_embutidas)
 		self.assertTrue(situacao.deve_alertar)
 
-	def test_mensagem_do_ano_seguinte_explica_o_risco(self):
-		situacao = avaliar_transicao(ANO_TESTE + 1)
+	def test_mensagem_do_ano_nao_coberto_explica_o_risco(self):
+		situacao = avaliar_transicao(2028)
 
 		self.assertIn("CBS", situacao.mensagem)
 		self.assertIn("recolher a menos", situacao.mensagem)

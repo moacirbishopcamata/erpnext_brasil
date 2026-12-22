@@ -118,6 +118,8 @@ doc_events = {
 		]
 	},
 	"Address": {"validate": "erpnext_brasil.integracao.party.validar_codigo_municipio"},
+	# Só avisa (EC 141/2026): contrato anterior à emenda precisa continuar salvável.
+	"Employee": {"validate": "erpnext_brasil.integracao.jornada.avisar_jornada"},
 	"Item": {
 		"validate": [
 			"erpnext_brasil.integracao.party.validar_ncm",

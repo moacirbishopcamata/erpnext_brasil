@@ -134,6 +134,37 @@ def get_custom_fields() -> dict[str, list[dict]]:
 					"Não há tabela nacional: é cadastro de quem declara."
 				),
 			},
+			{
+				"fieldname": "br_secao_jornada_br",
+				"label": "Jornada contratual (Brasil)",
+				"fieldtype": "Section Break",
+				"insert_after": "br_cod_lotacao",
+				"collapsible": 1,
+			},
+			{
+				"fieldname": "br_horas_semanais",
+				"label": "Horas semanais",
+				"fieldtype": "Float",
+				"insert_after": "br_secao_jornada_br",
+				"description": "Zero significa não informado.",
+			},
+			{
+				"fieldname": "br_dias_de_descanso",
+				"label": "Dias de repouso por semana",
+				"fieldtype": "Int",
+				"insert_after": "br_horas_semanais",
+				"description": "Zero significa não informado.",
+			},
+			{
+				"fieldname": "br_fora_da_regra_de_jornada",
+				"label": "Fora das regras de duração do trabalho",
+				"fieldtype": "Check",
+				"insert_after": "br_dias_de_descanso",
+				"description": (
+					"EC 141/2026, art. 8º: diploma superior e remuneração de ao menos 2,5 vezes o "
+					"teto do RGPS, ou outro regime que a lei excepcione."
+				),
+			},
 		],
 		"Salary Component": [
 			{

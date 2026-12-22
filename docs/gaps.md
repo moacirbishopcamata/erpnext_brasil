@@ -830,3 +830,17 @@ certo por estado. `cte_extracao` e `mapeamento_cte` deixaram de ser órfãos na 
 - **Telas não abertas em navegador** (`emissao_cte.js`, `emissao_mdfe.js`).
 - Os campos `br_chave_acesso` e `br_protocolo_autorizacao` do `Shipment` exigem `bench migrate` nos sites.
 
+## 🟡 Virada de 2027: o que fica de fora — 2026-12-22
+
+Ver a change `virada-2027`.
+
+- 🔴 **Alíquota vazia vira zero no Frappe.** Fora de CRT 3 com `cClassTrib` 000001, item sem alíquota
+  apura IBS e CBS zerados, sem a recusa que a especificação pede. Resolver exige distinguir vazio de
+  zero legítimo (alíquota zero) pela tabela de classificação.
+- 🟡 **Alíquotas de 2027** só para tributação integral do regime normal.
+- 🟡 **Jornada** só avisa; ponto e hora extra da EC 141/2026 ficam fora (`docs/rh-jornada.md`).
+- 🔴 **Tabelas de INSS e IRRF de 2027** não publicadas; holerite de 2027 é recusado (`corrigir-ano-da-folha` 2.1).
+- 🟡 **Campos de jornada e hook novo** não testados em bench migrado.
+- 🟡 **XML sem PIS/COFINS** não validado contra o XSD oficial.
+- 🟡 **Split payment** é só simulação, com a lei lida em resumo e sem teste de bench.
+- 🟡 **Não implementados:** Imposto Seletivo no XML, eventos de NF-e da NT 2026.011, EFD-Reinf R-4010, lucro presumido (LC 239/2026), eSocial S-2206.

@@ -19,6 +19,7 @@ from erpnext_brasil.fiscal.codigos_de_erro import (
 	formatar,
 )
 from erpnext_brasil.fiscal.impostos.apuracao import apurar_documento
+from erpnext_brasil.fiscal.impostos.ipi import aviso_de_ipi
 from erpnext_brasil.integracao.mapeamento import (
 	item_fiscal_de_linha,
 	linhas_de_imposto,
@@ -26,6 +27,7 @@ from erpnext_brasil.integracao.mapeamento import (
 	reconciliar_tabela_de_impostos,
 	resultado_para_campos,
 )
+from erpnext_brasil.setup.custom_fields import CRT_POR_REGIME
 
 # Documentos cujos itens recebem apuração fiscal.
 DOCTYPES = ("Sales Invoice", "Delivery Note", "Purchase Invoice", "Purchase Receipt")
@@ -38,6 +40,13 @@ def _pais_e_brasil(doc) -> bool:
 		return False
 
 	return frappe.get_cached_value("Company", empresa, "country") == "Brazil"
+
+
+def crt_da_empresa(company: str) -> str:
+	"""CRT da empresa, ou vazio quando o regime não está cadastrado."""
+	regime = frappe.get_cached_value("Company", company, "br_regime_tributario")
+
+	return CRT_POR_REGIME.get(regime, "")
 
 
 def _contas_configuradas(empresa: str) -> dict[str, str]:
@@ -88,6 +97,7 @@ def apurar_impostos(doc, method=None):
 		)
 	}
 
+	cabecalho["crt_empresa"] = crt_da_empresa(doc.company)
 	operacao = operacao_de_documento(cabecalho)
 
 	try:
@@ -107,6 +117,11 @@ def apurar_impostos(doc, method=None):
 			linha.set(campo, valor)
 
 	_sincronizar_tabela_de_impostos(doc, apuracao.itens)
+
+	maior_ipi = max(item.aliquota_ipi for item in itens)
+
+	if aviso := aviso_de_ipi(operacao.ano, maior_ipi):
+		frappe.msgprint(_(aviso), indicator="orange", alert=True)
 
 
 def _sincronizar_tabela_de_impostos(doc, apuracoes) -> None:

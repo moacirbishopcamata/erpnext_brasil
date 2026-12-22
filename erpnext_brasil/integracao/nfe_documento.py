@@ -76,6 +76,7 @@ from erpnext_brasil.fiscal.documento.nfe import (
 from erpnext_brasil.fiscal.documento.produto import montar_icmstot, montar_prod
 from erpnext_brasil.fiscal.impostos.apuracao import apurar_documento
 from erpnext_brasil.integracao.configuracao_fiscal import agora_da_emissao
+from erpnext_brasil.integracao.documento import crt_da_empresa
 from erpnext_brasil.integracao.mapeamento import item_fiscal_de_linha, operacao_de_documento
 from erpnext_brasil.integracao.rastreabilidade import montar_rastro_da_linha
 from erpnext_brasil.setup.custom_fields import CRT_POR_REGIME, INDICADOR_IE_POR_ROTULO
@@ -233,6 +234,7 @@ def _itens(doc):
 	"""Os itens e as apurações, na mesma ordem — devolvidos juntos porque `montar_icmstot`
 	precisa dos dois e emparelhá-los de novo lá fora abriria espaço para desalinhar."""
 	cabecalho = {campo: doc.get(campo) for campo in _CAMPOS_DO_CABECALHO}
+	cabecalho["crt_empresa"] = crt_da_empresa(doc.company)
 	operacao = operacao_de_documento(cabecalho)
 	apuracao = apurar_documento([item_fiscal_de_linha(linha.as_dict()) for linha in doc.items], operacao)
 

@@ -56,6 +56,9 @@ quando a fonte é secundária.
 | **MDF-e** (modelo 58) — rodoviário, **os sete eventos** do leiaute v3.00 | completo |
 | Autorizador/webservice por UF — NF-e (12 grupos), CT-e (4 grupos), MDF-e (nacional único) | pronto |
 | Certificado A1 e ambiente SEFAZ configuráveis via `Company` | pronto |
+| **Virada de 2027** — PIS/COFINS extintos por competência | PIS/COFINS extintos, CBS/IBS de 2027 (tributação integral, regime normal) e aviso de IPI; XML não validado no XSD (change `virada-2027`) |
+| **Jornada legal** (EC 141/2026) — aviso no empregado | pronto na suíte pura; falta `bench migrate`; ver `docs/rh-jornada.md` |
+| **Split payment** — simulação na nota de venda | não exercitada no bench; ver `docs/split-payment.md` |
 | **Contábil**: plano de contas, lançamentos, apuração ICMS/IPI, SPED Fiscal, ECD completa | pronto |
 | EFD-Contribuições, EFD-Reinf (R-4020/R-2099), DeSTDA (núcleo mínimo) | pronto |
 | **ECF** — registros avulsos dos Blocos 0/J/K; Blocos L/M/N (Lucro Real) e P (Lucro Presumido) só com abertura e encerramento | **sem arquivo entregável** — change `finalizar-ecf` proposta (OpenSpec); ver `docs/ecf-estado.md` |
@@ -157,8 +160,12 @@ própria base, daí o gross-up por `1 - alíquota`); IBS e CBS são *por fora* �
 a própria base nem a base um do outro. Há teste travando isso, porque "unificar" os dois
 cálculos numa refatoração futura erraria os dois.
 
-As alíquotas de 2027 em diante **não estão embutidas**, e pedi-las é erro explícito em
-vez de chute: elas dependem de lei ainda por fixar. Só 2026 tem valor em norma.
+As alíquotas de 2027 em diante **não estão embutidas**, e apurar sem informá-las é erro
+explícito em vez de chute. 2027 está embutido só para a tributação integral do regime normal: CBS 10,4% e IBS
+0,05% + 0,05% (Resolução do Senado nº 61/2026 e LC 214/2025, arts. 344 e 347).
+
+A partir da competência de 2027, o app **não calcula, não lança e não informa no XML**
+PIS e COFINS.
 
 Cronograma: 2027 a CBS fica plena e PIS/COFINS são extintos (IPI vai a zero, salvo Zona
 Franca de Manaus, e entra o Imposto Seletivo); de 2029 a 2032 o IBS sobe enquanto ICMS e
@@ -265,7 +272,7 @@ escreve essa ordem num lugar só:
 1. **IPI** sobre o valor da operação, e a decisão constitucional de entrar ou não na
    base do ICMS;
 2. **ICMS** sobre essa base composta;
-3. **PIS/COFINS** sobre a receita, com o ICMS destacado **fora** da base;
+3. **PIS/COFINS** (até a competência de 2026) sobre a receita, com o ICMS destacado **fora** da base;
 4. **IBS e CBS** por fora, com o Imposto Seletivo integrando a base deles.
 
 Calcular os quatro isoladamente e somar produz números plausíveis e errados. O teste que
@@ -408,7 +415,7 @@ checar que cada uma "funciona" sozinha — e por isso a primeira rodada real de
 do `File`, estado que não voltava entre testes) que a suíte pura, sem banco real, não
 tinha como pegar.
 
-Quase **4.000 testes** (3.969 na suíte pura em 2026-10-26) para o volume de código deste app são, também, o resultado
+Quase **4.000 testes** (3.999 na suíte pura em 2026-12-22) para o volume de código deste app são, também, o resultado
 prático dessa disciplina: cada regra fiscal chega com o teste que a defende, e a
 arquitetura em si (camada pura sem `frappe`, dependência numa direção só) é imposta por
 teste, não só por convenção em prosa (`tests/test_arquitetura.py`).
@@ -539,7 +546,7 @@ sem bench, sem site, sem banco:
 python -m unittest discover -s erpnext_brasil/tests -t .
 ```
 
-3.969 testes na suíte pura (2026-10-26), cobrindo desde CPF/CNPJ e as 27 regras de Inscrição Estadual até a
+3.999 testes na suíte pura (2026-12-22), cobrindo desde CPF/CNPJ e as 27 regras de Inscrição Estadual até a
 montagem completa de NF-e/CT-e/MDF-e (com os dezoito eventos dos dois últimos), ECD/ECF,
 eSocial e cálculo de folha. `test_arquitetura.py` faz valer, de forma executável, que
 nenhum desses módulos importa `frappe` — a regra não fica só em prosa.

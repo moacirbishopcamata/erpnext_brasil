@@ -8,21 +8,21 @@
 
 ## 2. CBS, IBS e IPI
 
-- [ ] 2.1 Confirmar na LC 214/2025 e na Resolução do Senado nº 61/2026 as alíquotas de 2027 e registrar os artigos em `docs/reforma-tributaria.md`; sem confirmação, não executar 2.2
-- [ ] 2.2 Levar o CRT da empresa até `Operacao` e embutir as alíquotas de 2027 para CRT 3 com `cClassTrib` `000001`; verificar com testes dos quatro cenários da especificação
-- [ ] 2.3 Atualizar `avaliar_transicao` para 2027 coberto e 2028 não coberto; verificar com `tests/test_transicao_reforma.py`
-- [ ] 2.4 Emitir o aviso de IPI em 2027 sem mudar o valor; verificar por teste puro e de bench
+- [x] 2.1 Confirmar na LC 214/2025 e na Resolução do Senado nº 61/2026 as alíquotas de 2027 e registrar os artigos em `docs/reforma-tributaria.md`; sem confirmação, não executar 2.2 (feito: texto compilado e Resolução 61 lidos em 2026-12-22)
+- [x] 2.2 Levar o CRT da empresa até `Operacao` e embutir as alíquotas de 2027 para CRT 3 com `cClassTrib` `000001`; verificar com testes dos quatro cenários da especificação (feito na suíte pura e conferido no Frappe real em memória; a recusa dos demais casos não ocorre no Frappe, ver `docs/gaps.md`)
+- [x] 2.3 Atualizar `avaliar_transicao` para 2027 coberto e 2028 não coberto; verificar com `tests/test_transicao_reforma.py` (feito)
+- [ ] 2.4 Emitir o aviso de IPI em 2027 sem mudar o valor; verificar por teste puro e de bench (**parcial**: aviso feito e conferido no Frappe real; falta teste de bench)
 
 ## 3. Jornada legal
 
-- [ ] 3.1 Conferir no texto oficial da EC 141/2026 as datas, os descansos e a exceção; registrar em `docs/rh-jornada.md` e indexar em `docs/README.md`
-- [ ] 3.2 Criar `folha/jornada.py` com testes nas datas de fronteira; verificar com a suíte pura
-- [ ] 3.3 Declarar os Custom Fields de `Employee` em `setup/` e verificar que existem após `bench migrate`
-- [ ] 3.4 Ligar o aviso no `hooks.py` e verificar com teste de bench que o empregado é salvo e o aviso aparece
+- [x] 3.1 Conferir no texto oficial da EC 141/2026 as datas, os descansos e a exceção; registrar em `docs/rh-jornada.md` e indexar em `docs/README.md` (feito)
+- [x] 3.2 Criar `folha/jornada.py` com testes nas datas de fronteira; verificar com a suíte pura (feito)
+- [ ] 3.3 Declarar os Custom Fields de `Employee` em `setup/` e verificar que existem após `bench migrate` (**parcial**: campos declarados; falta `bench migrate`)
+- [ ] 3.4 Ligar o aviso no `hooks.py` e verificar com teste de bench que o empregado é salvo e o aviso aparece (**parcial**: hook ligado e teste de bench escrito, **não executado**)
 
 ## 4. Fechamento
 
-- [ ] 4.1 Atualizar `docs/reforma-tributaria.md` e `docs/gaps.md` (itens fora de escopo da proposta) e verificar relendo
+- [x] 4.1 Atualizar `docs/reforma-tributaria.md` e `docs/gaps.md` (itens fora de escopo da proposta) e verificar relendo (feito)
 - [ ] 4.2 Rodar a suíte pura, `ruff check` e `ruff format --check` e verificar tudo verde
 
 ## 5. Simulação de split payment
