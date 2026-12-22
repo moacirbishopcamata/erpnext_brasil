@@ -128,3 +128,10 @@ Grupos de casos especiais que a NT define e que dependem do `cClassTrib` da oper
 - Informe Técnico 2025.002 — Tabelas de Classificação do IBS e da CBS.
 - `leiauteNFe_v4.00.xsd` e `DFeTiposBasicos_v1.00.xsd`, Pacote de Liberação 010e_v1.02.
 - EC 132/2023 e LC 214/2025.
+
+## Base e data da cobrança (2026-12-22)
+
+ICMS, PIS e COFINS saem da base de IBS e CBS até 2032 (LC 214/2025, art. 12, § 2º, V). Exemplo de março de 2027:
+R$ 1.000,00 com ICMS de 18% dá base de R$ 820,00 e CBS de R$ 85,28. O ISS também sai, mas não é apurado aqui.
+
+A cobrança começa em 01/03/2027, não em 01/01. Situação e fontes em [datas-de-vigencia.md](datas-de-vigencia.md).

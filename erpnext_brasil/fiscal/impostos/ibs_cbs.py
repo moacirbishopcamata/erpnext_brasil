@@ -55,6 +55,7 @@ __all__ = [
 	"ANO_TESTE",
 	"ResultadoIBSCBS",
 	"aliquotas_do_ano",
+	"aviso_sem_aliquota",
 	"calcular_ibs_cbs",
 	"exige_campos_no_documento",
 ]
@@ -138,6 +139,35 @@ def aliquotas_do_ano(ano: int, crt: str = "", classificacao: str = "") -> tuple[
 	)
 
 
+def aviso_sem_aliquota(classificacao: str, resultado: ResultadoIBSCBS) -> str | None:
+	"""Texto do aviso quando a tributação integral saiu zerada; `None` quando não há o que dizer.
+
+	Acontece na compra (o regime do fornecedor não é conhecido) e no emitente fora do regime
+	normal: o Frappe entrega alíquota vazia como zero. Zero pode ser o certo, por isso avisa.
+	"""
+	aliquotas = resultado.aliquota_ibs + resultado.aliquota_cbs
+
+	if classificacao != CCLASSTRIB_INTEGRAL or aliquotas or not resultado.base:
+		return None
+
+	return (
+		"IBS e CBS ficaram zerados em item de tributação integral. Se o documento os destaca, "
+		"informe as alíquotas na linha."
+	)
+
+
+def _recusar_aliquota_de_teste(ano: int, integral_do_normal: bool, uf, mun, cbs) -> None:
+	"""Nota duplicada de 2026 traz as alíquotas de teste, dez vezes menores que as de 2027."""
+	teste = (ALIQUOTA_TESTE_IBS_UF_2026, ALIQUOTA_TESTE_IBS_MUN_2026, ALIQUOTA_TESTE_CBS_2026)
+	copiada = (uf or 0, mun or 0, cbs or 0) == teste
+
+	if ano > ANO_TESTE and (copiada or (integral_do_normal and cbs == ALIQUOTA_TESTE_CBS_2026)):
+		raise ValueError(
+			f"As alíquotas de IBS/CBS do item são as de teste de {ANO_TESTE} e não valem em {ano}. "
+			"Apague-as para usar as do ano ou informe as vigentes."
+		)
+
+
 def exige_campos_no_documento(ano: int, mes: int, dia: int) -> bool:
 	"""Indica se o documento fiscal já precisa trazer os campos de IBS e CBS.
 
@@ -171,7 +201,10 @@ def calcular_ibs_cbs(
 	"""
 	# O Frappe entrega campo de alíquota vazio como zero. Na tributação integral do regime
 	# normal não existe alíquota zero, então zero ali é "não informado".
-	if crt == CRT_REGIME_NORMAL and classificacao == CCLASSTRIB_INTEGRAL:
+	integral_do_normal = crt == CRT_REGIME_NORMAL and classificacao == CCLASSTRIB_INTEGRAL
+	_recusar_aliquota_de_teste(ano, integral_do_normal, aliquota_ibs_uf, aliquota_ibs_mun, aliquota_cbs)
+
+	if integral_do_normal:
 		aliquota_ibs_uf = aliquota_ibs_uf or None
 		aliquota_ibs_mun = aliquota_ibs_mun or None
 		aliquota_cbs = aliquota_cbs or None

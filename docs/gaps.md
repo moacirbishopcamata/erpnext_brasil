@@ -844,3 +844,37 @@ Ver a change `virada-2027`.
 - 🟡 **XML sem PIS/COFINS** não validado contra o XSD oficial.
 - 🟡 **Split payment** é só simulação, com a lei lida em resumo e sem teste de bench.
 - 🟡 **Não implementados:** Imposto Seletivo no XML, eventos de NF-e da NT 2026.011, EFD-Reinf R-4010, lucro presumido (LC 239/2026), eSocial S-2206.
+
+## Revisão da virada de 2027: defeitos corrigidos — 2026-12-22
+
+Corrigidos no código e cobertos por `tests/test_revisao_virada_2027.py`. **Nada disto rodou em site**: o clone do app
+no bench está atrasado.
+
+| Defeito | Correção |
+|---|---|
+| Base de IBS/CBS incluía ICMS, PIS e COFINS | excluídos até 2032 (LC 214/2025, art. 12, § 2º, V) |
+| Compra usava o CRT da empresa compradora | CRT fica vazio na compra; IBS/CBS zerado em item de tributação integral gera aviso |
+| Alíquota de teste de 2026 aceita em 2027 | recusada |
+| Devolução não salvava com a apuração ligada | estorna com sinal negativo, pelas regras da data da nota original |
+| NF-e sem `IBSCBSTot` | total montado com `ICMSTot` |
+| Item com IPI saía como não tributado e sem `cEnq` | CST 50 quando há valor; `cEnq` 999 |
+| `<imposto>` aninhado em outro `<imposto>` na NF-e | corrigido (achado durante a correção) |
+| Apuração e `dhEmi` em regimes diferentes | emissão recusada |
+| MEI com CRT 1 | CRT 4 na NF-e e no CT-e (fonte secundária) |
+| Split payment ignorava adiantamento | adiantamento entra como pagamento, com tributo proporcional |
+| Jornada: texto dava `TypeError`; avisava desligado | converte os campos; desligado não recebe aviso |
+| IRRF retinha R$ 23,77 de quem ganha R$ 5.000,00 | usa o desconto simplificado quando é melhor (Lei 9.250/1995, art. 4º, § 2º) |
+
+**Continua aberto**
+
+- 🔴 **Virada em 01/03/2027 depende do STF.** O acordo foi homologado pelo relator em 21/12/2026 e está em vigor, mas o
+  Plenário não o referendou. Se cair, basta trocar `INICIO_DA_COBRANCA` em `transicao_reforma.py` para 01/01/2027.
+- 🔴 **NF-e de devolução** não é emitida: falta `finNFe` 4 e a nota referenciada. O estorno só vale para o documento.
+- 🟡 **Devolução na EFD** sai com valor positivo, mas `IND_OPER` ainda vem do DocType, não do sentido da devolução.
+- 🟡 **`cEnq` de isenção e suspensão de IPI** não é modelado.
+- 🟡 **Pagamento a autônomo** (inclusive nanoempreendedor): sem INSS de 11% nem IRRF pela tabela mensal.
+- 🟡 **Nanoempreendedor** (LC 214/2025, art. 26, IV: pessoa física com receita abaixo de 50% do limite do MEI) não tem
+  cadastro próprio. Não é contribuinte de IBS/CBS; na compra, deixe as alíquotas vazias. A dispensa de CNPJ e de nota
+  até 31/12/2028 (Ato Conjunto RFB/CGIBS 6/2026) foi lida só em fonte secundária.
+- 🟡 **IRRF:** faltam 13º, férias, pensão alimentícia e a retenção de 10% sobre dividendos acima de R$ 50 mil no mês.
+- 🟡 **CSRF** (`calcular_csrf_do_pagamento`) não está ligada a nenhum documento.

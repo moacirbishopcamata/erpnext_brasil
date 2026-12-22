@@ -48,11 +48,12 @@ class TestApuracaoNaVirada(unittest.TestCase):
 		self.assertEqual(a.pis_cofins.base, d("820.00"))
 		self.assertEqual(a.pis_cofins.total, d("29.93"))
 
-	def test_total_e_icms_nao_mudam_com_a_extincao(self):
+	def test_so_a_base_de_ibs_e_cbs_muda_com_a_extincao(self):
+		"""PIS e COFINS deixam de ser excluídos da base porque deixam de existir."""
 		antes = apurar(item(), Operacao(ano=2026))
 		depois = apurar(item(), Operacao(ano=2027))
 
-		self.assertEqual(depois.total_item, antes.total_item)
+		self.assertEqual(depois.ibs_cbs.base - antes.ibs_cbs.base, antes.pis_cofins.total)
 		self.assertEqual(depois.base_icms, antes.base_icms)
 		self.assertEqual(depois.icms.valor, antes.icms.valor)
 

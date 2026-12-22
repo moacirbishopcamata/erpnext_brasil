@@ -52,11 +52,12 @@ INDICADOR_IE_POR_ROTULO = {
 
 CRT_POR_REGIME = {
 	"Simples Nacional": "1",
-	"Simples Nacional - MEI": "1",
+	"Simples Nacional - MEI": "4",
 	"Simples Nacional - excesso de sublimite de receita bruta": "2",
 	"Regime Normal": "3",
 }
-"""`CRT` da NF-e. O MEI não tem código próprio no leiaute — é Simples Nacional."""
+"""`CRT` da NF-e e do CT-e. MEI é 4 desde a NT 2024.001 (exigido desde 02/09/2024; por fonte
+secundária, o texto da NT não foi lido)."""
 
 # Rótulo do Select → `modFrete` da NF-e. Mora aqui, junto das demais tabelas de tradução,
 # porque a camada de integração importa `frappe` e a suíte pura não a alcançaria — mesmo

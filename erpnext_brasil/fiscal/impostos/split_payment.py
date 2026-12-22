@@ -20,7 +20,14 @@ from decimal import Decimal
 
 from erpnext_brasil.fiscal.impostos.icms import arredondar
 
-__all__ = ["PROCEDIMENTOS", "ParcelaSegregada", "Simulacao", "SplitInvalido", "simular"]
+__all__ = [
+	"PROCEDIMENTOS",
+	"ParcelaSegregada",
+	"Simulacao",
+	"SplitInvalido",
+	"pagamentos_da_nota",
+	"simular",
+]
 
 PROCEDIMENTOS = ("padrao", "simplificado")
 ZERO = Decimal("0.00")
@@ -77,6 +84,15 @@ def _ratear(total: Decimal, pesos: list[Decimal]) -> list[Decimal]:
 		anterior = ate_aqui
 
 	return cotas
+
+
+def pagamentos_da_nota(adiantamento: Decimal, parcelas: list[Decimal]) -> list[Decimal]:
+	"""Todos os pagamentos da nota, com o adiantamento em primeiro.
+
+	O ERPNext já desconta o adiantamento das parcelas, mas o débito de IBS/CBS é o da nota
+	inteira: sem ele aqui, o tributo todo cairia sobre o saldo.
+	"""
+	return [valor for valor in (adiantamento, *parcelas) if valor]
 
 
 def simular(

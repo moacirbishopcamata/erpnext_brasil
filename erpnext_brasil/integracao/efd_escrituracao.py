@@ -73,10 +73,11 @@ _ORIGENS = {
 
 
 def _decimal(valor) -> Decimal:
+	"""Sempre positivo: na devolução o ERPNext inverte o sinal, e a EFD a distingue pelo CFOP."""
 	if valor in (None, ""):
 		return ZERO
 
-	return Decimal(str(valor))
+	return abs(Decimal(str(valor)))
 
 
 def _data_sped(valor) -> str:

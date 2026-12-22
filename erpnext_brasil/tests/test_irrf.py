@@ -96,8 +96,12 @@ class TestCalcularRedutor(unittest.TestCase):
 
 
 class TestCalcularDescontoSimplificado(unittest.TestCase):
-	def test_abaixo_do_teto(self):
-		self.assertEqual(calcular_desconto_simplificado(d("2000.00")), d("500.00"))
+	def test_valor_fixo_qualquer_que_seja_o_rendimento(self):
+		"""25% do limite da faixa isenta, não do salário (Lei 9.250/1995, art. 4º, § 2º)."""
+		self.assertEqual(calcular_desconto_simplificado(d("2000.00")), d("607.20"))
+
+	def test_nao_passa_do_proprio_rendimento(self):
+		self.assertEqual(calcular_desconto_simplificado(d("400.00")), d("400.00"))
 
 	def test_no_teto(self):
 		self.assertEqual(calcular_desconto_simplificado(d("3000.00")), d("607.20"))

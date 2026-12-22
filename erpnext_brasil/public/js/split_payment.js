@@ -71,6 +71,12 @@ function mostrar_split(frm, dialogo, simulacao) {
 		`<tr><td>${rotulo}</td><td>${moeda(p.valor)}</td><td>${moeda(p.ibs)}</td>` +
 		`<td>${moeda(p.cbs)}</td><td>${moeda(p.fornecedor)}</td></tr>`;
 	const cabecalho = [__("Parcela"), __("Pago"), __("IBS"), __("CBS"), __("Fornecedor")];
+	const rotulo = (p) => {
+		if (!simulacao.tem_adiantamento) {
+			return p.numero;
+		}
+		return p.numero === 1 ? __("Adiantamento") : p.numero - 1;
+	};
 	const total = {
 		valor: simulacao.total_pago,
 		ibs: simulacao.total_ibs,
@@ -81,7 +87,7 @@ function mostrar_split(frm, dialogo, simulacao) {
 
 	dialogo.fields_dict.resultado.$wrapper.html(
 		`<table class="table table-bordered"><thead><tr>${cabecalho.map((c) => `<th>${c}</th>`).join("")}</tr></thead>` +
-			`<tbody>${simulacao.parcelas.map((p) => linha(p.numero, p)).join("")}${linha(__("Total"), total)}</tbody></table>` +
+			`<tbody>${simulacao.parcelas.map((p) => linha(rotulo(p), p)).join("")}${linha(__("Total"), total)}</tbody></table>` +
 			`<p class="text-muted">${aviso}</p>`,
 	);
 }

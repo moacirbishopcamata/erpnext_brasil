@@ -158,7 +158,7 @@ class TestLinhasDeImposto(unittest.TestCase):
 
 		self.assertEqual(por_tributo["ICMS"], d("180.00"))
 		self.assertEqual(por_tributo["IPI"], d("100.00"))
-		self.assertEqual(por_tributo["CBS"], d("9.00"))
+		self.assertEqual(por_tributo["CBS"], d("7.11"))
 
 	def test_charge_type_actual_impede_recalculo_pelo_erpnext(self):
 		for linha in self.linhas:

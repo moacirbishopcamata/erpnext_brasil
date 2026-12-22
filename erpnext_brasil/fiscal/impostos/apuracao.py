@@ -11,8 +11,9 @@ sabe **qual** base — e é aí que mora o erro, porque as bases dependem umas d
 1. o **IPI** entra na base do ICMS ou não, conforme a natureza da operação;
 2. o **ICMS** é calculado sobre essa base composta;
 3. o **ICMS destacado sai** da base de PIS/COFINS (RE 574.706);
-4. **IBS e CBS** são por fora e não integram base nenhuma, mas o Imposto Seletivo
-   integra a deles.
+4. **IBS e CBS** são por fora e não integram base nenhuma; o Imposto Seletivo integra a
+   deles, e ICMS, PIS e COFINS saem dela de 2026 a 2032 (LC 214/2025, art. 12, § 2º, V;
+   o ISS também sai, mas não é apurado aqui).
 
 Calcular os quatro isoladamente e somar produz números plausíveis e errados. A ordem
 acima é a regra, e ela fica escrita num lugar só — aqui.
@@ -20,7 +21,7 @@ acima é a regra, e ela fica escrita num lugar só — aqui.
 Funções puras: nenhuma dependência do Frappe.
 """
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from decimal import Decimal
 
 from erpnext_brasil.fiscal.impostos.ibs_cbs import ANO_TESTE, ResultadoIBSCBS, calcular_ibs_cbs
@@ -36,6 +37,10 @@ __all__ = ["ApuracaoItem", "ItemFiscal", "Operacao", "apurar", "apurar_documento
 
 ZERO = Decimal("0.00")
 
+# LC 214/2025, art. 12, § 2º, V: os tributos que IBS e CBS substituem ficam fora da base
+# enquanto convivem com eles.
+ULTIMO_ANO_DE_EXCLUSAO_DA_BASE = 2032
+
 
 @dataclass(frozen=True)
 class Operacao:
@@ -47,6 +52,8 @@ class Operacao:
 	ano: int = ANO_TESTE
 	excluir_icms_de_pis_cofins: bool = True
 	crt: str = ""
+	devolucao: bool = False
+	"""Valores chegam negativos e o resultado estorna o que a nota original apurou."""
 
 
 @dataclass(frozen=True)
@@ -113,6 +120,9 @@ def apurar(item: ItemFiscal, operacao: Operacao | None = None) -> ApuracaoItem:
 	"""Apura todos os tributos de um item, na ordem em que as bases se compõem."""
 	operacao = operacao or Operacao()
 
+	if operacao.devolucao:
+		return _estornar(apurar(_com_sinal(item, abs), replace(operacao, devolucao=False)))
+
 	if item.valor_liquido < 0:
 		raise ValueError("O valor líquido do item ficou negativo; verifique descontos")
 
@@ -142,9 +152,11 @@ def apurar(item: ItemFiscal, operacao: Operacao | None = None) -> ApuracaoItem:
 		excluir_icms=operacao.excluir_icms_de_pis_cofins,
 	)
 
-	# 4. IBS e CBS por fora, sobre o valor da operação acrescido do Imposto Seletivo.
+	# 4. IBS e CBS por fora, sobre o valor da operação sem os tributos que eles substituem,
+	#    acrescido do Imposto Seletivo.
+	excluidos = icms.valor + pis_cofins.total if operacao.ano <= ULTIMO_ANO_DE_EXCLUSAO_DA_BASE else ZERO
 	ibs_cbs = calcular_ibs_cbs(
-		item.valor_liquido,
+		item.valor_liquido - excluidos,
 		ano=operacao.ano,
 		aliquota_ibs_uf=item.aliquota_ibs_uf,
 		aliquota_ibs_mun=item.aliquota_ibs_mun,
@@ -162,6 +174,30 @@ def apurar(item: ItemFiscal, operacao: Operacao | None = None) -> ApuracaoItem:
 		ibs_cbs=ibs_cbs,
 		base_icms=arredondar(base_icms),
 		ipi_na_base_do_icms=ipi.compoe_base_icms,
+	)
+
+
+def _negar(objeto, *campos: str):
+	return replace(objeto, **{campo: -getattr(objeto, campo) for campo in campos})
+
+
+def _com_sinal(item: ItemFiscal, sinal) -> ItemFiscal:
+	"""O ERPNext inverte `net_amount` na devolução, mas copia os campos `br_*` como estavam."""
+	campos = ("valor_produtos", "frete", "seguro", "outras_despesas", "descontos", "imposto_seletivo")
+
+	return replace(item, **{campo: sinal(getattr(item, campo)) for campo in campos})
+
+
+def _estornar(apuracao: ApuracaoItem) -> ApuracaoItem:
+	"""A mesma apuração com bases e valores negativos; alíquotas não mudam de sinal."""
+	return replace(
+		apuracao,
+		item=_com_sinal(apuracao.item, lambda valor: -valor),
+		ipi=_negar(apuracao.ipi, "base", "valor"),
+		icms=_negar(apuracao.icms, "base", "valor"),
+		pis_cofins=_negar(apuracao.pis_cofins, "base", "pis", "cofins"),
+		ibs_cbs=_negar(apuracao.ibs_cbs, "base", "ibs_uf", "ibs_mun", "cbs"),
+		base_icms=-apuracao.base_icms,
 	)
 
 

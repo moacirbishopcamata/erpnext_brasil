@@ -124,11 +124,19 @@ def get_custom_fields() -> dict[str, list[dict]]:
 				),
 			},
 			{
+				"fieldname": "br_dependentes_irrf",
+				"label": "Dependentes para o IRRF",
+				"fieldtype": "Int",
+				"non_negative": 1,
+				"insert_after": "br_cod_cbo",
+				"description": "Só os declarados à empresa para dedução do Imposto de Renda.",
+			},
+			{
 				"fieldname": "br_cod_lotacao",
 				"label": "Código da Lotação Tributária",
 				"fieldtype": "Data",
 				"length": 30,
-				"insert_after": "br_cod_cbo",
+				"insert_after": "br_dependentes_irrf",
 				"description": (
 					"`codLotacao` do S-1200, definido pelo empregador no evento S-1020. "
 					"Não há tabela nacional: é cadastro de quem declara."

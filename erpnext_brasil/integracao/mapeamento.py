@@ -28,9 +28,11 @@ bases que o motor do núcleo não modela —, as linhas são gravadas com `charg
 total do documento não diverge da apuração.
 """
 
+from datetime import date
 from decimal import Decimal
 
 from erpnext_brasil.fiscal.impostos.apuracao import ApuracaoItem, ItemFiscal, Operacao
+from erpnext_brasil.fiscal.impostos.transicao_reforma import ano_de_regime
 
 __all__ = [
 	"CAMPOS_RESULTADO",
@@ -137,11 +139,8 @@ def _ano_da_operacao(documento: dict) -> int:
 	data = documento.get("posting_date") or documento.get("transaction_date")
 
 	if data:
-		# `posting_date` chega como `date` do Frappe ou como texto "AAAA-MM-DD"; as duas
-		# formas dão o ano — objeto pelo atributo, texto pelos quatro primeiros dígitos.
-		ano = getattr(data, "year", None)
-
-		return ano if ano is not None else int(str(data)[:4])
+		# `posting_date` chega como `date` do Frappe ou como texto "AAAA-MM-DD".
+		return ano_de_regime(date.fromisoformat(str(data)[:10]))
 
 	return Operacao.ano
 
@@ -161,6 +160,7 @@ def operacao_de_documento(documento: dict) -> Operacao:
 		ano=_ano_da_operacao(documento),
 		excluir_icms_de_pis_cofins=bool(documento.get("br_excluir_icms_pis_cofins", True)),
 		crt=documento.get("crt_empresa") or "",
+		devolucao=bool(documento.get("is_return")),
 	)
 
 

@@ -241,9 +241,9 @@ def _emit(emitente: EmitenteCte) -> dict:
 			DOCUMENTO_CTE_DADO_OBRIGATORIO_AUSENTE,
 		)
 
-	if emitente.regime_tributario not in {"1", "2", "3"}:
+	if emitente.regime_tributario not in {"1", "2", "3", "4"}:
 		raise CteInvalido(
-			f"regime tributário (CRT) do emitente deve ser 1, 2 ou 3, recebido {emitente.regime_tributario!r}",
+			f"regime tributário (CRT) do emitente deve ser 1, 2, 3 ou 4, recebido {emitente.regime_tributario!r}",
 			"emitente",
 			_ausente_se_vazio(emitente.regime_tributario),
 		)

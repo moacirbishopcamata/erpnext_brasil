@@ -53,14 +53,15 @@ class TestRevendaEntreContribuintes(unittest.TestCase):
 		self.assertEqual(self.a.pis_cofins.pis, d("5.33"))
 		self.assertEqual(self.a.pis_cofins.cofins, d("24.60"))
 
-	def test_ibs_cbs_por_fora_sobre_o_valor_da_operacao(self):
-		self.assertEqual(self.a.ibs_cbs.base, d("1000.00"))
-		self.assertEqual(self.a.ibs_cbs.ibs, d("1.00"))
-		self.assertEqual(self.a.ibs_cbs.cbs, d("9.00"))
+	def test_ibs_cbs_por_fora_sem_icms_pis_e_cofins_na_base(self):
+		# 1000 - 180 (ICMS) - 5,33 (PIS) - 24,60 (COFINS).
+		self.assertEqual(self.a.ibs_cbs.base, d("790.07"))
+		self.assertEqual(self.a.ibs_cbs.ibs, d("0.79"))
+		self.assertEqual(self.a.ibs_cbs.cbs, d("7.11"))
 
 	def test_total_soma_apenas_os_tributos_por_fora(self):
-		# 1000 + IPI 100 + IBS 1 + CBS 9. O ICMS não entra: já está no preço.
-		self.assertEqual(self.a.total_item, d("1110.00"))
+		# 1000 + IPI 100 + IBS 0,79 + CBS 7,11. O ICMS não entra: já está no preço.
+		self.assertEqual(self.a.total_item, d("1107.90"))
 
 
 class TestVendaAConsumidorFinal(unittest.TestCase):
@@ -91,9 +92,13 @@ class TestComparacaoEntreAsDuasOperacoes(unittest.TestCase):
 		self.revenda = apurar(item_padrao(), Operacao())
 		self.consumidor = apurar(item_padrao(), Operacao(destinado_a_industrializacao_ou_comercio=False))
 
-	def test_o_total_e_o_mesmo(self):
-		"""O ICMS é por dentro: muda o imposto, não o que o cliente paga."""
-		self.assertEqual(self.revenda.total_item, self.consumidor.total_item)
+	def test_o_total_so_muda_pela_base_de_ibs_e_cbs(self):
+		"""O ICMS é por dentro; o total só varia porque ele sai da base de IBS e CBS."""
+		self.assertEqual(
+			self.revenda.total_item - self.revenda.ibs_cbs.total,
+			self.consumidor.total_item - self.consumidor.ibs_cbs.total,
+		)
+		self.assertGreater(self.revenda.total_item, self.consumidor.total_item)
 
 	def test_mas_a_composicao_muda(self):
 		self.assertEqual(self.consumidor.icms.valor - self.revenda.icms.valor, d("18.00"))
@@ -132,10 +137,10 @@ class TestImpostoSeletivo(unittest.TestCase):
 	def test_integra_a_base_de_ibs_cbs_e_o_total(self):
 		a = apurar(item_padrao(imposto_seletivo=d("50.00")))
 
-		self.assertEqual(a.ibs_cbs.base, d("1050.00"))
-		self.assertEqual(a.ibs_cbs.ibs, d("1.05"))
-		self.assertEqual(a.ibs_cbs.cbs, d("9.45"))
-		self.assertEqual(a.total_item, d("1160.50"))
+		self.assertEqual(a.ibs_cbs.base, d("840.07"))
+		self.assertEqual(a.ibs_cbs.ibs, d("0.84"))
+		self.assertEqual(a.ibs_cbs.cbs, d("7.56"))
+		self.assertEqual(a.total_item, d("1158.40"))
 
 	def test_nao_afeta_icms_nem_ipi(self):
 		com = apurar(item_padrao(imposto_seletivo=d("50.00")))
@@ -162,8 +167,8 @@ class TestDocumento(unittest.TestCase):
 		self.assertEqual(self.doc.total_produtos, d("1500.00"))
 		self.assertEqual(self.doc.total_ipi, d("150.00"))
 		self.assertEqual(self.doc.total_icms, d("270.00"))
-		self.assertEqual(self.doc.total_ibs, d("1.50"))
-		self.assertEqual(self.doc.total_cbs, d("13.50"))
+		self.assertEqual(self.doc.total_ibs, d("1.19"))
+		self.assertEqual(self.doc.total_cbs, d("10.67"))
 
 	def test_total_e_soma_dos_itens(self):
 		self.assertEqual(self.doc.total_documento, sum(i.total_item for i in self.doc.itens))

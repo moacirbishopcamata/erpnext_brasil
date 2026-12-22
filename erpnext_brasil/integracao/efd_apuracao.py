@@ -102,7 +102,8 @@ def apuracao_do_periodo(company: str, data_inicial: str, data_final: str) -> Apu
 
 			for linha in doc.get("items", []):
 				cfop = str(linha.get("br_cfop_sugerido") or "").strip()
-				valor = _decimal(linha.get("br_valor_icms"))
+				# Devolução grava valor negativo; aqui a direção vem do CFOP, não do sinal.
+				valor = abs(_decimal(linha.get("br_valor_icms")))
 
 				if not cfop or valor == ZERO:
 					continue

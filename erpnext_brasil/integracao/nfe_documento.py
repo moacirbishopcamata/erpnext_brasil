@@ -73,8 +73,9 @@ from erpnext_brasil.fiscal.documento.nfe import (
 	montar_nfe,
 	sortear_codigo_numerico,
 )
-from erpnext_brasil.fiscal.documento.produto import montar_icmstot, montar_prod
+from erpnext_brasil.fiscal.documento.produto import montar_prod, montar_totais
 from erpnext_brasil.fiscal.impostos.apuracao import apurar_documento
+from erpnext_brasil.fiscal.impostos.transicao_reforma import conferir_ano_de_emissao
 from erpnext_brasil.integracao.configuracao_fiscal import agora_da_emissao
 from erpnext_brasil.integracao.documento import crt_da_empresa
 from erpnext_brasil.integracao.mapeamento import item_fiscal_de_linha, operacao_de_documento
@@ -230,12 +231,13 @@ def _identificacao(
 	)
 
 
-def _itens(doc):
-	"""Os itens e as apurações, na mesma ordem — devolvidos juntos porque `montar_icmstot`
+def _itens(doc, emissao: datetime):
+	"""Os itens e as apurações, na mesma ordem — devolvidos juntos porque `montar_totais`
 	precisa dos dois e emparelhá-los de novo lá fora abriria espaço para desalinhar."""
 	cabecalho = {campo: doc.get(campo) for campo in _CAMPOS_DO_CABECALHO}
 	cabecalho["crt_empresa"] = crt_da_empresa(doc.company)
 	operacao = operacao_de_documento(cabecalho)
+	conferir_ano_de_emissao(operacao.ano, emissao)
 	apuracao = apurar_documento([item_fiscal_de_linha(linha.as_dict()) for linha in doc.items], operacao)
 
 	itens = []
@@ -269,7 +271,7 @@ def _itens(doc):
 		itens.append(
 			{
 				"prod": prod,
-				"imposto": montar_imposto_item(
+				**montar_imposto_item(
 					resultado,
 					cst_icms=_exigir(linha.get("br_cst_icms"), "CST do ICMS", f"linha do {onde}"),
 				),
@@ -291,15 +293,16 @@ def montar_nfe_do_documento(
 		raise DadosInsuficientes(f"{doc.doctype} {doc.name} não tem itens")
 
 	emitente, endereco_emitente = _emitente(_exigir(doc.get("company"), "empresa", doc.name))
-	itens, produtos, apuracao = _itens(doc)
+	emissao = agora or agora_da_emissao()
+	itens, produtos, apuracao = _itens(doc, emissao)
 
 	return montar_nfe(
 		montar_infnfe(
-			identificacao=_identificacao(doc, endereco_emitente, serie, ambiente, agora),
+			identificacao=_identificacao(doc, endereco_emitente, serie, ambiente, emissao),
 			emitente=emitente,
 			destinatario=_destinatario(doc),
 			itens=itens,
-			totais=montar_icmstot(apuracao.itens, produtos),
+			totais=montar_totais(apuracao.itens, produtos),
 			transp=transp,
 			pag=pag,
 			cobr=cobr,

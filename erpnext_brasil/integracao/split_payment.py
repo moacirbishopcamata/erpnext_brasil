@@ -8,7 +8,7 @@ from decimal import Decimal
 import frappe
 from frappe import _
 
-from erpnext_brasil.fiscal.impostos.split_payment import SplitInvalido, simular
+from erpnext_brasil.fiscal.impostos.split_payment import SplitInvalido, pagamentos_da_nota, simular
 
 
 def _decimal(valor) -> Decimal:
@@ -32,11 +32,12 @@ def simular_split(
 	doc.check_permission("read")
 
 	parcelas = [_decimal(p.payment_amount) for p in doc.get("payment_schedule") or []]
-	parcelas = parcelas or [_decimal(doc.rounded_total or doc.grand_total)]
+	adiantamento = _decimal(doc.get("total_advance"))
+	parcelas = parcelas or [_decimal(doc.rounded_total or doc.grand_total) - adiantamento]
 
 	try:
 		resultado = simular(
-			parcelas,
+			pagamentos_da_nota(adiantamento, parcelas),
 			procedimento=procedimento,
 			ibs=sum((_decimal(i.get("br_valor_ibs")) for i in doc.items), Decimal(0)),
 			cbs=sum((_decimal(i.get("br_valor_cbs")) for i in doc.items), Decimal(0)),
@@ -52,6 +53,7 @@ def simular_split(
 		frappe.throw(_("Informe apenas números válidos."), title=_("Simulação de split payment"))
 
 	return {
+		"tem_adiantamento": bool(adiantamento),
 		"parcelas": [
 			{
 				"numero": p.numero,

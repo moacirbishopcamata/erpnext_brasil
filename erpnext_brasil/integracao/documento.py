@@ -19,6 +19,7 @@ from erpnext_brasil.fiscal.codigos_de_erro import (
 	formatar,
 )
 from erpnext_brasil.fiscal.impostos.apuracao import apurar_documento
+from erpnext_brasil.fiscal.impostos.ibs_cbs import aviso_sem_aliquota
 from erpnext_brasil.fiscal.impostos.ipi import aviso_de_ipi
 from erpnext_brasil.integracao.mapeamento import (
 	item_fiscal_de_linha,
@@ -31,6 +32,9 @@ from erpnext_brasil.setup.custom_fields import CRT_POR_REGIME
 
 # Documentos cujos itens recebem apuração fiscal.
 DOCTYPES = ("Sales Invoice", "Delivery Note", "Purchase Invoice", "Purchase Receipt")
+
+# Na compra quem emite é o fornecedor, e o regime dele não está no cadastro.
+DOCTYPES_DE_COMPRA = ("Purchase Invoice", "Purchase Receipt")
 
 
 def _pais_e_brasil(doc) -> bool:
@@ -47,6 +51,14 @@ def crt_da_empresa(company: str) -> str:
 	regime = frappe.get_cached_value("Company", company, "br_regime_tributario")
 
 	return CRT_POR_REGIME.get(regime, "")
+
+
+def _data_da_nota_original(doc):
+	"""Data da nota devolvida: o estorno segue os tributos do ano dela, não os da devolução."""
+	if not (doc.get("is_return") and doc.get("return_against")):
+		return None
+
+	return frappe.db.get_value(doc.doctype, doc.return_against, "posting_date")
 
 
 def _contas_configuradas(empresa: str) -> dict[str, str]:
@@ -94,10 +106,12 @@ def apurar_impostos(doc, method=None):
 			# fixo da reforma — ver a correção registrada lá.
 			"posting_date",
 			"transaction_date",
+			"is_return",
 		)
 	}
 
-	cabecalho["crt_empresa"] = crt_da_empresa(doc.company)
+	cabecalho["crt_empresa"] = "" if doc.doctype in DOCTYPES_DE_COMPRA else crt_da_empresa(doc.company)
+	cabecalho["posting_date"] = _data_da_nota_original(doc) or cabecalho["posting_date"]
 	operacao = operacao_de_documento(cabecalho)
 
 	try:
@@ -120,7 +134,9 @@ def apurar_impostos(doc, method=None):
 
 	maior_ipi = max(item.aliquota_ipi for item in itens)
 
-	if aviso := aviso_de_ipi(operacao.ano, maior_ipi):
+	avisos = {aviso_sem_aliquota(i.item.classificacao_tributaria, i.ibs_cbs) for i in apuracao.itens}
+
+	for aviso in filter(None, (aviso_de_ipi(operacao.ano, maior_ipi), *avisos)):
 		frappe.msgprint(_(aviso), indicator="orange", alert=True)
 
 

@@ -18,3 +18,8 @@ LC 214/2025, arts. 31 a 35, com a redação da LC 227/2026. **Confiança baixa**
 - O cronograma de implantação também depende de ato conjunto, e as fontes secundárias divergem.
 - O valor pago é o da nota: sem contas de IBS e CBS configuradas na empresa, o total não soma os tributos por fora, e a retenção sai de um total menor.
 - Devoluções ficam de fora.
+
+## Adiantamento
+
+O ERPNext já desconta o adiantamento das parcelas, mas o tributo é o da nota inteira. A simulação mostra o adiantamento
+como o primeiro pagamento, com a parte proporcional de IBS e CBS.

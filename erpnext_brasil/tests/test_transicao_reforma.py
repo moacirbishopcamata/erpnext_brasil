@@ -84,7 +84,7 @@ class TestIntegracaoComOCalculo(unittest.TestCase):
 		from erpnext_brasil.fiscal.impostos.ibs_cbs import aliquotas_do_ano
 
 		with self.assertRaises(ValueError) as contexto:
-			aliquotas_do_ano(_ano_da_operacao({"posting_date": date(2027, 1, 15)}))
+			aliquotas_do_ano(_ano_da_operacao({"posting_date": date(2027, 3, 15)}))
 
 		self.assertIn("2027", str(contexto.exception))
 		self.assertIn("alíquotas vigentes", str(contexto.exception))
