@@ -814,6 +814,48 @@ class TestCherry(unittest.TestCase):
 		self.janela._copiar_new_site()
 		self.assertIn("UUID", self.janela.aviso_new_site.get())
 
+	def test_excecao_inesperada_num_botao_avisa_registra_sem_senha_e_a_janela_continua(self):
+		registro = self.raiz / "cherry.log"
+		self.janela.senha_root.set("segredo-da-tela")
+		self.addCleanup(self.janela.senha_root.set, "")
+
+		def quebra():
+			raise RuntimeError("falhou com segredo-da-tela")
+
+		with (
+			mock.patch.object(self.app, "REGISTRO_DE_ERROS", registro),
+			mock.patch.object(self.app.messagebox, "showerror") as aviso,
+		):
+			self.janela.after(0, quebra)
+			self.janela.update()
+
+		self.assertIn("RuntimeError", aviso.call_args.args[1])
+		texto = registro.read_text(encoding="utf-8")
+		self.assertIn("falhou com", texto)
+		self.assertNotIn("segredo-da-tela", texto)
+
+		self.janela._informar("viva")
+		self.assertEqual(self.janela.estado.get(), "viva")
+
+	def test_problema_mascara_a_senha_da_tela(self):
+		self.janela.senha_root.set("segredo-da-tela")
+		self.addCleanup(self.janela.senha_root.set, "")
+
+		with mock.patch.object(self.app.messagebox, "showerror") as aviso:
+			self.janela._problema("acesso negado para segredo-da-tela")
+
+		self.assertNotIn("segredo-da-tela", aviso.call_args.args[1])
+		self.assertNotIn("segredo-da-tela", self.janela.estado.get())
+
+	def test_registro_que_nao_pode_ser_gravado_nao_esconde_o_problema(self):
+		with (
+			mock.patch.object(self.app.RegistroRotativo, "escrever", side_effect=OSError("disco cheio")),
+			mock.patch.object(self.app.messagebox, "showerror") as aviso,
+		):
+			self.janela.report_callback_exception(ValueError, ValueError("x"), None)
+
+		self.assertIn("não pôde ser gravado", aviso.call_args.args[1])
+
 
 if __name__ == "__main__":
 	unittest.main()

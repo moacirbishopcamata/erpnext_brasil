@@ -13,12 +13,13 @@ Rodar: `python -m unittest scripts.cherry.test_config -v` na raiz do repositóri
 
 import json
 import re
-import subprocess
 import tempfile
 import unittest
 from pathlib import Path, PureWindowsPath
 from unittest import mock
 
+from erpnext_brasil.sistema.execucao import ResultadoDoComando
+from erpnext_brasil.tests.ajudantes import entradas_malformadas
 from scripts import cherry
 from scripts.cherry import config as cfg
 
@@ -301,7 +302,7 @@ class TestComandoNewSite(unittest.TestCase):
 
 
 class _Executor:
-	"""Substitui `subprocess.run`: devolve o que cada comando 'imprimiria', e anota o que recebeu."""
+	"""Substitui o executor de comandos: devolve o que cada comando 'imprimiria', e anota o que recebeu."""
 
 	def __init__(self, *respostas):
 		self.respostas = list(respostas)
@@ -310,13 +311,13 @@ class _Executor:
 
 	def __call__(self, comando, **opcoes):
 		self.comandos.append(list(comando))
-		self.ambientes.append(opcoes.get("env") or {})
+		self.ambientes.append(opcoes.get("ambiente") or {})
 		resposta = self.respostas.pop(0)
 
-		if isinstance(resposta, Exception):
-			raise resposta
+		if isinstance(resposta, ResultadoDoComando):
+			return resposta
 
-		return subprocess.CompletedProcess(comando, 0, stdout=resposta, stderr="")
+		return ResultadoDoComando(tuple(comando), 0, saida=resposta)
 
 
 class TestTestarConexao(unittest.TestCase):
@@ -403,7 +404,7 @@ class TestTestarConexao(unittest.TestCase):
 		self.assertEqual(executor.comandos[0][0], "python")
 
 	def test_sem_driver_nenhum_cai_para_tcp(self):
-		executor = _Executor(OSError("sem python"))
+		executor = _Executor(ResultadoDoComando(("python",), None, motivo="sem python"))
 
 		with mock.patch.object(cfg.socket, "create_connection", side_effect=OSError("recusada")):
 			resultado = cfg.testar_conexao(self.banco, None, executar=executor)
@@ -413,7 +414,7 @@ class TestTestarConexao(unittest.TestCase):
 		self.assertIn("recusada", resultado.mensagem)
 
 	def test_tcp_aberto_diz_que_nao_autenticou(self):
-		executor = _Executor(subprocess.TimeoutExpired("python", 30))
+		executor = _Executor(ResultadoDoComando(("python",), 1, estourou_o_prazo=True))
 		conexao = mock.MagicMock()
 		conexao.__enter__.return_value = conexao
 
@@ -442,6 +443,32 @@ class TestSondaEmbutida(unittest.TestCase):
 	def test_cobre_os_dois_bancos(self):
 		self.assertTrue(re.search(r"psycopg2", cfg._SONDA_PYTHON))
 		self.assertTrue(re.search(r"MySQLdb|pymysql", cfg._SONDA_PYTHON))
+
+
+class TestConfiguracaoMalformada(unittest.TestCase):
+	"""O arquivo pode ter sido editado à mão ou cortado: ou é lido como objeto, ou é recusado com clareza."""
+
+	def setUp(self):
+		pasta = tempfile.TemporaryDirectory()
+		self.addCleanup(pasta.cleanup)
+		self.caminho = Path(pasta.name) / "site_config.json"
+
+	def test_entrada_malformada_ou_aleatoria_nunca_escapa_como_outra_excecao(self):
+		for conteudo in entradas_malformadas(b'{"db_name": "_a", "db_port": 3306}'):
+			self.caminho.write_bytes(conteudo)
+
+			try:
+				self.assertIsInstance(cfg.ler_json(self.caminho), dict)
+			except cfg.CherryInvalido as erro:
+				self.assertIn("site_config.json", str(erro))
+
+	def test_bytes_fora_de_utf8_dizem_o_motivo_e_nao_sao_sobrescritos(self):
+		self.caminho.write_bytes(b'{"a": "\xe9"}')
+
+		with self.assertRaisesRegex(cfg.CherryInvalido, "UTF-8"):
+			cfg.atualizar_json(self.caminho, {"b": 1})
+
+		self.assertEqual(self.caminho.read_bytes(), b'{"a": "\xe9"}')
 
 
 if __name__ == "__main__":

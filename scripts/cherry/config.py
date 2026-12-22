@@ -38,10 +38,11 @@ import os
 import re
 import shutil
 import socket
-import subprocess
 import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
+
+from erpnext_brasil.sistema.execucao import executar as executar_comando
 
 __all__ = [
 	"MARIADB",
@@ -106,12 +107,18 @@ def ler_json(caminho: Path) -> dict:
 	if not caminho.exists():
 		return {}
 
-	conteudo = caminho.read_text(encoding="utf-8").strip()
+	try:
+		conteudo = caminho.read_text(encoding="utf-8").strip()
+	except UnicodeDecodeError as erro:
+		raise CherryInvalido(f"{caminho} não está em UTF-8") from erro
 
 	if not conteudo:
 		return {}
 
-	dados = json.loads(conteudo)
+	try:
+		dados = json.loads(conteudo)
+	except (ValueError, RecursionError) as erro:
+		raise CherryInvalido(f"{caminho} não é um JSON legível: {erro}") from erro
 
 	if not isinstance(dados, dict):
 		raise CherryInvalido(f"{caminho} não contém um objeto JSON")
@@ -427,7 +434,7 @@ except Exception as e:
 """
 
 
-def testar_conexao(banco: Banco, bench: Bench | None = None, executar=subprocess.run) -> ResultadoConexao:
+def testar_conexao(banco: Banco, bench: Bench | None = None, executar=executar_comando) -> ResultadoConexao:
 	"""Autentica se houver driver ao alcance; senão, ao menos prova que a porta responde.
 
 	Ordem, e por quê:
@@ -480,21 +487,25 @@ def _ambiente_da_sonda(senha: str) -> dict[str, str]:
 	ambiente = dict(os.environ)
 	ambiente[VARIAVEL_DA_SENHA] = senha
 	existentes = [v for v in ambiente.get("WSLENV", "").split(":") if v and v != VARIAVEL_DA_SENHA]
+	ambiente["PYTHONUTF8"] = "1"  # a sonda local responde em UTF-8 também no Windows
 	ambiente["WSLENV"] = ":".join([*existentes, VARIAVEL_DA_SENHA])
 
 	return ambiente
+
+
+PRAZO_DA_SONDA = 30
 
 
 def _rodar_sonda(
 	comando: list[str], executar, origem: str, ambiente: dict[str, str]
 ) -> ResultadoConexao | None:
 	"""`None` quando a sonda nem pôde rodar (sem driver, sem wsl) — aí se tenta o próximo nível."""
-	try:
-		saida = executar(comando, capture_output=True, text=True, timeout=30, env=ambiente)
-	except (OSError, subprocess.TimeoutExpired):
+	resultado = executar(comando, prazo=PRAZO_DA_SONDA, ambiente=ambiente)
+
+	if resultado.codigo is None or resultado.estourou_o_prazo:
 		return None
 
-	texto = (saida.stdout or "").strip().splitlines()
+	texto = resultado.saida.strip().splitlines()
 	ultima = texto[-1] if texto else ""
 
 	if ultima.startswith("OK "):

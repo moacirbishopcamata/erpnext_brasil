@@ -27,10 +27,14 @@ import queue
 import sys
 import threading
 import tkinter as tk
+import traceback
+from datetime import datetime
 from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 
 from erpnext_brasil.bancos.repositorio import PerfisDeBanco
+from erpnext_brasil.sistema.limites import RegistroRotativo
+from erpnext_brasil.sistema.redator import Redator
 from scripts.cherry import __version__
 from scripts.cherry import config as cfg
 from scripts.cherry import instancias as inst
@@ -39,6 +43,9 @@ from scripts.cherry import perfis as pf
 PREFERENCIAS = Path.home() / ".cherry.json"
 """Só caminho do bench, distro e geometria da janela — nunca senha. A senha vai para o
 `common_site_config.json` quando o usuário manda, e para lugar nenhum antes disso."""
+
+REGISTRO_DE_ERROS = Path.home() / ".cherry.log"
+"""Detalhe técnico das exceções não previstas, com teto e sem as senhas da tela."""
 
 LIMPEZA_DA_AREA_DE_TRANSFERENCIA_MS = 60_000
 """Depois de quanto tempo o comando `bench new-site` copiado sai da área de transferência. O comando
@@ -67,6 +74,7 @@ class Cherry(tk.Tk):
 		self._marca_agendada: str | None = None
 		self._limpeza_agendada: str | None = None
 		self._teste_em_andamento = False
+		self._redator = Redator()
 		self._fila_do_teste: queue.Queue | None = None
 
 		_tema_nativo(self)
@@ -116,9 +124,38 @@ class Cherry(tk.Tk):
 
 		self._marca_agendada = self.after(DURACAO_DA_MARCA_MS, lambda: self.marca.set(""))
 
+	def _sem_segredos(self, texto: str) -> str:
+		"""O texto com as senhas digitadas na tela mascaradas: driver e sistema às vezes as devolvem no erro."""
+		self._lembrar_senhas()
+
+		return self._redator.mascarar(texto)
+
+	def _lembrar_senhas(self):
+		"""Registra no redator as senhas que estão na tela, inclusive antes de limpá-las: o erro pode vir depois."""
+		for senha in (self.senha_root, self.senha_admin):
+			self._redator.registrar(senha.get())
+
+	def _limpar_senha(self):
+		self._lembrar_senhas()
+		self.senha_root.set("")
+
+	def report_callback_exception(self, tipo, erro, pilha):
+		"""Ponto único do Tk para exceção não prevista num botão: a janela continua viva e o usuário fica sabendo."""
+		detalhe = self._sem_segredos(" | ".join(traceback.format_exception(tipo, erro, pilha)))
+
+		quando = datetime.now().isoformat(timespec="seconds")
+
+		try:
+			RegistroRotativo(REGISTRO_DE_ERROS).escrever(f"{quando} {detalhe}")
+			onde = f"O detalhe técnico está em {REGISTRO_DE_ERROS}."
+		except OSError:
+			onde = "O detalhe técnico não pôde ser gravado."
+
+		self._problema(f"algo inesperado aconteceu ({tipo.__name__}). {onde}")
+
 	def _problema(self, erro: Exception | str):
 		"""Um problema interrompe — é o único caso de caixa de diálogo modal aqui."""
-		texto = str(erro)
+		texto = self._sem_segredos(str(erro))
 		self.estado.set(f"Não foi possível: {texto}")
 		messagebox.showerror("Cherry — não foi possível", texto, parent=self)
 
@@ -192,7 +229,7 @@ class Cherry(tk.Tk):
 
 		try:
 			comum = cfg.ler_json(bench.common_config)
-		except (cfg.CherryInvalido, json.JSONDecodeError) as erro:
+		except (ValueError, OSError) as erro:
 			self._problema(f"common_site_config.json não pôde ser lido — {erro}")
 			return
 
@@ -424,14 +461,14 @@ class Cherry(tk.Tk):
 		self.host.set(perfil.host)
 		self.porta.set(str(perfil.porta))
 		self.usuario_root.set(perfil.usuario_root or ("postgres" if perfil.tipo == cfg.POSTGRES else "root"))
-		self.senha_root.set("")  # a senha não é do perfil: nunca vem preenchida
+		self._limpar_senha()  # a senha não é do perfil: nunca vem preenchida
 		self._informar(f"Perfil {perfil.nome}: {cfg.ROTULO[perfil.tipo]} em {perfil.host}:{perfil.porta}")
 
 	def _novo_perfil(self):
 		self._perfil_na_tela = None
 		self.tabela_de_perfis.selection_remove(*self.tabela_de_perfis.selection())
 		self.nome_do_perfil.set("")
-		self.senha_root.set("")
+		self._limpar_senha()
 		self._informar("Novo perfil: informe o nome e o servidor e use Salvar perfil")
 
 	def _exigir_perfis(self) -> bool:
@@ -599,6 +636,8 @@ class Cherry(tk.Tk):
 				f"a porta precisa ser um número — recebido {self.porta.get()!r}"
 			) from erro
 
+		self._lembrar_senhas()
+
 		return cfg.Banco(
 			self.tipo.get(), self.host.get(), porta, self.usuario_root.get(), self.senha_root.get()
 		)
@@ -710,7 +749,7 @@ class Cherry(tk.Tk):
 
 		try:
 			atual = cfg.ler_json(self.bench.common_config).get("db_type", cfg.MARIADB)
-		except (OSError, json.JSONDecodeError, cfg.CherryInvalido) as erro:
+		except (ValueError, OSError) as erro:
 			# Antes isto estourava fora do `try`: arquivo ilegível virava traceback no console e nenhuma mensagem.
 			self._problema(f"common_site_config.json não pôde ser lido — {erro}")
 			return
@@ -894,7 +933,7 @@ class Cherry(tk.Tk):
 
 		try:
 			cfg.atualizar_json(self.bench.common_config, alteracoes)
-		except (OSError, json.JSONDecodeError) as erro:
+		except (ValueError, OSError) as erro:
 			self._problema(erro)
 			return
 
@@ -1006,7 +1045,7 @@ class Cherry(tk.Tk):
 
 		try:
 			inst.gravar_no_site(self.bench, site, {"allow_tests": True if self.allow_tests.get() else None})
-		except (cfg.CherryInvalido, OSError, json.JSONDecodeError) as erro:
+		except (ValueError, OSError) as erro:
 			self._problema(erro)
 			return
 
@@ -1057,7 +1096,7 @@ class Cherry(tk.Tk):
 
 		try:
 			cfg.atualizar_json(self.bench.common_config, {"default_site": site, "serve_default_site": True})
-		except (OSError, json.JSONDecodeError) as erro:
+		except (ValueError, OSError) as erro:
 			self._problema(erro)
 			return
 
@@ -1095,7 +1134,7 @@ class Cherry(tk.Tk):
 
 		try:
 			texto = cfg.gravar_apps_txt(self.bench.apps_txt, self.texto_apps.get("1.0", "end").splitlines())
-		except (cfg.CherryInvalido, OSError) as erro:
+		except (ValueError, OSError) as erro:
 			self._problema(erro)
 			return
 
@@ -1116,7 +1155,7 @@ class Cherry(tk.Tk):
 	def _carregar_preferencias(self):
 		try:
 			prefs = cfg.ler_json(PREFERENCIAS)
-		except (cfg.CherryInvalido, json.JSONDecodeError, OSError):
+		except (ValueError, OSError):
 			return
 
 		for chave, variavel in (
