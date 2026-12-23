@@ -70,3 +70,8 @@ class TestAnaliseDeAcessos(IntegrationTestCase):
 			self._rodar(side_effect=requests.ConnectionError("https://x/?api_secret=segredo-de-teste"))
 
 		self.assertEqual(registro.call_args.kwargs["message"], "ConnectionError")
+
+	def test_erro_de_banco_chega_ao_agendador(self):
+		"""É o agendador que desfaz a transação e registra a falha: engolir o erro aqui perderia os acessos."""
+		with mock.patch("frappe.get_all", side_effect=frappe.QueryTimeoutError):
+			self.assertRaises(frappe.QueryTimeoutError, self._rodar)
