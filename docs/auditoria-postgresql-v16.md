@@ -3,9 +3,10 @@
 Feita em 2026-12-23, com ERPNext 16.64.0 (com os patches de [`contrib/erpnext`](../contrib/erpnext/README.md)), Frappe
 16.68.0, MariaDB 10.11 (`v16`) e PostgreSQL 18 (`v16pg`). O MariaDB é a referência: é nele que o ERPNext da v16 é suportado.
 
-**Situação:** os casos de risco alto e as três divisões por zero foram corrigidos no mesmo dia, pelo patch
-[`0008`](../contrib/erpnext/0008-fix-postgres-silent-differences.patch). **Os de risco médio e baixo continuam abertos.** As tabelas mostram o
-comportamento **antes** da correção.
+**Situação:** todos os casos provados foram corrigidos no mesmo dia. O patch
+[`0008`](../contrib/erpnext/0008-fix-postgres-silent-differences.patch) cuidou do risco alto e das divisões por zero; o
+[`0009`](../contrib/erpnext/0009-fix-postgres-duplicates-and-typed-text.patch), do risco médio e baixo. As tabelas mostram o
+comportamento **antes** das correções.
 
 ## Resultado antes da correção
 
@@ -25,7 +26,7 @@ Todos estão no ERPNext. No `erpnext_brasil` não foi encontrada divergência, p
   se existir preço com `valid_from` vazio. O formulário sugere a data de hoje; o vazio vem de quem apaga o campo ou importa.
 - **Nota repetida:** número só com algarismos não é afetado; número com letras, sim. A consequência é pagar duas vezes.
 
-### Risco médio: cadastro repetido ou não encontrado (aberto)
+### Risco médio: cadastro repetido ou não encontrado (corrigido)
 
 | Caso | MariaDB | PostgreSQL |
 |---|---|---|
@@ -34,9 +35,13 @@ Todos estão no ERPNext. No `erpnext_brasil` não foi encontrada divergência, p
 | Itens `silpg-x` e `SILPG-X` | recusa o segundo | **aceita os dois** |
 | Clientes `Padaria São João` e `PADARIA SAO JOAO` | o segundo ganha o sufixo ` - 1` | **grava os dois, sem sufixo nem aviso** |
 | Lead com o mesmo e-mail em outra caixa | recusa | **aceita** |
-| Cupom digitado em outra caixa | encontra | **não encontra** |
+| Cupom com o mesmo nome ou código em outra caixa | recusa | **aceita** |
 
 GTIN tem só algarismos e não é afetado.
+
+**Correção desta auditoria:** a primeira versão dizia que o cupom digitado em outra caixa não era encontrado. O teste usava uma
+consulta genérica do Frappe; nenhum código do ERPNext procura cupom pelo código digitado. Quem procura é o app `webshop`, que
+não está instalado aqui e continua exposto (lido em 2026-12-23, não provado). O defeito do ERPNext era aceitar o cupom repetido.
 
 ### Erro que depende do dado: divisão por zero (corrigido)
 
@@ -50,21 +55,51 @@ No MariaDB a divisão por zero dá nulo e o cálculo segue; no PostgreSQL a oper
 
 O primeiro é o mais provável no dia a dia: basta a matéria-prima acabar.
 
-### Risco baixo (aberto)
+### Busca de lote na tela (corrigido)
 
-Lote sem validade aparece com o rótulo `EXP-` no PostgreSQL e sem rótulo no MariaDB. O teste mediu a mesma expressão que
-`controllers/queries.py` usa na busca de lotes, não a tela.
+A primeira versão registrou só o rótulo: lote sem validade apareceria com `EXP-` no PostgreSQL. Ao chamar a função da tela
+(`get_batch_no`, em `controllers/queries.py`), o achado foi pior: **a busca de lotes parava com erro de agrupamento**, com qualquer
+lote. A prova anterior media a expressão isolada e por isso não viu.
 
-## Resultado depois da correção
+## Resultado depois das correções
 
-Dos 17 casos, 10 coincidem e **7 diferem**: os seis de risco médio e o rótulo do lote. O MariaDB devolve os mesmos valores de antes.
+O roteiro passou a ter 19 casos, e os dois bancos coincidem em **todos**. O MariaDB devolve os mesmos valores de antes. Com o
+roteiro novo e só o 0008 aplicado, 9 dos 19 diferiam.
+
+**Patch 0008**
 
 - **Preço, na venda e no PDV:** o preço sem data inicial passa a vir por último também no PostgreSQL. O mesmo cuidado vale para a
   unidade vazia, que ordenava pelo mesmo motivo.
 - **Nota repetida e regra de imposto:** no PostgreSQL a comparação ignora caixa, acento e espaço no fim (`matches_text`, em
   `erpnext/utilities/query.py`). O `develop` ignora só a caixa na regra de imposto; aqui o acento importa (`Cuiabá`, `Cuiaba`).
-  Números e cidades realmente diferentes continuam diferentes: a prova confere. Não cobre outras equivalências do MariaDB, como `ß` e `ss`.
 - **Divisão por zero:** o divisor zero vira nulo, e o cálculo segue como no MariaDB.
+
+**Patch 0009**
+
+- **Item, cliente, cupom, código de barras e lead repetidos:** recusados no PostgreSQL como no MariaDB, também ao importar e ao
+  renomear (item e cliente). O cliente digitado na tela ganha o sufixo numerado.
+- **Leitura de código de barras:** encontra em outra caixa no formulário, no PDV, nos detalhes do item e no saldo rápido. Se
+  houver correspondência exata, ela vence.
+- **Lead e cliente pelo e-mail:** a oportunidade, o agendamento e o e-mail recebido procuram o lead e criam um se não acham. Eles
+  agora acham em outra caixa; sem isso, a recusa do e-mail repetido faria essas rotinas falharem.
+- **Busca de lote:** funciona, e o rótulo só aparece quando há data.
+
+Textos realmente diferentes continuam diferentes: a prova confere em cada caso.
+
+Depois do 0009, nos dois bancos: ciclo com 73 passos de 73 e o mesmo resultado do código anterior; suíte de bench com 486 testes em
+45 módulos, sem falha.
+
+### O que as correções não cobrem
+
+- **Gravação simultânea.** No MariaDB quem recusa é o índice único. No PostgreSQL é uma consulta antes de gravar: dois usuários
+  que gravem o mesmo nome no mesmo instante, em caixas diferentes, ainda passam. O texto idêntico continua barrado pelo índice.
+- **Outros cadastros.** Fornecedor, conta, depósito e os demais ainda aceitam nomes que só diferem na caixa.
+- **Série, lote e depósito lidos pelo leitor** continuam exigindo a caixa exata.
+- **Repetição que já exista** não é desfeita. Ao salvar um lead, um cupom ou o código de barras de um item já repetido, o sistema
+  recusa; a saída é corrigir ou mesclar um dos dois.
+- **Outras equivalências do MariaDB**, como `ß` e `ss`.
+- **Custo.** A comparação percorre a tabela inteira. Medido em 100 mil linhas, com a suíte rodando ao lado: 0,14 s para códigos sem
+  acento e 1,7 s para nomes com acento. Pesa na importação de cadastros grandes.
 
 ## Suspeitas que não se confirmaram
 
@@ -113,7 +148,7 @@ O roteiro desfaz o que cria e confere a contagem dos registros ao fim. A compara
 ## Limites
 
 - A busca foi por leitura automática do código e pelas correções conhecidas do `develop`; consulta montada aos pedaços pode
-  ter escapado. Dezessete casos não cobrem o ERPNext inteiro.
+  ter escapado. Dezenove casos não cobrem o ERPNext inteiro.
 - Frappe e HRMS não foram varridos. No Frappe mediram-se só os efeitos básicos: ordem dos nulos, igualdade, divisão e concatenação.
 - O grau de risco é julgamento desta auditoria, não classificação do ERPNext.
 
@@ -121,4 +156,6 @@ O roteiro desfaz o que cria e confere a contagem dos registros ao fim. A compara
 
 - Issue [frappe/erpnext 56241](https://github.com/frappe/erpnext/issues/56241) e os PRs 56105, 56239, 56361, 56368, 56372, 56378,
   56380, 56381, 56453, 56681 e 71007, lidos em 2026-12-23: confiança alta, comparados com o código da 16.64.0.
+- PRs 56239 e 56393: o ERPNext aceitou e, horas depois, reverteu no `develop` uma comparação sem caixa para série, lote e
+  variante, sem explicar o motivo. O 0009 não mexe nesses três.
 - PR 48981 do Frappe (ordem dos nulos igual nos dois bancos): ausente na 16.68.0.

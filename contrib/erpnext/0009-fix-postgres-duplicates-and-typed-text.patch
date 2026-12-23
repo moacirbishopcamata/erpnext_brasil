@@ -1,0 +1,444 @@
+diff --git a/erpnext/accounts/doctype/coupon_code/coupon_code.py b/erpnext/accounts/doctype/coupon_code/coupon_code.py
+index b929bddaca..8375ad17eb 100644
+--- a/erpnext/accounts/doctype/coupon_code/coupon_code.py
++++ b/erpnext/accounts/doctype/coupon_code/coupon_code.py
+@@ -7,6 +7,8 @@ from frappe import _
+ from frappe.model.document import Document
+ from frappe.utils import strip
+ 
++from erpnext.utilities.query import refuse_same_text
++
+ 
+ class CouponCode(Document):
+ 	# begin: auto-generated types
+@@ -47,6 +49,9 @@ class CouponCode(Document):
+ 				self.coupon_code = frappe.generate_hash()[:10].upper()
+ 
+ 	def validate(self):
++		for fieldname in ("coupon_name", "coupon_code"):
++			refuse_same_text("Coupon Code", fieldname, self.get(fieldname), ignore=(self.name,))
++
+ 		self.validate_from_to_dates("valid_from", "valid_upto")
+ 		self.validate_pricing_rule()
+ 
+diff --git a/erpnext/controllers/queries.py b/erpnext/controllers/queries.py
+index 8782fc39ff..6c4aa9ba9c 100644
+--- a/erpnext/controllers/queries.py
++++ b/erpnext/controllers/queries.py
+@@ -611,6 +611,11 @@ def get_filterd_batches(data):
+ 	return filterd_batch
+ 
+ 
++def labelled_date(label, date_field):
++	"""Label and date, or NULL without a date: postgres' CONCAT() would return the label alone."""
++	return Case().when(date_field.isnotnull(), Concat(label, date_field))
++
++
+ def get_batches_from_stock_ledger_entries(searchfields, txt, filters, start=0, page_len=100):
+ 	stock_ledger_entry = frappe.qb.DocType("Stock Ledger Entry")
+ 	batch_table = frappe.qb.DocType("Batch")
+@@ -631,7 +636,7 @@ def get_batches_from_stock_ledger_entries(searchfields, txt, filters, start=0, p
+ 			& (batch_table.disabled == 0)
+ 			& (stock_ledger_entry.batch_no.isnotnull())
+ 		)
+-		.groupby(stock_ledger_entry.batch_no, stock_ledger_entry.warehouse)
++		.groupby(stock_ledger_entry.batch_no, stock_ledger_entry.warehouse, batch_table.name)
+ 		.having(Sum(stock_ledger_entry.actual_qty) != 0)
+ 		.offset(start)
+ 		.limit(page_len)
+@@ -648,8 +653,8 @@ def get_batches_from_stock_ledger_entries(searchfields, txt, filters, start=0, p
+ 		query = query.where((batch_table.expiry_date >= expiry_date) | (batch_table.expiry_date.isnull()))
+ 
+ 	query = query.select(
+-		Concat("MFG-", batch_table.manufacturing_date).as_("manufacturing_date"),
+-		Concat("EXP-", batch_table.expiry_date).as_("expiry_date"),
++		labelled_date("MFG-", batch_table.manufacturing_date).as_("manufacturing_date"),
++		labelled_date("EXP-", batch_table.expiry_date).as_("expiry_date"),
+ 	)
+ 
+ 	if isinstance(filters.get("warehouse"), list):
+@@ -693,7 +698,7 @@ def get_batches_from_serial_and_batch_bundle(searchfields, txt, filters, start=0
+ 			& (batch_table.disabled == 0)
+ 			& (stock_ledger_entry.serial_and_batch_bundle.isnotnull())
+ 		)
+-		.groupby(bundle.batch_no, bundle.warehouse)
++		.groupby(bundle.batch_no, bundle.warehouse, batch_table.name)
+ 		.having(Sum(bundle.qty) != 0)
+ 		.offset(start)
+ 		.limit(page_len)
+@@ -712,8 +717,8 @@ def get_batches_from_serial_and_batch_bundle(searchfields, txt, filters, start=0
+ 		)
+ 
+ 	bundle_query = bundle_query.select(
+-		Concat("MFG-", batch_table.manufacturing_date),
+-		Concat("EXP-", batch_table.expiry_date),
++		labelled_date("MFG-", batch_table.manufacturing_date),
++		labelled_date("EXP-", batch_table.expiry_date),
+ 	)
+ 
+ 	if isinstance(filters.get("warehouse"), list):
+diff --git a/erpnext/crm/doctype/appointment/appointment.py b/erpnext/crm/doctype/appointment/appointment.py
+index 39a4eab7be..a24656f78b 100644
+--- a/erpnext/crm/doctype/appointment/appointment.py
++++ b/erpnext/crm/doctype/appointment/appointment.py
+@@ -17,6 +17,7 @@ from frappe.utils.data import sha256_hash
+ from frappe.utils.html_utils import escape_html
+ 
+ from erpnext.setup.doctype.holiday_list.holiday_list import is_holiday
++from erpnext.utilities.query import get_value_by_text, matches_text
+ 
+ WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
+ 
+@@ -312,14 +313,16 @@ class Appointment(Document):
+ 		self.create_lead_and_link()
+ 
+ 	def find_party_by_email(self, doctype):
+-		party = frappe.get_all(doctype, filters={"email_id": self.customer_email}, limit=1, pluck="name")
+-		return party[0] if party else self.find_party_by_contact_email(doctype)
++		party = get_value_by_text(doctype, "email_id", self.customer_email)
++		return party or self.find_party_by_contact_email(doctype)
+ 
+ 	def find_party_by_contact_email(self, doctype: str) -> str | None:
+-		contacts = frappe.get_all(
+-			"Contact Email",
+-			filters={"email_id": self.customer_email, "parenttype": "Contact"},
+-			pluck="parent",
++		email = frappe.qb.DocType("Contact Email")
++		contacts = (
++			frappe.qb.from_(email)
++			.select(email.parent)
++			.where(matches_text(email.email_id, self.customer_email) & (email.parenttype == "Contact"))
++			.run(pluck=True)
+ 		)
+ 		if not contacts:
+ 			return None
+diff --git a/erpnext/crm/doctype/lead/lead.py b/erpnext/crm/doctype/lead/lead.py
+index ede62f0192..1bc2654fd0 100644
+--- a/erpnext/crm/doctype/lead/lead.py
++++ b/erpnext/crm/doctype/lead/lead.py
+@@ -17,6 +17,7 @@ from erpnext.crm.doctype.utils import get_phone_number_key, get_phone_number_lik
+ from erpnext.crm.utils import CRMNote, copy_comments, link_communications, link_open_events
+ from erpnext.exceptions import PartyDisabled
+ from erpnext.selling.doctype.customer.customer import parse_full_name
++from erpnext.utilities.query import get_value_by_text, names_with_text
+ 
+ 
+ class Lead(SellingController, CRMNote):
+@@ -184,11 +185,10 @@ class Lead(SellingController, CRMNote):
+ 		if self.email_id:
+ 			# validate email is unique
+ 			if not frappe.db.get_single_value("CRM Settings", "allow_lead_duplication_based_on_emails"):
+-				duplicate_leads = frappe.get_all(
+-					"Lead", filters={"email_id": self.email_id, "name": ["!=", self.name]}
+-				)
+ 				duplicate_leads = [
+-					frappe.bold(get_link_to_form("Lead", lead.name)) for lead in duplicate_leads
++					frappe.bold(get_link_to_form("Lead", name))
++					for name in names_with_text("Lead", "email_id", self.email_id)
++					if name != self.name
+ 				]
+ 
+ 				if duplicate_leads:
+@@ -534,7 +534,7 @@ def make_lead_from_communication(communication: str, ignore_communication_links:
+ 	doc = frappe.get_doc("Communication", communication)
+ 	lead_name = None
+ 	if doc.sender:
+-		lead_name = frappe.db.get_value("Lead", {"email_id": doc.sender})
++		lead_name = get_value_by_text("Lead", "email_id", doc.sender)
+ 	if not lead_name and doc.phone_no:
+ 		lead_name = frappe.db.get_value("Lead", {"mobile_no": doc.phone_no})
+ 	if not lead_name:
+diff --git a/erpnext/crm/doctype/opportunity/opportunity.py b/erpnext/crm/doctype/opportunity/opportunity.py
+index b7eaebc8af..c9e35ae1b2 100644
+--- a/erpnext/crm/doctype/opportunity/opportunity.py
++++ b/erpnext/crm/doctype/opportunity/opportunity.py
+@@ -26,6 +26,7 @@ from erpnext.crm.utils import (
+ )
+ from erpnext.setup.utils import get_exchange_rate
+ from erpnext.stock.get_item_details import get_conversion_factor
++from erpnext.utilities.query import get_value_by_text, matches_text
+ from erpnext.utilities.transaction_base import TransactionBase
+ 
+ PARTY_DOCTYPES = ("Lead", "Customer", "Prospect")
+@@ -359,7 +360,7 @@ class Opportunity(TransactionBase, CRMNote):
+ 				.on(
+ 					(contact.name == dynamic_link.parent)
+ 					& (dynamic_link.link_doctype == "Customer")
+-					& (contact.email_id == self.contact_email)
++					& matches_text(contact.email_id, self.contact_email)
+ 				)
+ 				.select(dynamic_link.link_name)
+ 				.distinct()
+@@ -371,7 +372,7 @@ class Opportunity(TransactionBase, CRMNote):
+ 				self.opportunity_from = "Customer"
+ 				return
+ 
+-			lead_name = frappe.db.get_value("Lead", {"email_id": self.contact_email})
++			lead_name = get_value_by_text("Lead", "email_id", self.contact_email)
+ 			if not lead_name:
+ 				sender_name = get_fullname(self.contact_email)
+ 				if sender_name == self.contact_email:
+diff --git a/erpnext/selling/doctype/customer/customer.py b/erpnext/selling/doctype/customer/customer.py
+index ba76043681..9dbe986796 100644
+--- a/erpnext/selling/doctype/customer/customer.py
++++ b/erpnext/selling/doctype/customer/customer.py
+@@ -32,6 +32,7 @@ from erpnext.controllers.website_list_for_contact import (
+ 	link_portal_users_to_contacts,
+ )
+ from erpnext.stock.doctype.price_list.price_list import validate_default_price_list_side
++from erpnext.utilities.query import names_with_text, refuse_same_text, text_like
+ from erpnext.utilities.transaction_base import TransactionBase
+ 
+ 
+@@ -138,24 +139,19 @@ class Customer(TransactionBase):
+ 		if not self.customer_name:
+ 			frappe.throw(_("Customer Name is mandatory"), frappe.MandatoryError)
+ 
+-		if frappe.db.get_value("Customer", self.customer_name) and not frappe.flags.in_import:
++		if not frappe.flags.in_import and names_with_text("Customer", "name", self.customer_name):
+ 			name_prefix = f"{self.customer_name} - %"
+ 
+ 			if frappe.db.db_type == "postgres":
+-				# Postgres: extract trailing digits (e.g. "Customer - 3") and cast to int.
+-				# NOTE: PostgreSQL is strict about types; MySQL's UNSIGNED cast does not exist.
+-				count = frappe.db.sql(
+-					"""
+-					SELECT COALESCE(
+-						MAX(CAST(SUBSTRING(name FROM '\\d+$') AS INTEGER)),
+-						0
+-					)
+-					FROM tabCustomer
+-					WHERE name LIKE %(name_prefix)s
+-					""",
+-					{"name_prefix": name_prefix},
+-					as_list=1,
+-				)[0][0]
++				# the numbered names may differ from this one by case and accents
++				customer = frappe.qb.DocType("Customer")
++				numbered = (
++					frappe.qb.from_(customer)
++					.select(customer.name)
++					.where(text_like(customer.name, name_prefix))
++					.run(pluck=True)
++				)
++				count = max((cint(name.rsplit(" ", 1)[-1]) for name in numbered), default=0)
+ 			else:
+ 				# MariaDB/MySQL: keep existing behavior.
+ 				count = frappe.db.sql(
+@@ -193,6 +189,8 @@ class Customer(TransactionBase):
+ 
+ 	def validate(self):
+ 		self.flags.is_new_doc = self.is_new()
++		if self.is_new():
++			refuse_same_text("Customer", "name", self.name, ignore=(self.name,))
+ 		self.flags.old_lead = self.lead_name
+ 		self.validate_customer_group()
+ 		if self.has_value_changed("customer_primary_address"):
+@@ -553,6 +551,8 @@ class Customer(TransactionBase):
+ 
+ 	def before_rename(self, olddn, newdn, merge=False):
+ 		self.validate_name_with_customer_group(newdn)
++		if not merge:
++			refuse_same_text("Customer", "name", newdn, ignore=(olddn, newdn))
+ 		if merge:
+ 			validate_party_currency_before_merging("Customer", olddn, newdn)
+ 
+diff --git a/erpnext/stock/doctype/item/item.py b/erpnext/stock/doctype/item/item.py
+index 336ff45112..0acd7487d0 100644
+--- a/erpnext/stock/doctype/item/item.py
++++ b/erpnext/stock/doctype/item/item.py
+@@ -37,6 +37,7 @@ from erpnext.stock.doctype.item.item_series import validate_item_series
+ from erpnext.stock.doctype.item_default.item_default import ItemDefault
+ from erpnext.stock.serial_batch_bundle import SerialBatchCreation
+ from erpnext.stock.utils import get_valuation_method
++from erpnext.utilities.query import matches_text, refuse_same_text
+ 
+ 
+ class DuplicateReorderRows(frappe.ValidationError):
+@@ -233,6 +234,9 @@ class Item(Document):
+ 		if not self.item_name:
+ 			self.item_name = self.item_code
+ 
++		if self.is_new():
++			refuse_same_text("Item", "name", self.name, ignore=(self.name,))
++
+ 		self.validate_uom()
+ 		self.validate_description()
+ 		self.add_default_uom_in_conversion_factor_table()
+@@ -636,9 +640,12 @@ class Item(Document):
+ 			for item_barcode in self.barcodes:
+ 				options = frappe.get_meta("Item Barcode").get_options("barcode_type").split("\n")
+ 				if item_barcode.barcode:
+-					duplicate = frappe.db.sql(
+-						"""select parent from `tabItem Barcode` where barcode = %s and parent != %s""",
+-						(item_barcode.barcode, self.name),
++					table = frappe.qb.DocType("Item Barcode")
++					duplicate = (
++						frappe.qb.from_(table)
++						.select(table.parent)
++						.where(matches_text(table.barcode, item_barcode.barcode) & (table.parent != self.name))
++						.run()
+ 					)
+ 					if duplicate:
+ 						frappe.throw(
+@@ -745,6 +752,9 @@ class Item(Document):
+ 			frappe.delete_doc("Item", variant_of.name)
+ 
+ 	def before_rename(self, old_name, new_name, merge=False):
++		if not merge:
++			refuse_same_text("Item", "name", new_name, ignore=(old_name, new_name))
++
+ 		if self.item_name == old_name:
+ 			frappe.db.set_value("Item", old_name, "item_name", new_name)
+ 
+diff --git a/erpnext/stock/doctype/quick_stock_balance/quick_stock_balance.py b/erpnext/stock/doctype/quick_stock_balance/quick_stock_balance.py
+index fac82ebb16..2c83597f0a 100644
+--- a/erpnext/stock/doctype/quick_stock_balance/quick_stock_balance.py
++++ b/erpnext/stock/doctype/quick_stock_balance/quick_stock_balance.py
+@@ -14,6 +14,7 @@ from pypika import analytics as an
+ 
+ from erpnext import _refuse, require_user_permission
+ from erpnext.stock.utils import get_stock_value_on
++from erpnext.utilities.query import get_value_by_text
+ 
+ 
+ class QuickStockBalance(Document):
+@@ -52,7 +53,7 @@ def get_stock_item_details(warehouse: str, date: str, item: str | None = None, b
+ 
+ 	out = {}
+ 	if barcode:
+-		out["item"] = frappe.db.get_value("Item Barcode", filters={"barcode": barcode}, fieldname=["parent"])
++		out["item"] = get_value_by_text("Item Barcode", "barcode", barcode, "parent")
+ 		if not out["item"]:
+ 			frappe.throw(_("Invalid Barcode. There is no Item attached to this barcode."))
+ 		require_user_permission("Item", out["item"])
+diff --git a/erpnext/stock/get_item_details.py b/erpnext/stock/get_item_details.py
+index 4a3231ac09..da224a14ca 100644
+--- a/erpnext/stock/get_item_details.py
++++ b/erpnext/stock/get_item_details.py
+@@ -32,6 +32,7 @@ from erpnext.setup.utils import get_exchange_rate
+ from erpnext.stock.doctype.item.item import get_item_defaults, get_uom_conv_factor
+ from erpnext.stock.doctype.item_manufacturer.item_manufacturer import _get_item_manufacturer_part_no
+ from erpnext.stock.doctype.price_list.price_list import get_price_list_details
++from erpnext.utilities.query import get_value_by_text
+ 
+ ItemDetails = frappe._dict
+ ItemDetailsCtx = frappe._dict
+@@ -547,7 +548,7 @@ def needs_company_total_stock(ctx: ItemDetailsCtx):
+ 
+ def get_item_code(barcode=None, serial_no=None):
+ 	if barcode:
+-		item_code = frappe.db.get_value("Item Barcode", {"barcode": barcode}, fieldname=["parent"])
++		item_code = get_value_by_text("Item Barcode", "barcode", barcode, "parent")
+ 		if not item_code:
+ 			frappe.throw(_("No Item with Barcode {0}").format(barcode))
+ 	elif serial_no:
+diff --git a/erpnext/stock/utils.py b/erpnext/stock/utils.py
+index 279bcd9b4f..dfa710e565 100644
+--- a/erpnext/stock/utils.py
++++ b/erpnext/stock/utils.py
+@@ -18,6 +18,7 @@ from erpnext.stock.doctype.serial_and_batch_bundle.serial_and_batch_bundle impor
+ from erpnext.stock.doctype.warehouse.warehouse import get_child_warehouses
+ from erpnext.stock.serial_batch_bundle import BatchNoValuation, SerialNoValuation
+ from erpnext.stock.valuation import FIFOValuation, LIFOValuation
++from erpnext.utilities.query import get_value_by_text
+ 
+ BarcodeScanResult = dict[str, str | None]
+ BIN_LOCK_WAIT_TIMEOUT = 600
+@@ -832,9 +833,10 @@ def scan_barcode(search_value: str, ctx: dict | str | None = None) -> BarcodeSca
+ 		return authorised(scan_data)
+ 
+ 	# search barcode no
+-	barcode_data = frappe.db.get_value(
++	barcode_data = get_value_by_text(
+ 		"Item Barcode",
+-		{"barcode": search_value},
++		"barcode",
++		search_value,
+ 		["barcode", "parent as item_code", "uom"],
+ 		as_dict=True,
+ 	)
+diff --git a/erpnext/utilities/query.py b/erpnext/utilities/query.py
+index 2574c4954e..727ac97287 100644
+--- a/erpnext/utilities/query.py
++++ b/erpnext/utilities/query.py
+@@ -1,5 +1,6 @@
+ import frappe
+-from frappe.query_builder import CustomFunction
++from frappe import _
++from frappe.query_builder import Case, CustomFunction
+ from frappe.query_builder.functions import Cast, Lower
+ from pypika.enums import Comparator
+ from pypika.terms import AggregateFunction, BasicCriterion, LiteralValue, ValueWrapper
+@@ -85,14 +86,18 @@ def regexp(term, pattern):
+ 
+ 
+ def _fold(term):
+-	"""Text without case, accents and trailing spaces, as postgres SQL."""
+-	decomposed = CustomFunction("NORMALIZE", ["text", "form"])(
+-		CustomFunction("RTRIM", ["text"])(term), LiteralValue("NFD")
+-	)
++	"""Text without case, accents and trailing spaces, as postgres SQL.
++
++	Plain ASCII has no accents to remove, and skipping that step is most of the cost.
++	"""
++	trimmed = CustomFunction("RTRIM", ["text"])(term)
++	decomposed = CustomFunction("NORMALIZE", ["text", "form"])(trimmed, LiteralValue("NFD"))
+ 	without_accents = CustomFunction("REGEXP_REPLACE", ["text", "pattern", "replacement", "flags"])(
+ 		decomposed, r"[\u0300-\u036f]", "", "g"
+ 	)
+-	return Lower(without_accents)
++	bytes_used = CustomFunction("OCTET_LENGTH", ["text"])(term)
++	is_ascii = bytes_used == CustomFunction("CHAR_LENGTH", ["text"])(term)
++	return Case().when(is_ascii, Lower(trimmed)).else_(Lower(without_accents))
+ 
+ 
+ def matches_text(term, *values):
+@@ -106,6 +111,47 @@ def matches_text(term, *values):
+ 	return _fold(term).isin([_fold(ValueWrapper(value)) for value in values])
+ 
+ 
++def text_like(term, pattern):
++	"""LIKE that ignores case and accents on postgres too."""
++	if frappe.db.db_type != "postgres":
++		return term.like(pattern)
++	return _fold(term).like(_fold(ValueWrapper(pattern)))
++
++
++def names_with_text(doctype, fieldname, value):
++	"""Names of the documents whose free text equals value, compared as MariaDB does."""
++	table = frappe.qb.DocType(doctype)
++	query = frappe.qb.from_(table).select(table.name).where(matches_text(table[fieldname], value))
++	return query.orderby(table.name).run(pluck=True)
++
++
++def get_value_by_text(doctype, fieldname, value, fields="name", as_dict=False):
++	"""frappe.db.get_value() for a text somebody typed or scanned.
++
++	An exact match always wins, and is the only query MariaDB needs.
++	"""
++	found = frappe.db.get_value(doctype, {fieldname: value}, fields, as_dict=as_dict)
++	if found or not value or frappe.db.db_type != "postgres":
++		return found
++	names = names_with_text(doctype, fieldname, value)
++	return frappe.db.get_value(doctype, names[0], fields, as_dict=as_dict) if names else None
++
++
++def refuse_same_text(doctype, fieldname, value, ignore=()):
++	"""Refuse on postgres the near duplicate that MariaDB's unique index refuses by itself.
++
++	ignore: names that may hold the text, such as the document itself.
++	"""
++	if not value or frappe.db.db_type != "postgres":
++		return
++	for name in names_with_text(doctype, fieldname, value):
++		if name not in ignore:
++			frappe.throw(
++				_("{0} {1} already exists").format(_(doctype), frappe.bold(name)),
++				frappe.DuplicateEntryError,
++			)
++
++
+ def not_past(date_field, today):
+ 	"""True when an optional date is unset or later than today.
+ 
