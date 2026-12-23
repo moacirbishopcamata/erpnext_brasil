@@ -11,6 +11,7 @@ Na primeira tentativa não se consulta: a nota nunca saiu daqui, e pergunta inú
 """
 
 from dataclasses import dataclass
+from datetime import datetime
 
 from erpnext_brasil.fiscal.contingencia_nfce import (
 	DENEGADA,
@@ -33,6 +34,7 @@ class Desfecho:
 	codigo: str = ""
 	mensagem: str = ""
 	protocolo: str = ""
+	recebido_em: datetime | None = None
 
 	@property
 	def interrompe_a_rodada(self) -> bool:
@@ -40,7 +42,9 @@ class Desfecho:
 		return self.situacao is SituacaoDaPendencia.PENDENTE
 
 
-def _desfecho(codigo: str, mensagem: str, protocolo: str = "") -> Desfecho:
+def _desfecho(
+	codigo: str, mensagem: str, protocolo: str = "", recebido_em: datetime | None = None
+) -> Desfecho:
 	if codigo in DENEGADA:
 		return Desfecho(SituacaoDaPendencia.DENEGADA, codigo, mensagem, protocolo)
 
@@ -48,7 +52,9 @@ def _desfecho(codigo: str, mensagem: str, protocolo: str = "") -> Desfecho:
 		# Autorizada sem protocolo não se comprova; fica pendente e a próxima rodada consulta de novo.
 		return Desfecho(SituacaoDaPendencia.PENDENTE, codigo, mensagem)
 
-	return Desfecho(classificar_resposta(classificar_codigo(codigo)), codigo, mensagem, protocolo)
+	situacao = classificar_resposta(classificar_codigo(codigo))
+
+	return Desfecho(situacao, codigo, mensagem, protocolo, recebido_em)
 
 
 def _consultar(transporte, chave: str) -> Desfecho | None:
@@ -58,7 +64,7 @@ def _consultar(transporte, chave: str) -> Desfecho | None:
 	if consulta.codigo == NAO_CONSTA:
 		return None
 
-	return _desfecho(consulta.codigo, consulta.mensagem, consulta.protocolo)
+	return _desfecho(consulta.codigo, consulta.mensagem, consulta.protocolo, consulta.recebido_em)
 
 
 def autorizar_depois(transporte, chave: str, nota: dict, tentativas_anteriores: int) -> Desfecho:
@@ -81,4 +87,12 @@ def autorizar_depois(transporte, chave: str, nota: dict, tentativas_anteriores: 
 	except SefazSemResposta as falha:
 		return Desfecho(SituacaoDaPendencia.PENDENTE, mensagem=str(falha))
 
-	return _desfecho(resposta.codigo, resposta.mensagem, getattr(resposta.autorizacao, "protocolo", ""))
+	if not resposta.autorizacao:
+		return _desfecho(resposta.codigo, resposta.mensagem)
+
+	return _desfecho(
+		resposta.codigo,
+		resposta.mensagem,
+		resposta.autorizacao.protocolo,
+		resposta.autorizacao.recebido_em,
+	)

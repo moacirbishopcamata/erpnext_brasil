@@ -325,6 +325,7 @@ class TestConsultar(unittest.TestCase):
 
 		self.assertIsInstance(resultado, ResultadoConsulta)
 		self.assertEqual((resultado.codigo, resultado.protocolo), ("100", "135260000123456"))
+		self.assertIsNotNone(resultado.recebido_em.tzinfo, "a data da autorização se perdeu")
 
 	def test_nota_cancelada_nao_passa_por_autorizada(self):
 		"""O protocolo da autorização, de dentro, continua dizendo 100 depois do cancelamento."""

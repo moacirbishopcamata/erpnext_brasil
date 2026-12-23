@@ -70,7 +70,7 @@ from erpnext_brasil.integracao.certificado_a1 import (
 	carregar_certificado_da_empresa,
 )
 from erpnext_brasil.integracao.cobranca_documento import montar_cobranca_do_documento
-from erpnext_brasil.integracao.configuracao_fiscal import serie_padrao
+from erpnext_brasil.integracao.configuracao_fiscal import no_fuso_do_site, serie_padrao
 from erpnext_brasil.integracao.consumo_indevido import garantir_liberado, registrar_resposta
 from erpnext_brasil.integracao.guarda_de_relogio import garantir_relogio_confiavel
 from erpnext_brasil.integracao.instante_de_emissao import instante_de_emissao
@@ -133,7 +133,8 @@ def registrar_autorizacao(
 			"situacao": situacao_da_resposta(resposta),
 			"codigo_status": resposta.codigo,
 			"mensagem": resposta.mensagem,
-			"protocolo": getattr(autorizacao, "protocolo", "") if autorizacao else "",
+			"protocolo": autorizacao.protocolo if autorizacao else "",
+			"recebido_em": no_fuso_do_site(autorizacao.recebido_em) if autorizacao else None,
 			"xml_enviado": para_xml(arvore),
 			"xml_retorno": frappe.as_json(resposta.bruto),
 			"deslocamento_relogio_ms": deslocamento_ms,

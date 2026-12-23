@@ -185,3 +185,10 @@ def agora_da_emissao() -> datetime:
 	hoje. Também mantém o `AAMM` da chave no mesmo mês do `dhEmi`.
 	"""
 	return datetime.now(ZoneInfo(frappe.utils.get_system_timezone()))
+
+
+def no_fuso_do_site(momento: datetime) -> datetime:
+	"""`momento` (com fuso) como o Frappe guarda em `Datetime`: sem fuso, na hora do site."""
+	local = momento.astimezone(ZoneInfo(frappe.utils.get_system_timezone()))
+
+	return local.replace(tzinfo=None, microsecond=0)

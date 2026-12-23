@@ -78,6 +78,8 @@ class ResultadoConsulta:
 	mensagem: str
 	estado_sefaz: str = ""
 	protocolo: str = ""
+	recebido_em: datetime | None = None
+	"""Quando a SEFAZ autorizou a nota, e não quando se consultou."""
 
 
 @dataclass(frozen=True)

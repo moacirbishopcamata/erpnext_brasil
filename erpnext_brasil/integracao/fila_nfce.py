@@ -166,7 +166,7 @@ def _registrar(pendencia, nota: dict, desfecho: Desfecho) -> None:
 	if desfecho.situacao is SituacaoDaPendencia.AUTORIZADA:
 		autorizacao = Autorizacao(
 			protocolo=desfecho.protocolo,
-			recebido_em=agora_da_emissao(),
+			recebido_em=desfecho.recebido_em or agora_da_emissao(),
 			chave_acesso=pendencia.chave_acesso,
 		)
 

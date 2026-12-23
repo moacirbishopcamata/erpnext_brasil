@@ -34,6 +34,10 @@ from erpnext_brasil.integracao.contexto_sefaz import ContextoSefaz
 __all__ = ["consultar_situacao", "enviar_autorizacao"]
 
 
+def _recebimento(resultado: RetornoAutorizacao) -> datetime | None:
+	return datetime.fromisoformat(resultado.data_recebimento) if resultado.data_recebimento else None
+
+
 def _mapear_resultado(resultado: RetornoAutorizacao) -> RespostaTransmissao:
 	"""Traduz a leitura pura da resposta (`RetornoAutorizacao`) para o formato que a
 	porta `TransporteFiscal` exige (`RespostaTransmissao`). Nunca é chamada com um
@@ -44,18 +48,12 @@ def _mapear_resultado(resultado: RetornoAutorizacao) -> RespostaTransmissao:
 		)
 
 	if resultado.autorizado:
-		recebido_em = (
-			datetime.fromisoformat(resultado.data_recebimento)
-			if resultado.data_recebimento
-			else datetime.now().astimezone()
-		)
-
 		return RespostaTransmissao(
 			codigo=resultado.cstat_nfe,
 			mensagem=resultado.motivo_nfe or "",
 			autorizacao=Autorizacao(
 				protocolo=resultado.protocolo,
-				recebido_em=recebido_em,
+				recebido_em=_recebimento(resultado) or datetime.now().astimezone(),
 				chave_acesso=resultado.chave_conferida or "",
 			),
 		)
@@ -158,4 +156,5 @@ def consultar_situacao(chave_acesso: str, contexto: ContextoSefaz) -> ResultadoC
 		mensagem=resultado.motivo_lote,
 		estado_sefaz=resultado.cstat_lote,
 		protocolo=resultado.protocolo or "",
+		recebido_em=_recebimento(resultado),
 	)
