@@ -42,30 +42,23 @@ Se o `--check` falhar, o upstream já mudou o trecho: confira antes de forçar.
 
 ## Como devolver
 
-O ERPNext **fecha sozinho** o PR de quem não está na lista de colaboradores aprovados (`.github/VOUCHED.td`). O caminho
-do `CONTRIBUTING.md`, lido em 2026-12-23, é abrir antes uma issue e mencionar o responsável pelo módulo (`CODEOWNERS`).
+**Não há o que pedir ao ERPNext.** Em 2026-07-04 um mantenedor respondeu, na
+[issue 56865](https://github.com/frappe/erpnext/issues/56865), que o PostgreSQL não tem suporte na v16, só no `develop`.
+E o `develop` já está corrigido: a [issue 56241](https://github.com/frappe/erpnext/issues/56241) resume o trabalho.
 
-| Correção | No `develop` | O que devolver |
-|---|---|---|
-| 0001 | reescrita lá; há também o PR 71361, aberto | pedir na `version-16` |
-| A maior parte do 0002 ao 0007 | já corrigido | pedir na `version-16` |
-| Fila de reavaliação (0004) | **mesmo código**, ainda com o defeito | issue, abaixo |
+| Correção | Situação no `develop`, lida em 2026-12-23 |
+|---|---|
+| 0001 | reescrita lá; há também o PR 71361, aberto |
+| 0002 a 0007 | já tratado. Os `cint` da fila de reavaliação não são necessários: o Frappe do `develop` converte booleanos ao enviar a consulta |
 
-### Texto da issue (em inglês, como o projeto pede)
+A devolução é este diretório: público e sob a GPL-3.0, serve a quem mantém a v16 em PostgreSQL. O que ainda falta no
+`develop` é do Frappe; ver [`contrib/frappe`](../frappe/README.md).
 
-> **Repost Item Valuation fails on PostgreSQL: operator does not exist: smallint = boolean**
->
-> `get_mergeable_item_reposts` compares Check columns with the document's in-memory values. When those are Python
-> booleans, the query becomes `"allow_zero_rate"=false` and PostgreSQL rejects it.
->
-> **Steps to reproduce** (ERPNext 16.64.0, Frappe 16.68.0, PostgreSQL 18): submit a Stock Entry that triggers a repost.
->
-> **Error:** `psycopg2.errors.UndefinedFunction: operator does not exist: smallint = boolean`
->
-> **Fix that works here:** wrap `doc.allow_negative_stock`, `doc.allow_zero_rate` and `doc.skip_unchanged_entries` in
-> `cint()`. The same lines are in `develop`; I reproduced it on version-16 only.
->
-> On version-16, submitting a Sales Invoice also fails on PostgreSQL (`GroupingError` in
-> `QueryPaymentLedger.query_for_outstanding`). `develop` already has the fix. Would a backport be welcome?
+## Diferenças que não dão erro
 
-Nada foi publicado ainda.
+A issue 56241 descreve casos em que o PostgreSQL responde sem erro, mas diferente do MariaDB. **Não os auditamos na v16:**
+
+- comparação exata distingue maiúsculas e acentos (e-mail, código de barras, número de nota);
+- nulos vêm primeiro na ordem decrescente, o que pode trocar o preço escolhido por `valid_from`;
+- `MAX()` de texto segue outra ordem alfabética;
+- divisão por zero é erro, e no MariaDB é nulo.
