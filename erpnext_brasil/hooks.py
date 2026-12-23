@@ -241,6 +241,8 @@ scheduler_events = {
 	# emissão lê a última medição do cache em vez de abrir socket (design de `fonte-de-tempo-ntp-br`).
 	"hourly": [
 		"erpnext_brasil.integracao.medicao_do_relogio.medir_e_guardar",
+		# Não faz nada até o site ter as chaves do Google Analytics.
+		"erpnext_brasil.integracao.analise_de_acessos.enviar_acessos",
 	],
 	"daily": [
 		"erpnext_brasil.integracao.alerta_certificado.verificar_validade_dos_certificados",

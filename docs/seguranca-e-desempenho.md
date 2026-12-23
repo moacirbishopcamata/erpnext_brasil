@@ -62,6 +62,14 @@ Ataque volumétrico se barra **antes** do Frappe, na rede. O app só pode evitar
   de um proxy todos parecem o mesmo endereço, e o limite por IP bloqueia todo mundo junto.
 - Mais de um processo web: com um só, um relatório longo para o site.
 
+## Telas em celular
+
+Conferidas a 360 px, com o CSS real do Frappe e dados simulados, só as telas próprias do app; as demais são do Frappe.
+
+- A simulação de split payment alargava a página para 484 px; agora a tabela rola dentro da caixa.
+- No Navegador de Estoque, "Topo" criava um passo vazio na trilha em vez de voltar, e os links tinham 19 px de altura;
+  agora têm 40 px.
+
 ## Depende de quem administra
 
 - **GitHub**: a varredura de segredos, o bloqueio de push com segredo e os alertas do Dependabot estão desligados no
