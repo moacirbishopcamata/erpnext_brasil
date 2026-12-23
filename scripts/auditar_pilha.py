@@ -244,7 +244,10 @@ def _componente(
 		return {"nome": nome, "instalada": instalada, "ultima": ultima, "fim_de_suporte": fim_de_suporte,
 			"situacao": f"série fora de suporte desde {fim_de_suporte}", "falha": True}  # fmt: skip
 
-	if ultima and comparar_versoes(instalada, ultima) < 0:
+	if not ultima and not fim_de_suporte:
+		# A fonte não respondeu: "em dia" afirmaria o que ninguém conferiu.
+		situacao = "não verificado"
+	elif ultima and comparar_versoes(instalada, ultima) < 0:
 		situacao = f"atrás da última ({ultima})"
 	else:
 		situacao = "em dia"
