@@ -27,13 +27,20 @@ from erpnext_brasil.integracao import contingencia_nfce, fila_nfce, inutilizacao
 from erpnext_brasil.integracao.consumo_indevido import BloqueadoPorConsumoIndevido
 from erpnext_brasil.integracao.emissao_nfce import emitir_nfce
 from erpnext_brasil.integracao.emissao_nfe import emitir_nfe
+from erpnext_brasil.integracao.regeracao_nfce import gerar_de_novo
 from erpnext_brasil.integracao.serie_fiscal import numeros_fechados
 from erpnext_brasil.integracao.situacao_fiscal import situacao_fiscal
 from erpnext_brasil.tests_bench import test_emissao_nfce as caixa
 from erpnext_brasil.tests_bench import test_emissao_nfe as base
-from erpnext_brasil.tests_bench.test_cfop_sugestao import MATRIZ
+from erpnext_brasil.tests_bench.test_cfop_sugestao import ITEM, MATRIZ
 
-MODULOS_COBERTOS = ("contingencia_nfce", "fila_nfce", "primeira_nota_nfce", "situacao_fiscal")
+MODULOS_COBERTOS = (
+	"contingencia_nfce",
+	"fila_nfce",
+	"primeira_nota_nfce",
+	"regeracao_nfce",
+	"situacao_fiscal",
+)
 
 PENDENCIA = contingencia_nfce.DOCTYPE
 SERIE = f"{MATRIZ}-65-2"
@@ -104,6 +111,10 @@ class TestContingenciaNfce(FrappeTestCase):
 		self._trocar(
 			"erpnext_brasil.integracao.emissao_nfe.assinar_nfe",
 			lambda arvore, assinador: {"NFe": {**arvore["NFe"], "Signature": assinatura}},
+		)
+		# A regeração lê o CSC por conta própria; o do caixa só vale para `emissao_nfce`.
+		self._trocar(
+			"erpnext_brasil.integracao.regeracao_nfce.csc_da_empresa", lambda company: ("000001", "SEGREDO")
 		)
 		self.avisos = mock.Mock()
 		self._trocar("erpnext_brasil.integracao.fila_nfce.notificar_responsaveis", self.avisos)
@@ -443,3 +454,52 @@ class TestContingenciaNfce(FrappeTestCase):
 			inutilizacao_fiscal.inutilizar_faixa(SERIE, numero, numero, JUSTIFICATIVA)
 
 		self.assertEqual(sefaz.chamadas, [])
+
+	def _rejeitada(self) -> tuple[str, dict]:
+		venda, resultado = self._em_contingencia()
+		self._rodar(transmitir=RespostaTransmissao("778", "NCM inexistente"), consultar=NAO_CONSTA)
+		self.assertEqual(self._pendencia(venda).situacao, "Rejeitada")
+
+		return venda, resultado
+
+	def test_rejeitada_e_gerada_de_novo_com_a_mesma_chave_e_autorizada(self):
+		venda, resultado = self._rejeitada()
+		original = de_json(self._pendencia(venda).nota)["NFe"]["infNFe"]
+		caixa.TestEmissaoNfce._cadastro(self, "Item", ITEM, br_ncm="22021000")
+
+		gerar_de_novo(self._pendencia(venda).name)
+		frappe.db.commit()
+		pendencia = self._pendencia(venda)
+		corrigida = de_json(pendencia.nota)["NFe"]
+		inf = corrigida["infNFe"]
+
+		self.assertEqual((pendencia.situacao, pendencia.exige_tratamento), ("Pendente", 0))
+		self.assertEqual((inf["@Id"], inf["ide"]), (original["@Id"], original["ide"]))
+		ncm = [nota["det"][0]["prod"]["NCM"] for nota in (original, inf)]
+		self.assertEqual(ncm, ["22030000", "22021000"])
+		self.assertIn(resultado["chave_acesso"], str(corrigida["infNFeSupl"]["qrCode"]))
+
+		sefaz = self._rodar(transmitir=_autorizada(), consultar=NAO_CONSTA)
+		(transmitida,) = [c[1] for c in sefaz.chamadas if c[0] == "transmitir"]
+		self.assertIn("22021000", transmitida)
+		self.assertEqual(self._pendencia(venda).situacao, "Autorizada")
+		self.assertEqual(situacao_fiscal("Sales Invoice", venda)["situacao"], "Autorizado")
+
+	def test_correcao_que_muda_o_consumidor_e_recusada(self):
+		venda, _resultado = self._rejeitada()
+		guardada = self._pendencia(venda).nota
+		outro = {"tax_id": "529.982.247-25"}
+		caixa.TestEmissaoNfce._cadastro(self, "Customer", caixa.CONSUMIDOR, **outro)
+
+		with self.assertRaisesRegex(frappe.ValidationError, "o destinatário"):
+			gerar_de_novo(self._pendencia(venda).name)
+
+		frappe.db.rollback()
+		pendencia = self._pendencia(venda)
+		self.assertEqual((pendencia.nota, pendencia.situacao), (guardada, "Rejeitada"))
+
+	def test_so_a_rejeitada_e_gerada_de_novo(self):
+		venda, _resultado = self._em_contingencia()
+
+		with self.assertRaisesRegex(frappe.ValidationError, "Só a nota rejeitada"):
+			gerar_de_novo(self._pendencia(venda).name)

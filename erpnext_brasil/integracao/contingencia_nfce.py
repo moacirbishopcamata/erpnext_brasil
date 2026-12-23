@@ -35,7 +35,14 @@ from erpnext_brasil.integracao.instante_de_emissao import instante_de_emissao
 from erpnext_brasil.integracao.nfce_documento import CAMPO_DO_NUMERO, montar_nfce_do_documento
 from erpnext_brasil.integracao.numeracao_fiscal import numero_do_documento
 
-__all__ = ["DOCTYPE", "SITUACAO_CONTINGENCIA", "contingencia_habilitada", "emitir_em_contingencia"]
+__all__ = [
+	"DOCTYPE",
+	"JUSTIFICATIVA",
+	"SITUACAO_CONTINGENCIA",
+	"assinar_em_contingencia",
+	"contingencia_habilitada",
+	"emitir_em_contingencia",
+]
 
 DOCTYPE = "Pendencia Nfce"
 SITUACAO_CONTINGENCIA = "Em contingência"
@@ -98,20 +105,8 @@ def _emitir(doc, serie: str, ambiente: str, csc: tuple[str, str], chave_primeira
 	arvore = montar_nfce_do_documento(
 		doc, serie=serie, ambiente=ambiente, agora=instante.momento, contingencia=JUSTIFICATIVA
 	)
-	assinada, _pfx, _senha = assinar_nota(arvore, doc.company)
-	inf = arvore["NFe"]["infNFe"]
-	chave = inf["@Id"].removeprefix("NFe")
-	uf = inf["emit"]["enderEmit"]["UF"]
-	qrcode = montar_qrcode_offline(
-		chave,
-		inf["ide"]["tpAmb"],
-		*csc,
-		url_qrcode(uf, ambiente),
-		instante.momento,
-		Decimal(inf["total"]["ICMSTot"]["vNF"]),
-		assinada["NFe"]["Signature"]["SignedInfo"]["Reference"]["DigestValue"],
-	)
-	nota = anexar_infnfesupl(assinada, montar_infnfesupl(qrcode, url_chave(uf, ambiente)))
+	chave = arvore["NFe"]["infNFe"]["@Id"].removeprefix("NFe")
+	nota = assinar_em_contingencia(arvore, doc.company, ambiente, csc, instante.momento)
 	pendencia = frappe.get_doc(
 		{
 			"doctype": DOCTYPE,
@@ -131,3 +126,21 @@ def _emitir(doc, serie: str, ambiente: str, csc: tuple[str, str], chave_primeira
 	doc.db_set("br_chave_acesso", chave)
 
 	return pendencia
+
+
+def assinar_em_contingencia(arvore: dict, company: str, ambiente: str, csc: tuple[str, str], emissao) -> dict:
+	"""A nota off-line pronta para guardar: assinada e com o QR Code, que leva o resumo da assinatura."""
+	assinada, _pfx, _senha = assinar_nota(arvore, company)
+	inf = arvore["NFe"]["infNFe"]
+	uf = inf["emit"]["enderEmit"]["UF"]
+	qrcode = montar_qrcode_offline(
+		inf["@Id"].removeprefix("NFe"),
+		inf["ide"]["tpAmb"],
+		*csc,
+		url_qrcode(uf, ambiente),
+		emissao,
+		Decimal(inf["total"]["ICMSTot"]["vNF"]),
+		assinada["NFe"]["Signature"]["SignedInfo"]["Reference"]["DigestValue"],
+	)
+
+	return anexar_infnfesupl(assinada, montar_infnfesupl(qrcode, url_chave(uf, ambiente)))
