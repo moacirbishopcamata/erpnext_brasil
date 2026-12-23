@@ -46,7 +46,11 @@ function abrir_dialogo(frm) {
 					"A empresa pode ter vários endereços; a ECF declara um. A escolha é sua porque o sistema não tem como decidir sem ambiguidade.",
 				),
 				get_query() {
-					return { filters: { link_doctype: "Company", link_name: frm.doc.company } };
+					// O vínculo mora numa tabela filha: filtrado sem esta consulta, o Frappe responde 403 e a lista fica vazia.
+					return {
+						query: "frappe.contacts.doctype.address.address.address_query",
+						filters: { link_doctype: "Company", link_name: frm.doc.company },
+					};
 				},
 			},
 		],
