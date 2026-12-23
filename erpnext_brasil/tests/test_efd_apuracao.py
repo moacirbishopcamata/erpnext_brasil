@@ -82,7 +82,7 @@ class TestEscopoDeclarado(unittest.TestCase):
 	def test_documento_cancelado_nao_entra_na_apuracao(self):
 		"""Ele existe no Bloco C com COD_SIT 02 para a numeração fechar, mas não gera
 		imposto — somá-lo cobraria de operação que não aconteceu."""
-		self.assertIn('"docstatus": 1', _FONTE)
+		self.assertIn("situacoes=(1,)", _FONTE)
 
 	def test_nao_gera_ajuste_e111(self):
 		"""O código do ajuste vem da tabela da UF, não modelada — inventar um declararia

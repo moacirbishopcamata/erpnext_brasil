@@ -48,8 +48,31 @@ todo o resto de `integracao/`.
 """
 
 import frappe
+from frappe import _
 
 __all__ = ["CertificadoA1Ausente", "ambiente_sefaz_da_empresa", "carregar_certificado_da_empresa"]
+
+
+def exigir_certificado_privado(doc, method=None) -> None:
+	"""No `validate` da `Company`: recusa o certificado anexado como arquivo público.
+
+	O que fica em `/files/` é entregue a qualquer pessoa com o endereço, sem login. Só a troca é recusada: quem já
+	estava assim recebe o aviso e continua podendo salvar o cadastro.
+	"""
+	endereco = doc.get("br_certificado_a1")
+
+	if not endereco or endereco.startswith("/private/"):
+		return
+
+	mensagem = _(
+		"O certificado A1 está anexado como arquivo público, e qualquer pessoa com o endereço pode baixá-lo. "
+		"Remova o anexo, exclua o arquivo e anexe de novo marcando-o como privado."
+	)
+
+	if doc.has_value_changed("br_certificado_a1"):
+		frappe.throw(mensagem, title=_("Certificado exposto"))
+
+	frappe.msgprint(mensagem, title=_("Certificado exposto"), indicator="red")
 
 
 class CertificadoA1Ausente(ValueError):

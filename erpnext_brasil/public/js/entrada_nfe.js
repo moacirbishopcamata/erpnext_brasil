@@ -88,9 +88,10 @@ function importar(frm, xml) {
 function anunciar(frm, resultado) {
 	frm.reload_doc();
 
+	// O emitente vem do XML do fornecedor, e o `msgprint` do navegador insere o texto como HTML, sem filtrar.
 	const cabecalho = __("NF-e {0} de {1}, {2} item(ns), total {3}.", [
 		resultado.numero,
-		resultado.emitente,
+		frappe.utils.escape_html(resultado.emitente || ""),
 		resultado.itens,
 		format_currency(resultado.valor_nota, frm.doc.currency),
 	]);
@@ -104,7 +105,7 @@ function anunciar(frm, resultado) {
 	// Laranja e `msgprint`, não alerta verde: ver a nota no topo do arquivo.
 	frappe.msgprint({
 		title: __("Importado, com divergências"),
-		message: `<p>${cabecalho}</p><ul><li>${resultado.divergencias.join("</li><li>")}</li></ul>`,
+		message: `<p>${cabecalho}</p><ul><li>${resultado.divergencias.map(frappe.utils.escape_html).join("</li><li>")}</li></ul>`,
 		indicator: "orange",
 	});
 }

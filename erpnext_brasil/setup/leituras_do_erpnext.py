@@ -107,6 +107,8 @@ LEITURAS: dict[str, tuple[str, ...]] = {
 	"Has Role": ("parent",),
 	# Quem recebe o alerta de vencimento do certificado A1. Sem esta leitura o alerta é
 	# calculado e não vai a ninguém: o pior desfecho, porque parece funcionar.
+	"Route History": ("creation", "route", "user"),
+	# Quais telas foram usadas, para o Google Analytics (desligado por padrão).
 }
 """`{DocType: campos que lemos}`. Tupla vazia = só a existência importa.
 

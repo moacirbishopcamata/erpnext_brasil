@@ -26,6 +26,17 @@ __all__ = ["ler_planilha", "listar_planilhas"]
 _NS = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"
 _COLUNA = re.compile(r"[A-Z]+")
 
+TAMANHO_MAXIMO = 50 * 1024 * 1024
+"""Por parte do pacote, já descompactada. As tabelas oficiais têm menos de 1 MB; um ZIP de poucos KB pode se expandir
+a gigabytes e derrubar o servidor."""
+
+
+def _ler_parte(z: zipfile.ZipFile, nome: str) -> bytes:
+	if z.getinfo(nome).file_size > TAMANHO_MAXIMO:
+		raise ValueError(f"A planilha tem uma parte ({nome}) maior que {TAMANHO_MAXIMO // 1024 // 1024} MB")
+
+	return z.read(nome)
+
 
 def listar_planilhas(caminho_ou_arquivo) -> list[str]:
 	"""Nomes internos das planilhas, na ordem em que aparecem no pacote."""
@@ -42,7 +53,7 @@ def _textos_compartilhados(z: zipfile.ZipFile) -> list[str]:
 	if "xl/sharedStrings.xml" not in z.namelist():
 		return []
 
-	raiz = ElementTree.fromstring(z.read("xl/sharedStrings.xml"))
+	raiz = ElementTree.fromstring(_ler_parte(z, "xl/sharedStrings.xml"))
 
 	return ["".join(t.text or "" for t in si.iter(_NS + "t")) for si in raiz.iter(_NS + "si")]
 
@@ -75,7 +86,7 @@ def ler_planilha(caminho_ou_arquivo, planilha: str = "xl/worksheets/sheet1.xml")
 	"""
 	with zipfile.ZipFile(caminho_ou_arquivo) as z:
 		compartilhados = _textos_compartilhados(z)
-		raiz = ElementTree.fromstring(z.read(planilha))
+		raiz = ElementTree.fromstring(_ler_parte(z, planilha))
 
 		linhas = []
 

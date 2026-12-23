@@ -207,7 +207,7 @@ def _dos_holerites(holerites: list[str] | str) -> tuple[list, EmpregadorEsocial]
 	return documentos, _da_empresa(empresas.pop())
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def montar_lote(holerites: list[str] | str) -> dict:
 	"""S-1200 dos holerites selecionados: o que é devido."""
 	frappe.has_permission("Lote eSocial", "create", throw=True)
@@ -218,7 +218,7 @@ def montar_lote(holerites: list[str] | str) -> dict:
 	return gravar_lote(empregador, eventos)
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def montar_pagamentos(holerites: list[str] | str, data_pagamento: str | None = None) -> dict:
 	"""S-1210 dos holerites selecionados: o que foi pago, e quando."""
 	frappe.has_permission("Lote eSocial", "create", throw=True)
@@ -231,7 +231,7 @@ def montar_pagamentos(holerites: list[str] | str, data_pagamento: str | None = N
 	return {**gravar_lote(empregador, eventos), "avisos": avisos_do_irrf(documentos)}
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def montar_tabelas(company: str) -> dict:
 	"""S-1000 e, depois de ele ser aceito, S-1005, S-1010 e S-1020."""
 	frappe.has_permission("Lote eSocial", "create", throw=True)
@@ -240,7 +240,7 @@ def montar_tabelas(company: str) -> dict:
 	return gravar_lote(empregador, eventos_das_tabelas(empregador))
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def montar_admissao(employee: str) -> dict:
 	"""S-2200 de um empregado."""
 	frappe.has_permission("Lote eSocial", "create", throw=True)
@@ -250,7 +250,7 @@ def montar_admissao(employee: str) -> dict:
 	return gravar_lote(empregador, [evento_de_admissao(employee, empregador)])
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def montar_fechamento(company: str, periodo: str) -> dict:
 	"""S-1299: fecha a folha do período."""
 	frappe.has_permission("Lote eSocial", "create", throw=True)
@@ -259,7 +259,7 @@ def montar_fechamento(company: str, periodo: str) -> dict:
 	return gravar_lote(empregador, [evento_de_fechamento(empregador, periodo)])
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def montar_reabertura(company: str, periodo: str) -> dict:
 	"""S-1298: reabre um período fechado."""
 	frappe.has_permission("Lote eSocial", "create", throw=True)

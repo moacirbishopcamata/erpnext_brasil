@@ -7,9 +7,10 @@ Teste-âncora: `test_rejeitado_nao_fecha_o_numero`. Um número rejeitado foi con
 relatório o desse por resolvido, a lacuna passaria sem inutilização.
 """
 
+import random
 import unittest
 
-from erpnext_brasil.fiscal.relatorio_numeracao import faixas_sem_desfecho
+from erpnext_brasil.fiscal.relatorio_numeracao import DESFECHOS_QUE_FECHAM, faixas_sem_desfecho
 
 
 class TestFaixasSemDesfecho(unittest.TestCase):
@@ -74,6 +75,46 @@ class TestFaixasInutilizadas(unittest.TestCase):
 		faixas = faixas_sem_desfecho(5, {1: {"Autorizado"}, 5: {"Autorizado"}}, inutilizadas=((3, 3),))
 
 		self.assertEqual([(f["inicio"], f["fim"]) for f in faixas], [(2, 2), (4, 4)])
+
+
+def numero_a_numero(ultimo, situacoes, primeiro, inutilizadas) -> dict[int, str]:
+	"""A regra dita sem atalho: o motivo de cada número que não fechou."""
+	motivos = {}
+
+	for numero in range(primeiro, ultimo + 1):
+		if any(de <= numero <= ate for de, ate in inutilizadas):
+			continue
+
+		vistas = situacoes.get(numero, set())
+
+		if not vistas & DESFECHOS_QUE_FECHAM:
+			rejeitado = "Só rejeitado" if vistas else "Sem registro"
+			motivos[numero] = "Pendente" if "Pendente" in vistas else rejeitado
+
+	return motivos
+
+
+class TestFaixasSemPercorrerTudo(unittest.TestCase):
+	def test_da_o_mesmo_que_numero_a_numero(self):
+		sorteio = random.Random(20261222)
+		opcoes = [set(), {"Autorizado"}, {"Rejeitado"}, {"Pendente"}, {"Rejeitado", "Autorizado"}]
+
+		for _ in range(500):
+			ultimo, primeiro = sorteio.randint(0, 25), sorteio.randint(1, 8)
+			conhecidos = sorteio.sample(range(1, 31), sorteio.randint(0, 20))
+			situacoes = {numero: sorteio.choice(opcoes) for numero in conhecidos}
+			inicios = [sorteio.randint(1, 28) for _ in range(sorteio.randint(0, 3))]
+			inutilizadas = tuple((inicio, inicio + sorteio.randint(0, 6)) for inicio in inicios)
+			faixas = faixas_sem_desfecho(ultimo, situacoes, primeiro, inutilizadas)
+			abertas = {n: f["motivo"] for f in faixas for n in range(f["inicio"], f["fim"] + 1)}
+
+			self.assertEqual(abertas, numero_a_numero(ultimo, situacoes, primeiro, inutilizadas))
+			self.assertEqual(sum(f["quantidade"] for f in faixas), len(abertas))
+
+	def test_contador_no_maximo_do_leiaute_responde_na_hora(self):
+		(faixa,) = faixas_sem_desfecho(999_999_999, {1: {"Autorizado"}})
+
+		self.assertEqual((faixa["inicio"], faixa["fim"]), (2, 999_999_999))
 
 
 if __name__ == "__main__":

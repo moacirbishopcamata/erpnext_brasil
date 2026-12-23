@@ -130,6 +130,7 @@ doc_events = {
 			"erpnext_brasil.integracao.party.validar_tax_id",
 			"erpnext_brasil.integracao.party.validar_ie",
 			"erpnext_brasil.integracao.ente_publico.classificar_parte",
+			"erpnext_brasil.integracao.certificado_a1.exigir_certificado_privado",
 		]
 	},
 	"Customer": {
@@ -240,6 +241,8 @@ scheduler_events = {
 	# emissão lê a última medição do cache em vez de abrir socket (design de `fonte-de-tempo-ntp-br`).
 	"hourly": [
 		"erpnext_brasil.integracao.medicao_do_relogio.medir_e_guardar",
+		# Não faz nada até o site ter as chaves do Google Analytics.
+		"erpnext_brasil.integracao.analise_de_acessos.enviar_acessos",
 	],
 	"daily": [
 		"erpnext_brasil.integracao.alerta_certificado.verificar_validade_dos_certificados",

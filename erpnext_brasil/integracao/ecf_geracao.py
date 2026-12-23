@@ -24,6 +24,7 @@ Estado de verificação: camada Frappe, **não** exercitada contra bench real; v
 
 import frappe
 from frappe import _
+from frappe.rate_limiter import rate_limit
 
 from erpnext_brasil.contabil.arquivo_sped_registro import FINALIDADE_ORIGINAL, TIPO_ECF
 from erpnext_brasil.contabil.ecf_aplicabilidade import EcfDispensada, exigir_aplicavel, optante_do_simples
@@ -68,7 +69,9 @@ def _ficha_confirmada(company: str, ano_calendario: int):
 	return ficha
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
+# Lê o período inteiro dentro do pedido: repetida sem limite, ocuparia todos os processos do servidor.
+@rate_limit(limit=10, seconds=60)
 def gerar_ecf(company: str, address: str, ano_calendario: int) -> dict:
 	"""Gera o arquivo do ano e cria o `Arquivo SPED` correspondente.
 

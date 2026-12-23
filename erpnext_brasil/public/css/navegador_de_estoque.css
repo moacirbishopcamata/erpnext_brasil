@@ -18,7 +18,13 @@
 }
 
 .br-navegador .br-trilha a {
+	display: inline-block;
+	padding: 10px 4px;
 	cursor: pointer;
+}
+
+.br-navegador .br-trilha .btn {
+	min-height: 40px;
 }
 
 .br-navegador .br-lista {

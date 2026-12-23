@@ -34,7 +34,7 @@ O que este módulo **não** faz
   `docs/sped-fiscal.md`), e é o caso da esmagadora maioria.
 - **Não decide o período.** Recebe as datas de quem chama.
 
-Estado de verificação: camada Frappe, **não** exercitada contra bench real.
+Estado de verificação: exercitada em site real por `tests_bench/test_leitura_em_lote.py`; o arquivo não passou pelo PVA.
 """
 
 from collections import defaultdict
@@ -59,6 +59,7 @@ from erpnext_brasil.contabil.efd_bloco_c import (
 from erpnext_brasil.fiscal.documento.chave_acesso import ler_chave
 from erpnext_brasil.fiscal.documento.situacao_icms import origem_da_mercadoria
 from erpnext_brasil.integracao.configuracao_fiscal import serie_padrao
+from erpnext_brasil.integracao.leitura_em_lote import documentos_do_periodo
 
 __all__ = ["SITUACAO_CANCELADO", "SITUACAO_REGULAR", "bloco_c_do_periodo"]
 
@@ -73,6 +74,33 @@ _ORIGENS = {
 	"Sales Invoice": (OPERACAO_SAIDA, EMISSAO_PROPRIA, "customer"),
 	"Purchase Invoice": (OPERACAO_ENTRADA, EMISSAO_TERCEIROS, "supplier"),
 }
+
+# O que este módulo lê do documento e da linha. Campo novo entra aqui também, ou chega vazio ao registro.
+CAMPOS_DO_DOCUMENTO = (
+	"posting_date",
+	"customer",
+	"supplier",
+	"grand_total",
+	"net_total",
+	"discount_amount",
+	"br_chave_acesso",
+	"br_numero_nfe",
+	"br_modalidade_frete",
+)
+CAMPOS_DO_ITEM = (
+	"item_code",
+	"amount",
+	"net_amount",
+	"br_cfop_sugerido",
+	"br_cst_icms",
+	"br_origem_mercadoria",
+	"br_aliquota_icms",
+	"br_base_icms",
+	"br_valor_icms",
+	"br_valor_ipi",
+	"br_valor_pis",
+	"br_valor_cofins",
+)
 
 
 def _decimal(valor) -> Decimal:
@@ -220,19 +248,17 @@ def bloco_c_do_periodo(company: str, data_inicial: str, data_final: str) -> list
 	serie = serie_padrao(company, MODELO_NFE)
 
 	for doctype in _ORIGENS:
-		nomes = frappe.get_all(
+		documentos = documentos_do_periodo(
 			doctype,
-			filters={
-				"company": company,
-				"posting_date": ["between", [data_inicial, data_final]],
-				"docstatus": ["in", [1, 2]],
-			},
-			pluck="name",
-			order_by="posting_date, name",
+			company,
+			data_inicial,
+			data_final,
+			situacoes=(1, 2),
+			campos=CAMPOS_DO_DOCUMENTO,
+			tabelas={"items": CAMPOS_DO_ITEM, "payment_schedule": ()},
 		)
 
-		for nome in nomes:
-			doc = frappe.get_doc(doctype, nome)
+		for doc in documentos:
 			linhas.append(montar_c100(_documento_fiscal(doc, doctype, serie)))
 
 			# Documento cancelado não tem registro filho — a regra é a mesma do Bloco D.

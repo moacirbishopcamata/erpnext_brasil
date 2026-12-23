@@ -192,7 +192,7 @@ def itens_do_holerite(holerite) -> tuple[ItemRemuneracao, ...]:
 			continue
 
 		componente = linha.get("salary_component")
-		codigo, tabela = frappe.db.get_value(
+		codigo, tabela = frappe.get_cached_value(
 			"Salary Component", componente, ["br_cod_rubrica", "br_ide_tab_rubr"]
 		) or (None, None)
 

@@ -4,6 +4,20 @@ Os quatro tipos de relatório, qual escolher, e as armadilhas que só aparecem d
 
 Verificado no código do Frappe em 2026-09-05 (`frappe/core/doctype/report/report.py`).
 
+## Os relatórios deste app
+
+| Relatório | Mostra | Filtros |
+|---|---|---|
+| **Notas por Situacao** | transmissões por tipo, situação e código da SEFAZ | empresa, período, ambiente |
+| **Lacunas de Numeracao** | números sem desfecho, candidatos à inutilização | empresa, primeiro número |
+| **Bloqueios SEFAZ** | bloqueios por consumo indevido (656) e quanto falta | empresa, ambiente, somente ativos |
+
+Em **Lacunas de Numeracao**, número usado em outro sistema antes do app aparece como "Sem registro". Informe o primeiro
+número emitido pelo app para não o confundir com lacuna.
+
+Relatório novo precisa do `.js` com os filtros e de `empresa_do_relatorio(filtros)`, que confere a permissão sobre a
+empresa; `tests/test_filtros_dos_relatorios.py` cobra os dois.
+
 ## Os quatro tipos
 
 Todo relatório é um documento do DocType **`Report`**, com o campo `report_type`:

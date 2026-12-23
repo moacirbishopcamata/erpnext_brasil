@@ -35,6 +35,24 @@ EXCECOES = {
 }
 
 
+SO_LEITURA = {
+	"buscar_logradouro",
+	"consultar_cep",
+	"consultar_cnpj",
+	"conteudo_do_endereco",
+	"enderecos_do_item",
+	"estado_do_mdfe",
+	"filhos_do_endereco",
+	"gerar_payload_pix",
+	"ler_codigo",
+	"resumo_de_pendencias",
+	"simular_split",
+	"situacao_fiscal",
+	"verificar_prontidao_efd",
+}
+"""Os que não gravam nem transmitem nada, e por isso podem aceitar `GET`."""
+
+
 def _metodos_whitelisted():
 	for arquivo in sorted(INTEGRACAO.glob("*.py")):
 		for no in ast.parse(arquivo.read_text(encoding="utf-8")).body:
@@ -74,6 +92,17 @@ class TestWhitelistComPermissao(unittest.TestCase):
 		for nome in EXCECOES:
 			self.assertIn(nome, por_nome, f"{nome} não é mais um método whitelisted: remova de EXCECOES")
 			self.assertFalse(_checa_direto(por_nome[nome]), f"{nome} agora checa direto: remova de EXCECOES")
+
+	def test_metodo_que_grava_so_aceita_post(self):
+		"""O Frappe só confere o token CSRF em `POST`, `PUT`, `PATCH` e `DELETE`. Com `GET` liberado, um link aberto por
+		quem está logado emitiria ou cancelaria uma nota, porque estes métodos transmitem e fazem `commit` sozinhos."""
+		aceitam_get = {
+			no.name
+			for _, no in _metodos_whitelisted()
+			if not any("methods=['POST']" in ast.unparse(d) for d in no.decorator_list)
+		}
+
+		self.assertEqual(aceitam_get, SO_LEITURA)
 
 
 if __name__ == "__main__":

@@ -11,6 +11,8 @@ Faixas já inutilizadas (`Transmissao Fiscal` do tipo Inutilização, aceita pel
 o que sobra são **candidatos** à inutilização — exatamente o que precisa ser conferido.
 """
 
+from collections.abc import Iterator
+
 __all__ = ["DESFECHOS_QUE_FECHAM", "EM_CONTINGENCIA", "faixas_sem_desfecho"]
 
 EM_CONTINGENCIA = "Em contingência"
@@ -55,21 +57,43 @@ def faixas_sem_desfecho(
 	"""
 	faixas: list[dict] = []
 
-	for numero in range(primeiro, ultimo_numero + 1):
-		if any(ini <= numero <= fim for ini, fim in inutilizadas):
-			continue
-
-		motivo = _motivo(situacoes_por_numero.get(numero, set()))
-
+	def acrescentar(inicio: int, fim: int, motivo: str | None) -> None:
 		if motivo is None:
-			continue
+			return
 
-		if faixas and faixas[-1]["motivo"] == motivo and faixas[-1]["fim"] == numero - 1:
-			faixas[-1]["fim"] = numero
-		else:
-			faixas.append({"inicio": numero, "fim": numero, "motivo": motivo})
+		for de, ate in _fora_das_inutilizadas(inicio, fim, inutilizadas):
+			if faixas and faixas[-1]["motivo"] == motivo and faixas[-1]["fim"] == de - 1:
+				faixas[-1]["fim"] = ate
+			else:
+				faixas.append({"inicio": de, "fim": ate, "motivo": motivo})
+
+	# Anda pelos números conhecidos, e não por todos: o contador vai a 999.999.999, e um valor digitado errado
+	# ocuparia o servidor por minutos.
+	proximo = primeiro
+
+	for numero in sorted(n for n in situacoes_por_numero if primeiro <= n <= ultimo_numero):
+		acrescentar(proximo, numero - 1, SEM_REGISTRO)
+		acrescentar(numero, numero, _motivo(situacoes_por_numero[numero]))
+		proximo = numero + 1
+
+	acrescentar(proximo, ultimo_numero, SEM_REGISTRO)
 
 	for faixa in faixas:
 		faixa["quantidade"] = faixa["fim"] - faixa["inicio"] + 1
 
 	return faixas
+
+
+def _fora_das_inutilizadas(inicio: int, fim: int, inutilizadas) -> Iterator[tuple[int, int]]:
+	"""Os pedaços de `inicio..fim` que nenhuma faixa inutilizada cobre. Nada se `fim < inicio`."""
+	for de, ate in sorted(inutilizadas):
+		if ate < inicio or de > fim:
+			continue
+
+		if de > inicio:
+			yield inicio, de - 1
+
+		inicio = ate + 1
+
+	if inicio <= fim:
+		yield inicio, fim

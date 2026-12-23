@@ -65,7 +65,7 @@ def consultar_primeira_nota(name: str) -> tuple[bool, str]:
 	return True, _("Primeira nota sem resposta: {0}").format(_(situacao.value))
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def resolver_primeira_nota(name: str, justificativa: str) -> dict:
 	"""Cancela ou inutiliza, conforme o que a consulta encontrou. A situação decide o verbo, não quem clica."""
 	pendencia = frappe.get_doc(DOCTYPE, name, for_update=True)

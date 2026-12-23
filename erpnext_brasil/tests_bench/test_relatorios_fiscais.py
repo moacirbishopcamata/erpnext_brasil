@@ -93,6 +93,13 @@ class TestRelatoriosFiscaisNoBench(FrappeTestCase):
 
 		self.assertEqual(self._faixas(), [(2, 3, "Sem registro")])
 
+	def test_numero_de_outro_sistema_fica_de_fora_pelo_filtro(self):
+		self._numeracao(12)
+		self._transmissao(11, "Autorizado")
+		_, linhas, _ = lacunas({"company": self.empresa, "primeiro_numero": 11})
+
+		self.assertEqual([(r["inicio"], r["fim"]) for r in linhas if r["serie"] == SERIE], [(12, 12)])
+
 	def test_numero_so_rejeitado_e_apontado(self):
 		self._numeracao(2)
 		self._transmissao(1, "Autorizado")

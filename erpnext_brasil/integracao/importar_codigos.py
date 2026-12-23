@@ -152,7 +152,7 @@ def _gravar(
 	}
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def importar_classificacao_ibs_cbs(file_url: str, versao: str | None = None) -> dict[str, int]:
 	"""Importa a Tabela de Classificação Tributária do IBS e CBS (XLSX oficial).
 
@@ -245,7 +245,7 @@ def _gravar_registros(code_list: str, registros: list[tuple[str, str, dict]]) ->
 	return gravados
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def importar_arquivo(
 	code_list: str,
 	file_url: str,

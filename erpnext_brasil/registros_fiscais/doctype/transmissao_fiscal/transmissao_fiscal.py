@@ -18,6 +18,11 @@ guardar o que precisa de banco, deixando `fiscal/` intacto.
 
 É o caso exato de "ceder só onde o framework impede": não dá para ter DocType sem
 controller que importe `frappe`, mas dá para escolher onde ele mora.
+
+Ninguém edita pela tela
+-----------------------
+O registro prova o que a SEFAZ respondeu e guarda o XML a conservar. A situação da nota e o cupom saem dele: se um
+papel pudesse criá-lo ou alterá-lo, forjaria uma autorização. Os papéis só leem; quem grava é a integração.
 """
 
 import frappe

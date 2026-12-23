@@ -103,7 +103,7 @@ function anunciar(resultado) {
 		linhas.push(
 			__("{0} sem permissão de emissão: {1}.", [
 				resultado.sem_permissao.length,
-				resultado.sem_permissao.join(", "),
+				resultado.sem_permissao.map(frappe.utils.escape_html).join(", "),
 			]),
 		);
 	}

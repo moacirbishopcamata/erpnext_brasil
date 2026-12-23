@@ -134,7 +134,7 @@ def _concluir(doc, tipo, resposta, ambiente, chave, situacao_aceita, rotulo) -> 
 	}
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def cancelar_cte(doctype: str, name: str, justificativa: str) -> dict:
 	"""Cancela na SEFAZ o CT-e autorizado deste documento (evento 110111).
 
@@ -178,7 +178,7 @@ def cancelar_cte(doctype: str, name: str, justificativa: str) -> dict:
 	)
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def corrigir_cte(doctype: str, name: str, correcoes) -> dict:
 	"""Envia uma carta de correção do CT-e (evento 110110).
 

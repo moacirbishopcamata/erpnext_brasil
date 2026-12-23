@@ -86,8 +86,8 @@ function mostrar_split(frm, dialogo, simulacao) {
 	const aviso = __("Simulação: nenhum valor é retido, pago ou lançado. Confira a regra oficial antes de decidir.");
 
 	dialogo.fields_dict.resultado.$wrapper.html(
-		`<table class="table table-bordered"><thead><tr>${cabecalho.map((c) => `<th>${c}</th>`).join("")}</tr></thead>` +
-			`<tbody>${simulacao.parcelas.map((p) => linha(rotulo(p), p)).join("")}${linha(__("Total"), total)}</tbody></table>` +
+		`<div class="table-responsive"><table class="table table-bordered"><thead><tr>${cabecalho.map((c) => `<th>${c}</th>`).join("")}</tr></thead>` +
+			`<tbody>${simulacao.parcelas.map((p) => linha(rotulo(p), p)).join("")}${linha(__("Total"), total)}</tbody></table></div>` +
 			`<p class="text-muted">${aviso}</p>`,
 	);
 }

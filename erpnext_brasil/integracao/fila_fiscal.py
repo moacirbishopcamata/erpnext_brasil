@@ -122,7 +122,7 @@ def transmitir_em_fila(doctype: str, name: str) -> None:
 	)
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def enfileirar_emissao(doctype: str, name: str) -> dict:
 	"""Põe a emissão na fila e devolve na hora, sem esperar a SEFAZ.
 
@@ -151,7 +151,7 @@ def enfileirar_emissao(doctype: str, name: str) -> dict:
 	return {"enfileirado": not ja_estava, "ja_estava": ja_estava, "job": job}
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def enfileirar_emissao_em_massa(doctype: str, names: list[str] | str) -> dict:
 	"""Enfileira a emissão de vários documentos de uma vez.
 

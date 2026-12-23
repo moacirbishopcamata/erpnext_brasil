@@ -7,6 +7,7 @@ import frappe
 from frappe import _
 
 from erpnext_brasil.fiscal.relatorio_notas import autorizadas_sem_chave, resumir
+from erpnext_brasil.integracao.filtro_de_relatorio import empresa_do_relatorio
 
 CAMPOS = ["tipo", "situacao", "codigo_status", "mensagem", "chave_acesso", "creation"]
 
@@ -26,12 +27,13 @@ def _colunas() -> list[dict]:
 def ler_linhas(filtros: dict) -> list[dict]:
 	"""Lê `Transmissao Fiscal` da empresa e do período. Empresa e datas são obrigatórias: relatório fiscal sem
 	recorte confunde empresas e ambientes."""
-	for obrigatorio in ("company", "from_date", "to_date"):
-		if not filtros.get(obrigatorio):
-			frappe.throw(_("Informe empresa e período."))
+	company = empresa_do_relatorio(filtros)
+
+	if not filtros.get("from_date") or not filtros.get("to_date"):
+		frappe.throw(_("Informe o período."))
 
 	criterios = {
-		"company": filtros["company"],
+		"company": company,
 		"creation": [
 			"between",
 			[f"{filtros['from_date']} 00:00:00", f"{filtros['to_date']} 23:59:59.999999"],
