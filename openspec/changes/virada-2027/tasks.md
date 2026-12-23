@@ -28,5 +28,5 @@
 ## 5. Simulação de split payment
 
 - [x] 5.1 Regra pura em `fiscal/impostos/split_payment.py` e verificar com `tests/test_split_payment.py`
-- [ ] 5.2 (**parcial**: o cálculo passou no site à vista e parcelado; falta clicar o botão) Botão "Simular split payment" na nota de venda e verificar no bench com nota à vista e parcelada (código escrito, **não executado no bench**)
+- [x] 5.2 (botão clicado no navegador em 2026-12-23, com nota à vista e parcelada) Botão "Simular split payment" na nota de venda e verificar no bench com nota à vista e parcelada
 - [x] 5.3 (feito em 2026-12-22, texto compilado do Planalto) Conferir os arts. 31 a 35 no texto literal da LC 214/2025 compilada e registrar o resultado em `docs/split-payment.md`

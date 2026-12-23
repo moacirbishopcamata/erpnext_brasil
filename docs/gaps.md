@@ -877,7 +877,7 @@ Ver a change `virada-2027`.
 - 🔴 **Tabelas de INSS e IRRF de 2027** não publicadas; holerite de 2027 é recusado (`corrigir-ano-da-folha` 2.1).
 - 🟡 **Campos de jornada e hook novo** não testados em bench migrado.
 - 🟡 **XML sem PIS/COFINS** não validado contra o XSD oficial.
-- 🟡 **Split payment** é só simulação, com a lei lida em resumo e sem teste de bench.
+- 🟡 **Split payment** é só simulação. Tem teste de bench e foi conferido na tela em 2026-12-23.
 - 🟡 **Não implementados:** Imposto Seletivo no XML, eventos de NF-e da NT 2026.011, EFD-Reinf R-4010, lucro presumido (LC 239/2026), eSocial S-2206.
 
 ## Revisão da virada de 2027: defeitos corrigidos — 2026-12-22

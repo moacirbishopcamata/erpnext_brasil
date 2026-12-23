@@ -14,7 +14,7 @@
 ## 3. Verificação
 
 - [x] 3.1 `tests/test_docker.py`: estrutura dos arquivos sem Docker e `docker compose config` quando o Docker existir (com o motivo escrito no teste pulado) — verificar rodando no Windows (pulado, dizendo o motivo) e no WSL (executado).
-- [ ] 3.2 (feito: passo "Docker disponível" no job da suíte, que roda a resolução real do Compose; **só se prova no primeiro run do CI do PR**) Job de CI que valida o Compose com MariaDB e com PostgreSQL — verificar com o job verde no PR.
+- [x] 3.2 (provado em 2026-12-23 no CI do PR 54: Compose v5.1.3 no runner e a suíte verde, com a resolução real dos dois bancos) Job de CI que valida o Compose com MariaDB e com PostgreSQL — verificar com o job verde no PR.
 - [ ] 3.3 Construção real da imagem e criação de um site, **somente com autorização** (baixa gigabytes) e depois conferir que a credencial do `apps.json` não está nas camadas (`docker history` e busca na imagem) — verificar com a saída; se não houver autorização, esta tarefa fica aberta e o motivo é dito.
 - [ ] 3.4 Subir a pilha e abrir o ERP em `http://127.0.0.1:8080`, parar e subir de novo preservando os dados — verificar com o registro de execução; mesma condição da 3.3.
 
@@ -22,5 +22,5 @@
 
 - [x] 4.1 `docs/docker.md` (como construir, subir, criar o site, atualizar, backup e o que não é coberto), indexado em `docs/README.md`, com a tabela Windows e Linux — verificar relendo contra os arquivos.
 - [x] 4.2 Ligar `docs/ferramentas-de-operacao.md`, `docs/soda.md` e `docs/cherry.md` ao Docker (portabilidade; a escolha de banco é do Cherry; rótulos de instância; `docker stats` para o Chantilly como evolução) — verificar relendo.
-- [ ] 4.3 (registrado em `docs/auditoria-da-pilha.md`; **falta** estender o `auditar_pilha.py`) Tarefa na auditoria da pilha para ver as imagens do Compose (MariaDB, PostgreSQL, Redis) e o commit fixado do `frappe_docker` — verificar com a lista no documento da auditoria.
+- [x] 4.3 (feito em 2026-12-23: `auditar_pilha.py` lê o `.env.example` e o commit do `docker/construir.py`) Tarefa na auditoria da pilha para ver as imagens do Compose (MariaDB, PostgreSQL, Redis) e o commit fixado do `frappe_docker` — verificar com a lista no documento da auditoria.
 - [x] 4.4 Gate de padrões e de resiliência e segurança — verificar com a saída de `ruff`, dos testes e do `docker compose config`.

@@ -12,6 +12,11 @@ LC 214/2025, arts. 31 a 35, com a redação da LC 227/2026. **Conferida no texto
 | Simplificado (art. 33) | Percentual do pagamento, informado por quem simula |
 | Parcelado (art. 34, II) | Proporcional em cada parcela |
 
+## Verificação
+
+Botão clicado no navegador em 2026-12-23, no site `v16`, com uma venda de R$ 1.000,00 à vista e outra em duas parcelas: nas
+duas, IBS de R$ 0,82 e CBS de R$ 85,80, metade em cada parcela da segunda. Só o procedimento padrão foi conferido na tela.
+
 ## Limites
 
 - Os percentuais do simplificado dependem de ato do Comitê Gestor e da RFB; nenhum está embutido.

@@ -27,7 +27,10 @@ projeto não gera; assinar e transmitir.
 **Não verificado — declarado, não escondido**
 
 - **Em site real desde 2026-12-22:** os 9 testes de `tests_bench/test_respostas_ecf.py` passam no `v16`, inclusive a
-  geração completa, relida do disco. O botão ainda não foi clicado num navegador.
+  geração completa, relida do disco.
+- **Pela tela, desde 2026-12-23:** o botão foi clicado num navegador, no `v16`, por usuário com papel de contador. O
+  clique achou um defeito: a lista de endereços dava erro 403 para quem não é administrador, aqui e na tela da EFD.
+  Corrigido; o arquivo saiu com 30 linhas e o aviso das etapas de fora do sistema.
 - Até essa data, ECF e EFD montavam o arquivo e guardavam só o hash: o conteúdo se perdia. Agora ele fica anexado, privado,
   no campo **Arquivo** do `Arquivo SPED`.
 - **Validação no PVA: não executada.** O programa não está disponível neste ambiente; nenhum arquivo gerado foi
