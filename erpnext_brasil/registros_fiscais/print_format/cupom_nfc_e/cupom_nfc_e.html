@@ -1,0 +1,97 @@
+{#- Leiaute: Manual do DANFE NFC-e e QR Code (ENCAT, versão 4.2), seção 3. Os textos fixos são os do manual e não se
+traduzem. Tudo o que vem da nota passa por `| e`: o Frappe não escapa sozinho. -#}
+{%- set impresso = cupom_da_venda(doc) -%}
+<style>
+	/* Cabe na bobina de 58 mm e na de 80 mm. Papel mínimo de 56 mm e margens laterais de 2 mm: seção 3.3. */
+	.print-format { width: auto; max-width: 80mm; min-height: 0; margin: 0 auto; padding: 2mm; }
+	.cupom-nfce { font-family: Arial, sans-serif; font-size: 8pt; line-height: 1.25; color: #000; }
+	.cupom-nfce + .cupom-nfce { page-break-before: always; }
+	.cupom-nfce > div, .cupom-nfce > table { margin: 0 0 1.5mm; }
+	.cupom-nfce table { width: 100%; border-collapse: collapse; }
+	.cupom-nfce td { padding: 0; vertical-align: top; }
+	.cupom-nfce .centro { text-align: center; }
+	.cupom-nfce .valor { text-align: right; white-space: nowrap; }
+	.cupom-nfce .quebra { word-wrap: break-word; overflow-wrap: anywhere; }
+	.cupom-nfce .destaque { border-top: 1px solid #000; border-bottom: 1px solid #000; padding: 1mm 0; }
+	.cupom-nfce .destaque strong { font-size: 10pt; }
+	.cupom-nfce .chave { font-size: 7pt; }
+	/* 40 mm no total, com 10% de margem de cada lado: seção 3.4 (mínimo de 25 mm). */
+	.cupom-nfce .qrcode { box-sizing: border-box; width: 40mm; height: 40mm; margin: 0 auto 1.5mm; padding: 4mm; background: #fff; }
+	.cupom-nfce .qrcode svg { display: block; width: 32mm; height: 32mm; }
+</style>
+{%- macro contingencia(cupom) %}
+	<div class="centro destaque">
+		<strong>EMITIDA EM CONTINGÊNCIA</strong>
+		{%- if cupom.pendente %}<br>Pendente de autorização{% endif %}
+	</div>
+{%- endmacro %}
+{%- if impresso.aviso %}
+<div class="cupom-nfce">
+	<div class="centro destaque"><strong>{{ _("NÃO É DOCUMENTO FISCAL") }}</strong></div>
+	<div class="centro">{{ impresso.aviso | e }}</div>
+	<div class="centro">{{ doc.name | e }}</div>
+</div>
+{%- else %}
+{%- set cupom = impresso.cupom %}
+{%- for via in cupom.vias %}
+<div class="cupom-nfce">
+	<div class="centro">
+		CNPJ: {{ cupom.cnpj | e }} <strong>{{ cupom.razao_social | e }}</strong><br>
+		{{ cupom.endereco | e }}<br>
+		Documento Auxiliar da Nota Fiscal de Consumidor Eletrônica
+	</div>
+	{%- if cupom.contingencia %}{{ contingencia(cupom) }}{% endif %}
+	<table>
+		<tr><td colspan="2"><strong>Código Descrição</strong></td></tr>
+		<tr><td><strong>Qtde UN x Vl Unit</strong></td><td class="valor"><strong>Vl Total</strong></td></tr>
+		{%- for item in cupom.itens %}
+		<tr><td colspan="2" class="quebra">{{ item.codigo | e }} {{ item.descricao | e }}</td></tr>
+		<tr>
+			<td>{{ item.quantidade }} {{ item.unidade | e }} x {{ item.valor_unitario }}</td>
+			<td class="valor">{{ item.valor_total }}</td>
+		</tr>
+		{%- endfor %}
+	</table>
+	<table>
+		{%- for rotulo, valor in cupom.totais %}
+		<tr><td>{{ rotulo }}</td><td class="valor">{{ valor }}</td></tr>
+		{%- endfor %}
+		<tr><td><strong>FORMA PAGAMENTO</strong></td><td class="valor"><strong>VALOR PAGO R$</strong></td></tr>
+		{%- for forma, valor in cupom.pagamentos %}
+		<tr><td>{{ forma | e }}</td><td class="valor">{{ valor }}</td></tr>
+		{%- endfor %}
+		{%- if cupom.troco %}
+		<tr><td>Troco R$</td><td class="valor">{{ cupom.troco }}</td></tr>
+		{%- endif %}
+	</table>
+	<div class="centro quebra">
+		<strong>Consulte pela Chave de Acesso em</strong><br>
+		{{ cupom.url_consulta | e }}<br>
+		<span class="chave">{{ cupom.chave }}</span>
+	</div>
+	<div class="centro quebra"><strong>{{ cupom.consumidor | e }}</strong></div>
+	<div class="centro">
+		<strong>NFC-e nº {{ cupom.numero }} Série {{ cupom.serie }} {{ cupom.emissao }}</strong>
+		{%- if via %} - {{ via }}{% endif %}
+		{%- if cupom.protocolo %}
+		<br><strong>Protocolo de autorização:</strong> {{ cupom.protocolo | e }}
+		{%- if cupom.autorizacao %}<br><strong>Data de autorização</strong> {{ cupom.autorizacao }}{% endif %}
+		{%- endif %}
+	</div>
+	{%- if cupom.contingencia %}{{ contingencia(cupom) }}{% endif %}
+	{%- if cupom.homologacao %}
+	<div class="centro"><strong>EMITIDA EM AMBIENTE DE HOMOLOGAÇÃO – SEM VALOR FISCAL</strong></div>
+	{%- endif %}
+	{%- if cupom.mensagem_fiscal %}
+	<div class="centro quebra">{{ cupom.mensagem_fiscal | e }}</div>
+	{%- endif %}
+	<div class="qrcode">{{ impresso.qrcode }}</div>
+	{%- if cupom.mensagem_do_contribuinte %}
+	<div class="centro quebra">{{ cupom.mensagem_do_contribuinte | e }}</div>
+	{%- endif %}
+	{%- if cupom.tributos %}
+	<div class="centro">Tributos Totais Incidentes (Lei Federal 12.741/2012): R$ {{ cupom.tributos }}</div>
+	{%- endif %}
+</div>
+{%- endfor %}
+{%- endif %}

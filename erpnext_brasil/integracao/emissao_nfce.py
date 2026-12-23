@@ -9,8 +9,7 @@ Não é um segundo caminho de emissão: assinatura, envio, registro e tratamento
 Síncrona, e não pela fila como a NF-e: o consumidor espera o cupom na frente do caixa.
 
 Se a SEFAZ não responder e a empresa tiver ligado a contingência, a nota sai off-line por `contingencia_nfce`. Desligada
-(o padrão), a venda continua gravada e a emissão falha com erro. Ainda não há cupom impresso, com ou sem contingência:
-`openspec/changes/emitir-nfce-do-pos`, seção 7.
+(o padrão), a venda continua gravada e a emissão falha com erro. O cupom impresso é de `cupom_nfce`.
 """
 
 from functools import partial
