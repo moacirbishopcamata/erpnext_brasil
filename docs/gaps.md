@@ -347,6 +347,16 @@ verdade: a homologação exige certificado e CSC.
   a venda fica sem a chave certa. O registro `Transmissao Fiscal` pendente guarda a chave a consultar, e a tela mostra
   "Pendente". O mesmo vale para o cancelamento, a carta de correção e o encerramento sem resposta.
 
+### 5.6 Achados do estudo do Frappe — 2026-12-23
+
+Detalhe e provas em [`frappe-por-dentro.md`](frappe-por-dentro.md).
+
+- **Rodada da contingência engole o limite de tempo** (`fila_nfce._rodada`): `except Exception` apanha a
+  `JobTimeoutException` do RQ, e o processo é morto cerca de um minuto depois, antes dos avisos de prazo vencido. Não
+  duplica nota. Correção: parar a rodada por tempo decorrido e deixar essa exceção subir.
+- **`lxml` não é declarado** no `pyproject.toml`: chega por dependências indiretas do Frappe. Correção: declará-lo.
+- **`corrigir_cte` e `simular_split`** têm parâmetros sem tipo, que o Frappe não confere na requisição.
+
 ### 5.2 Os 69 itens declarados em `docs/`
 
 Distribuição por documento (excluídos os já riscados como feitos):
