@@ -83,6 +83,8 @@ class ConfiguracaoInvalida(ValueError):
 
 @dataclass(frozen=True)
 class ConfiguracaoRelogio:
+	"""Limites e chaves da guarda de relógio, já validados. Os padrões valem quando o site não configura nada."""
+
 	servidores: tuple[str, ...] = SERVIDORES_PADRAO
 	limite_aviso_ms: float = 1_000.0
 	limite_critico_ms: float = 60_000.0
@@ -106,6 +108,8 @@ class UltimaMedicao:
 
 @dataclass(frozen=True)
 class Veredito:
+	"""O que a última medição permite concluir sobre o relógio, com o motivo a mostrar."""
+
 	nivel: Nivel
 	desvio_ms: float | None = None
 	motivo: str = ""

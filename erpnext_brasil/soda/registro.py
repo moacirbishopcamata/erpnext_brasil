@@ -60,6 +60,8 @@ CHAVE_META = "esquema"
 
 
 class DescritivoRepetido(ValueError):
+	"""Já existe instância com esse descritivo."""
+
 	def __init__(self, existente: Instancia):
 		super().__init__(
 			f'já existe a instância "{existente.descritivo}" ({existente.abreviado}) com esse descritivo '
@@ -105,6 +107,8 @@ class _Indisponiveis:
 
 
 class Registro:
+	"""As instâncias do Soda e as regras entre elas: UUID, descritivo, host e porta únicos. Cada leitura reconstitui do repositório."""
+
 	def __init__(
 		self,
 		repositorio: RepositorioDeDocumentos,

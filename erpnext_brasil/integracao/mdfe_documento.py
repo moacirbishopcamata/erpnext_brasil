@@ -38,8 +38,7 @@ alocado **aqui, mas só depois** de a montagem de prova validar tudo (`montar_md
 a série vem de `br_serie_mdfe` da `Company` e `numero_do_documento` reaproveita o número de uma
 reemissão. A data de emissão é o instante da chamada, com o fuso do sistema.
 
-Estado de verificação: camada Frappe, **não** exercitada contra bench real até o teste de
-`tests_bench/test_mdfe_documento.py` (tarefa 6.2).
+Estado de verificação: exercitada em site real por `tests_bench/test_mdfe_documento.py`.
 """
 
 from datetime import datetime

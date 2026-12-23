@@ -53,6 +53,8 @@ def abrir(caminho: Path, formato: str, **opcoes) -> RepositorioDeDocumentos:
 
 @dataclass(frozen=True)
 class ResultadoDaTroca:
+	"""Quantos documentos migraram, e de onde para onde."""
+
 	total: int
 	origem: Path
 	destino: Path

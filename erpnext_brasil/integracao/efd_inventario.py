@@ -46,7 +46,7 @@ O que este módulo **não** faz
   `br_efd_tipo_item`, e itens sem ele preenchido entrariam ou sairiam por omissão. Fica
   para quando houver o cadastro completo.
 
-Estado de verificação: camada Frappe, **não** exercitada contra bench real.
+Estado de verificação: exercitada em site real por `tests_bench/test_efd_inventario.py`.
 """
 
 from decimal import Decimal

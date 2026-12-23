@@ -71,6 +71,7 @@ class LeitorDePerfis:
 		self._repo = repositorio
 
 	def ler(self) -> LeituraDePerfis:
+		"""Os perfis legíveis e os avisos do que não deu para ler. Nunca levanta por arquivo malformado."""
 		avisos: list[str] = []
 
 		try:

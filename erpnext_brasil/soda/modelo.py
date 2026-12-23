@@ -130,6 +130,7 @@ class Instancia:
 
 	@classmethod
 	def de_documento(cls, documento: Any) -> "Instancia":
+		"""Reconstitui a instância gravada. Levanta `DocumentoInvalido` com o campo que não serve."""
 		if not isinstance(documento, dict):
 			raise DocumentoInvalido(f"a instância precisa ser um objeto, recebido {type(documento).__name__}")
 

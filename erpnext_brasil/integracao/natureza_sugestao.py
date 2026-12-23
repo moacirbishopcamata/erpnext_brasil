@@ -39,7 +39,7 @@ A saída: só sugere quando **todas** as linhas concordam no CFOP. Divergiu, nã
 nada — e o usuário escreve a descrição que cobre a operação inteira, que é justamente o
 caso em que o julgamento humano é necessário.
 
-Estado de verificação: não exercitado contra bench real, como o resto de `integracao/`.
+Estado de verificação: exercitada em site real por `tests_bench/test_cadeia_do_documento.py`.
 """
 
 from erpnext_brasil.fiscal.natureza_operacao import natureza_do_cfop

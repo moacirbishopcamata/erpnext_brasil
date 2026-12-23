@@ -27,6 +27,7 @@ def _colunas() -> list[dict]:
 
 
 def execute(filters=None):
+	"""Entrada do Script Report: colunas e linhas."""
 	filtros = frappe._dict(filters or {})
 
 	criterios = {"company": empresa_do_relatorio(filtros)}

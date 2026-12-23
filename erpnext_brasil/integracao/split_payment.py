@@ -28,6 +28,11 @@ def simular_split(
 	ibs_extinto=0,
 	cbs_extinta=0,
 ) -> dict:
+	"""Simula o split payment das parcelas de uma nota, para a tela. Só lê: não grava nada nem altera a nota.
+
+	Os percentuais chegam como a pessoa digita (`12.5` é 12,5%). Sem `payment_schedule`, a parcela única é o total menos o
+	adiantamento, que já foi pago fora da simulação.
+	"""
 	doc = frappe.get_doc("Sales Invoice", nota)
 	doc.check_permission("read")
 

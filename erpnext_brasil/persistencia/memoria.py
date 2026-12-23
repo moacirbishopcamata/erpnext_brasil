@@ -22,6 +22,8 @@ __all__ = ["RepositorioEmMemoria"]
 
 
 class RepositorioEmMemoria:
+	"""`RepositorioDeDocumentos` sem disco, para testes. Obedece ao mesmo contrato, inclusive as cópias."""
+
 	formato = "memoria"
 
 	def __init__(self):

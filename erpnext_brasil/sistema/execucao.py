@@ -29,6 +29,8 @@ _ESPERA_PELA_LEITURA = 1.0
 
 @dataclass(frozen=True)
 class ResultadoDoComando:
+	"""Como o comando terminou. `codigo` é `None` se ele nem chegou a terminar; `motivo` explica."""
+
 	comando: tuple[str, ...]
 	codigo: int | None
 	saida: str = ""

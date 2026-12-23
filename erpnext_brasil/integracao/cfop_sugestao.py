@@ -33,11 +33,7 @@ Subcontratação usa uma regra mais simples: não depende de nenhum campo do Ite
 precisam de `mesmo_estado`, sem finalidade nem produção própria (o insumo enviado
 para industrializar não é nem venda nem compra no sentido comercial).
 
-Estado de verificação: não exercitado contra um bench real
-------------------------------------------------------------------------
-Mesma situação de `integracao/documento.py`/`integracao/party.py`: depende do
-Frappe, sem bench disponível nesta sessão — a regra pura (`fiscal/cfop.py`) está
-testada exaustivamente sem bench, esta camada não.
+Estado de verificação: exercitada em site real por `tests_bench/test_cfop_sugestao.py`.
 """
 
 import frappe

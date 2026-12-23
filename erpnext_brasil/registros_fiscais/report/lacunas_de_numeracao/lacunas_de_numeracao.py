@@ -24,6 +24,7 @@ def _colunas() -> list[dict]:
 
 
 def execute(filters=None):
+	"""Entrada do Script Report: colunas, faixas sem desfecho e o aviso de como ler o resultado."""
 	filtros = frappe._dict(filters or {})
 
 	company = empresa_do_relatorio(filtros)

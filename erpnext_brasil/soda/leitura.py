@@ -57,6 +57,8 @@ CHAVES_PROTEGIDAS = (CHAVE_UUID, CHAVE_DESCRITIVO)
 
 @dataclass(frozen=True)
 class InstanciaLida:
+	"""Uma instância vista por outra ferramenta: só leitura, sem as transições de `Instancia`."""
+
 	uuid: str
 	descritivo: str
 	host: str
@@ -73,6 +75,8 @@ class InstanciaLida:
 
 @dataclass(frozen=True)
 class AposentadaLida:
+	"""O rastro de uma instância removida."""
+
 	uuid: str
 	ultimo_descritivo: str
 	aposentada_em: str
@@ -80,6 +84,8 @@ class AposentadaLida:
 
 @dataclass(frozen=True)
 class Leitura:
+	"""O que deu para ler do registro do Soda. `avisos` diz o que ficou de fora, e por quê."""
+
 	instancias: tuple[InstanciaLida, ...] = ()
 	aposentadas: tuple[AposentadaLida, ...] = ()
 	versao_do_esquema: int = ESQUEMA
@@ -91,6 +97,8 @@ class Leitura:
 
 @dataclass(frozen=True)
 class IdentidadeDoSite:
+	"""A instância a que um site pertence."""
+
 	uuid: str
 	descritivo: str
 
@@ -172,6 +180,7 @@ class LeitorDeInstancias:
 		return cls(abrir_repositorio(pasta, somente_leitura=True))
 
 	def ler(self) -> Leitura:
+		"""As instâncias legíveis e os avisos do que não deu para ler. Nunca levanta por registro malformado."""
 		avisos: list[str] = []
 
 		try:

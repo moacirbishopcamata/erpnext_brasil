@@ -576,6 +576,7 @@ def _campos_de_mdfe() -> list[dict]:
 
 
 def get_custom_fields() -> dict[str, list[dict]]:
+	"""Campos fiscais dos documentos e de seus itens, por DocType, no formato de `create_custom_fields`."""
 	campos = {}
 
 	for doctype in ITENS:

@@ -50,6 +50,7 @@ class AssinadorLocalEsocial:
 		self._chave, self._certificado = carregar_certificado(pfx, senha)
 
 	def assinar(self, xml: bytes, id_elemento: str) -> MaterialAssinatura:
+		"""Digest, assinatura e certificado do elemento `id_elemento`. O XML recebido não é alterado."""
 		from cryptography.hazmat.primitives import hashes
 		from cryptography.hazmat.primitives.asymmetric import padding
 		from cryptography.hazmat.primitives.serialization import Encoding

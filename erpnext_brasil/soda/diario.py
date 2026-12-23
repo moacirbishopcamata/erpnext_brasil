@@ -92,6 +92,8 @@ def _agora_utc() -> datetime:
 
 
 class Diario:
+	"""O que o Soda começou e até onde chegou: é por ele que uma operação cortada no meio é reconhecida depois."""
+
 	def __init__(
 		self,
 		repositorio: RepositorioDeDocumentos,
@@ -137,6 +139,7 @@ class Diario:
 		)
 
 	def passo_concluido(self, identificador: str, passo: str) -> Operacao:
+		"""Marca o passo. Repetir não duplica."""
 		with self._repo.transacao():
 			atual = self._exigir(identificador)
 
@@ -146,6 +149,7 @@ class Diario:
 			return self._gravar(replace(atual, concluidos=(*atual.concluidos, passo)))
 
 	def encerrar(self, identificador: str, estado: EstadoDaOperacao, detalhe: str = "") -> Operacao:
+		"""Grava como terminou. Levanta `LookupError` se a operação não existe."""
 		with self._repo.transacao():
 			atual = self._exigir(identificador)
 

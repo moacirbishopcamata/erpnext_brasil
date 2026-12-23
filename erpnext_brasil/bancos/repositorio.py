@@ -64,6 +64,8 @@ class Uso:
 
 
 class NomeRepetido(ValueError):
+	"""Já existe perfil com esse nome."""
+
 	def __init__(self, existente: PerfilDeBanco):
 		super().__init__(f'já existe o perfil "{existente.nome}" (a comparação ignora maiúsculas)')
 		self.existente = existente
@@ -78,6 +80,8 @@ class SemPadrao(ValueError):
 
 
 class PerfilEmUso(ValueError):
+	"""Há instância do Soda usando o perfil; `usos` diz quais."""
+
 	def __init__(self, nome: str, acao: str, usos: Sequence[Uso]):
 		lista = ", ".join(str(uso) for uso in usos)
 		super().__init__(
@@ -103,6 +107,8 @@ def _nao_publica(perfil: PerfilDeBanco) -> None:
 
 
 class PerfisDeBanco:
+	"""Os perfis do Cherry. Cada leitura reconstitui do repositório: ninguém guarda um perfil que envelheceu."""
+
 	def __init__(
 		self,
 		repositorio: RepositorioDeDocumentos,
@@ -245,6 +251,7 @@ class PerfisDeBanco:
 		return alvo
 
 	def remover(self, nome: str) -> None:
+		"""Remove o perfil. Recusa se alguma instância o usa (`PerfilEmUso`) ou se é o padrão e há outros (`SemPadrao`)."""
 		with self._repo.transacao():
 			self._exigir_gravavel()
 			alvo = self._exigir(nome)

@@ -16,6 +16,8 @@ MASCARA = "••••"
 
 
 class Redator:
+	"""Mascara segredos conhecidos em qualquer texto que vá para a tela ou para o log."""
+
 	def __init__(self) -> None:
 		self._formas: set[str] = set()
 

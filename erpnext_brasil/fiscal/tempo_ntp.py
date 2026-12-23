@@ -106,6 +106,8 @@ class RespostaNtp:
 
 @dataclass(frozen=True)
 class Amostra:
+	"""A resposta de um servidor NTP. Deslocamento positivo: o relógio daqui está atrasado."""
+
 	servidor: str
 	deslocamento_ms: float
 	atraso_ms: float
