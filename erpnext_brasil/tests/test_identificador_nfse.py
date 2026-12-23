@@ -3,7 +3,8 @@
 
 """Identificadores da DPS e da NFS-e nacional.
 
-Conferidos contra os XSD oficiais v1.01 (09/02/2026), lidos localmente.
+Conferidos contra os XSD oficiais v1.01 (09/02/2026), lidos localmente. O 1.02 e a comparação entre os dois
+leiautes estão em `test_identificador_nfse_leiautes.py`.
 
 Teste-âncora: `test_o_identificador_nao_se_confunde_com_a_chave_da_nfe`. A NF-e tem 44
 dígitos com prefixo `NFe` e DV por módulo 11; a NFS-e tem 50 com prefixo `NFS` e um DV cujo
@@ -21,12 +22,19 @@ from erpnext_brasil.fiscal.documento.identificador_nfse import (
 	TAMANHO_DPS,
 	TAMANHO_NFSE,
 	IdentificadorInvalido,
-	ler_identificador_dps,
 	montar_identificador_dps,
 	montar_identificador_nfse,
 )
+from erpnext_brasil.fiscal.documento.identificador_nfse import ler_identificador_dps as _ler_identificador_dps
+from erpnext_brasil.fiscal.leiaute_nfse import LeiauteNfse
+
+LEIAUTE = LeiauteNfse.V1_01
 
 MUNICIPIO_PORTO_VELHO = "1100205"
+
+
+def ler_identificador_dps(identificador):
+	return _ler_identificador_dps(identificador, leiaute=LEIAUTE)
 
 
 def _dps(**mudancas) -> str:
@@ -36,6 +44,7 @@ def _dps(**mudancas) -> str:
 		"inscricao_federal": "12345678000199",
 		"serie": "1",
 		"numero": "1",
+		"leiaute": LEIAUTE,
 	}
 	base.update(mudancas)
 
@@ -50,8 +59,9 @@ def _nfse(**mudancas) -> str:
 		"inscricao_federal": "12345678000199",
 		"numero": "1",
 		"ano_mes": "2609",
-		"codigo_numerico": "000000001",
+		"codigo_aleatorio": "000000001",
 		"digito_verificador": "7",
+		"leiaute": LEIAUTE,
 	}
 	base.update(mudancas)
 
@@ -112,6 +122,7 @@ class TestPosicoes(unittest.TestCase):
 				inscricao_federal=relido.inscricao_federal,
 				serie=relido.serie,
 				numero=relido.numero,
+				leiaute=LEIAUTE,
 			),
 		)
 
@@ -120,9 +131,10 @@ class TestInscricaoFederal(unittest.TestCase):
 	"""O XSD manda completar o CPF com 000 à esquerda — 14 posições nos dois casos."""
 
 	def test_cpf_recebe_tres_zeros_a_esquerda(self):
-		lido = ler_identificador_dps(_dps(tipo_inscricao="1", inscricao_federal="12345678901"))
+		identificador = _dps(tipo_inscricao="1", inscricao_federal="12345678901")
 
-		self.assertEqual("00012345678901", lido.inscricao_federal)
+		self.assertEqual("00012345678901", identificador.removeprefix(PREFIXO_DPS)[8:22])
+		self.assertEqual("12345678901", ler_identificador_dps(identificador).inscricao_federal)
 
 	def test_cnpj_ocupa_as_14_posicoes_inteiras(self):
 		lido = ler_identificador_dps(_dps(tipo_inscricao="2", inscricao_federal="12345678000199"))
@@ -218,9 +230,9 @@ class TestNfse(unittest.TestCase):
 
 	def test_codigo_numerico_tem_nove_digitos(self):
 		with self.assertRaises(IdentificadorInvalido) as erro:
-			_nfse(codigo_numerico="123")
+			_nfse(codigo_aleatorio="123")
 
-		self.assertEqual("codigo_numerico", erro.exception.campo)
+		self.assertEqual("codigo_aleatorio", erro.exception.campo)
 
 	def test_o_ambiente_gerador_existe_na_nfse_e_nao_na_dps(self):
 		"""Campo presente num leiaute e ausente no outro: são documentos diferentes, não
