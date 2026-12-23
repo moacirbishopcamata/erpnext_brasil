@@ -30,7 +30,6 @@ from erpnext_brasil.integracao.configuracao_fiscal import no_fuso_do_site
 
 __all__ = [
 	"AMBIENTE_POR_CHAVE",
-	"concluir_evento",
 	"ficou_sem_resposta",
 	"recusar_ja_autorizado",
 	"recusar_nao_autorizado",
@@ -154,8 +153,8 @@ def recusar_nao_autorizado(resposta, registro: str, documento_fiscal: str) -> No
 
 	if ficou_sem_resposta(resposta):
 		mensagem = _(
-			"{3}: ficou sem resposta da SEFAZ {0}: {1}. Pode ter sido aceito: antes de repetir, consulte no portal a "
-			"chave guardada no registro {2}."
+			"{3}: ficou sem resposta da SEFAZ {0}: {1}. Pode ter sido aceito. Repita a operação: antes de enviar de "
+			"novo, o sistema consulta a chave guardada no registro {2}."
 		)
 
 	frappe.throw(mensagem.format(resposta.codigo, resposta.mensagem, registro, documento_fiscal))
@@ -189,30 +188,3 @@ def registrar_evento(
 	registro.insert(ignore_permissions=True)
 
 	return registro.name
-
-
-def concluir_evento(
-	doc,
-	tipo: str,
-	resposta,
-	ambiente: str,
-	chave: str,
-	situacao_aceita: str,
-	evento: str,
-	company: str | None = None,
-) -> dict:
-	"""Registra o desfecho do evento e devolve o que a tela mostra; o que não foi aceito vira erro.
-
-	`autorizada` aqui significa **evento homologado**: quem traduziu o retorno já aplicou os `cStat` de sucesso de cada
-	evento, e repetir a tabela de códigos aqui a faria divergir ao primeiro ajuste.
-	"""
-	situacao = situacao_aceita if resposta.autorizada else situacao_da_resposta(resposta)
-	registro = registrar_evento(doc, tipo, resposta, ambiente, chave, situacao, company)
-	recusar_nao_autorizado(resposta, registro, evento)
-
-	return {
-		"situacao": situacao_aceita,
-		"chave_acesso": chave,
-		"protocolo": resposta.autorizacao.protocolo,
-		"registro": registro,
-	}

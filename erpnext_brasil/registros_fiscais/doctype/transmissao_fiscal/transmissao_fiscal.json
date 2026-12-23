@@ -31,7 +31,8 @@
   "justificativa",
   "secao_xml",
   "xml_enviado",
-  "xml_retorno"
+  "xml_retorno",
+  "arvore_enviada"
  ],
  "fields": [
   {
@@ -157,25 +158,27 @@
    "description": "Somado ao relógio do servidor para obter o instante de emissão (dhEmi). Só vale quando 'Instante corrigido' está marcado: o Frappe grava 0 em campo numérico vazio, então 0 sozinho não distingue 'sem correção' de 'corrigido em 0 ms'."
   },
   {
-   "depends_on": "eval:doc.tipo==\"Inutilização\"",
+   "depends_on": "eval:doc.tipo==\"Inutilização\" || doc.justificativa",
    "fieldname": "secao_faixa",
    "fieldtype": "Section Break",
-   "label": "Faixa inutilizada"
+   "label": "Faixa e justificativa"
   },
   {
    "description": "nNFIni. Só em inutilização; o documento é a série (Numeracao Fiscal).",
    "fieldname": "numero_inicial",
    "fieldtype": "Int",
-   "label": "Número inicial"
+   "label": "Número inicial",
+   "depends_on": "eval:doc.tipo==\"Inutilização\""
   },
   {
    "description": "nNFFin.",
    "fieldname": "numero_final",
    "fieldtype": "Int",
-   "label": "Número final"
+   "label": "Número final",
+   "depends_on": "eval:doc.tipo==\"Inutilização\""
   },
   {
-   "description": "xJust: de 15 a 255 caracteres.",
+   "description": "A justificativa do cancelamento ou da inutilização, ou o texto da carta de correção.",
    "fieldname": "justificativa",
    "fieldtype": "Small Text",
    "label": "Justificativa"
@@ -199,11 +202,22 @@
    "fieldtype": "Code",
    "label": "XML de Retorno",
    "options": "XML"
+  },
+  {
+   "description": "A nota assinada, para reenviar exatamente a mesma se a resposta se perder. Apagada quando há desfecho.",
+   "fieldname": "arvore_enviada",
+   "fieldtype": "Long Text",
+   "hidden": 1,
+   "label": "Nota enviada",
+   "no_copy": 1,
+   "print_hide": 1,
+   "read_only": 1,
+   "report_hide": 1
   }
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-22 00:00:00.000000",
+ "modified": "2026-12-23 00:00:00.000000",
  "modified_by": "Administrator",
  "module": "Registros Fiscais",
  "name": "Transmissao Fiscal",

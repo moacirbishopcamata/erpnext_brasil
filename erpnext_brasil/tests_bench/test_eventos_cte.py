@@ -24,7 +24,13 @@ from unittest import mock
 import frappe
 from frappe.tests.utils import FrappeTestCase
 
-from erpnext_brasil.fiscal.documento.porta import Autorizacao, RespostaTransmissao, SefazSemResposta
+from erpnext_brasil.fiscal.documento.porta import (
+	Autorizacao,
+	EventoNaSefaz,
+	RespostaTransmissao,
+	ResultadoConsulta,
+	SefazSemResposta,
+)
 from erpnext_brasil.integracao.eventos_cte import cancelar_cte, corrigir_cte
 from erpnext_brasil.tests_bench.test_emissao_cte import TestEmissaoCte, TransporteFalso
 
@@ -34,13 +40,18 @@ MODULOS_COBERTOS = ("eventos_cte",)
 PROTOCOLO_EVENTO = "311260000077777"
 JUSTIFICATIVA = "Erro de digitação no valor da prestação de serviço."
 CORRECAO = [{"grupo_alterado": "ide", "campo_alterado": "natOp", "valor_alterado": "Frete"}]
+OUTRA_CORRECAO = [{**CORRECAO[0], "valor_alterado": "Frete rodoviário"}]
 
 
 class TransporteDeEventoFalso:
 	"""Responde o que o teste mandar, guarda os eventos recebidos e funciona como `with`."""
 
 	modo = "registrado"
+	consulta = None
 	eventos: ClassVar[list] = []
+
+	def consultar(self, chave):
+		return self.consulta
 
 	def __init__(self, *args, **kwargs):
 		pass
@@ -54,7 +65,10 @@ class TransporteDeEventoFalso:
 	def transmitir_evento_cte(self, evento, chave):
 		type(self).eventos.append(evento)
 
-		if type(self).modo == "registrado":
+		if type(self).modo == "duplicado" and len(type(self).eventos) == 1:
+			return RespostaTransmissao(codigo="573", mensagem="Rejeição: Duplicidade de Evento")
+
+		if type(self).modo in ("registrado", "duplicado"):
 			return RespostaTransmissao(
 				codigo="135",
 				mensagem="Evento registrado e vinculado a CT-e",
@@ -180,6 +194,32 @@ class TestEventosCte(FrappeTestCase):
 
 		self.assertEqual([r.situacao for r in self._registros(fatura.name, "Cancelamento")], ["Pendente"])
 
+	def test_cancelar_de_novo_adota_o_que_a_sefaz_ja_registrou(self):
+		fatura = self._fatura_autorizada()
+		TransporteDeEventoFalso.modo = "sem resposta"
+		self.assertRaises(frappe.ValidationError, cancelar_cte, "Sales Invoice", fatura.name, JUSTIFICATIVA)
+		frappe.db.rollback()
+
+		TransporteDeEventoFalso.modo = "registrado"
+		consta = EventoNaSefaz("110111", 1, "311260000077778", "135")
+		TransporteDeEventoFalso.consulta = ResultadoConsulta("101", "Cancelado", eventos=(consta,))
+		cancelar_cte("Sales Invoice", fatura.name, JUSTIFICATIVA)
+
+		(registro,) = self._registros(fatura.name, "Cancelamento")
+		self.assertEqual((registro.situacao, registro.protocolo), ("Cancelado", "311260000077778"))
+		self.assertEqual(len(TransporteDeEventoFalso.eventos), 1, "enviou o cancelamento duas vezes")
+
+	def test_carta_duplicada_na_sefaz_sai_com_a_sequencia_seguinte(self):
+		"""Uma carta feita por outro sistema ocupa a sequência 1, e o registro daqui não sabe dela."""
+		fatura = self._fatura_autorizada()
+		TransporteDeEventoFalso.modo = "duplicado"
+		consta = EventoNaSefaz("110110", 1, "311260000077779", "135")
+		TransporteDeEventoFalso.consulta = ResultadoConsulta("100", "Autorizado", eventos=(consta,))
+		corrigir_cte("Sales Invoice", fatura.name, CORRECAO)
+
+		sequencias = [e["eventoCTe"]["infEvento"]["nSeqEvento"] for e in TransporteDeEventoFalso.eventos]
+		self.assertEqual(sequencias, ["1", "2"])
+
 	def test_rejeitado_nao_impede_cancelar_depois(self):
 		fatura = self._fatura_autorizada()
 		TransporteDeEventoFalso.modo = "rejeitado"
@@ -218,7 +258,7 @@ class TestEventosCte(FrappeTestCase):
 		fatura = self._fatura_autorizada()
 
 		corrigir_cte("Sales Invoice", fatura.name, CORRECAO)
-		corrigir_cte("Sales Invoice", fatura.name, frappe.as_json(CORRECAO))
+		corrigir_cte("Sales Invoice", fatura.name, frappe.as_json(OUTRA_CORRECAO))
 
 		ids = [e["eventoCTe"]["infEvento"]["@Id"] for e in TransporteDeEventoFalso.eventos]
 		self.assertTrue(ids[0].endswith("001"), ids[0])

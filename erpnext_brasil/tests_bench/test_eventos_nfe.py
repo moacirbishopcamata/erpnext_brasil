@@ -13,19 +13,31 @@ from unittest import mock
 
 import frappe
 
-from erpnext_brasil.fiscal.documento.porta import Autorizacao, RespostaTransmissao, SefazSemResposta
+from erpnext_brasil.fiscal.documento.evento import EventoInvalido
+from erpnext_brasil.fiscal.documento.porta import (
+	Autorizacao,
+	EventoNaSefaz,
+	NadaEnviado,
+	RespostaTransmissao,
+	ResultadoConsulta,
+	SefazSemResposta,
+)
 from erpnext_brasil.integracao.emissao_nfe import emitir_nfe
 from erpnext_brasil.integracao.eventos_nfe import cancelar_nfe, enviar_carta_correcao
 from erpnext_brasil.integracao.situacao_fiscal import situacao_fiscal
 from erpnext_brasil.tests_bench import test_emissao_nfe as emissao
+from erpnext_brasil.tests_bench.test_registro_de_transmissao import conexao_consegue_travar, outra_conexao
 
-MODULOS_COBERTOS = ("eventos_nfe",)
+MODULOS_COBERTOS = ("eventos_nfe", "evento_unico", "tentativa_fiscal")
 
 JUSTIFICATIVA = "Pedido cancelado pelo cliente"
 
 
 class TransporteDeEvento:
 	resposta = None
+	consulta = None
+	enviados = 0
+	observar = None
 	cartas: ClassVar[list] = []
 
 	def __init__(self, *args, **kwargs):
@@ -37,7 +49,18 @@ class TransporteDeEvento:
 	def __exit__(self, *_exc):
 		return None
 
+	def consultar(self, chave):
+		if isinstance(self.consulta, Exception):
+			raise self.consulta
+
+		return self.consulta
+
 	def cancelar(self, chave, protocolo, justificativa):
+		type(self).enviados += 1
+
+		if type(self).observar:
+			type(self).observar()
+
 		if isinstance(self.resposta, Exception):
 			raise self.resposta
 
@@ -65,6 +88,9 @@ class TestEventosNfe(emissao.TestEmissaoNfe):
 			self.addCleanup(trecho.stop)
 
 		TransporteDeEvento.cartas = []
+		TransporteDeEvento.enviados = 0
+		TransporteDeEvento.consulta = None
+		TransporteDeEvento.observar = None
 		self.chave = emitir_nfe("Sales Invoice", self.fatura)["chave_acesso"]
 		frappe.db.commit()
 
@@ -79,9 +105,27 @@ class TestEventosNfe(emissao.TestEmissaoNfe):
 
 		return RespostaTransmissao(codigo="135", mensagem="Registrado", autorizacao=aceita, bruto={})
 
-	def _corrigir(self, resposta):
+	def _corrigir(self, resposta, texto="Correção do endereço de entrega"):
 		with mock.patch.object(TransporteDeEvento, "resposta", resposta):
-			return enviar_carta_correcao("Sales Invoice", self.fatura, "Correção do endereço de entrega")
+			return enviar_carta_correcao("Sales Invoice", self.fatura, texto)
+
+	def _ficar_sem_resposta(self, operacao=None):
+		self.assertRaises(frappe.ValidationError, operacao or self._cancelar, SefazSemResposta("ReadTimeout"))
+		frappe.db.rollback()
+
+	@staticmethod
+	def _consta(codigo: str, *eventos: tuple) -> None:
+		TransporteDeEvento.consulta = ResultadoConsulta(
+			codigo=codigo,
+			mensagem="Situação",
+			eventos=tuple(EventoNaSefaz(tipo, sequencia, nprot, "135") for tipo, sequencia, nprot in eventos),
+		)
+
+	def _registros(self, tipo: str) -> list:
+		campos = ["situacao", "protocolo", "justificativa"]
+		filtros = {"documento": self.fatura, "tipo": tipo}
+
+		return frappe.get_all("Transmissao Fiscal", filtros, campos, order_by="creation asc, name asc")
 
 	def _cancelamentos(self) -> list:
 		return frappe.get_all(
@@ -90,6 +134,8 @@ class TestEventosNfe(emissao.TestEmissaoNfe):
 
 	def test_o_que_a_sefaz_nao_aceitou_deixa_registro_depois_do_rollback(self):
 		recusa = RespostaTransmissao(codigo="501", mensagem="Rejeição: prazo", bruto={"cStat": "501"})
+
+		self._consta("100")
 
 		for resposta, situacao in ((recusa, "Rejeitado"), (SefazSemResposta("ReadTimeout"), "Pendente")):
 			with self.subTest(situacao=situacao):
@@ -108,7 +154,89 @@ class TestEventosNfe(emissao.TestEmissaoNfe):
 		"""Com a sequência fixa em 1, a segunda carta tinha o mesmo `Id` da primeira e era recusada como duplicada."""
 		self._corrigir(self._aceita("135260000000011"))
 		recusa = RespostaTransmissao(codigo="501", mensagem="Rejeição: prazo", bruto={"cStat": "501"})
-		self.assertRaises(frappe.ValidationError, self._corrigir, recusa)
-		self._corrigir(self._aceita("135260000000012"))
+		self.assertRaises(frappe.ValidationError, self._corrigir, recusa, "Outra correção do endereço")
+		self._corrigir(self._aceita("135260000000012"), "Outra correção do endereço")
 
 		self.assertEqual(TransporteDeEvento.cartas, [1, 2, 2])
+
+	def test_cancelar_de_novo_adota_o_que_a_sefaz_ja_registrou(self):
+		"""O cancelamento foi aceito, e a resposta se perdeu: repetir não pode enviar outro."""
+		self._ficar_sem_resposta()
+		self._consta("101", ("110111", 1, "135260000000077"))
+		resultado = self._cancelar(self._aceita())
+		frappe.db.commit()
+
+		self.assertEqual(TransporteDeEvento.enviados, 1, "enviou o cancelamento duas vezes")
+		self.assertEqual(resultado["protocolo"], "135260000000077")
+		self.assertEqual([r.situacao for r in self._registros("Cancelamento")], ["Cancelado"])
+		self.assertEqual(situacao_fiscal("Sales Invoice", self.fatura)["situacao"], "Cancelado")
+
+	def test_o_que_nao_consta_e_enviado_de_novo_e_o_registro_conta_a_historia(self):
+		self._ficar_sem_resposta()
+		self._consta("100")
+		self._cancelar(self._aceita())
+
+		self.assertEqual(TransporteDeEvento.enviados, 2)
+		self.assertEqual([r.situacao for r in self._registros("Cancelamento")], ["Rejeitado", "Cancelado"])
+
+	def test_sem_saber_da_tentativa_anterior_nada_e_enviado(self):
+		self._ficar_sem_resposta()
+
+		for consulta in (SefazSemResposta("ReadTimeout"), ResultadoConsulta("656", "Consumo indevido")):
+			with self.subTest(consulta=str(consulta)):
+				TransporteDeEvento.consulta = consulta
+				self.assertRaises(frappe.ValidationError, self._cancelar, self._aceita())
+				frappe.db.rollback()
+
+		self.assertEqual(TransporteDeEvento.enviados, 1)
+		self.assertEqual([r.situacao for r in self._registros("Cancelamento")], ["Pendente"])
+
+	def test_evento_duplicado_e_adotado_e_o_cancelado_nao_se_cancela_de_novo(self):
+		"""573: alguém já cancelou por fora. Era gravado como recusa, e a nota cancelada seguia como válida."""
+		self._consta("101", ("110111", 1, "135260000000078"))
+		self._cancelar(RespostaTransmissao(codigo="573", mensagem="Rejeição: Duplicidade de Evento"))
+		self.assertRaises(frappe.ValidationError, self._cancelar, self._aceita())
+
+		self.assertEqual(TransporteDeEvento.enviados, 1)
+		(registro,) = self._registros("Cancelamento")
+		self.assertEqual((registro.situacao, registro.protocolo), ("Cancelado", "135260000000078"))
+
+	def test_a_tentativa_existe_no_banco_e_a_nota_esta_travada_durante_o_envio(self):
+		visto = {}
+
+		def observar():
+			with outra_conexao():
+				visto["registros"] = self._registros("Cancelamento")
+				visto["livre"] = conexao_consegue_travar("Sales Invoice", self.fatura)
+
+		TransporteDeEvento.observar = staticmethod(observar)
+		self._cancelar(self._aceita())
+
+		self.assertEqual(
+			[(r.situacao, r.justificativa) for r in visto["registros"]], [("Pendente", JUSTIFICATIVA)]
+		)
+		self.assertFalse(visto["livre"], "um segundo clique cancelaria ao mesmo tempo")
+
+	def test_o_que_nem_saiu_nao_deixa_tentativa_em_aberto(self):
+		for recusa in (EventoInvalido("justificativa curta", "justificativa"), NadaEnviado("sem endereço")):
+			with self.subTest(recusa=type(recusa).__name__):
+				self.assertRaises(type(recusa), self._cancelar, recusa)
+				frappe.db.rollback()
+				self.assertEqual(self._registros("Cancelamento"), [])
+
+	def test_a_carta_sem_resposta_que_foi_aceita_empurra_a_sequencia(self):
+		self._ficar_sem_resposta(self._corrigir)
+		self._consta("100", ("110110", 1, "135260000000021"))
+		self._corrigir(self._aceita("135260000000022"), "Outra correção do endereço")
+
+		self.assertEqual(TransporteDeEvento.cartas, [1, 2])
+		self.assertEqual(
+			[(r.situacao, r.protocolo) for r in self._registros("Carta de Correção")],
+			[("Autorizado", "135260000000021"), ("Autorizado", "135260000000022")],
+		)
+
+	def test_a_mesma_carta_nao_sai_duas_vezes(self):
+		self._corrigir(self._aceita())
+		self.assertRaises(frappe.ValidationError, self._corrigir, self._aceita("135260000000023"))
+
+		self.assertEqual(TransporteDeEvento.cartas, [1])
