@@ -317,13 +317,62 @@ class TestConsultar(unittest.TestCase):
 	def test_devolve_resultado_consulta(self):
 		from erpnext_brasil.integracao.transporte_sefaz import TransporteSefaz
 
-		sessao = SessaoFalsa([_resposta_soap("nfeConsultaNFResult", _ret_envi_nfe(inf_prot=_prot_nfe()))])
+		retorno = _ret_envi_nfe("100", "Autorizado o uso da NF-e", _prot_nfe())
+		sessao = SessaoFalsa([_resposta_soap("nfeConsultaNFResult", retorno)])
 
 		with TransporteSefaz(_gerar_pfx(), "teste123", "RO", "11222333000181", sessao=sessao) as transporte:
 			resultado = transporte.consultar(CHAVE_VALIDA)
 
 		self.assertIsInstance(resultado, ResultadoConsulta)
-		self.assertEqual(resultado.codigo, "100")
+		self.assertEqual((resultado.codigo, resultado.protocolo), ("100", "135260000123456"))
+
+	def test_nota_cancelada_nao_passa_por_autorizada(self):
+		"""O protocolo da autorização, de dentro, continua dizendo 100 depois do cancelamento."""
+		from erpnext_brasil.integracao.transporte_sefaz import TransporteSefaz
+
+		retorno = _ret_envi_nfe("101", "Cancelamento de NF-e homologado", _prot_nfe())
+		sessao = SessaoFalsa([_resposta_soap("nfeConsultaNFResult", retorno)])
+
+		with TransporteSefaz(_gerar_pfx(), "teste123", "RO", "11222333000181", sessao=sessao) as transporte:
+			self.assertEqual(transporte.consultar(CHAVE_VALIDA).codigo, "101")
+
+
+@unittest.skipUnless(TEM_DEPENDENCIAS, "requer cryptography e requests")
+class TestSemResposta(unittest.TestCase):
+	"""Só a falta de resposta abre a contingência; defeito de configuração, não."""
+
+	def _transmitir(self, erro):
+		from erpnext_brasil.integracao.transporte_sefaz import TransporteSefaz
+
+		sessao = Mock()
+		sessao.post = Mock(side_effect=erro)
+
+		with TransporteSefaz(_gerar_pfx(), "teste123", "RO", "11222333000181", sessao=sessao) as transporte:
+			transporte.transmitir(DOCUMENTO_MINIMO)
+
+	@staticmethod
+	def _http(status: int, corpo: bytes = b""):
+		from requests.exceptions import HTTPError
+
+		return HTTPError(response=Mock(status_code=status, content=corpo))
+
+	def test_queda_e_tempo_esgotado_sao_falta_de_resposta(self):
+		from requests import exceptions as http
+
+		from erpnext_brasil.fiscal.documento.porta import SefazSemResposta
+
+		for erro in (http.ConnectionError(), http.ConnectTimeout(), http.ReadTimeout(), self._http(503)):
+			with self.subTest(erro=type(erro).__name__), self.assertRaises(SefazSemResposta):
+				self._transmitir(erro)
+
+	def test_certificado_recusado_e_requisicao_errada_nao_sao(self):
+		from requests import exceptions as http
+
+		falha_soap = b"<soap:Fault><soap:Code><soap:Value>soap:Sender</soap:Value></soap:Code></soap:Fault>"
+
+		for erro in (http.SSLError(), self._http(403), self._http(500, falha_soap)):
+			with self.subTest(erro=str(erro)), self.assertRaises(type(erro)):
+				self._transmitir(erro)
 
 
 def _ret_env_evento(cstat_lote="128", motivo_lote="Lote de evento processado", inf_evento=""):
@@ -382,6 +431,23 @@ class TestCancelar(unittest.TestCase):
 					"<dhEvento>2026-12-31T23:30:00-04:00</dhEvento>",
 					sessao.chamadas[0]["data"].decode("utf-8"),
 				)
+
+	def test_o_evento_leva_o_ambiente_do_transporte(self):
+		"""Saía sempre `tpAmb=2`: em produção, todo cancelamento seria recusado."""
+		from erpnext_brasil.integracao.transporte_sefaz import TransporteSefaz
+
+		for ambiente, codigo in (("producao", "1"), ("homologacao", "2")):
+			with self.subTest(ambiente=ambiente):
+				sessao = SessaoFalsa(
+					[_resposta_soap("retEnvEventoResult", _ret_env_evento(inf_evento=_inf_evento()))]
+				)
+
+				with TransporteSefaz(
+					_gerar_pfx(), "teste123", "RO", "11222333000181", ambiente, sessao=sessao
+				) as transporte:
+					transporte.cancelar(CHAVE_VALIDA, "135260000000001", JUSTIFICATIVA_TESTE)
+
+				self.assertIn(f"<tpAmb>{codigo}</tpAmb>", sessao.chamadas[0]["data"].decode("utf-8"))
 
 	def test_homologado_devolve_autorizacao_com_protocolo_do_cancelamento(self):
 		from erpnext_brasil.integracao.transporte_sefaz import TransporteSefaz

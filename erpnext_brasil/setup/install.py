@@ -46,6 +46,10 @@ INDICES = {
 	"Transmissao Fiscal": [
 		["documento_tipo", "documento"],
 	],
+	# Mesma consulta, a cada `refresh`: o painel pergunta se a venda saiu em contingência.
+	"Pendencia Nfce": [
+		["tipo_documento", "documento"],
+	],
 }
 """DocType → listas de campos a indexar.
 

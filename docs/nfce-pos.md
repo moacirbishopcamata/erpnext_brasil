@@ -36,8 +36,9 @@ consolidada do caixa e trava a linha para que dois cliques não emitam duas veze
 
 ## O que falta
 
-- **Contingência**: se a SEFAZ não responder, a venda fica gravada e a emissão falha com erro.
-- **Cupom impresso** (DANFE NFC-e). O QR Code está no XML do registro `Transmissao Fiscal`.
+- **Contingência**: feita, desligada de fábrica; ver [nfce-contingencia.md](nfce-contingencia.md). Desligada, a falta
+  de resposta é erro, e o registro da transmissão fica como pendente.
+- **Cupom impresso** (DANFE NFC-e), na emissão normal e na contingência. O QR Code está no XML do registro `Transmissao Fiscal`.
 - **`POS Invoice`** (modo opcional do caixa), entrega em domicílio, venda a prazo ou com total arredondado, ente
   público e cliente com endereço em outro estado: nesses casos, emita NF-e.
 - **Prazo de cancelamento**: 30 minutos (cláusula décima quinta), podendo a UF reduzir. O app não confere; a SEFAZ

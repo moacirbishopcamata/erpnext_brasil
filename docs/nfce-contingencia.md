@@ -1,5 +1,42 @@
 # Contingência off-line da NFC-e
 
+## Como funciona no app (2026-12-22)
+
+Desligada de fábrica. Liga-se na empresa, em **Emitir NFC-e em contingência se a SEFAZ não responder**. Só vale para
+emitente com CNPJ (com CPF, erro 1205). Nada foi transmitido a uma SEFAZ de verdade: os testes usam site real e
+transporte falso, e o XML foi conferido no XSD oficial (`scripts/conferir_contingencia_no_xsd.py`).
+
+1. A emissão normal fica sem resposta (tempo esgotado, conexão recusada, erro 5xx, ou 108/109). Recusa, bloqueio por
+   consumo indevido e falha de certificado **não** abrem contingência.
+2. A nota sai de novo com **número novo** e `tpEmis = 9`, e fica guardada, assinada, em `Pendencia Nfce`. Se essa
+   gravação falhar, a nota não sai; a venda continua gravada.
+3. A cada dez minutos o agendador transmite as pendentes. Depois da primeira tentativa, ele **consulta antes** de
+   transmitir. O botão **Transmitir agora** faz o mesmo na hora.
+4. Autorizada, encerra. Rejeitada ou denegada, sai da fila e avisa os responsáveis: o cupom já foi entregue.
+5. Passadas 24 horas, avisa uma vez, e continua tentando.
+
+### A primeira nota
+
+A nota normal que ficou sem resposta pode ter sido autorizada. Encerrada a contingência, o app consulta a chave dela:
+
+| A SEFAZ diz | O que fazer, pelo botão da pendência |
+|---|---|
+| autorizada (100, 150) | cancelar por substituição, evento **110112** |
+| não consta (217) | inutilizar o número |
+| já cancelada ou denegada | nada |
+| outra coisa | conferir na SEFAZ |
+
+O cancelamento por substituição vale por até 168 horas (NT 2018.004), a UF pode reduzir, e **São Paulo não o
+habilitou**: lá, trate com o contador. O cancelamento comum da NFC-e é de 30 minutos.
+
+### O que falta
+
+- **Cupom impresso**, com a expressão obrigatória. Sem ele a contingência ainda não serve ao balcão.
+- **Nota rejeitada depois da contingência**: corrigir e regerar com o mesmo número e a mesma chave não está no app.
+- Homologação, que exige certificado e CSC.
+
+## Registro das fontes
+
 Registro da fonte primária para a frente `emitir-nfce-do-pos` (tarefa 1.1). Nada aqui foi
 escrito de memória: cada afirmação abaixo tem a origem nomeada no fim do arquivo.
 
@@ -17,13 +54,14 @@ e não "emitir sem autorização". **NFC-e nunca usa SVC** — já registrado em
 
 | O quê | Valor | Origem |
 |---|---|---|
-| Tipo de emissão | `tpEmis = 9` | SEFAZ-PE |
+| Tipo de emissão | `tpEmis = 9` | SEFAZ-PE e XSD oficial `PL_010i` |
 | Prazo de transmissão posterior | **24 horas** da data/hora da emissão | SEFAZ-PE |
 | Chave de acesso | a **mesma** da emissão, inclusive o código numérico original | SEFAZ-PE |
 | Série | **não** há série distinta para contingência | SEFAZ-PE |
 | Impresso no DANFE NFC-e | a expressão **"NFC-e EMITIDA EM CONTINGÊNCIA"** | SEFAZ-PE |
 
-⚠️ **Estes cinco vêm de fonte estadual oficial (SEFAZ-PE), não do MOC federal.** O portal
+⚠️ **Estes cinco vieram de fonte estadual oficial (SEFAZ-PE), não do MOC federal.** Desde então o XSD confirmou
+`tpEmis` e o Ajuste confirmou prazo e série; só a expressão do cupom segue com fonte única. O portal
 `nfe.fazenda.gov.br` responde com redirecionamento em loop às ferramentas — o mesmo bloqueio
 que já impediu a leitura do Manual de Padrões Técnicos. Antes de a contingência ir para
 produção, conferir os cinco contra o MOC ou contra a SEFAZ-RO, que é a jurisdição do usuário.
@@ -95,6 +133,15 @@ Fisco, tenta validar o cupom — depois de a venda ter acontecido.
    caso do usuário. Mas precisa ser recusa explícita, não silêncio, se o emitente for CPF.
 
 ## Fontes
+
+Consultadas em 2026-12-22, além das de baixo:
+
+- **XSD oficial** `PL_010i` (`tpEmis = 9`) e `e110112_v1.00.xsd` (cancelamento por substituição).
+- **Ajuste SINIEF 19/16**, no portal do CONFAZ.
+- **NT 2018.004**, por bases de emissores: [Oobj](https://oobj.com.br/legislacao/cancelamento-por-substituicao/),
+  [TecnoSpeed](https://blog.tecnospeed.com.br/nota-tecnica-2018-004-nfce), [Inventti](https://inventti.com.br/?p=21127).
+- **Nota rejeitada e numeração**: [NFE.io](https://nfe.io/docs/documentacao/nota-fiscal-consumidor/integracao-api/contingencia-offline-nfce/).
+
 
 - **NT 2025.001 — "Simplificação Operacional: Leiaute QR-Code, Resposta Assíncrona Lote 1
   NF-e", versão 1.03 (setembro/2025)**, lida por inteiro em 2026-09-09: leiaute v3 on-line e

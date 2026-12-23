@@ -27,7 +27,7 @@ from erpnext_brasil.fiscal.documento.assinatura import (
 	montar_signed_info,
 	referencia_do_id,
 )
-from erpnext_brasil.fiscal.documento.serializacao import Cdata, ErroSerializacao, para_xml
+from erpnext_brasil.fiscal.documento.serializacao import Cdata, ErroSerializacao, de_json, para_json, para_xml
 
 MATERIAL = MaterialAssinatura(
 	digest="ZGlnZXN0",
@@ -241,6 +241,20 @@ class TestPortaDeAssinatura(unittest.TestCase):
 
 		self.assertEqual(bloco["Signature"]["SignatureValue"], MATERIAL.assinatura)
 		self.assertEqual(assinador.chamadas[0][1], "NFe123")
+
+
+class TestGuardarAArvore(unittest.TestCase):
+	def test_ida_e_volta_devolve_o_mesmo_xml(self):
+		"""A nota de contingência é retransmitida depois: um byte diferente invalida a assinatura."""
+		arvore = {
+			"NFe": {
+				"@xmlns": "x",
+				"infNFe": {"@Id": "NFe1", "vNF": Decimal("10.50"), "det": [{"@nItem": 1, "xProd": "A & B"}]},
+				"infNFeSupl": {"qrCode": Cdata("https://x/?p=1|2&y"), "urlChave": None},
+			}
+		}
+
+		self.assertEqual(para_xml(de_json(para_json(arvore))), para_xml(arvore))
 
 
 if __name__ == "__main__":

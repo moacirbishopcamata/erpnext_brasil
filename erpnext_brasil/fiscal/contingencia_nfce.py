@@ -26,10 +26,13 @@ A NFC-e admite emissão off-line (`tpEmis = 9`): imprime o cupom sem autorizaç�
 depois, no prazo do Manual. A NF-e modelo 55 **não** admite — a contingência dela é outro
 autorizador (SVC), o que é um problema diferente e não passa por aqui.
 
-⚠️ Retransmitir **não é emitir de novo**: a NFC-e em contingência mantém a **mesma chave de
-acesso e o mesmo código numérico** da emissão. Chave nova produziria documento diferente do
-cupom que o consumidor já levou. Este módulo não gera chave — o aviso está aqui porque é
-aqui que alguém decide "vamos contingenciar" e pode supor o contrário.
+⚠️ São **duas notas**, e confundi-las é o erro caro:
+
+- a que foi transmitida como normal e ficou sem resposta. A contingência não pode reusar o número dela (Ajuste
+  SINIEF 19/16, cláusula décima primeira, § 2º, I): sai com **número novo**. Depois, ou a primeira consta na
+  SEFAZ e é cancelada, ou não consta e o número é inutilizado (`SituacaoDaPrimeiraNota`);
+- a emitida em contingência, que está no cupom. Retransmitir **não é emitir de novo**: vai a mesma nota, com a
+  mesma chave. Chave nova seria documento diferente do que o consumidor levou.
 
 O que este módulo **não** decide
 --------------------------------
@@ -50,11 +53,14 @@ __all__ = [
 	"Acao",
 	"Resultado",
 	"SituacaoDaPendencia",
+	"SituacaoDaPrimeiraNota",
+	"classificar_codigo",
 	"classificar_resposta",
 	"decidir",
 	"deve_tentar_autorizar",
 	"exige_tratamento_humano",
 	"pode_emitir_em_contingencia",
+	"situacao_da_primeira_nota",
 	"transmitir_ate",
 	"venceu_o_prazo",
 ]
@@ -178,6 +184,68 @@ def classificar_resposta(resultado: Resultado) -> SituacaoDaPendencia:
 		return SituacaoDaPendencia.REJEITADA
 
 	return SituacaoDaPendencia.PENDENTE
+
+
+class SituacaoDaPrimeiraNota(Enum):
+	"""O que falta fazer com a nota normal que ficou sem resposta e deu lugar à contingência.
+
+	Os valores são as opções do `Select` `primeira_nota` do DocType, com o mesmo teste de `SituacaoDaPendencia`.
+	"""
+
+	A_CONSULTAR = "A consultar"
+	CANCELAR = "Cancelar na SEFAZ"
+	"""Consta como autorizada: a mesma venda tem duas notas, e o imposto dobraria."""
+
+	INUTILIZAR = "Inutilizar o número"
+	"""Não consta: o número ficou sem uso, e a lacuna da série precisa ser declarada."""
+
+	CONFERIR = "Conferir na SEFAZ"
+	"""A SEFAZ respondeu algo que este app não sabe interpretar. Repetir a consulta não ajudaria."""
+
+	RESOLVIDA = "Resolvida"
+
+
+SERVICO_PARALISADO = frozenset({"108", "109"})
+"""cStat "Serviço Paralisado" (momentaneamente e sem previsão): a SEFAZ responde só para dizer que não atende."""
+
+CONSUMO_INDEVIDO = "656"
+NAO_CONSTA = "217"
+AUTORIZADA = frozenset({"100", "150"})
+CANCELADA = frozenset({"101", "151", "155", "218"})
+DENEGADA = frozenset({"110", "205", "301", "302", "303"})
+
+
+def classificar_codigo(codigo: str | None) -> Resultado:
+	"""O `Resultado` a partir do `cStat` da nota. Código vazio é a ausência de resposta."""
+	codigo = str(codigo or "").strip()
+
+	if not codigo or codigo in SERVICO_PARALISADO:
+		return Resultado.SEM_RESPOSTA
+
+	if codigo in AUTORIZADA:
+		return Resultado.AUTORIZADA
+
+	return Resultado.BLOQUEADO if codigo == CONSUMO_INDEVIDO else Resultado.REJEITADA
+
+
+def situacao_da_primeira_nota(codigo: str | None) -> SituacaoDaPrimeiraNota:
+	"""O que a consulta da chave da primeira nota manda fazer."""
+	codigo = str(codigo or "").strip()
+
+	if classificar_codigo(codigo) in (Resultado.SEM_RESPOSTA, Resultado.BLOQUEADO):
+		return SituacaoDaPrimeiraNota.A_CONSULTAR
+
+	if codigo in AUTORIZADA:
+		return SituacaoDaPrimeiraNota.CANCELAR
+
+	if codigo == NAO_CONSTA:
+		return SituacaoDaPrimeiraNota.INUTILIZAR
+
+	# Denegada ou já cancelada: o número está consumido na SEFAZ e a nota não vale. Nada a fazer.
+	if codigo in DENEGADA or codigo in CANCELADA:
+		return SituacaoDaPrimeiraNota.RESOLVIDA
+
+	return SituacaoDaPrimeiraNota.CONFERIR
 
 
 def transmitir_ate(emitida_em: datetime) -> datetime:

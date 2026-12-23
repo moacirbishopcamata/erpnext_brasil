@@ -55,7 +55,7 @@ def _campos_declarados() -> set[str]:
 
 def _dicionario_gravado() -> ast.Dict:
 	"""O literal passado a `frappe.get_doc` dentro de `_registrar`."""
-	for no in ast.walk(_funcao("_registrar")):
+	for no in ast.walk(_funcao("registrar_evento")):
 		if isinstance(no, ast.Call) and isinstance(no.args and no.args[0], ast.Dict):
 			return no.args[0]
 
@@ -189,7 +189,7 @@ class TestOrdemDosEfeitos(unittest.TestCase):
 				# protocolo ausente, que precede a transmissão de propósito — ali ainda
 				# não houve resposta da SEFAZ, logo não há o que registrar.
 				self.assertLess(
-					self._posicao(funcao, "_registrar"),
+					self._posicao(funcao, "registrar_evento"),
 					self._linhas(funcao, "throw")[-1],
 				)
 
@@ -201,7 +201,7 @@ class TestOrdemDosEfeitos(unittest.TestCase):
 
 				self.assertLess(
 					self._posicao(funcao, "check_permission"),
-					self._posicao(funcao, "_transporte"),
+					self._posicao(funcao, "abrir_transporte"),
 				)
 
 

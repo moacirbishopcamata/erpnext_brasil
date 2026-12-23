@@ -11,10 +11,16 @@ Faixas já inutilizadas (`Transmissao Fiscal` do tipo Inutilização, aceita pel
 o que sobra são **candidatos** à inutilização — exatamente o que precisa ser conferido.
 """
 
-__all__ = ["DESFECHOS_QUE_FECHAM", "faixas_sem_desfecho"]
+__all__ = ["DESFECHOS_QUE_FECHAM", "EM_CONTINGENCIA", "faixas_sem_desfecho"]
 
-DESFECHOS_QUE_FECHAM = frozenset({"Autorizado", "Denegado", "Cancelado"})
-"""Situações que encerram o número: ele existe na SEFAZ e não precisa de inutilização."""
+EM_CONTINGENCIA = "Em contingência"
+
+DESFECHOS_QUE_FECHAM = frozenset({"Autorizado", "Denegado", "Cancelado", EM_CONTINGENCIA})
+"""Situações que encerram o número: ele existe na SEFAZ e não precisa de inutilização.
+
+A NFC-e em contingência entra aqui antes de autorizada: o número está num cupom entregue, e inutilizá-lo tornaria
+a nota impossível de autorizar.
+"""
 
 SEM_REGISTRO = "Sem registro"
 SO_REJEITADO = "Só rejeitado"

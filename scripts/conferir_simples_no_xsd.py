@@ -41,9 +41,20 @@ from scripts.conferir_compra_publica_no_xsd import CNPJ, ENDERECO, _esquema
 TIPOS_POR_CRT = {"1": ("", "1"), "2": ("", "1"), "3": ("", "2", "3", "4"), "4": ("",)}
 REGIMES = [(crt, tipo) for crt, tipos in TIPOS_POR_CRT.items() for tipo in tipos]
 UNIAO = CompraPublica("1", "1")
+IDENTIFICACAO = {
+	"uf": "35",
+	"municipio_fato_gerador": "3550308",
+	"natureza_operacao": "Venda de mercadoria",
+	"serie": "1",
+	"numero": "42",
+	"codigo_numerico": "12345678",
+	"emissao": datetime(2027, 3, 10, 14, 30, tzinfo=timezone(timedelta(hours=-3))),
+	"consumidor_final": "1",
+}
 
 
-def _nota(crt: str, tipo: str, modelo: str, compra: CompraPublica | None = None) -> dict:
+def _nota(crt: str, tipo: str, modelo: str, compra: CompraPublica | None = None, **identificacao) -> dict:
+	"""`identificacao` sobrepõe os campos de `Identificacao` deste exemplo."""
 	item = ItemFiscal(
 		Decimal("1000.00"),
 		aliquota_ibs_sn=Decimal("0.000068"),
@@ -60,17 +71,7 @@ def _nota(crt: str, tipo: str, modelo: str, compra: CompraPublica | None = None)
 
 	return montar_nfe(
 		montar_infnfe(
-			identificacao=Identificacao(
-				uf="35",
-				municipio_fato_gerador="3550308",
-				natureza_operacao="Venda de mercadoria",
-				serie="1",
-				numero="42",
-				codigo_numerico="12345678",
-				emissao=datetime(2027, 3, 10, 14, 30, tzinfo=timezone(timedelta(hours=-3))),
-				modelo=modelo,
-				consumidor_final="1",
-			),
+			identificacao=Identificacao(**{**IDENTIFICACAO, "modelo": modelo, **identificacao}),
 			emitente=Emitente(
 				CNPJ, "Empresa Exemplo Ltda", "110042490114", crt, endereco=ENDERECO, regime_ibs_cbs=tipo
 			),

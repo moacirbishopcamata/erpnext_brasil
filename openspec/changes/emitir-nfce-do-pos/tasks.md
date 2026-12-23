@@ -5,7 +5,7 @@
       2026-09-09**: `tpEmis = 9`, prazo de 24 h, chave e código numérico mantidos, sem série
       distinta, "NFC-e EMITIDA EM CONTINGÊNCIA" no DANFE, e o leiaute v3 literal da NT
       2025.001 v1.03
-- [ ] 1.1a (em 2026-12-22 o Ajuste SINIEF 19/16 confirmou prazo e série; faltam `tpEmis = 9` e a expressão do cupom) Reconferir os cinco parâmetros de contingência contra o MOC federal ou a SEFAZ-RO —
+- [ ] 1.1a (em 2026-12-22 o Ajuste SINIEF 19/16 confirmou prazo e série, e o XSD `PL_010i`, `tpEmis = 9`; falta a expressão do cupom) Reconferir os cinco parâmetros de contingência contra o MOC federal ou a SEFAZ-RO —
       hoje vêm da SEFAZ-PE (estadual oficial), porque o portal nacional responde com
       redirecionamento em loop; verificar antes de a contingência ir a produção
 - [ ] 1.1b Confirmar se a SEFAZ-RO já aceita o QR Code versão 3 — verificar na SEFAZ-RO, porque
@@ -80,27 +80,30 @@
       entrada, motivo, situação e tentativas — **estrutura feita**: `test_doctypes_estrutura`
       verde (classe `PendenciaNfce`, três arquivos, `field_order`, `options`), e
       `test_pendencia_nfce` trava as opções do Select contra o enum do domínio
-- [ ] 5.1a Confirmar no bench que o registro sobrevive a reinício, relendo pelo `bench console`
+- [x] 5.1a (feito em 2026-12-22: `tests_bench/test_contingencia_nfce.py` relê do banco depois de `rollback`) Confirmar no bench que o registro sobrevive a reinício, relendo pelo `bench console`
       — **bloqueado**: atualizar o clone do app dentro do bench exige `git` no WSL, recusado
       nesta sessão
-- [ ] 5.2 Registrar a pendência ao emitir em contingência, num caminho que **não** derruba a
+- [x] 5.2 (feito em 2026-12-22 **com desvio**: se a pendência não gravar, a venda continua gravada mas a nota não sai, porque um cupom sem registro nunca seria transmitido) Registrar a pendência ao emitir em contingência, num caminho que **não** derruba a
       venda se a gravação falhar (try/except + `frappe.log_error`, como em
       `integracao/consumo_indevido.py`) — verificar com teste que força a falha de gravação e
       confere que a venda conclui e o erro é registrado
-- [ ] 5.3 Consulta que devolve quantos documentos estão pendentes e há quanto tempo — verificar
+- [x] 5.3 (feito em 2026-12-22: `fila_nfce.resumo_de_pendencias`, no alto da lista) Consulta que devolve quantos documentos estão pendentes e há quanto tempo — verificar
       com teste de bench sobre registros criados no próprio teste
 
 ## 6. Autorização posterior
 
-- [ ] 6.1 Processar a fila por `scheduler_events`, consultando a chave antes de reemitir —
+- [x] 6.1 (feito em 2026-12-22: `integracao/fila_nfce.py`) Processar a fila por `scheduler_events`, consultando a chave antes de reemitir —
       verificar com teste que roda o processamento duas vezes sobre a mesma pendência e confere
       que só há uma emissão
-- [ ] 6.2 Tratar os três desfechos distintamente: autorizada fecha a pendência, rejeitada marca
+- [x] 6.2 (feito em 2026-12-22) Tratar os três desfechos distintamente: autorizada fecha a pendência, rejeitada marca
       tratamento humano, denegada idem — verificar um teste por desfecho
-- [ ] 6.3 Alerta quando a pendência ultrapassa o prazo do MOC (tarefa 1.1) — verificar com
+- [x] 6.3 (feito em 2026-12-22) Alerta quando a pendência ultrapassa o prazo do MOC (tarefa 1.1) — verificar com
       relógio injetado, sem `sleep`
-- [ ] 6.4 Deixar o agendador desligado por configuração até a conferência em bench — verificar
+- [x] 6.4 (feito em 2026-12-22: `br_contingencia_nfce` na empresa, desligado; sem ele não nasce pendência e a fila fica vazia) Deixar o agendador desligado por configuração até a conferência em bench — verificar
       que a instalação limpa não processa fila nenhuma sem o operador ligar
+- [x] 6.5 (acrescentada e feita em 2026-12-22: `integracao/primeira_nota_nfce.py`) Consultar a primeira nota sem resposta e
+      cancelá-la por substituição ou inutilizar o número
+- [ ] 6.6 Regerar com o mesmo número e a mesma chave a nota rejeitada depois da contingência
 
 ## 7. Cupom
 
@@ -112,7 +115,7 @@
 - [ ] 7.3 Cupom de venda em contingência com a expressão "NFC-e EMITIDA EM CONTINGÊNCIA" e o
       QR Code versão 2 (`montar_qrcode_offline`) — verificar que a expressão sai impressa e que
       a chave do cupom é a mesma que a fila vai retransmitir
-- [ ] 7.4 Recusar explicitamente a contingência quando o emitente for Pessoa Física (CPF) —
+- [x] 7.4 (feito em 2026-12-22: erro 1205) Recusar explicitamente a contingência quando o emitente for Pessoa Física (CPF) —
       verificar com teste: a v2 é rejeição 444 nesse caso, e a v3 depende do algoritmo de
       assinatura ainda não confirmado; silêncio aqui produziria cupom irrecuperável
 

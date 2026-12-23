@@ -47,6 +47,7 @@ __all__ = [
 	"MODELO_NFE",
 	"NAMESPACE_NFE",
 	"TIPO_EMISSAO_NORMAL",
+	"TIPO_EMISSAO_OFFLINE",
 	"TIPO_EMISSAO_SVCAN",
 	"TIPO_EMISSAO_SVCRS",
 	"Destinatario",
@@ -88,6 +89,7 @@ DESTINO_EXTERIOR = "3"
 TIPO_EMISSAO_NORMAL = "1"
 TIPO_EMISSAO_SVCAN = "6"
 TIPO_EMISSAO_SVCRS = "7"
+TIPO_EMISSAO_OFFLINE = "9"  # "Contingência off-line da NFC-e" (XSD PL_010i)
 
 # `xJust` (ide) reusa o mesmo tipo/limite de caracteres do `xJust` de cancelamento
 # (evento.py) — confirmado no XSD para o campo de cancelamento, e corroborado aqui por
@@ -222,6 +224,11 @@ class Identificacao:
 				"tipo_emissao",
 			)
 
+		if self.tipo_emissao == TIPO_EMISSAO_OFFLINE and self.modelo != MODELO_NFCE:
+			raise NFeInvalida(
+				"Contingência off-line é exclusiva de NFC-e (modelo 65), nunca de NF-e", "tipo_emissao"
+			)
+
 		if self.tipo_emissao != TIPO_EMISSAO_NORMAL:
 			# "Ao ativar qualquer contingência o XML deve ser remontado com tpEmis,
 			# dhCont e xJust" — vale para toda forma de emissão diferente da normal, não
@@ -338,8 +345,8 @@ def montar_ide(identificacao: Identificacao, chave: str) -> dict:
 		"mod": identificacao.modelo,
 		"serie": str(identificacao.serie).lstrip("0") or "0",
 		"nNF": str(identificacao.numero).lstrip("0") or "0",
-		# O layout exige data com fuso; sem ele a SEFAZ rejeita.
-		"dhEmi": identificacao.emissao.isoformat(),
+		# O XSD (`TDateTimeUTC`) exige o fuso e recusa fração de segundo.
+		"dhEmi": identificacao.emissao.isoformat(timespec="seconds"),
 		"tpNF": identificacao.tipo_operacao,
 		"idDest": identificacao.destino,
 		"cMunFG": _obrigatorio(identificacao.municipio_fato_gerador, "município do fato gerador"),
@@ -355,7 +362,7 @@ def montar_ide(identificacao: Identificacao, chave: str) -> dict:
 	}
 
 	if identificacao.tipo_emissao != TIPO_EMISSAO_NORMAL:
-		grupo["dhCont"] = identificacao.contingencia_desde.isoformat()
+		grupo["dhCont"] = identificacao.contingencia_desde.isoformat(timespec="seconds")
 		grupo["xJust"] = identificacao.justificativa_contingencia.strip()
 
 	return grupo

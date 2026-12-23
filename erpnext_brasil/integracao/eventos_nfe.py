@@ -86,7 +86,13 @@ from erpnext_brasil.integracao.consumo_indevido import garantir_liberado, regist
 from erpnext_brasil.integracao.emissao_nfe import AMBIENTE_POR_CHAVE
 from erpnext_brasil.integracao.transporte_sefaz import TransporteSefaz
 
-__all__ = ["autorizacao_do_documento", "cancelar_nfe", "enviar_carta_correcao"]
+__all__ = [
+	"abrir_transporte",
+	"autorizacao_do_documento",
+	"cancelar_nfe",
+	"enviar_carta_correcao",
+	"registrar_evento",
+]
 
 
 def autorizacao_do_documento(doctype: str, name: str) -> tuple[str, str]:
@@ -126,7 +132,7 @@ def autorizacao_do_documento(doctype: str, name: str) -> tuple[str, str]:
 	return chave, protocolo
 
 
-def _transporte(chave: str, company: str, ambiente: str) -> TransporteSefaz:
+def abrir_transporte(chave: str, company: str, ambiente: str) -> TransporteSefaz:
 	"""Monta o transporte com UF e CNPJ lidos da chave — ver docstring do módulo."""
 	lida = ler_chave(chave)
 	pfx, senha = carregar_certificado_da_empresa(company)
@@ -146,7 +152,7 @@ def _transporte(chave: str, company: str, ambiente: str) -> TransporteSefaz:
 	)
 
 
-def _registrar(doc, tipo: str, resposta, ambiente: str, chave: str, situacao: str) -> str:
+def registrar_evento(doc, tipo: str, resposta, ambiente: str, chave: str, situacao: str) -> str:
 	"""Grava o `Transmissao Fiscal` do evento em qualquer desfecho.
 
 	`xml_enviado` fica vazio de propósito, e o motivo está na docstring do módulo.
@@ -198,7 +204,7 @@ def cancelar_nfe(doctype: str, name: str, justificativa: str) -> dict:
 
 	ambiente = ambiente_sefaz_da_empresa(doc.company)
 
-	with _transporte(chave, doc.company, ambiente) as transporte:
+	with abrir_transporte(chave, doc.company, ambiente) as transporte:
 		resposta = transporte.cancelar(chave, protocolo, justificativa)
 
 	# `autorizada` aqui significa **evento homologado**: `eventos_sefaz.enviar_evento` já
@@ -206,7 +212,7 @@ def cancelar_nfe(doctype: str, name: str, justificativa: str) -> dict:
 	# (`evento.RetornoEvento.homologado`) e só preenche `autorizacao` quando a SEFAZ
 	# homologou. Repetir a tabela de códigos aqui a faria divergir ao primeiro ajuste.
 	aceito = resposta.autorizada
-	registro = _registrar(
+	registro = registrar_evento(
 		doc,
 		TIPO_CANCELAMENTO,
 		resposta,
@@ -254,7 +260,7 @@ def enviar_carta_correcao(doctype: str, name: str, texto_correcao: str) -> dict:
 
 	ambiente = ambiente_sefaz_da_empresa(doc.company)
 
-	with _transporte(chave, doc.company, ambiente) as transporte:
+	with abrir_transporte(chave, doc.company, ambiente) as transporte:
 		resposta = transporte.corrigir(chave, texto_correcao)
 
 	# `autorizada` aqui significa **evento homologado**: `eventos_sefaz.enviar_evento` já
@@ -262,7 +268,7 @@ def enviar_carta_correcao(doctype: str, name: str, texto_correcao: str) -> dict:
 	# (`evento.RetornoEvento.homologado`) e só preenche `autorizacao` quando a SEFAZ
 	# homologou. Repetir a tabela de códigos aqui a faria divergir ao primeiro ajuste.
 	aceito = resposta.autorizada
-	registro = _registrar(
+	registro = registrar_evento(
 		doc,
 		TIPO_CARTA_DE_CORRECAO,
 		resposta,

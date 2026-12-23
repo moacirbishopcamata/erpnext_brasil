@@ -22,10 +22,17 @@
   "coluna_prazo",
   "tentativas",
   "ultima_tentativa_em",
+  "prazo_avisado",
   "secao_resposta",
   "protocolo",
   "codigo_status",
-  "mensagem"
+  "mensagem",
+  "secao_primeira",
+  "chave_primeira",
+  "primeira_nota",
+  "protocolo_primeira",
+  "secao_nota",
+  "nota"
  ],
  "fields": [
   {
@@ -35,7 +42,7 @@
    "read_only": 1,
    "reqd": 1,
    "unique": 1,
-   "in_list_view": 1,
+   "in_list_view": 0,
    "description": "A chave da emissão em contingência, e é o autoname. A retransmissão mantém esta mesma chave e o mesmo código numérico: gerar chave nova produziria documento diferente do cupom que o consumidor levou."
   },
   {
@@ -46,7 +53,8 @@
    "default": "Pendente",
    "reqd": 1,
    "in_list_view": 1,
-   "description": "As opções são os valores de `fiscal.contingencia_nfce.SituacaoDaPendencia`, e um teste compara os dois lendo este JSON. Denegada não é o mesmo que rejeitada: a denegada fica registrada no fisco."
+   "description": "As opções são os valores de `fiscal.contingencia_nfce.SituacaoDaPendencia`, e um teste compara os dois lendo este JSON. Denegada não é o mesmo que rejeitada: a denegada fica registrada no fisco.",
+   "read_only": 1
   },
   {
    "fieldname": "exige_tratamento",
@@ -134,6 +142,13 @@
    "read_only": 1
   },
   {
+   "fieldname": "prazo_avisado",
+   "fieldtype": "Check",
+   "label": "Prazo vencido avisado",
+   "read_only": 1,
+   "hidden": 1
+  },
+  {
    "fieldname": "secao_resposta",
    "fieldtype": "Section Break",
    "label": "Resposta da SEFAZ"
@@ -156,11 +171,55 @@
    "fieldtype": "Small Text",
    "label": "Mensagem da SEFAZ",
    "read_only": 1
+  },
+  {
+   "fieldname": "secao_primeira",
+   "fieldtype": "Section Break",
+   "label": "Primeira nota (sem resposta)",
+   "description": "A nota normal que a SEFAZ não respondeu. A contingência saiu com número novo, e esta precisa ser cancelada ou ter o número inutilizado."
+  },
+  {
+   "fieldname": "chave_primeira",
+   "fieldtype": "Data",
+   "label": "Chave da primeira nota",
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "fieldname": "primeira_nota",
+   "fieldtype": "Select",
+   "label": "O que falta fazer",
+   "options": "A consultar\nCancelar na SEFAZ\nInutilizar o número\nConferir na SEFAZ\nResolvida",
+   "default": "A consultar",
+   "read_only": 1,
+   "reqd": 1,
+   "in_list_view": 1,
+   "description": "As opções são os valores de `fiscal.contingencia_nfce.SituacaoDaPrimeiraNota`."
+  },
+  {
+   "fieldname": "protocolo_primeira",
+   "fieldtype": "Data",
+   "label": "Protocolo da primeira nota",
+   "read_only": 1
+  },
+  {
+   "fieldname": "secao_nota",
+   "fieldtype": "Section Break",
+   "label": "Nota assinada",
+   "collapsible": 1
+  },
+  {
+   "fieldname": "nota",
+   "fieldtype": "Code",
+   "label": "Nota assinada",
+   "read_only": 1,
+   "reqd": 1,
+   "description": "Exatamente a nota do cupom, já assinada. É ela que se transmite: remontar mudaria o documento que o consumidor levou."
   }
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-09-09 00:00:00.000000",
+ "modified": "2026-12-22 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Registros Fiscais",
  "name": "Pendencia Nfce",

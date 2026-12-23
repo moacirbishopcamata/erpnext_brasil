@@ -337,7 +337,12 @@ Já registrado em `docs/nfce-qrcode.md` como pendente com fonte inacessível. Co
 **Atualizado em 2026-12-22:** sai do `Sales Invoice` do caixa, on-line. O que falta está em `docs/nfce-pos.md`.
 
 - `POS Invoice` não recebe campo fiscal nenhum.
-- Depende do change `emitir-nfce-do-pos` (6/30 tasks).
+- Depende do change `emitir-nfce-do-pos`.
+- **Contingência off-line feita em 2026-12-22** (`docs/nfce-contingencia.md`). Faltam o cupom impresso, sem o qual ela
+  não serve ao balcão, e regerar com a mesma chave a nota rejeitada depois da contingência.
+- **Nova tentativa depois de emissão sem resposta** (NF-e, ou NFC-e com a contingência desligada): o app reusa o número
+  com outra chave, sem consultar a primeira. Se ela tiver sido autorizada, a SEFAZ recusa a segunda por duplicidade, e
+  a venda fica sem a chave certa. O registro `Transmissao Fiscal` pendente guarda a chave a consultar.
 
 ### 5.2 Os 69 itens declarados em `docs/`
 

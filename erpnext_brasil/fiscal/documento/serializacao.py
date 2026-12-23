@@ -26,10 +26,11 @@ Sem dependências: usa só a biblioteca padrão, e por isso é testável em qual
 Para ler ou canonicalizar XML, use `lxml` na camada de integração — aqui só se escreve.
 """
 
+import json
 from dataclasses import dataclass
 from xml.sax.saxutils import escape
 
-__all__ = ["Cdata", "ErroSerializacao", "para_xml"]
+__all__ = ["Cdata", "ErroSerializacao", "de_json", "para_json", "para_xml"]
 
 # Escapes de valor de atributo exigidos pela canonicalização C14N. `quoteattr` da
 # biblioteca padrão resolveria as aspas trocando o delimitador para apóstrofo, o que é XML
@@ -173,3 +174,26 @@ def para_xml(arvore: dict, namespace: str | None = None, declaracao: bool = Fals
 	prefixo = '<?xml version="1.0" encoding="UTF-8"?>' if declaracao else ""
 
 	return prefixo + corpo
+
+
+_CDATA_NO_JSON = "#cdata"
+
+
+def para_json(arvore: dict) -> str:
+	"""A árvore como texto, para retransmitir depois **a mesma** nota: a assinatura cobre os bytes do XML.
+
+	A ordem das chaves é a de inserção e `Cdata` sobrevive à ida e volta, então `para_xml(de_json(texto))` devolve o
+	XML original.
+	"""
+
+	def converter(valor):
+		return {_CDATA_NO_JSON: valor.texto} if isinstance(valor, Cdata) else str(valor)
+
+	return json.dumps(arvore, default=converter, ensure_ascii=False)
+
+
+def de_json(texto: str) -> dict:
+	"""O inverso de `para_json`."""
+	return json.loads(
+		texto, object_hook=lambda no: Cdata(no[_CDATA_NO_JSON]) if set(no) == {_CDATA_NO_JSON} else no
+	)

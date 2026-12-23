@@ -68,13 +68,11 @@ class _EmMemoria(etree.Resolver):
 		return self.resolve_string(_baixar(url.rsplit("/", 1)[-1]), contexto, base_url=url)
 
 
-def _esquema() -> etree.XMLSchema:
+def _esquema(arquivo: str = "nfe_v4.00.xsd") -> etree.XMLSchema:
 	leitor = etree.XMLParser(no_network=True)
 	leitor.resolvers.add(_EmMemoria())
 
-	return etree.XMLSchema(
-		etree.fromstring(_baixar("nfe_v4.00.xsd"), leitor, base_url="mem:///nfe_v4.00.xsd")
-	)
+	return etree.XMLSchema(etree.fromstring(_baixar(arquivo), leitor, base_url=f"mem:///{arquivo}"))
 
 
 def _nota(natureza: str) -> dict:

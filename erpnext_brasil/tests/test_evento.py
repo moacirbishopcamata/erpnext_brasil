@@ -32,6 +32,7 @@ from erpnext_brasil.fiscal.documento.evento import (
 	interpretar_retorno_evento,
 	montar_env_evento,
 	montar_evento_cancelamento,
+	montar_evento_cancelamento_por_substituicao,
 	montar_evento_correcao,
 )
 from erpnext_brasil.fiscal.documento.serializacao import para_xml
@@ -180,6 +181,41 @@ class TestValidacao(unittest.TestCase):
 		grupo = evento(numero_sequencia=20)
 
 		self.assertEqual(grupo["evento"]["infEvento"]["nSeqEvento"], "20")
+
+
+class TestCancelamentoPorSubstituicao(unittest.TestCase):
+	NOTAS = tuple(
+		montar_chave("11", "2608", "11222333000181", "65", "2", numero, tipo, "12345678")
+		for numero, tipo in (("7", "1"), ("8", "9"))
+	)
+
+	def _montar(self, **ajustes):
+		primeira, substituta = self.NOTAS
+		dados = {
+			"chave_acesso": primeira,
+			"protocolo": "111260000000001",
+			"justificativa": "Substituída pela nota emitida em contingência",
+			"chave_substituta": substituta,
+			"cnpj_autor": "11222333000181",
+			"data_evento": "2026-12-22T10:00:00-04:00",
+		}
+
+		return montar_evento_cancelamento_por_substituicao(**{**dados, **ajustes})["evento"]["infEvento"]
+
+	def test_ordem_e_valores_do_xsd(self):
+		inf = self._montar()
+
+		self.assertEqual((inf["tpEvento"], inf["@Id"][:8]), ("110112", "ID110112"))
+		self.assertEqual(
+			list(inf["detEvento"]),
+			["@versao", "descEvento", "cOrgaoAutor", "tpAutor", "verAplic", "nProt", "xJust", "chNFeRef"],
+		)
+		self.assertEqual((inf["chNFe"], inf["detEvento"]["chNFeRef"]), self.NOTAS)
+
+	def test_recusa_nfe_e_a_propria_nota(self):
+		for ajuste in ({"chave_acesso": CHAVE}, {"chave_substituta": self.NOTAS[0]}):
+			with self.subTest(ajuste=list(ajuste)), self.assertRaises(EventoInvalido):
+				self._montar(**ajuste)
 
 
 class TestEnvEvento(unittest.TestCase):

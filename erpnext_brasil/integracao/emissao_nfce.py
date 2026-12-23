@@ -8,9 +8,12 @@ Não é um segundo caminho de emissão: assinatura, envio, registro e tratamento
 
 Síncrona, e não pela fila como a NF-e: o consumidor espera o cupom na frente do caixa.
 
-**Sem contingência ainda.** Se a SEFAZ não responder, a venda continua gravada e a emissão falha com erro; dá para
-tentar de novo. O que falta está em `openspec/changes/emitir-nfce-do-pos`, seções 5 a 7.
+Se a SEFAZ não responder e a empresa tiver ligado a contingência, a nota sai off-line por `contingencia_nfce`. Desligada
+(o padrão), a venda continua gravada e a emissão falha com erro. Ainda não há cupom impresso, com ou sem contingência:
+`openspec/changes/emitir-nfce-do-pos`, seção 7.
 """
+
+from functools import partial
 
 import frappe
 from frappe import _
@@ -24,6 +27,7 @@ from erpnext_brasil.fiscal.documento.qrcode_nfce import (
 )
 from erpnext_brasil.integracao.certificado_a1 import ambiente_sefaz_da_empresa
 from erpnext_brasil.integracao.configuracao_fiscal import csc_da_empresa, serie_padrao
+from erpnext_brasil.integracao.contingencia_nfce import contingencia_habilitada, emitir_em_contingencia
 from erpnext_brasil.integracao.emissao_nfe import concluir_emissao, recusar_consolidada, recusar_ja_emitido
 from erpnext_brasil.integracao.fila_fiscal import esta_na_fila
 from erpnext_brasil.integracao.guarda_de_relogio import garantir_relogio_confiavel
@@ -57,7 +61,8 @@ def _conferir_venda(doc) -> None:
 def emitir_nfce(name: str) -> dict:
 	"""Monta, assina, transmite e registra a NFC-e do `Sales Invoice` `name`, feito no caixa.
 
-	Devolve `{"situacao", "chave_acesso", "protocolo", "registro"}`, como `emitir_nfe`.
+	Devolve `{"situacao", "chave_acesso", "protocolo", "registro"}`, como `emitir_nfe`. Em contingência, `situacao` é
+	"Em contingência", o protocolo vem vazio e `registro` é a `Pendencia Nfce`.
 	"""
 	garantir_relogio_confiavel()
 
@@ -81,6 +86,11 @@ def emitir_nfce(name: str) -> dict:
 	)
 	suplemento = montar_infnfesupl(qrcode, url_chave(uf, ambiente))
 
+	contingencia = None
+
+	if contingencia_habilitada(doc.company):
+		contingencia = partial(emitir_em_contingencia, doc, serie, ambiente, (csc_id, csc))
+
 	return concluir_emissao(
 		doc,
 		arvore,
@@ -89,4 +99,5 @@ def emitir_nfce(name: str) -> dict:
 		# Depois de assinar: `infNFeSupl` fica fora do que a assinatura cobre.
 		ao_assinar=lambda assinada: anexar_infnfesupl(assinada, suplemento),
 		sigla="NFC-e",
+		ao_faltar_resposta=contingencia,
 	)

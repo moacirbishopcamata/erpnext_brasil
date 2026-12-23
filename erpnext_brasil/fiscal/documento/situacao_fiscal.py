@@ -51,6 +51,7 @@ __all__ = [
 	"RegistroLido",
 	"SituacaoFiscal",
 	"da_familia",
+	"sem_as_substituidas",
 	"situacao_do_documento",
 ]
 
@@ -159,6 +160,17 @@ def da_familia(registros, familia: str) -> tuple[RegistroLido, ...]:
 		return len(registro.chave_acesso) == 44 and registro.chave_acesso[20:22] == _MODELO_CTE
 
 	return tuple(r for r in registros if eh_cte(r) == (familia == FAMILIA_CTE))
+
+
+def sem_as_substituidas(registros, chaves) -> tuple[RegistroLido, ...]:
+	"""Tira os registros das notas que a contingência substituiu.
+
+	A venda que caiu em contingência tem duas notas. O cancelamento da primeira é homologado e vence tudo na
+	precedência: sem este filtro, a segunda, que vale, apareceria como cancelada.
+	"""
+	chaves = frozenset(chaves)
+
+	return tuple(r for r in registros if r.chave_acesso not in chaves)
 
 
 def _mais_definitiva(uma: str, outra: str) -> str:

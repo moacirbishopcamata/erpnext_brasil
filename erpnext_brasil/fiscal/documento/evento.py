@@ -84,7 +84,7 @@ from dataclasses import dataclass
 from erpnext_brasil.fiscal.documento.assinatura import Assinador, montar_signature
 from erpnext_brasil.fiscal.documento.chave_acesso import ler_chave, validar_chave
 from erpnext_brasil.fiscal.documento.estado import JUSTIFICATIVA_MAXIMA, JUSTIFICATIVA_MINIMA
-from erpnext_brasil.fiscal.documento.nfe import NAMESPACE_NFE
+from erpnext_brasil.fiscal.documento.nfe import MODELO_NFCE, NAMESPACE_NFE
 from erpnext_brasil.fiscal.documento.resposta_sefaz import RespostaSefazInvalida
 from erpnext_brasil.fiscal.documento.serializacao import para_xml
 from erpnext_brasil.fiscal.documento.xml_seguro import ler_xml
@@ -97,6 +97,7 @@ __all__ = [
 	"CORRECAO_MINIMA",
 	"TIPO_EVENTO_CANCELAMENTO",
 	"TIPO_EVENTO_CORRECAO",
+	"TIPO_EVENTO_SUBSTITUICAO",
 	"XCONDUSO_CCE",
 	"EventoInvalido",
 	"RetornoEvento",
@@ -104,11 +105,13 @@ __all__ = [
 	"interpretar_retorno_evento",
 	"montar_env_evento",
 	"montar_evento_cancelamento",
+	"montar_evento_cancelamento_por_substituicao",
 	"montar_evento_correcao",
 ]
 
 TIPO_EVENTO_CANCELAMENTO = "110111"
 TIPO_EVENTO_CORRECAO = "110110"
+TIPO_EVENTO_SUBSTITUICAO = "110112"
 _VERSAO_EVENTO = "1.00"
 
 # 135 é o código genérico de qualquer evento; 101 e 155 só existem para cancelamento
@@ -117,6 +120,7 @@ CODIGOS_SUCESSO_CANCELAMENTO = frozenset({"101", "135", "155"})
 CODIGOS_SUCESSO_CORRECAO = frozenset({"135"})
 _CODIGOS_SUCESSO_POR_EVENTO = {
 	TIPO_EVENTO_CANCELAMENTO: CODIGOS_SUCESSO_CANCELAMENTO,
+	TIPO_EVENTO_SUBSTITUICAO: CODIGOS_SUCESSO_CANCELAMENTO,
 	TIPO_EVENTO_CORRECAO: CODIGOS_SUCESSO_CORRECAO,
 }
 # Fallback para um tpEvento não mapeado aqui: só o código genérico, nunca os específicos
@@ -155,6 +159,64 @@ def _formatar_id(chave: str, tipo_evento: str, numero_sequencia: int) -> str:
 	return f"ID{tipo_evento}{chave}{numero_sequencia:02d}"
 
 
+def _conferir_justificativa(justificativa: str) -> str:
+	texto = (justificativa or "").strip()
+
+	if not (JUSTIFICATIVA_MINIMA <= len(texto) <= JUSTIFICATIVA_MAXIMA):
+		raise EventoInvalido(
+			f"A justificativa deve ter de {JUSTIFICATIVA_MINIMA} a {JUSTIFICATIVA_MAXIMA} "
+			f"caracteres, recebidos {len(texto)}",
+			"justificativa",
+		)
+
+	return texto
+
+
+def _conferir_protocolo(protocolo: str) -> str:
+	limpo = (protocolo or "").strip()
+
+	if not limpo:
+		raise EventoInvalido("O protocolo da autorização é obrigatório para cancelar", "protocolo")
+
+	return limpo
+
+
+def _montar_evento(
+	tipo: str,
+	chave: str,
+	detalhe: dict,
+	cnpj_autor: str,
+	data_evento: str,
+	numero_sequencia: int,
+	ambiente: str,
+) -> dict:
+	"""O envelope `evento`, igual para todos: só `tpEvento` e `detEvento` mudam."""
+	if not (1 <= numero_sequencia <= 20):
+		raise EventoInvalido(
+			f"nSeqEvento deve estar entre 1 e 20, recebido {numero_sequencia}", "numero_sequencia"
+		)
+
+	try:
+		cnpj = validar_cnpj(cnpj_autor)
+	except ValueError as e:
+		raise EventoInvalido(f"CNPJ do autor do evento inválido: {e}", "cnpj_autor") from e
+
+	inf_evento = {
+		"@Id": _formatar_id(chave, tipo, numero_sequencia),
+		"cOrgao": ler_chave(chave).uf,
+		"tpAmb": ambiente,
+		"CNPJ": cnpj,
+		"chNFe": chave,
+		"dhEvento": data_evento,
+		"tpEvento": tipo,
+		"nSeqEvento": str(numero_sequencia),
+		"verEvento": _VERSAO_EVENTO,
+		"detEvento": {"@versao": _VERSAO_EVENTO, **detalhe},
+	}
+
+	return {"evento": {"@xmlns": NAMESPACE_NFE, "@versao": _VERSAO_EVENTO, "infEvento": inf_evento}}
+
+
 def montar_evento_cancelamento(
 	chave_acesso: str,
 	protocolo: str,
@@ -172,52 +234,61 @@ def montar_evento_cancelamento(
 	`numero_sequencia` só é maior que 1 quando o mesmo evento precisou ser retransmitido
 	— não é um contador de tentativa livre, é o campo `nSeqEvento` do próprio schema.
 	"""
-	chave = validar_chave(chave_acesso)
-	lida = ler_chave(chave)
-
-	texto_justificativa = (justificativa or "").strip()
-
-	if not (JUSTIFICATIVA_MINIMA <= len(texto_justificativa) <= JUSTIFICATIVA_MAXIMA):
-		raise EventoInvalido(
-			f"A justificativa deve ter de {JUSTIFICATIVA_MINIMA} a {JUSTIFICATIVA_MAXIMA} "
-			f"caracteres, recebidos {len(texto_justificativa)}",
-			"justificativa",
-		)
-
-	protocolo_limpo = (protocolo or "").strip()
-
-	if not protocolo_limpo:
-		raise EventoInvalido("O protocolo da autorização é obrigatório para cancelar", "protocolo")
-
-	if not (1 <= numero_sequencia <= 20):
-		raise EventoInvalido(
-			f"nSeqEvento deve estar entre 1 e 20, recebido {numero_sequencia}", "numero_sequencia"
-		)
-
-	try:
-		cnpj = validar_cnpj(cnpj_autor)
-	except ValueError as e:
-		raise EventoInvalido(f"CNPJ do autor do evento inválido: {e}", "cnpj_autor") from e
-
-	inf_evento = {
-		"@Id": _formatar_id(chave, TIPO_EVENTO_CANCELAMENTO, numero_sequencia),
-		"cOrgao": lida.uf,
-		"tpAmb": ambiente,
-		"CNPJ": cnpj,
-		"chNFe": chave,
-		"dhEvento": data_evento,
-		"tpEvento": TIPO_EVENTO_CANCELAMENTO,
-		"nSeqEvento": str(numero_sequencia),
-		"verEvento": _VERSAO_EVENTO,
-		"detEvento": {
-			"@versao": _VERSAO_EVENTO,
-			"descEvento": "Cancelamento",
-			"nProt": protocolo_limpo,
-			"xJust": texto_justificativa,
-		},
+	detalhe = {
+		"descEvento": "Cancelamento",
+		"nProt": _conferir_protocolo(protocolo),
+		"xJust": _conferir_justificativa(justificativa),
 	}
 
-	return {"evento": {"@xmlns": NAMESPACE_NFE, "@versao": _VERSAO_EVENTO, "infEvento": inf_evento}}
+	return _montar_evento(
+		TIPO_EVENTO_CANCELAMENTO,
+		validar_chave(chave_acesso),
+		detalhe,
+		cnpj_autor,
+		data_evento,
+		numero_sequencia,
+		ambiente,
+	)
+
+
+def montar_evento_cancelamento_por_substituicao(
+	chave_acesso: str,
+	protocolo: str,
+	justificativa: str,
+	chave_substituta: str,
+	cnpj_autor: str,
+	data_evento: str,
+	numero_sequencia: int = 1,
+	ambiente: str = "2",
+) -> dict:
+	"""Monta o cancelamento por substituição da NFC-e (110112, NT 2018.004).
+
+	É para a venda que ficou com duas notas: a primeira, sem resposta na hora e autorizada mesmo assim, e a emitida em
+	contingência no lugar dela. `chave_substituta` é a da segunda, que precisa já estar autorizada. Ordem do
+	`detEvento` conferida em `e110112_v1.00.xsd`. O prazo é de até 168 horas, e a UF pode reduzi-lo ou não oferecer
+	este evento.
+	"""
+	chave, substituta = validar_chave(chave_acesso), validar_chave(chave_substituta)
+
+	if {ler_chave(chave).modelo, ler_chave(substituta).modelo} != {MODELO_NFCE}:
+		raise EventoInvalido("O cancelamento por substituição só existe entre duas NFC-e", "chave_acesso")
+
+	if chave == substituta:
+		raise EventoInvalido("A nota substituta não pode ser a própria nota cancelada", "chave_substituta")
+
+	detalhe = {
+		"descEvento": "Cancelamento por substituicao",
+		"cOrgaoAutor": ler_chave(chave).uf,
+		"tpAutor": "1",
+		"verAplic": "erpnext_brasil",
+		"nProt": _conferir_protocolo(protocolo),
+		"xJust": _conferir_justificativa(justificativa),
+		"chNFeRef": substituta,
+	}
+
+	return _montar_evento(
+		TIPO_EVENTO_SUBSTITUICAO, chave, detalhe, cnpj_autor, data_evento, numero_sequencia, ambiente
+	)
 
 
 def montar_evento_correcao(
@@ -236,9 +307,6 @@ def montar_evento_correcao(
 	`xCondUso` é sempre o texto fixo `XCONDUSO_CCE`, não um parâmetro — o XSD não permite
 	outro valor.
 	"""
-	chave = validar_chave(chave_acesso)
-	lida = ler_chave(chave)
-
 	texto_limpo = (texto_correcao or "").strip()
 
 	if not (CORRECAO_MINIMA <= len(texto_limpo) <= CORRECAO_MAXIMA):
@@ -248,35 +316,17 @@ def montar_evento_correcao(
 			"texto_correcao",
 		)
 
-	if not (1 <= numero_sequencia <= 20):
-		raise EventoInvalido(
-			f"nSeqEvento deve estar entre 1 e 20, recebido {numero_sequencia}", "numero_sequencia"
-		)
+	detalhe = {"descEvento": "Carta de Correção", "xCorrecao": texto_limpo, "xCondUso": XCONDUSO_CCE}
 
-	try:
-		cnpj = validar_cnpj(cnpj_autor)
-	except ValueError as e:
-		raise EventoInvalido(f"CNPJ do autor do evento inválido: {e}", "cnpj_autor") from e
-
-	inf_evento = {
-		"@Id": _formatar_id(chave, TIPO_EVENTO_CORRECAO, numero_sequencia),
-		"cOrgao": lida.uf,
-		"tpAmb": ambiente,
-		"CNPJ": cnpj,
-		"chNFe": chave,
-		"dhEvento": data_evento,
-		"tpEvento": TIPO_EVENTO_CORRECAO,
-		"nSeqEvento": str(numero_sequencia),
-		"verEvento": _VERSAO_EVENTO,
-		"detEvento": {
-			"@versao": _VERSAO_EVENTO,
-			"descEvento": "Carta de Correção",
-			"xCorrecao": texto_limpo,
-			"xCondUso": XCONDUSO_CCE,
-		},
-	}
-
-	return {"evento": {"@xmlns": NAMESPACE_NFE, "@versao": _VERSAO_EVENTO, "infEvento": inf_evento}}
+	return _montar_evento(
+		TIPO_EVENTO_CORRECAO,
+		validar_chave(chave_acesso),
+		detalhe,
+		cnpj_autor,
+		data_evento,
+		numero_sequencia,
+		ambiente,
+	)
 
 
 def assinar_evento(grupo_evento: dict, assinador: Assinador) -> dict:

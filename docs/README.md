@@ -101,7 +101,7 @@ precisa de tabela, cronograma ou comparação de alternativas.
 | [avaliacao-tropicalizacao.md](avaliacao-tropicalizacao.md) | Avaliação consolidada da tropicalização (2026-09-16, `0.133.0+`): inventário priorizado do que falta; os números vivos estão em `gaps.md` |
 | [tributacao-do-item.md](tributacao-do-item.md) | Tributação padrão do item, levada à venda e ao caixa, e o lançamento dos tributos no razão |
 | [nfce-pos.md](nfce-pos.md) | Emissão da NFC-e da venda do caixa: cadastro, regras com fonte e o que falta |
-| [nfce-contingencia.md](nfce-contingencia.md) | Contingência off-line da NFC-e: registro da fonte primária para a frente `emitir-nfce-do-pos` |
+| [nfce-contingencia.md](nfce-contingencia.md) | Contingência off-line da NFC-e: como funciona, a fila, a primeira nota, o que falta e as fontes |
 | [openspec-estado.md](openspec-estado.md) | Estado do OpenSpec em 2026-09-15 (estrutura, specs e changes); defasado, ver `openspec list` |
 | [doctypes.md](doctypes.md) | DocTypes do app (`Transmissao Fiscal`, `Lote eSocial`): por que campo não guarda histórico, as invariantes puras, e por que o DocType exigiu um módulo novo em vez de entrar em `fiscal/` |
 | [traducao.md](traducao.md) | O app já nasce em português; o que faltava era **corrigir** a tradução pt-BR do ERPNext (Cpf/cnpj, Ativo Fixo, preposição em maiúscula), e o mecanismo que permite sobrescrevê-la |
