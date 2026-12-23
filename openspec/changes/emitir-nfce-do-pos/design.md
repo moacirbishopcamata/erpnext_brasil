@@ -155,7 +155,7 @@ o passo 4 é o último.
 
 ## Open Questions
 
-- O cupom impresso sai por *Print Format* do Frappe ou pelo caminho de impressão do próprio POS
+- (Respondida em 2026-12-22: *Print Format*, que o próprio POS usa pelo `POS Profile`.) O cupom impresso sai por *Print Format* do Frappe ou pelo caminho de impressão do próprio POS
   do ERPNext? A resposta muda o formato de entrega, não o conteúdo exigido pela spec nem a
   quebra de tarefas.
 - Se o mesmo caixa emitir em contingência para dois emitentes (empresas) diferentes, a fila é
