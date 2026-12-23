@@ -14,8 +14,9 @@ Patches feitos sobre o ERPNext **16.64.0** (tag `v16.64.0`), no clone do bench-1
 | `0005-fix-postgres-manufacturing-queries.patch` | Ficha técnica, plano de produção e ordem de produção | ciclo |
 | `0006-fix-postgres-assets-queries.patch` | A taxa de depreciação gravava booleano em coluna `smallint`; lista de bens a depreciar | `test_depreciacao_ativo` no `v16pg` |
 | `0007-fix-postgres-selling-buying-and-other-queries.patch` | Vendas, compras, CRM, projetos, cadastros e o relatório 1099 | consultas executadas nos dois bancos, várias sem dados |
+| `0008-fix-postgres-silent-differences.patch` | Diferenças que não eram recusa do banco: preço sem data inicial vencendo o vigente (venda e PDV), nota de fornecedor repetida em outra caixa, regra de imposto por cidade com outra caixa ou acento, e divisão por zero com saldo zerado. Depende do 0002 | `prova_silencio.py` |
 
-São 68 arquivos. Onde o `develop` (lido em 2026-12-23) já trata o PostgreSQL, os patches seguem o código dele; o resto é
+São 72 arquivos. Onde o `develop` (lido em 2026-12-23) já trata o PostgreSQL, os patches seguem o código dele; o resto é
 nosso, como os três `cint` da fila de reavaliação e a função `first_in_group`.
 
 **No MariaDB** o ciclo dá o mesmo conteúdo com o ERPNext original e com o corrigido. Duas diferenças conhecidas, no
@@ -57,11 +58,11 @@ A devolução é este diretório: público e sob a GPL-3.0, serve a quem mantém
 ## Diferenças que não dão erro
 
 A issue 56241 descreve casos em que o PostgreSQL responde sem erro, mas diferente do MariaDB. Auditados na 16.64.0 em
-2026-12-23 e **ainda não corrigidos** por estes patches: 14 de 17 casos diferem. Os que pesam mais:
+2026-12-23: 14 de 17 casos diferiam. O 0008 corrigiu sete; **sete continuam abertos**:
 
-- com preço base sem data inicial, o PostgreSQL escolhe o preço base, e não o vigente, na venda e no PDV;
-- comparação exata distingue maiúsculas e acentos: passam nota de fornecedor, código de barras, item e e-mail repetidos;
-- divisão por zero é erro, e no MariaDB é nulo: a ficha técnica para se a matéria-prima estiver com saldo zero.
+- item, cliente, lead e código de barras com letras passam repetidos se mudar a caixa (no cliente, também o acento);
+- cupom e código de barras não são achados se digitados em outra caixa;
+- lote sem validade aparece com o rótulo `EXP-`.
 
 Lista completa, limites e como repetir com `prova_silencio.py`:
 [`docs/auditoria-postgresql-v16.md`](../../docs/auditoria-postgresql-v16.md).

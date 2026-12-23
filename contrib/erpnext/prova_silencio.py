@@ -198,6 +198,7 @@ def provar_igualdade():
 		return {
 			"mesmo texto": aceita(nota("nf-9z"), nota("nf-9z")),
 			"outra caixa": aceita(nota("nf-1a"), nota("NF-1A")),
+			"numeros diferentes": aceita(nota("nf-2a"), nota("nf-2b"), nota("nf-2")),
 		}
 
 	@caso("codigo de barras repetido (abc / ABC)")
@@ -244,7 +245,7 @@ def provar_igualdade():
 			"outra caixa": aceita(lead("b@silpg.test"), lead("B@silpg.test")),
 		}
 
-	@caso("regra de imposto (Cuiabá / CUIABÁ / Cuiaba)")
+	@caso("regra de imposto (Cuiabá/CUIABÁ/Cuiaba/Santos)")
 	def _():
 		from erpnext.accounts.doctype.tax_rule import tax_rule
 
@@ -260,7 +261,7 @@ def provar_igualdade():
 		gravar("Sales Taxes and Charges Template", P, title=P, company=EMPRESA)
 		return [
 			bool(tax_rule.get_tax_template(today(), {"billing_city": cidade, "company": EMPRESA}))
-			for cidade in ("Cuiabá", "CUIABÁ", "Cuiaba")
+			for cidade in ("Cuiabá", "CUIABÁ", "Cuiaba", "Santos")
 		]
 
 	@caso("cupom em outra caixa")

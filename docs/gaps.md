@@ -819,9 +819,9 @@ abertos**. Detalhe em [postgresql.md](postgresql.md).
 **Desde 2026-12-23 o PostgreSQL é o banco de trabalho.** 🟡 Faturar nele depende dos patches de `contrib/erpnext`,
 reaplicados a cada atualização do ERPNext; nada no CI cobra isso.
 
-🔴 **O ERPNext responde diferente no PostgreSQL em 14 de 17 casos provados, sem correção:** preço base sem data vence o preço
-vigente, nota de fornecedor repetida passa se mudar a caixa das letras, e a ficha técnica para com matéria-prima de saldo
-zero. Detalhe em [auditoria-postgresql-v16.md](auditoria-postgresql-v16.md).
+🟡 **O ERPNext ainda responde diferente no PostgreSQL em 7 de 17 casos provados:** item, cliente, lead e código de barras com
+letras passam repetidos se mudar a caixa, e cupom e código de barras não são achados em outra caixa. Os de preço, nota
+repetida, imposto e divisão por zero foram corrigidos pelo patch 0008. Detalhe em [auditoria-postgresql-v16.md](auditoria-postgresql-v16.md).
 
 ## Método
 

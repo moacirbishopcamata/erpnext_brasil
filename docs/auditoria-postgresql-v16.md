@@ -3,14 +3,16 @@
 Feita em 2026-12-23, com ERPNext 16.64.0 (com os patches de [`contrib/erpnext`](../contrib/erpnext/README.md)), Frappe
 16.68.0, MariaDB 10.11 (`v16`) e PostgreSQL 18 (`v16pg`). O MariaDB é a referência: é nele que o ERPNext da v16 é suportado.
 
-**Nada foi corrigido.** Este documento relata.
+**Situação:** os casos de risco alto e as três divisões por zero foram corrigidos no mesmo dia, pelo patch
+[`0008`](../contrib/erpnext/0008-fix-postgres-silent-differences.patch). **Os de risco médio e baixo continuam abertos.** As tabelas mostram o
+comportamento **antes** da correção.
 
-## Resultado
+## Resultado antes da correção
 
 Dos 17 casos executados nos dois bancos, **14 diferem**: 11 sem erro nenhum e 3 com erro que só aparece com certos dados.
 Todos estão no ERPNext. No `erpnext_brasil` não foi encontrada divergência, por leitura.
 
-### Risco alto: muda valor ou deixa passar repetição
+### Risco alto: muda valor ou deixa passar repetição (corrigido)
 
 | Caso | MariaDB | PostgreSQL | Onde |
 |---|---|---|---|
@@ -23,7 +25,7 @@ Todos estão no ERPNext. No `erpnext_brasil` não foi encontrada divergência, p
   se existir preço com `valid_from` vazio. O formulário sugere a data de hoje; o vazio vem de quem apaga o campo ou importa.
 - **Nota repetida:** número só com algarismos não é afetado; número com letras, sim. A consequência é pagar duas vezes.
 
-### Risco médio: cadastro repetido ou não encontrado
+### Risco médio: cadastro repetido ou não encontrado (aberto)
 
 | Caso | MariaDB | PostgreSQL |
 |---|---|---|
@@ -36,7 +38,7 @@ Todos estão no ERPNext. No `erpnext_brasil` não foi encontrada divergência, p
 
 GTIN tem só algarismos e não é afetado.
 
-### Erro que depende do dado: divisão por zero
+### Erro que depende do dado: divisão por zero (corrigido)
 
 No MariaDB a divisão por zero dá nulo e o cálculo segue; no PostgreSQL a operação para.
 
@@ -48,10 +50,21 @@ No MariaDB a divisão por zero dá nulo e o cálculo segue; no PostgreSQL a oper
 
 O primeiro é o mais provável no dia a dia: basta a matéria-prima acabar.
 
-### Risco baixo
+### Risco baixo (aberto)
 
 Lote sem validade aparece com o rótulo `EXP-` no PostgreSQL e sem rótulo no MariaDB. O teste mediu a mesma expressão que
 `controllers/queries.py` usa na busca de lotes, não a tela.
+
+## Resultado depois da correção
+
+Dos 17 casos, 10 coincidem e **7 diferem**: os seis de risco médio e o rótulo do lote. O MariaDB devolve os mesmos valores de antes.
+
+- **Preço, na venda e no PDV:** o preço sem data inicial passa a vir por último também no PostgreSQL. O mesmo cuidado vale para a
+  unidade vazia, que ordenava pelo mesmo motivo.
+- **Nota repetida e regra de imposto:** no PostgreSQL a comparação ignora caixa, acento e espaço no fim (`matches_text`, em
+  `erpnext/utilities/query.py`). O `develop` ignora só a caixa na regra de imposto; aqui o acento importa (`Cuiabá`, `Cuiaba`).
+  Números e cidades realmente diferentes continuam diferentes: a prova confere. Não cobre outras equivalências do MariaDB, como `ß` e `ss`.
+- **Divisão por zero:** o divisor zero vira nulo, e o cálculo segue como no MariaDB.
 
 ## Suspeitas que não se confirmaram
 
