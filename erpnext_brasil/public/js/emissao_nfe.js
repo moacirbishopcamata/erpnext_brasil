@@ -80,6 +80,15 @@ frappe.ui.form.on("Sales Invoice", {
 	},
 });
 
+// Abre a impressão do navegador, como o caixa faz com o modelo do POS Profile.
+function oferecer_cupom(frm) {
+	frm.add_custom_button(
+		__("Imprimir cupom"),
+		() => frappe.utils.print(frm.doctype, frm.docname, "Cupom NFC-e"),
+		__("Brasil"),
+	);
+}
+
 // Falta autorizar, ou falta alguém: a pendência é a tela em que se resolve. Devolve se ainda não há nota autorizada.
 function mostrar_contingencia(frm, contingencia) {
 	const autorizada = contingencia.situacao === "Autorizada";
@@ -105,6 +114,11 @@ function mostrar_contingencia(frm, contingencia) {
 		() => frappe.set_route("Form", "Pendencia Nfce", contingencia.name),
 		__("Brasil"),
 	);
+
+	// Recusada ou denegada, a nota não vale: não há cupom a entregar de novo.
+	if (contingencia.situacao === "Pendente") {
+		oferecer_cupom(frm);
+	}
 
 	return !autorizada;
 }
@@ -174,6 +188,8 @@ function montar_area_fiscal(frm, situacao) {
 
 	// A NFC-e não admite carta de correção (Ajuste SINIEF 19/16, cláusula décima terceira).
 	if (nfce) {
+		oferecer_cupom(frm);
+
 		return;
 	}
 

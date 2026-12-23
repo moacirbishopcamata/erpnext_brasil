@@ -34,13 +34,14 @@ import frappe
 from erpnext_brasil.fiscal.documento.situacao_fiscal import (
 	FAMILIA_NFE,
 	RegistroLido,
+	SituacaoFiscal,
 	da_familia,
 	sem_as_substituidas,
 	situacao_do_documento,
 )
 from erpnext_brasil.integracao.fila_fiscal import esta_na_fila
 
-__all__ = ["contingencia_do_documento", "registros_do_documento", "situacao_fiscal"]
+__all__ = ["contingencia_do_documento", "ler_situacao", "registros_do_documento", "situacao_fiscal"]
 
 CAMPOS_LIDOS = ("name", "tipo", "situacao", "chave_acesso", "protocolo")
 """O que basta para decidir a situação — deliberadamente sem os XML.
@@ -82,6 +83,15 @@ def contingencia_do_documento(doctype: str, name: str):
 	return pendencias[0] if pendencias else None
 
 
+def ler_situacao(doctype: str, name: str, familia: str = FAMILIA_NFE) -> tuple[SituacaoFiscal, dict | None]:
+	"""A situação fiscal e a contingência, sem conferir permissão: isso é de quem chama."""
+	contingencia = contingencia_do_documento(doctype, name)
+	registros = da_familia(registros_do_documento(doctype, name), familia)
+	substituidas = [contingencia.chave_primeira] if contingencia else []
+
+	return situacao_do_documento(sem_as_substituidas(registros, substituidas)), contingencia
+
+
 @frappe.whitelist()
 def situacao_fiscal(doctype: str, name: str, familia: str = FAMILIA_NFE) -> dict:
 	"""Situação fiscal do documento, para a tela.
@@ -98,11 +108,7 @@ def situacao_fiscal(doctype: str, name: str, familia: str = FAMILIA_NFE) -> dict
 	"""
 	frappe.has_permission(doctype, "read", doc=name, throw=True)
 
-	contingencia = contingencia_do_documento(doctype, name)
-	registros = da_familia(registros_do_documento(doctype, name), familia)
-	situacao = situacao_do_documento(
-		sem_as_substituidas(registros, [contingencia.chave_primeira] if contingencia else [])
-	)
+	situacao, contingencia = ler_situacao(doctype, name, familia)
 
 	# `em_fila` **não** vem dos registros: vem da fila. É o estado que existe entre o
 	# clique e o `Transmissao Fiscal`, e não pertence ao domínio fiscal — um documento

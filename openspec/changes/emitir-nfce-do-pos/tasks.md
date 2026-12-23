@@ -5,7 +5,7 @@
       2026-09-09**: `tpEmis = 9`, prazo de 24 h, chave e código numérico mantidos, sem série
       distinta, "NFC-e EMITIDA EM CONTINGÊNCIA" no DANFE, e o leiaute v3 literal da NT
       2025.001 v1.03
-- [ ] 1.1a (em 2026-12-22 o Ajuste SINIEF 19/16 confirmou prazo e série, e o XSD `PL_010i`, `tpEmis = 9`; falta a expressão do cupom) Reconferir os cinco parâmetros de contingência contra o MOC federal ou a SEFAZ-RO —
+- [ ] 1.1a (em 2026-12-22 o Ajuste SINIEF 19/16 confirmou prazo e série, o XSD `PL_010i`, `tpEmis = 9`, e o manual do DANFE NFC-e 4.2, a expressão; falta a versão 6.0 do manual) Reconferir os cinco parâmetros de contingência contra o MOC federal ou a SEFAZ-RO —
       hoje vêm da SEFAZ-PE (estadual oficial), porque o portal nacional responde com
       redirecionamento em loop; verificar antes de a contingência ir a produção
 - [ ] 1.1b Confirmar se a SEFAZ-RO já aceita o QR Code versão 3 — verificar na SEFAZ-RO, porque
@@ -107,12 +107,12 @@
 
 ## 7. Cupom
 
-- [ ] 7.1 Decidir entre *Print Format* do Frappe e o caminho de impressão do próprio POS
+- [x] 7.1 (feito em 2026-12-22: `Print Format` "Cupom NFC-e", que o caixa usa pelo `POS Profile`; a tela do caixa em si não foi aberta) Decidir entre *Print Format* do Frappe e o caminho de impressão do próprio POS
       (pergunta aberta do `design.md`) e registrar a escolha na docstring — verificar que o
       cupom sai pela tela do caixa
-- [ ] 7.2 Cupom de venda autorizada com chave em texto, QR Code e endereço de consulta da SEFAZ
+- [ ] 7.2 (cupom feito em 2026-12-22 e QR Code lido de volta da imagem; falta conferi-lo no portal de homologação, que exige certificado e CSC) Cupom de venda autorizada com chave em texto, QR Code e endereço de consulta da SEFAZ
       da UF do emitente — verificar conferindo o QR Code gerado contra o portal de homologação
-- [ ] 7.3 Cupom de venda em contingência com a expressão "NFC-e EMITIDA EM CONTINGÊNCIA" e o
+- [x] 7.3 (feito em 2026-12-22, com a expressão do manual do ENCAT, versão 4.2) Cupom de venda em contingência com a expressão "NFC-e EMITIDA EM CONTINGÊNCIA" e o
       QR Code versão 2 (`montar_qrcode_offline`) — verificar que a expressão sai impressa e que
       a chave do cupom é a mesma que a fila vai retransmitir
 - [x] 7.4 (feito em 2026-12-22: erro 1205) Recusar explicitamente a contingência quando o emitente for Pessoa Física (CPF) —

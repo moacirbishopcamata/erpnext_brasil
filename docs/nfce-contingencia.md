@@ -29,9 +29,14 @@ A nota normal que ficou sem resposta pode ter sido autorizada. Encerrada a conti
 O cancelamento por substituição vale por até 168 horas (NT 2018.004), a UF pode reduzir, e **São Paulo não o
 habilitou**: lá, trate com o contador. O cancelamento comum da NFC-e é de 30 minutos.
 
+### O cupom
+
+Sai em duas vias enquanto a nota está pendente, com "EMITIDA EM CONTINGÊNCIA / Pendente de autorização" em dois lugares
+de cada uma. Autorizada a nota, a reimpressão traz o protocolo e deixa de se dizer pendente. Ver
+[nfce-pos.md](nfce-pos.md#o-cupom-impresso).
+
 ### O que falta
 
-- **Cupom impresso**, com a expressão obrigatória. Sem ele a contingência ainda não serve ao balcão.
 - **Nota rejeitada depois da contingência**: corrigir e regerar com o mesmo número e a mesma chave não está no app.
 - Homologação, que exige certificado e CSC.
 
@@ -58,10 +63,11 @@ e não "emitir sem autorização". **NFC-e nunca usa SVC** — já registrado em
 | Prazo de transmissão posterior | **24 horas** da data/hora da emissão | SEFAZ-PE |
 | Chave de acesso | a **mesma** da emissão, inclusive o código numérico original | SEFAZ-PE |
 | Série | **não** há série distinta para contingência | SEFAZ-PE |
-| Impresso no DANFE NFC-e | a expressão **"NFC-e EMITIDA EM CONTINGÊNCIA"** | SEFAZ-PE |
+| Impresso no DANFE NFC-e | **"EMITIDA EM CONTINGÊNCIA"** e, na linha de baixo, **"Pendente de autorização"** | Manual do DANFE NFC-e 4.2, seção 3.1.8 |
 
 ⚠️ **Estes cinco vieram de fonte estadual oficial (SEFAZ-PE), não do MOC federal.** Desde então o XSD confirmou
-`tpEmis` e o Ajuste confirmou prazo e série; só a expressão do cupom segue com fonte única. O portal
+`tpEmis`, o Ajuste confirmou prazo e série, e o manual do ENCAT (versão 4.2) deu a expressão do cupom; a SEFAZ-PE a
+cita como "NFC-e EMITIDA EM CONTINGÊNCIA". O portal
 `nfe.fazenda.gov.br` responde com redirecionamento em loop às ferramentas — o mesmo bloqueio
 que já impediu a leitura do Manual de Padrões Técnicos. Antes de a contingência ir para
 produção, conferir os cinco contra o MOC ou contra a SEFAZ-RO, que é a jurisdição do usuário.

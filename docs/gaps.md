@@ -338,8 +338,10 @@ Já registrado em `docs/nfce-qrcode.md` como pendente com fonte inacessível. Co
 
 - `POS Invoice` não recebe campo fiscal nenhum.
 - Depende do change `emitir-nfce-do-pos`.
-- **Contingência off-line feita em 2026-12-22** (`docs/nfce-contingencia.md`). Faltam o cupom impresso, sem o qual ela
-  não serve ao balcão, e regerar com a mesma chave a nota rejeitada depois da contingência.
+- **Contingência off-line feita em 2026-12-22** (`docs/nfce-contingencia.md`). Falta regerar com a mesma
+  chave a nota rejeitada depois da contingência.
+- **Cupom impresso feito em 2026-12-22** (`docs/nfce-pos.md`), pela versão 4.2 do manual do DANFE NFC-e. Falta conferir
+  a versão 6.0 (março/2025), que não foi possível ler, e o QR Code no portal de homologação.
 - **Inutilização sem resposta da SEFAZ** (qualquer série): a tentativa não fica registrada, e repeti-la é recusado se a
   primeira tiver sido aceita. É preciso conferir a faixa no portal da SEFAZ.
 - **Nova tentativa depois de emissão sem resposta** (NF-e, ou NFC-e com a contingência desligada): o app reusa o número

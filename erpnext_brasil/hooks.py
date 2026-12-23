@@ -19,6 +19,9 @@ app_include_css = [
 ]
 app_include_js = "/assets/erpnext_brasil/js/desk_transitions.js"
 
+# O que o modelo de impressão "Cupom NFC-e" chama para ler a nota da venda.
+jinja = {"methods": ["erpnext_brasil.integracao.cupom_nfce.cupom_da_venda"]}
+
 # `doctype_js` em vez de `app_include_js` para o botão de emissão: ele só faz sentido num
 # DocType, e carregar em toda página do Desk seria peso morto em 99% das telas.
 doctype_js = {

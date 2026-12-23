@@ -75,6 +75,16 @@ class TestAutorizarDepois(unittest.TestCase):
 		self.assertEqual((desfecho.situacao, desfecho.protocolo), (SituacaoDaPendencia.AUTORIZADA, "P1"))
 		self.assertEqual(chamadas, ["transmitir"])
 
+	def test_a_data_da_autorizacao_e_a_da_sefaz_nos_dois_caminhos(self):
+		"""A autorização pode ser de horas antes, e o cupom imprime a data dela."""
+		autorizada_em = datetime(2026, 12, 22, tzinfo=timezone.utc)
+		consta = ResultadoConsulta("100", "Autorizado", "100", "P9", autorizada_em)
+
+		enviada, _ = self._tentar(transmissoes=[_resposta("100")])
+		consultada, _ = self._tentar(1, consultas=[consta])
+
+		self.assertEqual((enviada.recebido_em, consultada.recebido_em), (autorizada_em, autorizada_em))
+
 	def test_resposta_perdida_nao_vira_segunda_emissao(self):
 		desfecho, chamadas = self._tentar(1, consultas=[ResultadoConsulta("100", "Autorizado", "100", "P9")])
 
