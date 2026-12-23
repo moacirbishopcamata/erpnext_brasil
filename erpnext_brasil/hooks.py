@@ -51,6 +51,7 @@ doctype_js = {
 	"Employee": "public/js/esocial_admissao.js",
 	# A ficha de respostas da ECF (empresa + ano-calendário) é o objeto que gera o arquivo; ver `docs/ecf-estado.md`.
 	"Respostas ECF": "public/js/geracao_ecf.js",
+	"Pendencia Nfce": "public/js/pendencia_nfce.js",
 }
 
 # O leitor GS1 vale para toda tela de estoque que tem `scan_barcode`, e por isso o mesmo
@@ -100,6 +101,7 @@ doctype_list_js = {
 	# O lote do eSocial **nasce** da seleção de holerites: é ela que o define. A lista de
 	# `Lote eSocial` mostra o que já existe, e ali o que faz sentido é transmitir.
 	"Salary Slip": "public/js/lote_esocial_list.js",
+	"Pendencia Nfce": "public/js/pendencia_nfce_list.js",
 }
 
 # O bloco fiscal roda sem RH nenhum instalado — `hrms` não é obrigatório. Este hook só
@@ -227,6 +229,10 @@ for _doctype in ("Subcontracting Order", "Subcontracting Receipt"):
 # (`fiscal/documento/validade_certificado.py`) raciocina em dias — verificar de hora em
 # hora repetiria o mesmo alerta 24 vezes no dia do marco.
 scheduler_events = {
+	# A cada dez minutos: o prazo da NFC-e em contingência é de 24 horas, e a fila vazia custa uma consulta ao banco.
+	"cron": {
+		"*/10 * * * *": ["erpnext_brasil.integracao.fila_nfce.processar_pendencias"],
+	},
 	# De hora em hora, e não a cada emissão: o NTP.br não publica limite de uso, e a guarda de
 	# emissão lê a última medição do cache em vez de abrir socket (design de `fonte-de-tempo-ntp-br`).
 	"hourly": [

@@ -908,10 +908,20 @@ def get_custom_fields() -> dict[str, list[dict]]:
 				),
 			},
 			{
+				"fieldname": "br_contingencia_nfce",
+				"label": "Emitir NFC-e em contingência se a SEFAZ não responder",
+				"fieldtype": "Check",
+				"insert_after": "br_csc_nfce",
+				"description": (
+					"O cupom sai na hora e a nota é transmitida depois, em até 24 horas, pelo agendador. "
+					"Ligue só se alguém acompanhar a lista Pendencia Nfce: nota recusada depois exige uma pessoa."
+				),
+			},
+			{
 				"fieldname": "br_secao_transporte",
 				"label": "Transporte (CT-e / MDF-e)",
 				"fieldtype": "Section Break",
-				"insert_after": "br_csc_nfce",
+				"insert_after": "br_contingencia_nfce",
 				"collapsible": 1,
 			},
 			{

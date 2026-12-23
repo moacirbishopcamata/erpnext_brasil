@@ -35,11 +35,12 @@ from erpnext_brasil.fiscal.documento.situacao_fiscal import (
 	FAMILIA_NFE,
 	RegistroLido,
 	da_familia,
+	sem_as_substituidas,
 	situacao_do_documento,
 )
 from erpnext_brasil.integracao.fila_fiscal import esta_na_fila
 
-__all__ = ["registros_do_documento", "situacao_fiscal"]
+__all__ = ["contingencia_do_documento", "registros_do_documento", "situacao_fiscal"]
 
 CAMPOS_LIDOS = ("name", "tipo", "situacao", "chave_acesso", "protocolo")
 """O que basta para decidir a situação — deliberadamente sem os XML.
@@ -71,6 +72,16 @@ def registros_do_documento(doctype: str, name: str) -> list[RegistroLido]:
 	]
 
 
+def contingencia_do_documento(doctype: str, name: str):
+	"""A `Pendencia Nfce` deste documento, ou `None` se ele não saiu em contingência."""
+	campos = ["name", "situacao", "chave_primeira", "primeira_nota", "transmitir_ate", "exige_tratamento"]
+	pendencias = frappe.get_all(
+		"Pendencia Nfce", {"tipo_documento": doctype, "documento": name}, campos, limit_page_length=1
+	)
+
+	return pendencias[0] if pendencias else None
+
+
 @frappe.whitelist()
 def situacao_fiscal(doctype: str, name: str, familia: str = FAMILIA_NFE) -> dict:
 	"""Situação fiscal do documento, para a tela.
@@ -87,7 +98,11 @@ def situacao_fiscal(doctype: str, name: str, familia: str = FAMILIA_NFE) -> dict
 	"""
 	frappe.has_permission(doctype, "read", doc=name, throw=True)
 
-	situacao = situacao_do_documento(da_familia(registros_do_documento(doctype, name), familia))
+	contingencia = contingencia_do_documento(doctype, name)
+	registros = da_familia(registros_do_documento(doctype, name), familia)
+	situacao = situacao_do_documento(
+		sem_as_substituidas(registros, [contingencia.chave_primeira] if contingencia else [])
+	)
 
 	# `em_fila` **não** vem dos registros: vem da fila. É o estado que existe entre o
 	# clique e o `Transmissao Fiscal`, e não pertence ao domínio fiscal — um documento
@@ -98,4 +113,6 @@ def situacao_fiscal(doctype: str, name: str, familia: str = FAMILIA_NFE) -> dict
 		"emitido": situacao.emitido,
 		"vale": situacao.vale,
 		"em_fila": esta_na_fila(doctype, name),
+		# Também não é situação fiscal: a nota off-line vale desde a emissão, e falta a autorização.
+		"contingencia": contingencia,
 	}

@@ -20,6 +20,8 @@ from erpnext_brasil.fiscal.codigos.uf import codigo_da_uf
 from erpnext_brasil.fiscal.documento.nfce import NAO_CONTRIBUINTE, SEM_FRETE, conferir_nfce
 from erpnext_brasil.fiscal.documento.nfe import (
 	MODELO_NFCE,
+	TIPO_EMISSAO_NORMAL,
+	TIPO_EMISSAO_OFFLINE,
 	Destinatario,
 	Identificacao,
 	NFeInvalida,
@@ -93,8 +95,11 @@ def _consumidor(doc) -> Destinatario | None:
 	)
 
 
-def montar_nfce_do_documento(doc, serie: str, ambiente: str, agora: datetime) -> dict:
-	"""A árvore `NFe` modelo 65, conferida e **ainda não assinada**. O QR Code entra depois da assinatura."""
+def montar_nfce_do_documento(doc, serie: str, ambiente: str, agora: datetime, contingencia: str = "") -> dict:
+	"""A árvore `NFe` modelo 65, conferida e **ainda não assinada**. O QR Code entra depois da assinatura.
+
+	`contingencia` é a justificativa da emissão off-line; vazia, a emissão é a normal.
+	"""
 	emitente, endereco = emitente_da_empresa(doc.company)
 	emitente = emitente_com_regime_ibs_cbs(emitente, doc.company, agora.date())
 	itens, produtos, apuracao = itens_do_documento(doc, agora, MODELO_NFCE)
@@ -113,6 +118,9 @@ def montar_nfce_do_documento(doc, serie: str, ambiente: str, agora: datetime) ->
 				modelo=MODELO_NFCE,
 				ambiente="1" if ambiente == "producao" else "2",
 				consumidor_final="1",
+				tipo_emissao=TIPO_EMISSAO_OFFLINE if contingencia else TIPO_EMISSAO_NORMAL,
+				contingencia_desde=agora if contingencia else None,
+				justificativa_contingencia=contingencia,
 			),
 			emitente=emitente,
 			destinatario=_consumidor(doc),

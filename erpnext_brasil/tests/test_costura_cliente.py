@@ -156,6 +156,26 @@ class TestBotoesFiscais(unittest.TestCase):
 		self.assertLess(area.index("frm.doc.is_pos"), area.index("Emitir NFC-e"))
 		self.assertLess(area.index("if (nfce)"), area.index("Carta de Correção"))
 
+	def test_venda_em_contingencia_nao_oferece_emitir_de_novo(self):
+		"""O cupom já saiu, e a situação fiscal ainda é "Não emitido": sem a saída antecipada, haveria duas notas."""
+		area = self._area_fiscal()
+
+		self.assertLess(area.index("mostrar_contingencia"), area.index("return"))
+		self.assertLess(area.index("return"), area.index("Emitir NF-e"))
+
+	def test_a_tela_conhece_as_situacoes_da_contingencia(self):
+		from erpnext_brasil.fiscal.contingencia_nfce import SituacaoDaPendencia, SituacaoDaPrimeiraNota
+
+		pasta = RAIZ / "public" / "js"
+		lista = (pasta / "pendencia_nfce_list.js").read_text(encoding="utf-8")
+		formulario = (pasta / "pendencia_nfce.js").read_text(encoding="utf-8")
+
+		for situacao in SituacaoDaPendencia:
+			self.assertIn(f"{situacao.value}:", lista)
+
+		for situacao in (SituacaoDaPrimeiraNota.CANCELAR, SituacaoDaPrimeiraNota.INUTILIZAR):
+			self.assertIn(f'"{situacao.value}": {{', formulario)
+
 	def test_os_eventos_dependem_de_o_documento_valer(self):
 		"""Cancelar o que já está cancelado, ou corrigir o que foi denegado, é recusa
 		certa da SEFAZ."""

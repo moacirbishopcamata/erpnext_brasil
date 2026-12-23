@@ -41,8 +41,8 @@ erro para quem clicou, citando o registro onde os detalhes ficaram.
 
 O que ainda **não** está aqui, e por quê
 ------------------------------------------------
-- **Contingência.** `ativar_contingencia_svc` existe no módulo puro; decidir *quando*
-  entrar em contingência depende de detectar indisponibilidade, que é outra frente.
+- **Contingência da NF-e (SVC).** `ativar_contingencia_svc` existe no módulo puro e ninguém a chama. A da NFC-e,
+  que é off-line, está em `contingencia_nfce.py`.
 
 Estado de verificação: camada Frappe, **não** exercitada contra bench real.
 """
@@ -53,11 +53,14 @@ import frappe
 from frappe import _
 
 from erpnext_brasil.fiscal.codigos_de_erro import DOCUMENTO_CONSOLIDADO_NAO_EMITE, formatar
+from erpnext_brasil.fiscal.contingencia_nfce import Resultado, classificar_codigo
 from erpnext_brasil.fiscal.documento.nfe import MODELO_NFE, assinar_nfe
+from erpnext_brasil.fiscal.documento.porta import RespostaTransmissao, SefazSemResposta
 from erpnext_brasil.fiscal.documento.serializacao import para_xml
 from erpnext_brasil.fiscal.documento.transmissao_registro import (
 	SITUACAO_AUTORIZADO,
 	SITUACAO_DENEGADO,
+	SITUACAO_PENDENTE,
 	SITUACAO_REJEITADO,
 	TIPO_AUTORIZACAO,
 )
@@ -78,10 +81,12 @@ from erpnext_brasil.integracao.transporte_sefaz import TransporteSefaz
 
 __all__ = [
 	"AMBIENTE_POR_CHAVE",
+	"assinar_nota",
 	"concluir_emissao",
 	"emitir_nfe",
 	"recusar_consolidada",
 	"recusar_ja_emitido",
+	"registrar_autorizacao",
 	"situacao_da_resposta",
 ]
 
@@ -99,10 +104,18 @@ def situacao_da_resposta(resposta) -> str:
 	if resposta.autorizada:
 		return SITUACAO_AUTORIZADO
 
-	return SITUACAO_DENEGADO if resposta.denegado else SITUACAO_REJEITADO
+	if resposta.denegado:
+		return SITUACAO_DENEGADO
+
+	# Sem resposta não é recusa: a nota pode ter sido autorizada, e só a consulta dirá.
+	return SITUACAO_PENDENTE if _sem_resposta(resposta) else SITUACAO_REJEITADO
 
 
-def _registrar(
+def _sem_resposta(resposta) -> bool:
+	return classificar_codigo(resposta.codigo) is Resultado.SEM_RESPOSTA
+
+
+def registrar_autorizacao(
 	doc, arvore: dict, resposta, ambiente: str, chave: str, deslocamento_ms: float | None = None
 ) -> str:
 	"""Grava o `Transmissao Fiscal` em qualquer desfecho. Devolve o nome do registro."""
@@ -220,17 +233,30 @@ def emitir_nfe(
 	return concluir_emissao(doc, arvore, ambiente, instante)
 
 
+def assinar_nota(arvore: dict, company: str) -> tuple[dict, bytes, str]:
+	"""A árvore assinada com o certificado da empresa, e o certificado, que a transmissão também usa."""
+	pfx, senha = carregar_certificado_da_empresa(company)
+
+	return assinar_nfe(arvore, AssinadorLocal(pfx, senha)), pfx, senha
+
+
 def concluir_emissao(
-	doc, arvore: dict, ambiente: str, instante, ao_assinar=None, sigla: str = "NF-e"
+	doc,
+	arvore: dict,
+	ambiente: str,
+	instante,
+	ao_assinar=None,
+	sigla: str = "NF-e",
+	ao_faltar_resposta=None,
 ) -> dict:
 	"""Assina, transmite, registra e grava a chave. O trecho que a NF-e e a NFC-e têm em comum.
 
 	`ao_assinar` recebe a árvore assinada e devolve a que será enviada (na NFC-e, com o QR Code).
+	`ao_faltar_resposta` recebe `(chave, resposta)` e assume quando a SEFAZ não respondeu (a contingência da NFC-e).
+	Sem ele, a falta de resposta é erro para quem clicou, e o registro fica como pendente.
 	"""
 	chave = arvore["NFe"]["infNFe"]["@Id"].removeprefix("NFe")
-
-	pfx, senha = carregar_certificado_da_empresa(doc.company)
-	assinada = assinar_nfe(arvore, AssinadorLocal(pfx, senha))
+	assinada, pfx, senha = assinar_nota(arvore, doc.company)
 
 	if ao_assinar:
 		assinada = ao_assinar(assinada)
@@ -253,20 +279,29 @@ def concluir_emissao(
 		guarda=garantir_liberado,
 		registrador=partial(registrar_resposta, company=doc.company),
 	)
-	resposta = transporte.transmitir(assinada)
 
-	registro = _registrar(doc, assinada, resposta, ambiente, chave, instante.deslocamento_ms)
+	try:
+		resposta = transporte.transmitir(assinada)
+	except SefazSemResposta as falha:
+		resposta = RespostaTransmissao(codigo="", mensagem=str(falha))
+
+	registro = registrar_autorizacao(doc, assinada, resposta, ambiente, chave, instante.deslocamento_ms)
+
+	# Antes de qualquer `commit`, que soltaria a trava da venda e deixaria um segundo clique emitir outra nota.
+	if ao_faltar_resposta and _sem_resposta(resposta):
+		return ao_faltar_resposta(chave, resposta)
 
 	if not resposta.autorizada:
 		# `commit` explícito: `throw` desfaz a transação do request/worker e levaria o registro
 		# junto, deixando a rejeição sem rastro — o oposto do que a docstring do módulo promete.
 		# Mesmo motivo de `consumo_indevido.registrar_resposta`.
 		frappe.db.commit()
-		frappe.throw(
-			_("A SEFAZ recusou a {3} ({0}): {1}. Detalhes no registro {2}.").format(
-				resposta.codigo, resposta.mensagem, registro, sigla
-			)
-		)
+		mensagem = _("A SEFAZ recusou a {3} ({0}): {1}. Detalhes no registro {2}.")
+
+		if _sem_resposta(resposta):
+			mensagem = _("A {3} ficou sem resposta da SEFAZ {0}: {1}. Detalhes no registro {2}.")
+
+		frappe.throw(mensagem.format(resposta.codigo, resposta.mensagem, registro, sigla))
 
 	doc.db_set("br_chave_acesso", chave)
 

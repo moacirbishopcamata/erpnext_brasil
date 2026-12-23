@@ -23,6 +23,7 @@ from pathlib import Path
 from erpnext_brasil.fiscal.contingencia_nfce import (
 	PRAZO_TRANSMISSAO,
 	SituacaoDaPendencia,
+	SituacaoDaPrimeiraNota,
 	exige_tratamento_humano,
 	transmitir_ate,
 	venceu_o_prazo,
@@ -53,6 +54,12 @@ class TestOSelectConcordaComODominio(unittest.TestCase):
 		opcoes = _campo("situacao")["options"].split("\n")
 
 		self.assertEqual([s.value for s in SituacaoDaPendencia], opcoes)
+
+	def test_as_opcoes_da_primeira_nota_sao_o_dominio(self):
+		campo = _campo("primeira_nota")
+
+		self.assertEqual([s.value for s in SituacaoDaPrimeiraNota], campo["options"].split("\n"))
+		self.assertEqual(SituacaoDaPrimeiraNota.A_CONSULTAR.value, campo["default"])
 
 	def test_o_padrao_do_select_e_uma_situacao_valida(self):
 		"""Um `default` fora das opções nasce inválido em todo registro novo."""

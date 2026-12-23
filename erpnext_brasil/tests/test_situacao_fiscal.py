@@ -22,6 +22,7 @@ from erpnext_brasil.fiscal.documento.situacao_fiscal import (
 	RegistroLido,
 	SituacaoFiscal,
 	da_familia,
+	sem_as_substituidas,
 	situacao_do_documento,
 )
 from erpnext_brasil.fiscal.documento.transmissao_registro import (
@@ -61,6 +62,19 @@ class TestSemRegistro(unittest.TestCase):
 
 	def test_o_padrao_do_dataclass_e_nao_emitido(self):
 		self.assertEqual(SITUACAO_NAO_EMITIDO, SituacaoFiscal().situacao)
+
+
+class TestNotaSubstituida(unittest.TestCase):
+	def test_cancelar_a_primeira_nota_nao_cancela_a_venda(self):
+		"""Contingência: a primeira nota é cancelada por substituição, e a do cupom continua valendo."""
+		primeira = "3" * 44
+		registros = [
+			_autorizacao(),
+			RegistroLido(TIPO_CANCELAMENTO, SITUACAO_CANCELADO, primeira, "1", "TRF-0002"),
+		]
+
+		self.assertEqual(situacao_do_documento(registros).situacao, SITUACAO_CANCELADO)
+		self.assertTrue(situacao_do_documento(sem_as_substituidas(registros, [primeira])).vale)
 
 
 class TestAutorizacao(unittest.TestCase):

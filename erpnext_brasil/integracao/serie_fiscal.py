@@ -12,8 +12,9 @@ O número vem da **chave de acesso**: a transmissão não tem campo próprio par
 
 import frappe
 
+from erpnext_brasil.fiscal.contingencia_nfce import SituacaoDaPrimeiraNota
 from erpnext_brasil.fiscal.documento.chave_acesso import ler_chave
-from erpnext_brasil.fiscal.relatorio_numeracao import DESFECHOS_QUE_FECHAM
+from erpnext_brasil.fiscal.relatorio_numeracao import DESFECHOS_QUE_FECHAM, EM_CONTINGENCIA
 
 __all__ = ["faixas_inutilizadas", "numeros_fechados", "situacoes_por_numero"]
 
@@ -26,6 +27,7 @@ def situacoes_por_numero(company: str, modelo: str, serie: str) -> dict[int, set
 		fields=["chave_acesso", "situacao"],
 		limit_page_length=0,
 	)
+	registros += _da_contingencia(company)
 	resultado: dict[int, set[str]] = {}
 
 	for registro in registros:
@@ -38,6 +40,25 @@ def situacoes_por_numero(company: str, modelo: str, serie: str) -> dict[int, set
 			resultado.setdefault(int(chave.numero), set()).add(registro.situacao)
 
 	return resultado
+
+
+def _da_contingencia(company: str) -> list:
+	"""As duas notas de cada `Pendencia Nfce`: a do cupom e a primeira, quando se soube que ela consta na SEFAZ."""
+	consta = (SituacaoDaPrimeiraNota.CANCELAR.value, SituacaoDaPrimeiraNota.RESOLVIDA.value)
+	notas = []
+
+	for pendencia in frappe.get_all(
+		"Pendencia Nfce",
+		filters={"company": company},
+		fields=["chave_acesso", "chave_primeira", "primeira_nota"],
+		limit_page_length=0,
+	):
+		notas.append(frappe._dict(chave_acesso=pendencia.chave_acesso, situacao=EM_CONTINGENCIA))
+
+		if pendencia.primeira_nota in consta:
+			notas.append(frappe._dict(chave_acesso=pendencia.chave_primeira, situacao="Autorizado"))
+
+	return notas
 
 
 def faixas_inutilizadas(numeracao: str) -> tuple[tuple[int, int], ...]:

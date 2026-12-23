@@ -80,7 +80,41 @@ frappe.ui.form.on("Sales Invoice", {
 	},
 });
 
+// Falta autorizar, ou falta alguém: a pendência é a tela em que se resolve. Devolve se ainda não há nota autorizada.
+function mostrar_contingencia(frm, contingencia) {
+	const autorizada = contingencia.situacao === "Autorizada";
+
+	if (!autorizada) {
+		frm.dashboard.add_indicator(
+			contingencia.exige_tratamento
+				? __("NFC-e em contingência: {0}", [__(contingencia.situacao)])
+				: __("NFC-e em contingência, transmitir até {0}", [
+						frappe.datetime.str_to_user(contingencia.transmitir_ate),
+					]),
+			contingencia.exige_tratamento ? "red" : "orange",
+		);
+	} else if (contingencia.primeira_nota !== "Resolvida") {
+		frm.dashboard.add_indicator(
+			__("Primeira nota: {0}", [__(contingencia.primeira_nota)]),
+			"orange",
+		);
+	}
+
+	frm.add_custom_button(
+		__("Ver a contingência"),
+		() => frappe.set_route("Form", "Pendencia Nfce", contingencia.name),
+		__("Brasil"),
+	);
+
+	return !autorizada;
+}
+
 function montar_area_fiscal(frm, situacao) {
+	// Sem autorização ainda, mas o cupom já saiu: oferecer "Emitir" de novo daria outra nota à mesma venda.
+	if (situacao.contingencia && mostrar_contingencia(frm, situacao.contingencia)) {
+		return;
+	}
+
 	// Posições 21-22 da chave: o modelo. 65 é a NFC-e do caixa.
 	const nfce = (situacao.chave_acesso || "").slice(20, 22) === "65";
 
@@ -300,10 +334,14 @@ function emitir_nfce(frm) {
 				return;
 			}
 
+			const autorizada = resposta.message.situacao === "Autorizado";
+
 			frappe.show_alert(
 				{
-					message: __("NFC-e autorizada. Protocolo {0}.", [resposta.message.protocolo]),
-					indicator: "green",
+					message: autorizada
+						? __("NFC-e autorizada. Protocolo {0}.", [resposta.message.protocolo])
+						: __("A SEFAZ não respondeu: a NFC-e saiu em contingência e será transmitida depois."),
+					indicator: autorizada ? "green" : "orange",
 				},
 				10,
 			);
