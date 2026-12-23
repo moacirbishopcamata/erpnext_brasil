@@ -25,7 +25,7 @@ from unittest import mock
 import frappe
 from frappe.tests.utils import FrappeTestCase
 
-from erpnext_brasil.fiscal.documento.porta import Autorizacao, RespostaTransmissao
+from erpnext_brasil.fiscal.documento.porta import Autorizacao, RespostaTransmissao, SefazSemResposta
 from erpnext_brasil.integracao.emissao_cte import emitir_cte
 from erpnext_brasil.integracao.situacao_fiscal import situacao_fiscal
 from erpnext_brasil.tests_bench.test_cte_documento import CONTADOR, TestCteDocumento
@@ -64,6 +64,9 @@ class TransporteFalso:
 			return RespostaTransmissao(
 				codigo="110", mensagem="Uso Denegado", denegado=True, bruto={"cStat": "110"}
 			)
+
+		if modelo == "sem resposta":
+			raise SefazSemResposta("A SEFAZ não respondeu (ReadTimeout)")
 
 		return RespostaTransmissao(codigo="539", mensagem="Rejeição: duplicidade", bruto={"cStat": "539"})
 
@@ -154,6 +157,31 @@ class TestEmissaoCte(FrappeTestCase):
 		frappe.db.rollback()
 
 		self.assertEqual([r.situacao for r in self._registros(fatura.name)], ["Denegado"])
+
+	def test_sem_resposta_guarda_a_chave_e_o_numero(self):
+		"""O CT-e pode ter sido autorizado: sem a chave guardada, ninguém saberia que ele existe."""
+		fatura = self._fatura()
+		TransporteFalso.resposta = "sem resposta"
+
+		with self.assertRaisesRegex(frappe.ValidationError, "sem resposta"):
+			emitir_cte("Sales Invoice", fatura.name)
+
+		frappe.db.rollback()
+
+		(registro,) = self._registros(fatura.name)
+		numero = frappe.db.get_value("Sales Invoice", fatura.name, "br_numero_cte")
+		self.assertEqual(registro.situacao, "Pendente")
+		self.assertEqual(int(registro.chave_acesso[25:34]), int(numero))
+
+		tela = situacao_fiscal("Sales Invoice", fatura.name, "cte")
+		self.assertEqual((tela["situacao"], tela["chave_acesso"]), ("Pendente", registro.chave_acesso))
+
+	def test_autorizado_guarda_quando_a_sefaz_recebeu(self):
+		fatura = self._fatura()
+		TransporteFalso.resposta = "autorizado"
+		registro = emitir_cte("Sales Invoice", fatura.name)["registro"]
+
+		self.assertTrue(frappe.db.get_value("Transmissao Fiscal", registro, "recebido_em"))
 
 	def test_nao_reenvia_o_que_ja_foi_autorizado(self):
 		fatura = self._fatura()

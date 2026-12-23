@@ -47,16 +47,9 @@ def enviar_evento_mdfe(
 	assinado = assinar_evento_mdfe(evento, assinador)
 	envelope = montar_envelope(SERVICO_EVENTO, para_xml(assinado), codigo_da_uf(contexto.uf))
 
-	resposta = contexto.sessao_http.post(
-		url,
-		data=envelope.encode("utf-8"),
-		headers={"Content-Type": content_type(SERVICO_EVENTO)},
-		cert=(str(contexto.arquivo_cert), str(contexto.arquivo_chave)),
-		timeout=30,
-	)
-	resposta.raise_for_status()
+	corpo = contexto.postar(url, envelope, content_type(SERVICO_EVENTO))
 
-	retorno = interpretar_retorno_evento_mdfe(resposta.content)
+	retorno = interpretar_retorno_evento_mdfe(corpo)
 	bruto = {
 		"cStat": retorno.codigo,
 		"xMotivo": retorno.motivo,

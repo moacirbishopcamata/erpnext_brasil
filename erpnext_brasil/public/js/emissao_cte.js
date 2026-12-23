@@ -41,6 +41,7 @@ const JUSTIFICATIVA_MAXIMA_CTE = 255;
 const COR_DA_SITUACAO_CTE = {
 	"Não emitido": "gray",
 	Rejeitado: "orange",
+	Pendente: "orange",
 	Autorizado: "green",
 	Denegado: "red",
 	Cancelado: "red",

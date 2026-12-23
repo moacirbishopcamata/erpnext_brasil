@@ -56,13 +56,15 @@ class ContextoSefaz:
 	arquivo_cert: Path
 	arquivo_chave: Path
 
-	def postar(self, url: str, envelope: str) -> bytes:
+	def postar(
+		self, url: str, envelope: str, content_type: str = "application/soap+xml; charset=utf-8"
+	) -> bytes:
 		"""Envia o envelope SOAP e devolve o corpo. Queda da SEFAZ vira `SefazSemResposta`; o resto sobe como veio."""
 		try:
 			resposta = self.sessao_http.post(
 				url,
 				data=envelope.encode("utf-8"),
-				headers={"Content-Type": "application/soap+xml; charset=utf-8"},
+				headers={"Content-Type": content_type},
 				cert=(str(self.arquivo_cert), str(self.arquivo_chave)),
 				timeout=30,
 			)

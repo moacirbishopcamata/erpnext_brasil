@@ -26,8 +26,9 @@ from erpnext_brasil.fiscal.documento.transmissao_registro import (
 	TIPO_CANCELAMENTO,
 )
 from erpnext_brasil.integracao.contingencia_nfce import DOCTYPE
-from erpnext_brasil.integracao.eventos_nfe import abrir_transporte, registrar_evento
+from erpnext_brasil.integracao.eventos_nfe import abrir_transporte
 from erpnext_brasil.integracao.inutilizacao_fiscal import inutilizar_faixa
+from erpnext_brasil.integracao.registro_de_transmissao import registrar_evento
 from erpnext_brasil.integracao.serie_fiscal import numeros_fechados
 
 __all__ = ["consultar_primeira_nota", "resolver_primeira_nota"]

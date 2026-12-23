@@ -48,6 +48,7 @@ const CORRECAO_MINIMA = 15;
 const COR_DA_SITUACAO = {
 	"Não emitido": "gray",
 	Rejeitado: "orange",
+	Pendente: "orange",
 	Autorizado: "green",
 	Denegado: "red",
 	Cancelado: "red",

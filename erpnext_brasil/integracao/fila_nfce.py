@@ -32,10 +32,10 @@ from erpnext_brasil.fiscal.documento.serializacao import de_json
 from erpnext_brasil.integracao.configuracao_fiscal import agora_da_emissao
 from erpnext_brasil.integracao.consumo_indevido import BloqueadoPorConsumoIndevido
 from erpnext_brasil.integracao.contingencia_nfce import DOCTYPE
-from erpnext_brasil.integracao.emissao_nfe import registrar_autorizacao
 from erpnext_brasil.integracao.eventos_nfe import abrir_transporte
 from erpnext_brasil.integracao.notificacao import notificar_responsaveis
 from erpnext_brasil.integracao.primeira_nota_nfce import consultar_primeira_nota
+from erpnext_brasil.integracao.registro_de_transmissao import registrar_autorizacao
 
 __all__ = ["autorizar_pendencia", "processar_pendencias", "resumo_de_pendencias", "transmitir_agora"]
 

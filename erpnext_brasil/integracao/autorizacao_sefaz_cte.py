@@ -102,13 +102,6 @@ def enviar_autorizacao_cte(documento: dict, contexto: ContextoSefaz) -> Resposta
 
 	envelope = montar_envelope_autorizacao(para_xml(documento), codigo_da_uf(contexto.uf))
 
-	resposta = contexto.sessao_http.post(
-		url,
-		data=envelope.encode("utf-8"),
-		headers={"Content-Type": content_type_autorizacao()},
-		cert=(str(contexto.arquivo_cert), str(contexto.arquivo_chave)),
-		timeout=30,
-	)
-	resposta.raise_for_status()
+	corpo = contexto.postar(url, envelope, content_type_autorizacao())
 
-	return _mapear(interpretar_retorno_cte(resposta.content), _chave_do_documento(documento))
+	return _mapear(interpretar_retorno_cte(corpo), _chave_do_documento(documento))

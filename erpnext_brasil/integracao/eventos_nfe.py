@@ -58,7 +58,8 @@ de programa. Quem tentou cancelar precisa poder ler o que a SEFAZ respondeu.
   fluxo, e um contador sem controle de concorrência repetiria o problema que
   `numeracao_fiscal` resolve com trava de linha.
 
-Estado de verificação: camada Frappe, **não** exercitada contra bench real.
+Estado de verificação: camada Frappe, exercitada por `tests_bench/test_eventos_nfe.py` com o transporte trocado por um
+duplo; **não** testada contra a SEFAZ.
 """
 
 from functools import partial
@@ -72,7 +73,6 @@ from erpnext_brasil.fiscal.documento.nfe import MODELO_NFCE
 from erpnext_brasil.fiscal.documento.transmissao_registro import (
 	SITUACAO_AUTORIZADO,
 	SITUACAO_CANCELADO,
-	SITUACAO_REJEITADO,
 	TIPO_AUTORIZACAO,
 	TIPO_CANCELAMENTO,
 	TIPO_CARTA_DE_CORRECAO,
@@ -83,7 +83,7 @@ from erpnext_brasil.integracao.certificado_a1 import (
 )
 from erpnext_brasil.integracao.configuracao_fiscal import agora_da_emissao
 from erpnext_brasil.integracao.consumo_indevido import garantir_liberado, registrar_resposta
-from erpnext_brasil.integracao.emissao_nfe import AMBIENTE_POR_CHAVE
+from erpnext_brasil.integracao.registro_de_transmissao import concluir_evento, resposta_da_sefaz
 from erpnext_brasil.integracao.transporte_sefaz import TransporteSefaz
 
 __all__ = [
@@ -91,7 +91,6 @@ __all__ = [
 	"autorizacao_do_documento",
 	"cancelar_nfe",
 	"enviar_carta_correcao",
-	"registrar_evento",
 ]
 
 
@@ -152,34 +151,6 @@ def abrir_transporte(chave: str, company: str, ambiente: str) -> TransporteSefaz
 	)
 
 
-def registrar_evento(doc, tipo: str, resposta, ambiente: str, chave: str, situacao: str) -> str:
-	"""Grava o `Transmissao Fiscal` do evento em qualquer desfecho.
-
-	`xml_enviado` fica vazio de propósito, e o motivo está na docstring do módulo.
-	"""
-	autorizacao = resposta.autorizacao
-
-	registro = frappe.get_doc(
-		{
-			"doctype": "Transmissao Fiscal",
-			"documento_tipo": doc.doctype,
-			"documento": doc.name,
-			"chave_acesso": chave,
-			"tipo": tipo,
-			"ambiente": AMBIENTE_POR_CHAVE[ambiente],
-			"company": doc.company,
-			"situacao": situacao,
-			"codigo_status": resposta.codigo,
-			"mensagem": resposta.mensagem,
-			"protocolo": getattr(autorizacao, "protocolo", "") if autorizacao else "",
-			"xml_retorno": frappe.as_json(resposta.bruto),
-		}
-	)
-	registro.insert(ignore_permissions=True)
-
-	return registro.name
-
-
 @frappe.whitelist(methods=["POST"])
 def cancelar_nfe(doctype: str, name: str, justificativa: str) -> dict:
 	"""Cancela na SEFAZ a NF-e autorizada deste documento (evento 110111).
@@ -205,35 +176,11 @@ def cancelar_nfe(doctype: str, name: str, justificativa: str) -> dict:
 	ambiente = ambiente_sefaz_da_empresa(doc.company)
 
 	with abrir_transporte(chave, doc.company, ambiente) as transporte:
-		resposta = transporte.cancelar(chave, protocolo, justificativa)
+		resposta = resposta_da_sefaz(lambda: transporte.cancelar(chave, protocolo, justificativa))
 
-	# `autorizada` aqui significa **evento homologado**: `eventos_sefaz.enviar_evento` já
-	# aplicou os `cStat` de sucesso próprios de cada tipo de evento
-	# (`evento.RetornoEvento.homologado`) e só preenche `autorizacao` quando a SEFAZ
-	# homologou. Repetir a tabela de códigos aqui a faria divergir ao primeiro ajuste.
-	aceito = resposta.autorizada
-	registro = registrar_evento(
-		doc,
-		TIPO_CANCELAMENTO,
-		resposta,
-		ambiente,
-		chave,
-		SITUACAO_CANCELADO if aceito else SITUACAO_REJEITADO,
+	return concluir_evento(
+		doc, TIPO_CANCELAMENTO, resposta, ambiente, chave, SITUACAO_CANCELADO, _("Cancelamento da nota")
 	)
-
-	if not aceito:
-		frappe.throw(
-			_("A SEFAZ recusou o cancelamento ({0}): {1}. Detalhes no registro {2}.").format(
-				resposta.codigo, resposta.mensagem, registro
-			)
-		)
-
-	return {
-		"situacao": SITUACAO_CANCELADO,
-		"chave_acesso": chave,
-		"protocolo": resposta.autorizacao.protocolo,
-		"registro": registro,
-	}
 
 
 @frappe.whitelist(methods=["POST"])
@@ -261,32 +208,8 @@ def enviar_carta_correcao(doctype: str, name: str, texto_correcao: str) -> dict:
 	ambiente = ambiente_sefaz_da_empresa(doc.company)
 
 	with abrir_transporte(chave, doc.company, ambiente) as transporte:
-		resposta = transporte.corrigir(chave, texto_correcao)
+		resposta = resposta_da_sefaz(lambda: transporte.corrigir(chave, texto_correcao))
 
-	# `autorizada` aqui significa **evento homologado**: `eventos_sefaz.enviar_evento` já
-	# aplicou os `cStat` de sucesso próprios de cada tipo de evento
-	# (`evento.RetornoEvento.homologado`) e só preenche `autorizacao` quando a SEFAZ
-	# homologou. Repetir a tabela de códigos aqui a faria divergir ao primeiro ajuste.
-	aceito = resposta.autorizada
-	registro = registrar_evento(
-		doc,
-		TIPO_CARTA_DE_CORRECAO,
-		resposta,
-		ambiente,
-		chave,
-		SITUACAO_AUTORIZADO if aceito else SITUACAO_REJEITADO,
+	return concluir_evento(
+		doc, TIPO_CARTA_DE_CORRECAO, resposta, ambiente, chave, SITUACAO_AUTORIZADO, _("Carta de correção")
 	)
-
-	if not aceito:
-		frappe.throw(
-			_("A SEFAZ recusou a carta de correção ({0}): {1}. Detalhes no registro {2}.").format(
-				resposta.codigo, resposta.mensagem, registro
-			)
-		)
-
-	return {
-		"situacao": SITUACAO_AUTORIZADO,
-		"chave_acesso": chave,
-		"protocolo": resposta.autorizacao.protocolo,
-		"registro": registro,
-	}
