@@ -5,6 +5,12 @@ Dimensionamento antes de implementar, com as fontes verificadas e a decisão de 
 
 Levantado em 2026-09-06.
 
+> **Atualização de 2026-12-23.** A premissa de que o caminho nacional serviria só ao MEI caiu: desde a
+> competência de 01/11/2026, toda ME e EPP do Simples emite por ele (Resolução CGSN nº 191/2026), também em
+> Porto Velho. Estão prontos o leiaute como parâmetro (`fiscal/leiaute_nfse.py`, alvo `1.02`), a decisão de
+> caminho (`fiscal/documento/caminho_nfse.py`) e os identificadores dos dois leiautes. **Nada emite ainda**:
+> faltam a DPS, a assinatura, o transporte e a tela. Fontes em [nfse-fontes.md](nfse-fontes.md).
+
 ## ⚠️ O achado que muda o desenho
 
 **Não existe "emitir NFS-e" no singular.** Existem dois caminhos incompatíveis, e qual deles
@@ -65,7 +71,9 @@ Duas diferenças de arquitetura em relação à NF-e, que valem registro:
 ### O que já foi implementado
 
 `fiscal/documento/identificador_nfse.py` — os identificadores da DPS (45 posições) e da
-NFS-e (53), montagem e leitura, conferidos contra `TSIdDPS` e `TSIdNFSe`.
+NFS-e (53), montagem e leitura, conferidos contra `TSIdDPS` e `TSIdNFSe` dos leiautes `1.01` e `1.02`. Para
+rodar a conformidade ao XSD oficial, aponte `XSD_NFSE_DIR` para a pasta dos dois pacotes extraídos; sem ela, os
+testes de conformidade são pulados, e o CI não os roda.
 
 Foi a fatia escolhida para começar porque é **verificável em fonte primária, pura e base de
 todo o resto**: sem identificador não há consulta, não há evento, não há referência.

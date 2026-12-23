@@ -968,3 +968,17 @@ Ver [`tributacao-do-item.md`](tributacao-do-item.md).
 - 🟡 **Origem da nota de entrada importada** vem do cadastro do item, não do XML do fornecedor.
 - 🟡 **ICMS, PIS e COFINS da compra** não são lançados no razão: falta decidir o direito ao crédito.
 - 🟡 **Alíquota interestadual** não tem padrão no item; é digitada na linha.
+
+## NFS-e nacional — 2026-12-23
+
+Ver [`nfse-estado.md`](nfse-estado.md) e [`nfse-fontes.md`](nfse-fontes.md).
+
+- 🔴 **Não emite.** Faltam a DPS, a assinatura, o transporte e a tela (change `nfse-e-modais-de-transporte`).
+- 🔴 **Porto Velho, fora do Simples:** o caminho é o municipal, sem manual obtido; a emissão será recusada.
+- 🟡 **Só Porto Velho está mapeado** como município de emissor próprio. Nos outros, quem não é do Simples recebe
+  "desconhecido".
+- 🟡 **O dígito verificador da chave da NFS-e não é conferido:** a documentação diz "módulo 11", sem os pesos.
+- 🟡 **Tabela de INDOP em transição:** o código `030102`, usado em serviço de saúde, muda de "endereço do adquirente"
+  (Anexo C) para "local da prestação" (Anexo VII), e o Anexo I v1.02 deixa a data da troca em branco.
+- 🟡 **A Resolução CGSN nº 191/2026 foi lida em cópia não oficial**, confirmada por notícia da Receita Federal.
+- 🟡 **A conformidade ao XSD não roda no CI:** depende de `XSD_NFSE_DIR`.
