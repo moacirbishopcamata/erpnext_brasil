@@ -9,6 +9,7 @@ Repete, de forma reprodutível, as consultas que foram feitas à mão em 2026-10
   a última versão da série e o fim de suporte, vindos de `endoflife.date`, das releases do GitHub e do PyPI.
 - **Avisos de segurança** dos quatro projetos Frappe (API de advisories do GitHub).
 - **Bibliotecas Python** do ambiente do bench, no OSV.
+- **Imagens do Compose** (`docker/.env.example`) e o commit fixado do `frappe_docker` (`docker/construir.py`).
 
 Só biblioteca padrão. Uso::
 
@@ -39,6 +40,7 @@ import subprocess
 import sys
 import urllib.request
 from dataclasses import dataclass, field
+from pathlib import Path
 
 __all__ = [
 	"Achado",
@@ -52,6 +54,14 @@ __all__ = [
 GRAVES = ("critical", "high")
 APPS = ("frappe", "erpnext", "hrms")
 PROJETOS_FRAPPE = ("frappe", "erpnext", "hrms", "bench")
+
+RAIZ = Path(__file__).resolve().parent.parent
+IMAGENS_DO_COMPOSE = {
+	"mariadb": "MARIADB_VERSION",
+	"postgresql": "POSTGRES_VERSION",
+	"redis": "REDIS_VERSION",
+}
+"""Produto no `endoflife.date` → variável do `docker/.env.example`."""
 
 BIBLIOTECAS_DE_INTERESSE = None
 """`None` = todas as instaladas no ambiente do bench; ou uma lista de nomes para restringir."""
@@ -243,6 +253,43 @@ def _componente(
 		"situacao": situacao, "falha": False}  # fmt: skip
 
 
+def _auditar_compose(compose: dict, fontes, hoje: datetime.date, tentar) -> list[dict]:
+	"""As imagens que o Compose baixa e a receita que constrói a do app.
+
+	Uma tag de série (`11.8`) já traz a última correção a cada download: só o fim de suporte da série importa.
+	"""
+	componentes = []
+
+	for produto, versao in compose["imagens"].items():
+		nome = f"{produto} (Compose)"
+
+		if not versao:
+			componentes.append(_componente(nome, None, None, None, hoje))
+			continue
+
+		ciclo = tentar(
+			f"ciclo de {nome}", lambda produto=produto, versao=versao: fontes.ciclo(produto, versao), {}
+		)
+		ultima = ciclo.get("latest")
+
+		if ultima and ultima.startswith(f"{versao}."):
+			ultima = versao
+
+		fim = str(ciclo["eol"]) if ciclo.get("eol") else None
+		componentes.append(_componente(nome, versao, ultima, fim, hoje))
+
+	commit = compose["receita"]
+	receita = _componente("frappe_docker", commit and commit[:12], None, None, hoje)
+
+	if commit:
+		atras = tentar("commit do frappe_docker", lambda: fontes.commits_atras(commit))
+		receita["situacao"] = {None: "não verificado", 0: "em dia"}.get(
+			atras, f"{atras} commits atrás da main"
+		)
+
+	return [*componentes, receita]
+
+
 def auditar(instalados: dict, fontes, hoje: datetime.date | None = None) -> Relatorio:
 	"""O relatório, a partir do que está instalado e de `fontes` (injetável, para teste sem rede).
 
@@ -250,10 +297,11 @@ def auditar(instalados: dict, fontes, hoje: datetime.date | None = None) -> Rela
 
 	    {"apps": {"frappe": "16.36.1", ...}, "bench": "5.31.0",
 	     "runtimes": {"python": "3.14.6", "nodejs": "24.21.0", "mariadb": "10.11.9", "redis": "7.2.16"},
-	     "bibliotecas": {"pypdf": "6.15.0", ...}}
+	     "bibliotecas": {"pypdf": "6.15.0", ...},
+	     "compose": {"imagens": {"mariadb": "11.8", ...}, "receita": "<commit do frappe_docker>"}}
 
 	`fontes` expõe: `ultima_tag(projeto, versao)`, `ultima_pypi(pacote)`, `ciclo(produto, versao)` →
-	`{"latest", "eol"}`, `advisories(projeto)` e `osv(bibliotecas)` → lista paralela de vulnerabilidades. Qualquer uma
+	`{"latest", "eol"}`, `commits_atras(commit)`, `advisories(projeto)` e `osv(bibliotecas)` → lista paralela de vulnerabilidades. Qualquer uma
 	pode levantar `OSError`/`ValueError`: vira "não verificado".
 	"""
 	hoje = hoje or datetime.date.today()
@@ -303,6 +351,9 @@ def auditar(instalados: dict, fontes, hoje: datetime.date | None = None) -> Rela
 				hoje,
 			)
 		)
+
+	if "compose" in instalados:
+		relatorio.componentes += _auditar_compose(instalados["compose"], fontes, hoje, tentar)
 
 	for projeto in PROJETOS_FRAPPE:
 		versao = instalados.get("apps", {}).get(projeto) or (
@@ -400,6 +451,11 @@ class FontesReais:
 
 		return _buscar(f"https://endoflife.date/api/{produto}/{ciclo}.json")
 
+	def commits_atras(self, commit: str) -> int:
+		return _buscar(f"https://api.github.com/repos/frappe/frappe_docker/compare/{commit}...main")[
+			"ahead_by"
+		]
+
 	def advisories(self, projeto: str) -> list[dict]:
 		return _buscar(
 			f"https://api.github.com/repos/frappe/{projeto}/security-advisories?state=published&per_page=100"
@@ -447,6 +503,26 @@ def _da_mais_nova(caminhos: list[str]) -> list[str]:
 	)
 
 
+def ler_compose(raiz: Path = RAIZ) -> dict:
+	"""As versões que o Compose fixa. O que não se consegue ler vira ausente, e o relatório acusa."""
+
+	def procurar(arquivo: str, padrao: str) -> str | None:
+		try:
+			achado = re.search(padrao, (raiz / "docker" / arquivo).read_text(encoding="utf-8"), re.MULTILINE)
+		except OSError:
+			return None
+
+		return achado.group(1) if achado else None
+
+	return {
+		"imagens": {
+			produto: _versao(procurar(".env.example", rf"^{variavel}=(\S+)"))
+			for produto, variavel in IMAGENS_DO_COMPOSE.items()
+		},
+		"receita": procurar("construir.py", r'^FRAPPE_DOCKER_COMMIT = "([0-9a-f]{40})"'),
+	}
+
+
 def ler_instalados(bench: str) -> dict:
 	"""O que está instalado no bench. Componente que não se consegue ler vira ausente (e o relatório o acusa)."""
 	bench = os.path.expanduser(bench)
@@ -491,6 +567,7 @@ def ler_instalados(bench: str) -> dict:
 			"redis": _versao(_executar([redis, "--version"])),
 		},
 		"bibliotecas": {p["name"]: p["version"] for p in json.loads(listagem)} if listagem else {},
+		"compose": ler_compose(),
 	}
 
 
@@ -500,7 +577,7 @@ def imprimir(relatorio: Relatorio) -> None:
 	for c in relatorio.componentes:
 		marca = "FALHA" if c["falha"] else ("  ok " if c["situacao"] == "em dia" else " aviso")
 		print(
-			f"  [{marca}] {c['nome']:10} instalada={c['instalada']} última={c['ultima']} fim={c['fim_de_suporte']} — {c['situacao']}"
+			f"  [{marca}] {c['nome']:20} instalada={c['instalada']} última={c['ultima']} fim={c['fim_de_suporte']} — {c['situacao']}"
 		)
 
 	print(f"\n== Vulnerabilidades que afetam a versão instalada: {len(relatorio.vulnerabilidades)}")
