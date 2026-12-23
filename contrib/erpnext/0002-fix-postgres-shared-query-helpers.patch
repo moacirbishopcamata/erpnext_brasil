@@ -1,0 +1,213 @@
+diff --git a/erpnext/controllers/queries.py b/erpnext/controllers/queries.py
+index ce92f1e278c..8782fc39ffa 100644
+--- a/erpnext/controllers/queries.py
++++ b/erpnext/controllers/queries.py
+@@ -12,7 +12,7 @@ from frappe.permissions import has_permission
+ from frappe.query_builder import Case, Criterion, DocType
+ from frappe.query_builder.functions import Concat, Locate, Lower, Sum
+ from frappe.query_builder.terms import NamedParameterWrapper
+-from frappe.utils import cint, nowdate, today, unique
++from frappe.utils import nowdate, today, unique
+ from pypika import Order
+ 
+ import erpnext
+@@ -266,8 +266,8 @@ def item_query(
+ 		columns += ", " + ", ".join(extra_searchfields)
+ 
+ 	if "description" in searchfields:
+-		columns += """, if(length(tabItem.description) > 40, \
+-			concat(substr(tabItem.description, 1, 40), "..."), description) as description"""
++		columns += """, case when length(`tabItem`.description) > 40
++			then concat(substr(`tabItem`.description, 1, 40), '...') else description end as description"""
+ 
+ 	searchfields = searchfields + [
+ 		field
+@@ -307,7 +307,7 @@ def item_query(
+ 	description_cond = ""
+ 	if frappe.db.estimate_count(doctype) < 50000:
+ 		# scan description only if items are less than 50000
+-		description_cond = "or tabItem.description LIKE %(txt)s"
++		description_cond = "or `tabItem`.description LIKE %(txt)s"
+ 		searched_fields.append("description")
+ 
+ 	candidate_cond = ""
+@@ -316,27 +316,29 @@ def item_query(
+ 		if not candidates:
+ 			return [] if as_dict else ()
+ 
+-		candidate_cond = "and tabItem.name in %(candidates)s"
++		candidate_cond = "and `tabItem`.name in %(candidates)s"
+ 
+ 	# nosemgrep: frappe-semgrep-rules.rules.security.frappe-sql-format-injection
+ 	return frappe.db.sql(
+ 		"""select
+-			tabItem.name {columns}
+-		from tabItem
+-		where tabItem.docstatus < 2
+-			and tabItem.disabled=0
+-			and tabItem.has_variants=0
+-			and (tabItem.end_of_life > %(today)s or ifnull(tabItem.end_of_life, '0000-00-00')='0000-00-00')
+-			and ({scond} or tabItem.item_code IN (select parent from `tabItem Barcode` where barcode LIKE %(txt)s)
++			`tabItem`.name {columns}
++		from `tabItem`
++		where `tabItem`.docstatus < 2
++			and `tabItem`.disabled=0
++			and `tabItem`.has_variants=0
++			and (`tabItem`.end_of_life > %(today)s or `tabItem`.end_of_life is null {zero_date})
++			and ({scond} or `tabItem`.item_code IN (select parent from `tabItem Barcode` where barcode LIKE %(txt)s)
+ 				{description_cond})
+ 			{fcond} {mcond} {candidate_cond} {allowed_items_cond} {company_cond}
+ 		order by
+-			if(locate(%(_txt)s, name), locate(%(_txt)s, name), 99999),
+-			if(locate(%(_txt)s, item_name), locate(%(_txt)s, item_name), 99999),
++			coalesce(nullif(position(lower(%(_txt)s) in lower(name)), 0), 99999),
++			coalesce(nullif(position(lower(%(_txt)s) in lower(item_name)), 0), 99999),
+ 			idx desc,
+ 			name, item_name
+-		limit %(start)s, %(page_len)s """.format(
++		limit %(page_len)s offset %(start)s """.format(
+ 			columns=columns,
++			# '0000-00-00' is MariaDB's zero date and an invalid literal on postgres
++			zero_date="" if frappe.db.db_type == "postgres" else "or `tabItem`.end_of_life = '0000-00-00'",
+ 			scond=searchfields,
+ 			fcond=get_filters_cond(doctype, filters, conditions).replace("%", "%%"),
+ 			mcond=get_match_cond(doctype),
+@@ -366,7 +368,7 @@ def get_allowed_items_cond(party_type, party):
+ 
+ 	item = frappe.qb.DocType("Item")
+ 	allowed_items = frappe.qb.from_(item).select(item.name).where(allowed_items_condition)
+-	return f"and tabItem.name in ({allowed_items})"
++	return f"and `tabItem`.name in ({allowed_items})"
+ 
+ 
+ @frappe.whitelist()
+diff --git a/erpnext/utilities/__init__.py b/erpnext/utilities/__init__.py
+index 7e96ce22fdc..143bcedceb5 100644
+--- a/erpnext/utilities/__init__.py
++++ b/erpnext/utilities/__init__.py
+@@ -40,7 +40,7 @@ def update_doctypes():
+ 	for d in frappe.db.sql(
+ 		"""select df.parent, df.fieldname
+ 		from tabDocField df, tabDocType dt where df.fieldname
+-		like "%description%" and df.parent = dt.name and dt.istable = 1""",
++		like '%description%' and df.parent = dt.name and dt.istable = 1""",
+ 		as_dict=1,
+ 	):
+ 		dt = frappe.get_doc("DocType", d.parent)
+diff --git a/erpnext/utilities/activation.py b/erpnext/utilities/activation.py
+index e0e39904753..bf0e3af11e0 100644
+--- a/erpnext/utilities/activation.py
++++ b/erpnext/utilities/activation.py
+@@ -5,6 +5,7 @@
+ import frappe
+ from frappe import _
+ from frappe.core.doctype.installed_applications.installed_applications import get_setup_wizard_completed_apps
++from frappe.utils import add_days, now_datetime
+ 
+ import erpnext
+ 
+@@ -55,7 +56,7 @@ def get_level(site_info):
+ 	sales_data.append({"Communication": communication_number})
+ 
+ 	# recent login
+-	if frappe.db.sql("select name from tabUser where last_login > date_sub(now(), interval 2 day) limit 1"):
++	if frappe.db.exists("User", {"last_login": (">", add_days(now_datetime(), -2))}):
+ 		activation_level += 1
+ 
+ 	level = {"activation_level": activation_level, "sales_data": sales_data}
+diff --git a/erpnext/utilities/query.py b/erpnext/utilities/query.py
+index 2afbd0fc2e1..db235352dee 100644
+--- a/erpnext/utilities/query.py
++++ b/erpnext/utilities/query.py
+@@ -1,4 +1,8 @@
+ import frappe
++from frappe.query_builder import CustomFunction
++from frappe.query_builder.functions import Cast
++from pypika.enums import Comparator
++from pypika.terms import AggregateFunction, BasicCriterion
+ 
+ 
+ def get_user_permission_conditions_qb(doctype, table=None):
+@@ -53,3 +57,69 @@ def get_refused_link_conditions(child, child_doctype, doctype, user_permissions)
+ 			value = IfNull(child[field.fieldname], "")
+ 			conditions.append(value.notin(allowed) if strict else (value != "") & value.notin(allowed))
+ 	return conditions
++
++
++def date_diff(end_date, start_date):
++	"""Days between two dates as SQL: DATEDIFF() on MariaDB, date subtraction on postgres."""
++	if frappe.db.db_type == "postgres":
++		return Cast(end_date, "DATE") - Cast(start_date, "DATE")
++	return CustomFunction("DATEDIFF", ["end_date", "start_date"])(end_date, start_date)
++
++
++def month_name(date):
++	"""English month name as SQL: MONTHNAME() on MariaDB, to_char() on postgres."""
++	if frappe.db.db_type == "postgres":
++		return CustomFunction("TO_CHAR", ["date", "format"])(date, "FMMonth")
++	return CustomFunction("MONTHNAME", ["date"])(date)
++
++
++class PostgresMatching(Comparator):
++	regexp_ignore_case = " ~* "
++
++
++def regexp(term, pattern):
++	"""Case-insensitive regular expression match: REGEXP on MariaDB, ~* on postgres."""
++	if frappe.db.db_type == "postgres":
++		return BasicCriterion(PostgresMatching.regexp_ignore_case, term, term.wrap_constant(pattern))
++	return term.regexp(pattern)
++
++
++def not_past(date_field, today):
++	"""True when an optional date is unset or later than today.
++
++	'0000-00-00' is MariaDB's zero date; postgres rejects the literal and stores NULL instead.
++	"""
++	condition = date_field.isnull() | (date_field > today)
++	if frappe.db.db_type != "postgres":
++		condition |= date_field == "0000-00-00"
++	return condition
++
++
++def is_unset(date_field):
++	"""True when an optional date is NULL or, outside postgres, MariaDB's zero date."""
++	condition = date_field.isnull()
++	if frappe.db.db_type != "postgres":
++		condition |= date_field == "0000-00-00"
++	return condition
++
++
++class FirstInGroup(AggregateFunction):
++	"""(ARRAY_AGG(column ORDER BY order_by))[1]"""
++
++	def __init__(self, column, order_by, alias=None):
++		super().__init__("ARRAY_AGG", column, order_by, alias=alias)
++
++	def get_function_sql(self, **kwargs):
++		column, order_by = (self.get_arg_sql(arg, **kwargs) for arg in self.args)
++		return f"(ARRAY_AGG({column} ORDER BY {order_by}))[1]"
++
++
++def first_in_group(column, order_by, alias=None):
++	"""A non-grouped column taken from the first row of each group.
++
++	MariaDB picks a row by itself, so the column is returned untouched there; postgres demands an
++	aggregate, and taking every column by the same order keeps them all from the same row.
++	"""
++	if frappe.db.db_type == "postgres":
++		return FirstInGroup(column, order_by, alias=alias or column.name)
++	return column.as_(alias) if alias else column
+diff --git a/erpnext/www/support/index.py b/erpnext/www/support/index.py
+index 83fb8959d61..47e789ac8ff 100644
+--- a/erpnext/www/support/index.py
++++ b/erpnext/www/support/index.py
+@@ -44,7 +44,7 @@ def get_favorite_articles_by_page_view():
+ 				`tabWeb Page View` AS t2
+ 			ON t1.route = t2.path
+ 			WHERE t1.published = 1
+-			GROUP BY route
++			GROUP BY t1.name
+ 			ORDER BY count DESC
+ 			LIMIT 6;
+ 			""",

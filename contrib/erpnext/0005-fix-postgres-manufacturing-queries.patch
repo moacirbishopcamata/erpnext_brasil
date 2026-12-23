@@ -1,0 +1,405 @@
+diff --git a/erpnext/manufacturing/doctype/bom/bom.py b/erpnext/manufacturing/doctype/bom/bom.py
+index 0fb8bcb4fe..5439b3a5eb 100644
+--- a/erpnext/manufacturing/doctype/bom/bom.py
++++ b/erpnext/manufacturing/doctype/bom/bom.py
+@@ -1773,33 +1773,41 @@ def get_bom_items_as_dict(
+ 
+ 	item_dict = {}
+ 
+-	group_by_cond = "group by item_code, stock_uom, operation"
++	def first(column):
++		"""Value of the group's first line: MariaDB picks one by itself, postgres needs an aggregate."""
++		if frappe.db.db_type == "postgres":
++			return f"(array_agg({column} order by bom_item.idx))[1]"
++		return column
++
++	order_by = "min(bom_item.idx)" if frappe.db.db_type == "postgres" else "idx"
++
++	group_by_cond = "group by bom_item.item_code, item.stock_uom, bom_item.operation"
+ 	if frappe.get_cached_value("BOM", bom, "track_semi_finished_goods"):
+ 		fetch_exploded = 0
+-		group_by_cond = "group by item_code, operation_row_id, stock_uom"
++		group_by_cond = "group by bom_item.item_code, bom_item.operation_row_id, item.stock_uom"
+ 
+ 	if fetch_secondary_items:
+ 		fetch_exploded = 0
+-		group_by_cond = "group by item_code, secondary_item_type"
++		group_by_cond = "group by bom_item.item_code, bom_item.secondary_item_type"
+ 
+ 	# Did not use qty_consumed_per_unit in the query, as it leads to rounding loss
+-	query = """select
++	query = f"""select
+ 				bom_item.item_code,
+-				bom_item.idx,
+-				item.item_name,
+-				sum(bom_item.{qty_field}/ifnull(bom.quantity, 1)) * %(qty)s as qty,
++				{first("bom_item.idx")} as idx,
++				{first("item.item_name")} as item_name,
++				sum(bom_item.{{qty_field}}/ifnull(bom.quantity, 1)) * %(qty)s as qty,
+ 				sum(bom_item.stock_qty/ifnull(bom.quantity, 1)) * %(qty)s as stock_qty,
+-				item.image,
+-				bom.project,
+-				item.stock_uom,
+-				item.item_group,
+-				item.allow_alternative_item,
+-				item_default.default_warehouse,
+-				item_default.expense_account as expense_account,
+-				item_default.buying_cost_center as cost_center
+-				{select_columns}
++				{first("item.image")} as image,
++				{first("bom.project")} as project,
++				{first("item.stock_uom")} as stock_uom,
++				{first("item.item_group")} as item_group,
++				{first("item.allow_alternative_item")} as allow_alternative_item,
++				{first("item_default.default_warehouse")} as default_warehouse,
++				{first("item_default.expense_account")} as expense_account,
++				{first("item_default.buying_cost_center")} as cost_center
++				{{select_columns}}
+ 			from
+-				`tab{table}` bom_item
++				`tab{{table}}` bom_item
+ 				JOIN `tabBOM` bom ON bom_item.parent = bom.name
+ 				JOIN `tabItem` item ON item.name = bom_item.item_code
+ 				LEFT JOIN `tabItem Default` item_default
+@@ -1807,10 +1815,10 @@ def get_bom_items_as_dict(
+ 			where
+ 				bom_item.docstatus < 2
+ 				and bom.name = %(bom)s
+-				and (item.is_stock_item in (1, {is_stock_item})
+-				{where_conditions}
+-				{group_by_cond}
+-				order by idx"""
++				and (item.is_stock_item in (1, {{is_stock_item}})
++				{{where_conditions}}
++				{{group_by_cond}}
++				order by {order_by}"""
+ 
+ 	is_stock_item = cint(not include_non_stock_items)
+ 	if cint(fetch_exploded):
+@@ -1820,9 +1828,11 @@ def get_bom_items_as_dict(
+ 			is_stock_item=is_stock_item,
+ 			qty_field="stock_qty",
+ 			group_by_cond=group_by_cond,
+-			select_columns=""", bom_item.source_warehouse, bom_item.operation,
+-				bom_item.include_item_in_manufacturing, bom_item.description, bom_item.rate, bom_item.sourced_by_supplier,
+-				sum(bom_item.stock_qty/ifnull(bom.quantity, 1)) * bom_item.rate * %(qty)s as amount,
++			select_columns=f""", {first("bom_item.source_warehouse")} as source_warehouse, {first("bom_item.operation")} as operation,
++				{first("bom_item.include_item_in_manufacturing")} as include_item_in_manufacturing,
++				{first("bom_item.description")} as description, {first("bom_item.rate")} as rate,
++				{first("bom_item.sourced_by_supplier")} as sourced_by_supplier,
++				sum(bom_item.stock_qty/ifnull(bom.quantity, 1)) * {first("bom_item.rate")} * %(qty)s as amount,
+ 				(Select idx from `tabBOM Item` where item_code = bom_item.item_code and parent = %(parent)s limit 1) as idx""",
+ 		)
+ 
+@@ -1833,7 +1843,12 @@ def get_bom_items_as_dict(
+ 		query = query.format(  # nosemgrep
+ 			table="BOM Secondary Item",
+ 			where_conditions=")",
+-			select_columns=", item.description, bom_item.cost_allocation_per, sum(bom_item.process_loss_qty/ifnull(bom.quantity, 1)) * %(qty)s as process_loss_qty, bom_item.secondary_item_type, bom_item.name, bom_item.valuation_type, bom_item.base_cost / nullif(bom_item.stock_qty, 0) as manual_rate",
++			select_columns=f""", {first("item.description")} as description,
++				{first("bom_item.cost_allocation_per")} as cost_allocation_per,
++				sum(bom_item.process_loss_qty/ifnull(bom.quantity, 1)) * %(qty)s as process_loss_qty,
++				bom_item.secondary_item_type, {first("bom_item.name")} as name,
++				{first("bom_item.valuation_type")} as valuation_type,
++				{first("bom_item.base_cost / nullif(bom_item.stock_qty, 0)")} as manual_rate""",
+ 			is_stock_item=is_stock_item,
+ 			qty_field="stock_qty",
+ 			group_by_cond=group_by_cond,
+@@ -1847,13 +1862,18 @@ def get_bom_items_as_dict(
+ 
+ 		query = query.format(
+ 			table="BOM Item",
+-			where_conditions="or bom_item.is_phantom_item)",
++			where_conditions="or bom_item.is_phantom_item = 1)",
+ 			is_stock_item=is_stock_item,
+ 			qty_field="stock_qty" if fetch_qty_in_stock_uom else "qty",
+-			select_columns=f""", bom_item.rate, bom_item.uom, bom_item.conversion_factor, bom_item.source_warehouse,
+-				bom_item.operation, bom_item.include_item_in_manufacturing, bom_item.sourced_by_supplier,
+-				sum(bom_item.stock_qty/ifnull(bom.quantity, 1)) * bom_item.rate * %(qty)s as amount,
+-				bom_item.description, {rate_col} as rate, bom_item.operation_row_id, bom_item.is_phantom_item , bom_item.bom_no """,
++			select_columns=f""", {first("bom_item.uom")} as uom,
++				{first("bom_item.conversion_factor")} as conversion_factor,
++				{first("bom_item.source_warehouse")} as source_warehouse, {first("bom_item.operation")} as operation,
++				{first("bom_item.include_item_in_manufacturing")} as include_item_in_manufacturing,
++				{first("bom_item.sourced_by_supplier")} as sourced_by_supplier,
++				sum(bom_item.stock_qty/ifnull(bom.quantity, 1)) * {first("bom_item.rate")} * %(qty)s as amount,
++				{first("bom_item.description")} as description, {first(rate_col)} as rate,
++				{first("bom_item.operation_row_id")} as operation_row_id,
++				{first("bom_item.is_phantom_item")} as is_phantom_item, {first("bom_item.bom_no")} as bom_no """,
+ 			group_by_cond=group_by_cond,
+ 		)
+ 		items = frappe.db.sql(query, {"qty": qty, "bom": bom, "company": company}, as_dict=True)
+diff --git a/erpnext/manufacturing/doctype/production_plan/production_plan.py b/erpnext/manufacturing/doctype/production_plan/production_plan.py
+index 01296672ef..4d1a9491c5 100644
+--- a/erpnext/manufacturing/doctype/production_plan/production_plan.py
++++ b/erpnext/manufacturing/doctype/production_plan/production_plan.py
+@@ -10,8 +10,6 @@ from decimal import ROUND_CEILING, Decimal
+ import frappe
+ from frappe import _, msgprint
+ from frappe.model.document import Document
+-from frappe.model.mapper import get_mapped_doc
+-from frappe.query_builder import Case
+ from frappe.query_builder.functions import IfNull, Max, Sum
+ from frappe.utils import (
+ 	add_days,
+@@ -46,7 +44,7 @@ from erpnext.stock.doctype.stock_reservation_entry.stock_reservation_entry impor
+ )
+ from erpnext.stock.get_item_details import get_conversion_factor
+ from erpnext.stock.utils import get_or_make_bin, validate_warehouse_company
+-from erpnext.utilities.query import get_user_permission_conditions_qb
++from erpnext.utilities.query import first_in_group, get_user_permission_conditions_qb
+ from erpnext.utilities.transaction_base import validate_uom_is_integer
+ 
+ 
+@@ -1867,20 +1865,20 @@ def get_exploded_items(item_details, company, bom_no, include_non_stock_items, p
+ 		.on((item.name == item_uom.parent) & (item_uom.uom == item.purchase_uom))
+ 		.select(
+ 			(IfNull(Sum(bei.stock_qty / IfNull(bom.quantity, 1)), 0) * planned_qty).as_("qty"),
+-			item.item_name,
+-			item.name.as_("item_code"),
+-			bei.description,
++			first_in_group(item.item_name, bei.idx),
++			first_in_group(item.name, bei.idx, "item_code"),
++			first_in_group(bei.description, bei.idx),
+ 			bei.stock_uom,
+-			item.min_order_qty,
+-			bei.source_warehouse,
+-			item.default_material_request_type,
+-			item.min_order_qty,
+-			item_default.default_warehouse,
+-			item.purchase_uom,
+-			item_uom.conversion_factor,
+-			item.safety_stock,
+-			bom.item.as_("main_bom_item"),
+-			bom.name.as_("main_bom"),
++			first_in_group(item.min_order_qty, bei.idx),
++			first_in_group(bei.source_warehouse, bei.idx),
++			first_in_group(item.default_material_request_type, bei.idx),
++			first_in_group(item.min_order_qty, bei.idx),
++			first_in_group(item_default.default_warehouse, bei.idx),
++			first_in_group(item.purchase_uom, bei.idx),
++			first_in_group(item_uom.conversion_factor, bei.idx),
++			first_in_group(item.safety_stock, bei.idx),
++			first_in_group(bom.item, bei.idx, "main_bom_item"),
++			first_in_group(bom.name, bei.idx, "main_bom"),
+ 		)
+ 		.where(
+ 			(bei.docstatus < 2)
+@@ -1974,26 +1972,26 @@ def get_subitems(
+ 		.on((item.name == item_uom.parent) & (item_uom.uom == item.purchase_uom))
+ 		.select(
+ 			bom_item.item_code,
+-			item.default_material_request_type,
+-			item.item_name,
++			first_in_group(item.default_material_request_type, bom_item.idx),
++			first_in_group(item.item_name, bom_item.idx),
+ 			IfNull(parent_qty * Sum(bom_item.stock_qty / IfNull(bom.quantity, 1)) * planned_qty, 0).as_(
+ 				"qty"
+ 			),
+-			item.is_sub_contracted_item.as_("is_sub_contracted"),
+-			bom_item.source_warehouse,
+-			item.default_bom.as_("default_bom"),
++			first_in_group(item.is_sub_contracted_item, bom_item.idx, "is_sub_contracted"),
++			first_in_group(bom_item.source_warehouse, bom_item.idx),
++			first_in_group(item.default_bom, bom_item.idx, "default_bom"),
+ 			Max(bom_item.bom_no).as_("line_bom_no"),
+ 			bom_item.do_not_explode,
+-			bom_item.description.as_("description"),
+-			bom_item.stock_uom.as_("stock_uom"),
+-			item.min_order_qty.as_("min_order_qty"),
+-			item.safety_stock.as_("safety_stock"),
+-			item_default.default_warehouse,
+-			item.purchase_uom,
+-			item_uom.conversion_factor,
+-			bom.item.as_("main_bom_item"),
+-			bom.name.as_("main_bom"),
+-			bom_item.is_phantom_item,
++			first_in_group(bom_item.description, bom_item.idx, "description"),
++			first_in_group(bom_item.stock_uom, bom_item.idx, "stock_uom"),
++			first_in_group(item.min_order_qty, bom_item.idx, "min_order_qty"),
++			first_in_group(item.safety_stock, bom_item.idx, "safety_stock"),
++			first_in_group(item_default.default_warehouse, bom_item.idx),
++			first_in_group(item.purchase_uom, bom_item.idx),
++			first_in_group(item_uom.conversion_factor, bom_item.idx),
++			first_in_group(bom.item, bom_item.idx, "main_bom_item"),
++			first_in_group(bom.name, bom_item.idx, "main_bom"),
++			first_in_group(bom_item.is_phantom_item, bom_item.idx),
+ 		)
+ 		.where(
+ 			(bom.name == bom_no)
+@@ -2005,7 +2003,7 @@ def get_subitems(
+ 			)
+ 		)
+ 		.groupby(bom_item.item_code, bom_item.do_not_explode)
+-		.orderby(bom_item.idx)
++		.orderby(first_in_group(bom_item.idx, bom_item.idx))
+ 	).run(as_dict=True)
+ 
+ 	for d in items:
+@@ -3133,22 +3131,22 @@ def get_raw_materials_of_sub_assembly_items(
+ 		.on((item.name == item_uom.parent) & (item_uom.uom == item.purchase_uom))
+ 		.select(
+ 			(IfNull(Sum(bei.stock_qty / IfNull(bom.quantity, 1)), 0) * planned_qty).as_("qty"),
+-			item.item_name,
+-			item.name.as_("item_code"),
+-			bei.description,
++			first_in_group(item.item_name, bei.idx),
++			first_in_group(item.name, bei.idx, "item_code"),
++			first_in_group(bei.description, bei.idx),
+ 			bei.stock_uom,
+-			bei.is_phantom_item,
+-			bei.bom_no,
+-			item.min_order_qty,
+-			bei.source_warehouse,
+-			item.default_material_request_type,
+-			item.min_order_qty,
+-			item_default.default_warehouse,
+-			item.purchase_uom,
+-			item_uom.conversion_factor,
+-			item.safety_stock,
+-			bom.item.as_("main_bom_item"),
+-			bom.name.as_("main_bom"),
++			first_in_group(bei.is_phantom_item, bei.idx),
++			first_in_group(bei.bom_no, bei.idx),
++			first_in_group(item.min_order_qty, bei.idx),
++			first_in_group(bei.source_warehouse, bei.idx),
++			first_in_group(item.default_material_request_type, bei.idx),
++			first_in_group(item.min_order_qty, bei.idx),
++			first_in_group(item_default.default_warehouse, bei.idx),
++			first_in_group(item.purchase_uom, bei.idx),
++			first_in_group(item_uom.conversion_factor, bei.idx),
++			first_in_group(item.safety_stock, bei.idx),
++			first_in_group(bom.item, bei.idx, "main_bom_item"),
++			first_in_group(bom.name, bei.idx, "main_bom"),
+ 		)
+ 		.where(
+ 			(bei.docstatus == 1)
+diff --git a/erpnext/manufacturing/doctype/work_order/work_order.py b/erpnext/manufacturing/doctype/work_order/work_order.py
+index fe263e2440..0228cdbb03 100644
+--- a/erpnext/manufacturing/doctype/work_order/work_order.py
++++ b/erpnext/manufacturing/doctype/work_order/work_order.py
+@@ -3453,13 +3453,15 @@ def get_bom_operations(doctype, txt, searchfield, start, page_len, filters):
+ def get_item_details(item, project=None, skip_bom_info=False, throw=True):
+ 	frappe.has_permission("Item", "read", doc=item, throw=True)
+ 
++	# '0000-00-00' is MariaDB's zero date and an invalid literal on postgres
++	zero_date = "" if frappe.db.db_type == "postgres" else "or end_of_life='0000-00-00'"
+ 	res = frappe.db.sql(
+-		"""
++		f"""
+ 		select stock_uom, description, item_name, allow_alternative_item,
+ 			include_item_in_manufacturing
+ 		from `tabItem`
+ 		where disabled=0
+-			and (end_of_life is null or end_of_life='0000-00-00' or end_of_life > %s)
++			and (end_of_life is null {zero_date} or end_of_life > %s)
+ 			and name=%s
+ 	""",
+ 		(nowdate(), item),
+diff --git a/erpnext/manufacturing/report/bom_stock_analysis/bom_stock_analysis.py b/erpnext/manufacturing/report/bom_stock_analysis/bom_stock_analysis.py
+index cc2742468b..1a795c280d 100644
+--- a/erpnext/manufacturing/report/bom_stock_analysis/bom_stock_analysis.py
++++ b/erpnext/manufacturing/report/bom_stock_analysis/bom_stock_analysis.py
+@@ -5,7 +5,7 @@ import math
+ 
+ import frappe
+ from frappe import _
+-from frappe.query_builder.functions import IfNull, Max, Sum
++from frappe.query_builder.functions import IfNull, Max, Min, Sum
+ from frappe.utils import flt, fmt_money
+ from frappe.utils.data import comma_and
+ from pypika.terms import ExistsCriterion
+@@ -251,25 +251,54 @@ def get_bom_data(filters):
+ 		.on(bom_item.item_code == stock_qty.item_code)
+ 		.select(
+ 			bom_item.item_code,
+-			bom_item.description,
+-			bom_item.parent.as_("from_bom_no"),
++			# non-grouped columns are constant per grouped item_code -> Max() keeps the GROUP BY valid
++			Max(bom_item.parent).as_("from_bom_no"),
+ 			Sum(bom_item.stock_qty).as_("bom_stock_qty"),
+ 			IfNull(Max(stock_qty.actual_qty), 0).as_("actual_qty"),
+ 		)
+ 		.where((bom_item.parent == filters.get("bom")) & (bom_item.parenttype == "BOM"))
+ 		.groupby(bom_item.item_code)
+-		.orderby(bom_item.idx)
++		.orderby(Min(bom_item.idx))
+ 	)
+ 
+-	if bom_item_table == "BOM Item":
+-		query = query.select(bom_item.bom_no, bom_item.is_phantom_item)
+-
+ 	data = query.run(as_dict=True)
+ 	bom_quantity = flt(frappe.db.get_value("BOM", filters.get("bom"), "quantity")) or 1.0
+ 	for row in data:
+ 		row.qty_per_unit = flt(row.pop("bom_stock_qty")) / bom_quantity
+ 
+-	return explode_phantom_boms(data, filters) if bom_item_table == "BOM Item" else data
++	# description belongs to a BOM line, not to the item, so a component listed more than once holds
++	# several values per group. Max() over text is a sort and the engines sort text differently
++	# (MariaDB folds case, PostgreSQL orders by byte value), so read it off one real line instead.
++	# For BOM Item that same line also supplies bom_no + is_phantom_item, which drive whether and
++	# which sub-BOM explode_phantom_boms recurses into and so must stay coherent with each other:
++	# the first line, upgraded to the first phantom line if any exists, so a phantom sub-BOM is never
++	# dropped just because a non-phantom line happens to be listed first.
++	fields = ["item_code", "description"]
++	if bom_item_table == "BOM Item":
++		fields += ["bom_no", "is_phantom_item"]
++
++	representative = {}
++	for line in frappe.get_all(
++		bom_item_table,
++		filters={"parent": filters.get("bom"), "parenttype": "BOM"},
++		fields=fields,
++		order_by="idx",
++	):
++		existing = representative.get(line.item_code)
++		if existing is None or (line.get("is_phantom_item") and not existing.get("is_phantom_item")):
++			representative[line.item_code] = line
++
++	for row in data:
++		line = representative.get(row.item_code)
++		row.description = line.description if line else None
++		if bom_item_table == "BOM Item":
++			row.bom_no = line.bom_no if line else None
++			row.is_phantom_item = line.is_phantom_item if line else None
++
++	if bom_item_table == "BOM Item":
++		return explode_phantom_boms(data, filters)
++
++	return data
+ 
+ 
+ def explode_phantom_boms(data, filters):
+diff --git a/erpnext/manufacturing/report/process_loss_report/process_loss_report.py b/erpnext/manufacturing/report/process_loss_report/process_loss_report.py
+index 14e81c8880..f32ed04bf3 100644
+--- a/erpnext/manufacturing/report/process_loss_report/process_loss_report.py
++++ b/erpnext/manufacturing/report/process_loss_report/process_loss_report.py
+@@ -5,7 +5,7 @@
+ import frappe
+ from frappe import _
+ from frappe.query_builder import Case
+-from frappe.query_builder.functions import Coalesce, Sum
++from frappe.query_builder.functions import Coalesce, Max, Sum
+ 
+ from erpnext.accounts.report.utils import validate_date_range
+ 
+@@ -37,13 +37,14 @@ def get_data(filters: Filters) -> Data:
+ 		.left_join(finished_items)
+ 		.on(finished_items.stock_entry == se.name)
+ 		.select(
+-			wo.name,
+-			wo.status,
+-			wo.production_item,
++			# constant per grouped work order, so Max() returns the same value on postgres
++			Max(wo.name).as_("name"),
++			Max(wo.status).as_("status"),
++			Max(wo.production_item).as_("production_item"),
+ 			Coalesce(Sum(finished_items.produced_qty), 0).as_("produced_qty"),
+ 			Coalesce(Sum(finished_items.output_qty), 0).as_("output_qty"),
+ 			Sum(se.process_loss_qty).as_("process_loss_qty"),
+-			wo.qty.as_("qty_to_manufacture"),
++			Max(wo.qty).as_("qty_to_manufacture"),
+ 			Sum(se.total_incoming_value).as_("total_fg_value"),
+ 			Sum(se.total_outgoing_value).as_("total_rm_value"),
+ 		)

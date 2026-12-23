@@ -1,0 +1,851 @@
+diff --git a/erpnext/stock/deprecated_serial_batch.py b/erpnext/stock/deprecated_serial_batch.py
+index e12ce9f842..61ebfe8885 100644
+--- a/erpnext/stock/deprecated_serial_batch.py
++++ b/erpnext/stock/deprecated_serial_batch.py
+@@ -4,7 +4,7 @@ from collections import defaultdict
+ 
+ import frappe
+ from frappe.query_builder.functions import Locate, Sum
+-from frappe.utils import flt, nowtime
++from frappe.utils import flt
+ from pypika import Order
+ from pypika.functions import Coalesce, Concat
+ from pypika.terms import ExistsCriterion
+@@ -150,7 +150,6 @@ class DeprecatedBatchNoValuation:
+ 		"No known instructions.",
+ 	)
+ 	def get_sle_for_batches(self):
+-		from erpnext.stock.utils import get_combine_datetime
+ 
+ 		if not self.batchwise_valuation_batches or not has_legacy_batch_ledgers(
+ 			tuple(sorted(self.batchwise_valuation_batches))
+@@ -186,7 +185,6 @@ class DeprecatedBatchNoValuation:
+ 				& (sle.batch_no.isnotnull())
+ 				& (sle.is_cancelled == 0)
+ 			)
+-			.for_update()
+ 			.groupby(sle.batch_no)
+ 		)
+ 
+@@ -199,6 +197,10 @@ class DeprecatedBatchNoValuation:
+ 		if getattr(self, "stock_closing_from_datetime", None):
+ 			query = query.where(sle.posting_datetime >= self.stock_closing_from_datetime)
+ 
++		# postgres rejects FOR UPDATE alongside GROUP BY
++		if frappe.db.db_type != "postgres":
++			query = query.for_update()
++
+ 		return query.run(as_dict=True)
+ 
+ 	@deprecated(
+@@ -355,7 +357,6 @@ class DeprecatedBatchNoValuation:
+ 				& (sle.is_cancelled == 0)
+ 				& (sle.batch_no.isin(self.non_batchwise_valuation_batches))
+ 			)
+-			.for_update()
+ 			.where(timestamp_condition)
+ 			.groupby(sle.batch_no)
+ 		)
+@@ -368,6 +369,10 @@ class DeprecatedBatchNoValuation:
+ 		if moving_avg_item_non_batch_value:
+ 			query = query.where(batch.use_batchwise_valuation == 0)
+ 
++		# postgres rejects FOR UPDATE alongside GROUP BY
++		if frappe.db.db_type != "postgres":
++			query = query.for_update()
++
+ 		batch_data = query.run(as_dict=True)
+ 		for d in batch_data:
+ 			self.available_qty[d.batch_no] += flt(d.batch_qty)
+@@ -498,7 +503,6 @@ class DeprecatedBatchNoValuation:
+ 				& (bundle_child.type_of_transaction.isin(["Inward", "Outward"]))
+ 				& (bundle_child.batch_no.isin(self.non_batchwise_valuation_batches))
+ 			)
+-			.for_update()
+ 			.where(timestamp_condition)
+ 			.groupby(bundle_child.batch_no)
+ 		)
+@@ -513,6 +517,10 @@ class DeprecatedBatchNoValuation:
+ 		if moving_avg_item_non_batch_value:
+ 			query = query.where(batch.use_batchwise_valuation == 0)
+ 
++		# postgres rejects FOR UPDATE alongside GROUP BY
++		if frappe.db.db_type != "postgres":
++			query = query.for_update()
++
+ 		batch_data = query.run(as_dict=True)
+ 		for d in batch_data:
+ 			self.available_qty[d.batch_no] += flt(d.batch_qty)
+diff --git a/erpnext/stock/doctype/item/item.py b/erpnext/stock/doctype/item/item.py
+index 019aa63626..336ff45112 100644
+--- a/erpnext/stock/doctype/item/item.py
++++ b/erpnext/stock/doctype/item/item.py
+@@ -1,17 +1,15 @@
+ # Copyright (c) 2021, Frappe Technologies Pvt. Ltd. and Contributors
+ # License: GNU General Public License v3. See license.txt
+ 
+-import copy
+-import json
+ from collections import defaultdict
+ 
+ import frappe
+ from frappe import _, bold
+ from frappe.model.document import Document
+ from frappe.model.naming import NamingSeries
+-from frappe.query_builder import Interval
+-from frappe.query_builder.functions import Count, CurDate, UnixTimestamp
++from frappe.query_builder.functions import Count, UnixTimestamp
+ from frappe.utils import (
++	add_years,
+ 	cint,
+ 	cstr,
+ 	flt,
+@@ -19,9 +17,8 @@ from frappe.utils import (
+ 	get_link_to_form,
+ 	getdate,
+ 	now_datetime,
+-	nowtime,
++	nowdate,
+ 	strip,
+-	strip_html,
+ )
+ from frappe.utils.html_utils import clean_html
+ from pypika import Order
+@@ -794,7 +791,7 @@ class Item(Document):
+ 			FROM `tabStock Reconciliation Item`
+ 			WHERE item_code = %s and docstatus = 1
+ 			GROUP By item_code, warehouse, parent
+-			HAVING records > 1
++			HAVING COUNT(*) > 1
+ 		""",
+ 			new_name,
+ 			as_dict=1,
+@@ -1514,7 +1511,7 @@ def get_timeline_data(doctype: str, name: str) -> dict[int, int]:
+ 		.select(UnixTimestamp(sle.posting_date), Count("*"))
+ 		.where(sle.item_code == name)
+ 		.where(sle.is_cancelled == 0)
+-		.where(sle.posting_date > CurDate() - Interval(years=1))
++		.where(sle.posting_date > add_years(nowdate(), -1))
+ 		.groupby(sle.posting_date)
+ 		.run()
+ 	)
+diff --git a/erpnext/stock/doctype/landed_cost_voucher/landed_cost_voucher.py b/erpnext/stock/doctype/landed_cost_voucher/landed_cost_voucher.py
+index 46a0d6e0b1..0887c91779 100644
+--- a/erpnext/stock/doctype/landed_cost_voucher/landed_cost_voucher.py
++++ b/erpnext/stock/doctype/landed_cost_voucher/landed_cost_voucher.py
+@@ -3,7 +3,7 @@
+ 
+ 
+ import frappe
+-from frappe import _, bold
++from frappe import _
+ from frappe.model.document import Document
+ from frappe.model.meta import get_field_precision
+ from frappe.query_builder.custom import ConstantColumn
+@@ -746,8 +746,9 @@ def get_vendor_invoice_query(filters):
+ 			& (doctype.update_stock == 0)
+ 			& (doctype.company == filters.get("company"))
+ 			& (item.is_stock_item == 0)
++			# WHERE not HAVING: postgres rejects HAVING on a SELECT alias
++			& ((doctype.base_total - doctype.claimed_landed_cost_amount) > 0)
+ 		)
+-		.having(frappe.qb.Field("unclaimed_amount") > 0)
+ 	)
+ 
+ 	if filters.get("name"):
+diff --git a/erpnext/stock/doctype/material_request/material_request.py b/erpnext/stock/doctype/material_request/material_request.py
+index 6060cf8611..6d49bd3b5c 100644
+--- a/erpnext/stock/doctype/material_request/material_request.py
++++ b/erpnext/stock/doctype/material_request/material_request.py
+@@ -419,10 +419,9 @@ class MaterialRequest(BuyingController):
+ 		self.set_status(update=True, status="Cancelled")
+ 
+ 	def check_modified_date(self):
+-		mod_db = frappe.db.sql("""select modified from `tabMaterial Request` where name = %s""", self.name)
+-		date_diff = frappe.db.sql("""select TIMEDIFF(%s, %s)""", (mod_db[0][0], cstr(self.modified)))
++		mod_db = frappe.db.get_value("Material Request", self.name, "modified")
+ 
+-		if date_diff and date_diff[0][0]:
++		if mod_db and cstr(mod_db) != cstr(self.modified):
+ 			frappe.throw(_("{0} {1} has been modified. Please refresh.").format(_(self.doctype), self.name))
+ 
+ 	def update_status(self, status):
+diff --git a/erpnext/stock/doctype/packing_slip/packing_slip.py b/erpnext/stock/doctype/packing_slip/packing_slip.py
+index 5961b081f0..01605b47d7 100644
+--- a/erpnext/stock/doctype/packing_slip/packing_slip.py
++++ b/erpnext/stock/doctype/packing_slip/packing_slip.py
+@@ -257,7 +257,7 @@ def item_details(doctype, txt, searchfield, start, page_len, filters):
+ 		"""select name, item_name, description from `tabItem`
+ 				where name in ( select item_code FROM `tabDelivery Note Item`
+ 	 						where parent= {})
+-	 			and {} like "{}" {}
++and {} like {} {}
+ 	 			limit  {} offset {} """.format("%s", searchfield, "%s", get_match_cond(doctype), "%s", "%s"),
+ 		((filters or {}).get("delivery_note"), "%%%s%%" % txt, page_len, start),
+ 	)
+diff --git a/erpnext/stock/doctype/pick_list/pick_list.py b/erpnext/stock/doctype/pick_list/pick_list.py
+index 361f122548..0cb99a506a 100644
+--- a/erpnext/stock/doctype/pick_list/pick_list.py
++++ b/erpnext/stock/doctype/pick_list/pick_list.py
+@@ -10,9 +10,8 @@ from frappe import _, bold
+ from frappe.model.document import Document
+ from frappe.model.mapper import map_child_doc
+ from frappe.query_builder import Case
+-from frappe.query_builder.custom import GROUP_CONCAT
+-from frappe.query_builder.functions import Coalesce, Locate, Replace, Round, Sum
+-from frappe.utils import ceil, cint, cstr, floor, flt, get_link_to_form
++from frappe.query_builder.functions import Coalesce, GroupConcat, Locate, Max, Replace, Round, Sum
++from frappe.utils import cint, cstr, floor, flt, get_link_to_form
+ from frappe.utils.nestedset import get_descendants_of
+ from pypika.terms import ExistsCriterion
+ 
+@@ -1234,30 +1233,44 @@ def is_live_material_request(material_request):
+ def get_picked_items_qty(items, contains_packed_items=False) -> list[dict]:
+ 	pi_item = frappe.qb.DocType("Pick List Item")
+ 
++	group_field = pi_item.product_bundle_item if contains_packed_items else pi_item.sales_order_item
++	conditions = (pi_item.docstatus == 1) & group_field.isin(items)
++
+ 	query = (
+ 		frappe.qb.from_(pi_item)
+ 		.select(
+-			pi_item.sales_order_item,
+-			pi_item.product_bundle_item,
+-			pi_item.item_code,
++			# only one of sales_order_item / product_bundle_item is grouped per branch below; Max()
++			# the rest so postgres accepts the query (each is constant within its group)
++			Max(pi_item.sales_order_item).as_("sales_order_item"),
++			Max(pi_item.product_bundle_item).as_("product_bundle_item"),
++			Max(pi_item.item_code).as_("item_code"),
+ 			pi_item.sales_order,
+ 			Sum(pi_item.stock_qty).as_("stock_qty"),
+ 			Sum(pi_item.picked_qty).as_("picked_qty"),
+ 		)
+-		.where(pi_item.docstatus == 1)
+-		.for_update()
++		.where(conditions)
++		.groupby(group_field, pi_item.sales_order)
+ 	)
+ 
+-	if contains_packed_items:
+-		query = query.groupby(
+-			pi_item.product_bundle_item,
+-			pi_item.sales_order,
+-		).where(pi_item.product_bundle_item.isin(items))
++	# Lock the picked-qty rows so a concurrent pick can't change them mid-transaction. MariaDB carries
++	# the lock on the grouped query (its gap locks also block rows other in-flight picks are about to
++	# submit); postgres has no gap locks, so first serialize on the referenced SO/packed item rows
++	# (they always exist), then lock the matching picked rows in a separate plain SELECT.
++	if frappe.db.db_type == "postgres":
++		parent = frappe.qb.DocType("Packed Item" if contains_packed_items else "Sales Order Item")
++		(
++			frappe.qb.from_(parent)
++			.select(parent.name)
++			.where(parent.name.isin(items))
++			.orderby(parent.name)
++			.for_update()
++			.run()
++		)
++		frappe.qb.from_(pi_item).select(pi_item.name).where(conditions).orderby(
++			pi_item.name
++		).for_update().run()
+ 	else:
+-		query = query.groupby(
+-			pi_item.sales_order_item,
+-			pi_item.sales_order,
+-		).where(pi_item.sales_order_item.isin(items))
++		query = query.for_update()
+ 
+ 	return query.run(as_dict=True)
+ 
+@@ -2563,14 +2576,14 @@ def get_pick_list_query(doctype, txt, searchfield, start, page_len, filters):
+ 		.select(
+ 			PICK_LIST.name,
+ 			customer.as_("customer"),
+-			Replace(GROUP_CONCAT(PICK_LIST_ITEM.sales_order).distinct(), ",", "<br>").as_("sales_order"),
++			Replace(GroupConcat(PICK_LIST_ITEM.sales_order).distinct(), ",", "<br>").as_("sales_order"),
+ 		)
+ 		.where(PICK_LIST.docstatus == 1)
+ 		.where(PICK_LIST.purpose == "Delivery")
+ 		.where(PICK_LIST.status.isin(["Open", "Partly Delivered"]))
+ 		.where(PICK_LIST.company == filters.get("company"))
+ 		.where(customer == filters.get("customer"))
+-		.groupby(PICK_LIST.name)
++		.groupby(PICK_LIST.name, customer)
+ 	)
+ 
+ 	for permission_doctype, table in (("Pick List", PICK_LIST), ("Sales Order", SALES_ORDER)):
+diff --git a/erpnext/stock/doctype/repost_item_valuation/repost_item_valuation.py b/erpnext/stock/doctype/repost_item_valuation/repost_item_valuation.py
+index 68f205164c..d4212f03f4 100644
+--- a/erpnext/stock/doctype/repost_item_valuation/repost_item_valuation.py
++++ b/erpnext/stock/doctype/repost_item_valuation/repost_item_valuation.py
+@@ -610,9 +610,9 @@ def get_mergeable_item_reposts(doc):
+ 			& (riv.docstatus == 1)
+ 			& (riv.company == doc.company)
+ 			& (riv.creation <= doc.get_repost_started_at())
+-			& (riv.allow_negative_stock == doc.allow_negative_stock)
+-			& (riv.allow_zero_rate == doc.allow_zero_rate)
+-			& (riv.skip_unchanged_entries == doc.skip_unchanged_entries)
++			& (riv.allow_negative_stock == cint(doc.allow_negative_stock))
++			& (riv.allow_zero_rate == cint(doc.allow_zero_rate))
++			& (riv.skip_unchanged_entries == cint(doc.skip_unchanged_entries))
+ 			& (riv.via_landed_cost_voucher == 0)
+ 			& (riv.recalculate_valuation_rate == 0)
+ 			& (riv.recreate_stock_ledgers == 0)
+diff --git a/erpnext/stock/doctype/serial_and_batch_bundle/serial_and_batch_bundle.py b/erpnext/stock/doctype/serial_and_batch_bundle/serial_and_batch_bundle.py
+index b0729e42d1..c81de73260 100644
+--- a/erpnext/stock/doctype/serial_and_batch_bundle/serial_and_batch_bundle.py
++++ b/erpnext/stock/doctype/serial_and_batch_bundle/serial_and_batch_bundle.py
+@@ -2,7 +2,6 @@
+ # For license information, please see license.txt
+ 
+ import collections
+-import csv
+ import json
+ import re
+ from collections import Counter, defaultdict
+@@ -14,7 +13,7 @@ from frappe.model.document import Document
+ from frappe.model.naming import make_autoname
+ from frappe.permissions import get_user_permissions
+ from frappe.query_builder import Criterion
+-from frappe.query_builder.functions import Abs, Coalesce, Concat_ws, Sum
++from frappe.query_builder.functions import Abs, Coalesce, Concat_ws, Max, Sum
+ from frappe.utils import (
+ 	cint,
+ 	create_batch,
+@@ -45,6 +44,7 @@ from erpnext.stock.serial_batch_bundle import (
+ )
+ from erpnext.stock.serial_batch_bundle import get_serial_nos as get_serial_nos_from_bundle
+ from erpnext.stock.valuation import FIFOValuation, LIFOValuation
++from erpnext.utilities.query import regexp
+ 
+ MIN_PAGE_LENGTH = 500
+ 
+@@ -4000,7 +4000,8 @@ def get_available_batches(kwargs):
+ 			batch_table.expiry_date,
+ 		)
+ 		.where(stock_ledger_entry.is_cancelled == 0)
+-		.groupby(batch_ledger.batch_no, batch_ledger.warehouse)
++		# batch_table.name is 1:1 with batch_no; postgres needs the PK to select and order by its columns
++		.groupby(batch_ledger.batch_no, batch_ledger.warehouse, batch_table.name)
+ 	)
+ 
+ 	if kwargs.get("company"):
+@@ -4254,6 +4255,10 @@ def get_stock_ledgers_for_serial_nos(kwargs):
+ 			stock_ledger_entry.actual_qty,
+ 			stock_ledger_entry.serial_no,
+ 			stock_ledger_entry.serial_and_batch_bundle,
++			# creation is the ORDER BY tiebreaker; postgres requires ORDER BY columns to be in the
++			# select list when the query is DISTINCT (added below for serial-no filters). It is unique
++			# per SLE so it doesn't change the distinct row set (serial_and_batch_bundle already is).
++			stock_ledger_entry.creation,
+ 		)
+ 		.where(stock_ledger_entry.is_cancelled == 0)
+ 		.orderby(stock_ledger_entry.posting_datetime)
+@@ -4313,7 +4318,7 @@ def get_legacy_serial_no_condition(stock_ledger_entry, serial_nos, pattern=r"\n(
+ 	"""Match the legacy serial_no text, split into regexes under the database's ~30 KB pattern limit."""
+ 	serial_no_text = Concat_ws("", "\n", stock_ledger_entry.serial_no, "\n")
+ 	return (stock_ledger_entry.serial_no != "") & Criterion.any(
+-		serial_no_text.regexp(pattern.format("|".join(batch))) for batch in get_regex_batches(serial_nos)
++		regexp(serial_no_text, pattern.format("|".join(batch))) for batch in get_regex_batches(serial_nos)
+ 	)
+ 
+ 
+@@ -4341,13 +4346,13 @@ def get_stock_ledgers_batches(kwargs):
+ 		.on(stock_ledger_entry.batch_no == batch_table.name)
+ 		.select(
+ 			stock_ledger_entry.warehouse,
+-			stock_ledger_entry.item_code,
++			Max(stock_ledger_entry.item_code).as_("item_code"),
+ 			Sum(stock_ledger_entry.actual_qty).as_("qty"),
+ 			stock_ledger_entry.batch_no,
+ 			batch_table.expiry_date,
+ 		)
+ 		.where((stock_ledger_entry.is_cancelled == 0) & (stock_ledger_entry.batch_no.isnotnull()))
+-		.groupby(stock_ledger_entry.batch_no, stock_ledger_entry.warehouse)
++		.groupby(stock_ledger_entry.batch_no, stock_ledger_entry.warehouse, batch_table.name)
+ 	)
+ 
+ 	if kwargs.get("company"):
+diff --git a/erpnext/stock/doctype/stock_entry/stock_entry.py b/erpnext/stock/doctype/stock_entry/stock_entry.py
+index e18cd6dfa2..832999d681 100644
+--- a/erpnext/stock/doctype/stock_entry/stock_entry.py
++++ b/erpnext/stock/doctype/stock_entry/stock_entry.py
+@@ -106,6 +106,7 @@ class MaxSampleAlreadyRetainedError(frappe.ValidationError):
+ 
+ from erpnext.controllers.stock_controller import StockController
+ from erpnext.controllers.subcontracting_inward_controller import SubcontractingInwardController
++from erpnext.utilities.query import first_in_group
+ 
+ form_grid_templates = {"items": "templates/form_grid/stock_entry_grid.html"}
+ 
+@@ -4391,12 +4392,13 @@ class StockEntry(StockController, SubcontractingInwardController):
+ 				Sum(SED.transfer_qty).as_("transfer_qty"),
+ 				# basic_rate is per stock UOM, so weight it by transfer_qty
+ 				(Sum(SED.basic_rate * SED.transfer_qty) / NullIf(Sum(SED.transfer_qty), 0)).as_("basic_rate"),
+-				*common_fields,
++				SED.item_code,
++				*(first_in_group(field, SED.idx) for field in common_fields[1:]),
+ 			)
+ 			.where(SE.purpose == "Manufacture")
+ 			.where(SE.work_order == self.work_order)
+ 			.groupby(SED.item_code)
+-			.orderby(SED.idx)
++			.orderby(first_in_group(SED.idx, SED.idx))
+ 			.run(as_dict=True)
+ 		)
+ 
+@@ -5082,9 +5084,9 @@ class StockEntry(StockController, SubcontractingInwardController):
+ 			.select(
+ 				Sum(job_card_secondary_item.stock_qty).as_("stock_qty"),
+ 				job_card_secondary_item.item_code,
+-				job_card_secondary_item.item_name,
+-				job_card_secondary_item.description,
+-				job_card_secondary_item.stock_uom,
++				first_in_group(job_card_secondary_item.item_name, job_card_secondary_item.idx),
++				first_in_group(job_card_secondary_item.description, job_card_secondary_item.idx),
++				first_in_group(job_card_secondary_item.stock_uom, job_card_secondary_item.idx),
+ 				job_card_secondary_item.secondary_item_type,
+ 				job_card_secondary_item.bom_secondary_item,
+ 			)
+@@ -5100,7 +5102,7 @@ class StockEntry(StockController, SubcontractingInwardController):
+ 				job_card_secondary_item.secondary_item_type,
+ 				job_card_secondary_item.bom_secondary_item,
+ 			)
+-			.orderby(job_card_secondary_item.idx)
++			.orderby(first_in_group(job_card_secondary_item.idx, job_card_secondary_item.idx))
+ 		)
+ 
+ 		if self.job_card:
+diff --git a/erpnext/stock/doctype/stock_ledger_entry/stock_ledger_entry.py b/erpnext/stock/doctype/stock_ledger_entry/stock_ledger_entry.py
+index 27de9d9d95..8f93d3c9e1 100644
+--- a/erpnext/stock/doctype/stock_ledger_entry/stock_ledger_entry.py
++++ b/erpnext/stock/doctype/stock_ledger_entry/stock_ledger_entry.py
+@@ -5,7 +5,7 @@
+ from datetime import date
+ 
+ import frappe
+-from frappe import _, bold
++from frappe import _
+ from frappe.core.doctype.role.role import get_users
+ from frappe.model.document import Document
+ from frappe.model.naming import make_autoname
+@@ -20,7 +20,6 @@ from erpnext.stock.doctype.serial_and_batch_bundle.serial_and_batch_bundle impor
+ )
+ from erpnext.stock.doctype.serial_no.serial_no import get_serial_nos as get_parsed_serial_nos
+ from erpnext.stock.serial_batch_bundle import SerialBatchBundle, get_serial_nos
+-from erpnext.stock.stock_ledger import get_previous_sle
+ from erpnext.stock.valuation_adjustment import validate_no_later_adjustment_entry
+ 
+ 
+@@ -410,7 +409,7 @@ class StockLedgerEntry(Document):
+ 			if authorized_users and frappe.session.user not in authorized_users:
+ 				last_transaction_time = frappe.db.sql(
+ 					"""
+-					select MAX(timestamp(posting_date, posting_time)) as posting_time
++					select MAX(posting_datetime) as posting_time
+ 					from `tabStock Ledger Entry`
+ 					where docstatus = 1 and is_cancelled = 0 and item_code = %s
+ 					and warehouse = %s""",
+diff --git a/erpnext/stock/doctype/stock_reconciliation/stock_reconciliation.py b/erpnext/stock/doctype/stock_reconciliation/stock_reconciliation.py
+index d45e772cf0..438e491a9d 100644
+--- a/erpnext/stock/doctype/stock_reconciliation/stock_reconciliation.py
++++ b/erpnext/stock/doctype/stock_reconciliation/stock_reconciliation.py
+@@ -11,7 +11,7 @@ from frappe.model.docstatus import DocStatus
+ from frappe.permissions import get_allowed_docs_for_doctype, get_user_permissions
+ from frappe.query_builder import Criterion
+ from frappe.query_builder.functions import IfNull, Sum
+-from frappe.utils import add_to_date, cint, cstr, flt, get_datetime, get_link_to_form, now
++from frappe.utils import add_to_date, cint, cstr, flt, get_link_to_form, now
+ from frappe.utils.data import DateTimeLikeObject
+ 
+ import erpnext
+@@ -1695,7 +1695,7 @@ def get_items_for_stock_reco(warehouse, company):
+ 			and i.has_variants = 0
+ 			and IFNULL(i.disabled, 0) = 0
+ 			and id.company = %s
+-		group by i.name
++		group by i.name, id.default_warehouse
+ 	""",
+ 		(lft, rgt, company),
+ 		as_dict=1,
+diff --git a/erpnext/stock/doctype/stock_reservation_entry/stock_reservation_entry.py b/erpnext/stock/doctype/stock_reservation_entry/stock_reservation_entry.py
+index 077fd9567f..7f6617fb09 100644
+--- a/erpnext/stock/doctype/stock_reservation_entry/stock_reservation_entry.py
++++ b/erpnext/stock/doctype/stock_reservation_entry/stock_reservation_entry.py
+@@ -8,7 +8,7 @@ import frappe
+ from frappe import _
+ from frappe.model.document import Document
+ from frappe.query_builder import Case, Order
+-from frappe.query_builder.functions import Sum
++from frappe.query_builder.functions import Max, Min, Sum
+ from frappe.utils import ceil, cint, floor, flt, nowdate, nowtime, parse_json
+ 
+ from erpnext.stock.doctype.serial_and_batch_bundle.serial_and_batch_bundle import get_batch_qty_for_stock
+@@ -1103,14 +1103,16 @@ def get_sre_reserved_warehouses_for_voucher(
+ 	query = (
+ 		frappe.qb.from_(sre)
+ 		.select(sre.warehouse)
+-		.distinct()
+ 		.where(
+ 			(sre.docstatus == 1)
+ 			& (sre.voucher_type == voucher_type)
+ 			& (sre.voucher_no == voucher_no)
+ 			& (sre.delivered_qty < sre.reserved_qty)
+ 		)
+-		.orderby(sre.creation)
++		# distinct warehouses, earliest reservation first (postgres can't ORDER BY a
++		# non-selected column under SELECT DISTINCT, so group + Min instead)
++		.groupby(sre.warehouse)
++		.orderby(Min(sre.creation))
+ 	)
+ 
+ 	if voucher_detail_no:
+@@ -1257,7 +1259,8 @@ def get_sre_reserved_batch_nos_details(item_code: str, warehouse: str, batch_nos
+ 			& (sre.reservation_based_on == "Serial and Batch")
+ 		)
+ 		.groupby(sb_entry.batch_no)
+-		.orderby(sb_entry.creation)
++		# result is collapsed into a dict below, so ordering is irrelevant; dropping the (non-grouped)
++		# ORDER BY creation keeps the GROUP BY valid on postgres.
+ 	)
+ 
+ 	if batch_nos:
+@@ -1877,10 +1880,12 @@ class StockReservation:
+ 			.inner_join(child_doctype)
+ 			.on(doctype.name == child_doctype.parent)
+ 			.select(
+-				doctype.name.as_("voucher_no"),
++				# grouped by the child PK (name), so child columns are valid on postgres via functional
++				# dependency; the parent (doctype) columns aren't, so Max() them -- constant per child row.
++				Max(doctype.name).as_("voucher_no"),
+ 				child_doctype.name.as_("voucher_detail_no"),
+ 				child_doctype[item_code_fieldname].as_("item_code"),
+-				doctype.company,
++				Max(doctype.company).as_("company"),
+ 				child_doctype.stock_uom,
+ 			)
+ 			.where((doctype.docstatus == 1) & (doctype[field].isin(docnames)))
+@@ -1890,9 +1895,9 @@ class StockReservation:
+ 		if to_doctype == "Work Order":
+ 			query = query.select(
+ 				child_doctype.source_warehouse,
+-				doctype.wip_warehouse,
+-				doctype.skip_transfer,
+-				doctype.from_wip_warehouse,
++				Max(doctype.wip_warehouse).as_("wip_warehouse"),
++				Max(doctype.skip_transfer).as_("skip_transfer"),
++				Max(doctype.from_wip_warehouse).as_("from_wip_warehouse"),
+ 				child_doctype.required_qty,
+ 				(child_doctype.required_qty - child_doctype.transferred_qty).as_("qty"),
+ 				child_doctype.stock_reserved_qty,
+diff --git a/erpnext/stock/reorder_item.py b/erpnext/stock/reorder_item.py
+index 02005e963c..d0d8f85199 100644
+--- a/erpnext/stock/reorder_item.py
++++ b/erpnext/stock/reorder_item.py
+@@ -2,7 +2,6 @@
+ # License: GNU General Public License v3. See license.txt
+ 
+ 
+-import json
+ from math import ceil
+ 
+ import frappe
+@@ -11,6 +10,7 @@ from frappe.utils import add_days, cint, escape_html, flt, nowdate
+ from frappe.utils.nestedset import get_ancestors_of
+ 
+ import erpnext
++from erpnext.utilities.query import not_past
+ 
+ ITEM_FIELDS = (
+ 	"name",
+@@ -143,11 +143,7 @@ def get_items_for_reorder() -> dict[str, list]:
+ 		.where(
+ 			(item_table.disabled == 0)
+ 			& (item_table.is_stock_item == 1)
+-			& (
+-				(item_table.end_of_life.isnull())
+-				| (item_table.end_of_life > nowdate())
+-				| (item_table.end_of_life == "0000-00-00")
+-			)
++			& not_past(item_table.end_of_life, nowdate())
+ 		)
+ 	)
+ 
+@@ -170,11 +166,7 @@ def get_reorder_levels_for_variants(itemwise_reorder):
+ 		.where(
+ 			(item_table.disabled == 0)
+ 			& (item_table.is_stock_item == 1)
+-			& (
+-				(item_table.end_of_life.isnull())
+-				| (item_table.end_of_life > nowdate())
+-				| (item_table.end_of_life == "0000-00-00")
+-			)
++			& not_past(item_table.end_of_life, nowdate())
+ 			& (item_table.variant_of.notnull())
+ 		)
+ 	)
+diff --git a/erpnext/stock/report/available_batch_report/available_batch_report.py b/erpnext/stock/report/available_batch_report/available_batch_report.py
+index 26e0a12137..160dc65dec 100644
+--- a/erpnext/stock/report/available_batch_report/available_batch_report.py
++++ b/erpnext/stock/report/available_batch_report/available_batch_report.py
+@@ -107,7 +107,8 @@ def get_batchwise_data_from_stock_ledger(filters):
+ 			Sum(table.actual_qty).as_("balance_qty"),
+ 		)
+ 		.where(table.is_cancelled == 0)
+-		.groupby(table.batch_no, table.item_code, table.warehouse)
++		# batch.name is 1:1 with batch_no; postgres needs the PK in the GROUP BY to select expiry_date
++		.groupby(table.batch_no, table.item_code, table.warehouse, batch.name)
+ 	)
+ 
+ 	query = get_query_based_on_filters(query, batch, table, filters)
+@@ -138,7 +139,8 @@ def get_batchwise_data_from_serial_batch_bundle(batchwise_data, filters):
+ 			Sum(ch_table.qty).as_("balance_qty"),
+ 		)
+ 		.where((table.is_cancelled == 0) & (table.docstatus == 1))
+-		.groupby(ch_table.batch_no, table.item_code, ch_table.warehouse)
++		# group by the same (SLE) warehouse that is selected
++		.groupby(ch_table.batch_no, table.item_code, table.warehouse, batch.name)
+ 	)
+ 
+ 	query = get_query_based_on_filters(query, batch, table, filters)
+diff --git a/erpnext/stock/report/batch_wise_balance_history/batch_wise_balance_history.py b/erpnext/stock/report/batch_wise_balance_history/batch_wise_balance_history.py
+index 279620b033..a3333cf58f 100644
+--- a/erpnext/stock/report/batch_wise_balance_history/batch_wise_balance_history.py
++++ b/erpnext/stock/report/batch_wise_balance_history/batch_wise_balance_history.py
+@@ -140,7 +140,7 @@ def get_stock_ledger_entries_for_batch_no(filters):
+ 			sle.item_code,
+ 			sle.warehouse,
+ 			sle.batch_no,
+-			sle.posting_date,
++			fn.Max(sle.posting_date).as_("posting_date"),
+ 			fn.Sum(sle.actual_qty).as_("actual_qty"),
+ 			fn.Sum(sle.stock_value_difference).as_("stock_value_difference"),
+ 		)
+@@ -188,10 +188,11 @@ def get_stock_ledger_entries_for_batch_bundle(filters):
+ 		.inner_join(batch_package)
+ 		.on(batch_package.parent == sle.serial_and_batch_bundle)
+ 		.select(
+-			sle.item_code,
+-			sle.warehouse,
++			# constant per grouped voucher_no + batch_no + warehouse, so Max() returns the same value
++			fn.Max(sle.item_code).as_("item_code"),
++			fn.Max(sle.warehouse).as_("warehouse"),
+ 			batch_package.batch_no,
+-			sle.posting_date,
++			fn.Max(sle.posting_date).as_("posting_date"),
+ 			fn.Sum(batch_package.qty).as_("actual_qty"),
+ 			fn.Sum(batch_package.stock_value_difference).as_("stock_value_difference"),
+ 		)
+diff --git a/erpnext/stock/report/product_bundle_balance/product_bundle_balance.py b/erpnext/stock/report/product_bundle_balance/product_bundle_balance.py
+index 4d018b3d80..6aee00ea6a 100644
+--- a/erpnext/stock/report/product_bundle_balance/product_bundle_balance.py
++++ b/erpnext/stock/report/product_bundle_balance/product_bundle_balance.py
+@@ -267,7 +267,7 @@ def get_item_wise_max_posting_datetime(filters, items):
+ 	sle = frappe.qb.DocType("Stock Ledger Entry")
+ 	query = (
+ 		frappe.qb.from_(sle)
+-		.select(sle.item_code, sle.warehouse, sle.name, Max(sle.posting_datetime).as_("posting_datetime"))
++		.select(sle.item_code, sle.warehouse, Max(sle.posting_datetime).as_("posting_datetime"))
+ 		.where(sle.item_code.isin(items) & (sle.is_cancelled == 0))
+ 		.groupby(sle.item_code, sle.warehouse)
+ 	)
+diff --git a/erpnext/stock/report/stock_and_account_value_comparison/stock_and_account_value_comparison.py b/erpnext/stock/report/stock_and_account_value_comparison/stock_and_account_value_comparison.py
+index f55fa5e300..d013742671 100644
+--- a/erpnext/stock/report/stock_and_account_value_comparison/stock_and_account_value_comparison.py
++++ b/erpnext/stock/report/stock_and_account_value_comparison/stock_and_account_value_comparison.py
+@@ -100,12 +100,12 @@ def get_stock_ledger_data(report_filters, filters):
+ 		"Stock Ledger Entry",
+ 		filters=filters,
+ 		fields=[
+-			"name",
++			{"MAX": "name", "as": "name"},
+ 			"voucher_type",
+ 			"voucher_no",
+ 			{"SUM": "stock_value_difference", "as": "stock_value"},
+-			"posting_date",
+-			"posting_time",
++			{"MAX": "posting_date", "as": "posting_date"},
++			{"MAX": "posting_time", "as": "posting_time"},
+ 		],
+ 		group_by="voucher_type, voucher_no",
+ 		order_by="posting_date ASC, posting_time ASC",
+@@ -127,10 +127,10 @@ def get_gl_data(report_filters, filters):
+ 		"GL Entry",
+ 		filters=filters,
+ 		fields=[
+-			"name",
++			{"MAX": "name", "as": "name"},
+ 			"voucher_type",
+ 			"voucher_no",
+-			"posting_date",
++			{"MAX": "posting_date", "as": "posting_date"},
+ 			{
+ 				"SUB": [{"SUM": "debit_in_account_currency"}, {"SUM": "credit_in_account_currency"}],
+ 				"as": "account_value",
+diff --git a/erpnext/stock/report/stock_projected_qty/stock_projected_qty.py b/erpnext/stock/report/stock_projected_qty/stock_projected_qty.py
+index 20cc3c749a..74780f07a4 100644
+--- a/erpnext/stock/report/stock_projected_qty/stock_projected_qty.py
++++ b/erpnext/stock/report/stock_projected_qty/stock_projected_qty.py
+@@ -292,17 +292,18 @@ def get_item_map(item_code, include_uom):
+ 	bin = frappe.qb.DocType("Bin")
+ 	item = frappe.qb.DocType("Item")
+ 
++	# '0000-00-00' is MariaDB's zero date, an invalid literal on postgres, where "not set" is NULL
++	alive = (item.end_of_life > today()) | item.end_of_life.isnull()
++	if frappe.db.db_type != "postgres":
++		alive |= item.end_of_life == "0000-00-00"
++
+ 	query = (
+ 		frappe.qb.from_(item)
+ 		.select(item.name, item.item_name, item.description, item.item_group, item.brand, item.stock_uom)
+ 		.where(
+ 			(item.is_stock_item == 1)
+ 			& (item.disabled == 0)
+-			& (
+-				(item.end_of_life > today())
+-				| (item.end_of_life.isnull())
+-				| (item.end_of_life == "0000-00-00")
+-			)
++			& alive
+ 			& (ExistsCriterion(frappe.qb.from_(bin).select(bin.name).where(bin.item_code == item.name)))
+ 		)
+ 	)
+diff --git a/erpnext/stock/report/total_stock_summary/total_stock_summary.py b/erpnext/stock/report/total_stock_summary/total_stock_summary.py
+index 81595a18b1..02fb6ad5b1 100644
+--- a/erpnext/stock/report/total_stock_summary/total_stock_summary.py
++++ b/erpnext/stock/report/total_stock_summary/total_stock_summary.py
+@@ -6,7 +6,7 @@ import frappe
+ from frappe import _
+ from frappe.core.doctype.user_permission.user_permission import get_user_permissions
+ from frappe.permissions import get_allowed_docs_for_doctype
+-from frappe.query_builder.functions import Sum
++from frappe.query_builder.functions import Max, Sum
+ 
+ 
+ def execute(filters=None):
+@@ -58,8 +58,9 @@ def get_total_stock(filters):
+ 	else:
+ 		query = query.select(wh.company).groupby(wh.company)
+ 
+-	query = query.select(item.item_code, item.description, Sum(bin.actual_qty).as_("actual_qty")).groupby(
+-		item.item_code
+-	)
++	# description is constant per item_code, so Max() returns the same value on postgres
++	query = query.select(
++		item.item_code, Max(item.description).as_("description"), Sum(bin.actual_qty).as_("actual_qty")
++	).groupby(item.item_code)
+ 
+ 	return query.run()
+diff --git a/erpnext/stock/serial_batch_bundle.py b/erpnext/stock/serial_batch_bundle.py
+index 1edf61b681..c40e6912e9 100644
+--- a/erpnext/stock/serial_batch_bundle.py
++++ b/erpnext/stock/serial_batch_bundle.py
+@@ -2,9 +2,9 @@ from collections import defaultdict
+ 
+ import frappe
+ from frappe import _, bold
+-from frappe.model.naming import NamingSeries, make_autoname, parse_naming_series
++from frappe.model.naming import NamingSeries, parse_naming_series
+ from frappe.query_builder import Case
+-from frappe.query_builder.functions import Coalesce, Sum, Timestamp
++from frappe.query_builder.functions import Coalesce, Sum
+ from frappe.utils import (
+ 	add_days,
+ 	cint,
+@@ -14,8 +14,6 @@ from frappe.utils import (
+ 	get_link_to_form,
+ 	getdate,
+ 	now,
+-	nowtime,
+-	today,
+ )
+ from pypika import Order
+ from pypika.terms import ExistsCriterion
+@@ -1015,7 +1013,7 @@ class BatchNoValuation(DeprecatedBatchNoValuation):
+ 		if self.stock_closing_from_datetime:
+ 			conditions &= child.posting_datetime >= self.stock_closing_from_datetime
+ 
+-		return (
++		query = (
+ 			frappe.qb.from_(child)
+ 			.select(
+ 				child.batch_no,
+@@ -1023,9 +1021,13 @@ class BatchNoValuation(DeprecatedBatchNoValuation):
+ 				Sum(child.qty).as_("qty"),
+ 			)
+ 			.where(conditions)
+-			.for_update()
+ 			.groupby(child.batch_no)
+-		).run(as_dict=True)
++		)
++		# postgres rejects FOR UPDATE alongside GROUP BY
++		if frappe.db.db_type != "postgres":
++			query = query.for_update()
++
++		return query.run(as_dict=True)
+ 
+ 	def get_batch_entry_conditions(self, child, batches: list):
+ 		"""Entries of the batches in this warehouse posted before this ledger entry."""
+diff --git a/erpnext/stock/stock_balance.py b/erpnext/stock/stock_balance.py
+index 473769a4b9..fb43c2e15b 100644
+--- a/erpnext/stock/stock_balance.py
++++ b/erpnext/stock/stock_balance.py
+@@ -5,7 +5,7 @@
+ import frappe
+ from frappe.query_builder import Case
+ from frappe.query_builder.functions import Coalesce, Round, Sum
+-from frappe.utils import cstr, flt, nowdate, nowtime
++from frappe.utils import cint, cstr, flt, nowdate, nowtime
+ 
+ from erpnext.controllers.stock_controller import create_repost_item_valuation_entry
+ 
+@@ -95,11 +95,12 @@ def get_reserved_qty(item_code, warehouse):
+ 	dont_reserve_on_return = frappe.get_cached_value(
+ 		"Selling Settings", "Selling Settings", "dont_reserve_sales_order_qty_on_sales_return"
+ 	)
++	dont_reserve_on_return = cint(dont_reserve_on_return)
+ 	# delivered_qty is net of returns, so a replacement delivery takes the returned share below 0
+ 	reserved_qty = frappe.db.sql(
+ 		f"""
+ 		select
+-			sum(dnpi_qty * (greatest(so_item_qty - so_item_delivered_qty - if(dont_reserve_qty_on_return, so_item_returned_qty, 0), 0) / so_item_qty))
++			sum(dnpi_qty * (greatest(so_item_qty - so_item_delivered_qty - case when dont_reserve_qty_on_return = 1 then so_item_returned_qty else 0 end, 0) / so_item_qty))
+ 		from
+ 			(
+ 				(select
+diff --git a/erpnext/stock/stock_ledger.py b/erpnext/stock/stock_ledger.py
+index a32b3dd5a8..657e391610 100644
+--- a/erpnext/stock/stock_ledger.py
++++ b/erpnext/stock/stock_ledger.py
+@@ -734,7 +734,16 @@ def get_items_to_be_repost(voucher_type=None, voucher_no=None, doc=None, reposti
+ 		items_to_be_repost = frappe.db.get_all(
+ 			"Stock Ledger Entry",
+ 			filters={"voucher_type": voucher_type, "voucher_no": voucher_no},
+-			fields=["item_code", "warehouse", "posting_date", "posting_time", "creation", "posting_datetime"],
++			fields=[
++				"item_code",
++				"warehouse",
++				# aggregate the non-grouped columns (earliest row per item+warehouse) so the GROUP BY
++				# is valid on Postgres; a single voucher's entries share posting_date/time per group
++				{"MIN": "posting_date", "as": "posting_date"},
++				{"MIN": "posting_time", "as": "posting_time"},
++				{"MIN": "creation", "as": "creation"},
++				{"MIN": "posting_datetime", "as": "posting_datetime"},
++			],
+ 			order_by="creation asc",
+ 			group_by="item_code, warehouse",
+ 		)
+diff --git a/erpnext/stock/utils.py b/erpnext/stock/utils.py
+index 612310e586..279bcd9b4f 100644
+--- a/erpnext/stock/utils.py
++++ b/erpnext/stock/utils.py
+@@ -229,7 +229,7 @@ def get_latest_stock_qty(item_code: str, warehouse: str | None = None):
+ 		if is_group:
+ 			values.extend([lft, rgt])
+ 			condition += "and exists (\
+-				select name from `tabWarehouse` wh where wh.name = tabBin.warehouse\
++				select name from `tabWarehouse` wh where wh.name = `tabBin`.warehouse\
+ 				and wh.lft >= %s and wh.rgt <= %s)"
+ 
+ 		else:

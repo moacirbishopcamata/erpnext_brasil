@@ -1,0 +1,643 @@
+diff --git a/erpnext/buying/doctype/request_for_quotation/request_for_quotation.py b/erpnext/buying/doctype/request_for_quotation/request_for_quotation.py
+index b375e3e8e6..baf39b6e64 100644
+--- a/erpnext/buying/doctype/request_for_quotation/request_for_quotation.py
++++ b/erpnext/buying/doctype/request_for_quotation/request_for_quotation.py
+@@ -706,8 +706,8 @@ def get_item_from_material_requests_based_on_supplier(source_name, target_doc=No
+ 			AND item.name = item_supp.parent
+ 			AND mr_item.parent = mr.name
+ 			AND mr_item.item_code = item.name
+-			AND mr.status != "Stopped"
+-			AND mr.material_request_type = "Purchase"
++			AND mr.status != 'Stopped'
++			AND mr.material_request_type = 'Purchase'
+ 			AND mr.docstatus = 1
+ 			AND mr.per_ordered < 99.99""",
+ 		{"supplier": source_name},
+diff --git a/erpnext/buying/doctype/supplier_scorecard_variable/supplier_scorecard_variable.py b/erpnext/buying/doctype/supplier_scorecard_variable/supplier_scorecard_variable.py
+index f657e6eb2b..86e781a762 100644
+--- a/erpnext/buying/doctype/supplier_scorecard_variable/supplier_scorecard_variable.py
++++ b/erpnext/buying/doctype/supplier_scorecard_variable/supplier_scorecard_variable.py
+@@ -7,13 +7,11 @@ import sys
+ import frappe
+ from frappe import _
+ from frappe.model.document import Document
+-from frappe.query_builder import CustomFunction
+ from frappe.query_builder.functions import Count, Sum
+ from frappe.utils import date_diff, flt
+ 
+ from erpnext.controllers.status_updater import COMPLETE_PERCENTAGE
+-
+-DateDiff = CustomFunction("DATEDIFF", ["end_date", "start_date"])
++from erpnext.utilities.query import date_diff as sql_date_diff
+ 
+ 
+ class VariablePathNotFound(frappe.ValidationError):
+@@ -69,7 +67,7 @@ def get_item_workdays(scorecard):
+ 		frappe.qb.from_(PO_Item)
+ 		.join(PO)
+ 		.on(PO_Item.parent == PO.name)
+-		.select(Sum(DateDiff(scorecard.end_date, PO_Item.schedule_date) * (PO_Item.qty)))
++		.select(Sum(sql_date_diff(scorecard.end_date, PO_Item.schedule_date) * (PO_Item.qty)))
+ 		.where(PO.supplier == scorecard.supplier)
+ 		.where(PO.docstatus == 1)
+ 		.where(PO_Item.received_qty < PO_Item.qty)
+@@ -158,7 +156,7 @@ def get_total_days_late(scorecard):
+ 		.on(PR_Item.purchase_order_item == PO_Item.name)
+ 		.join(PO)
+ 		.on(PO_Item.parent == PO.name)
+-		.select(Sum(DateDiff(PR.posting_date, PO_Item.schedule_date) * PR_Item.qty))
++		.select(Sum(sql_date_diff(PR.posting_date, PO_Item.schedule_date) * PR_Item.qty))
+ 		.where(PO.supplier == scorecard.supplier)
+ 		.where(PO_Item.schedule_date[scorecard.start_date : scorecard.end_date])
+ 		.where(PO_Item.schedule_date < PR.posting_date)
+@@ -170,7 +168,10 @@ def get_total_days_late(scorecard):
+ 		.join(PO)
+ 		.on(PO_Item.parent == PO.name)
+ 		.select(
+-			Sum(DateDiff(scorecard.end_date, PO_Item.schedule_date) * (PO_Item.qty - PO_Item.received_qty))
++			Sum(
++				sql_date_diff(scorecard.end_date, PO_Item.schedule_date)
++				* (PO_Item.qty - PO_Item.received_qty)
++			)
+ 		)
+ 		.where(PO.supplier == scorecard.supplier)
+ 		.where(PO.docstatus == 1)
+@@ -597,7 +598,7 @@ def get_rfq_response_days(scorecard):
+ 		.on(sq_item.request_for_quotation_item == rfq_item.name)
+ 		.join(sq)
+ 		.on(sq_item.parent == sq.name)
+-		.select(rfq.name, sq.name, DateDiff(sq.transaction_date, rfq.transaction_date))
++		.select(rfq.name, sq.name, sql_date_diff(sq.transaction_date, rfq.transaction_date))
+ 		.distinct()
+ 		.where(rfq_sup.supplier == scorecard.supplier)
+ 		.where(sq.supplier == scorecard.supplier)
+diff --git a/erpnext/buying/report/requested_items_to_order_and_receive/requested_items_to_order_and_receive.py b/erpnext/buying/report/requested_items_to_order_and_receive/requested_items_to_order_and_receive.py
+index 99a28a9c5f..cffca88931 100644
+--- a/erpnext/buying/report/requested_items_to_order_and_receive/requested_items_to_order_and_receive.py
++++ b/erpnext/buying/report/requested_items_to_order_and_receive/requested_items_to_order_and_receive.py
+@@ -6,7 +6,7 @@ import copy
+ 
+ import frappe
+ from frappe import _
+-from frappe.query_builder.functions import Coalesce, Sum
++from frappe.query_builder.functions import Coalesce, Max, Min, Sum
+ from frappe.utils import cint, date_diff, flt, getdate
+ 
+ from erpnext.accounts.report.utils import validate_date_range
+@@ -47,13 +47,13 @@ def get_data(filters):
+ 		.on(mr_item.parent == mr.name)
+ 		.select(
+ 			mr.name.as_("material_request"),
+-			mr.transaction_date.as_("date"),
+-			mr_item.schedule_date.as_("required_date"),
++			# non-grouped columns are constant per grouped mr.name / item_code -> Max() keeps the
++			# GROUP BY valid on postgres while returning the same value MySQL picked.
++			Max(mr.transaction_date).as_("date"),
++			Min(mr_item.schedule_date).as_("required_date"),
+ 			mr_item.item_code.as_("item_code"),
+ 			Sum(Coalesce(mr_item.qty, 0)).as_("qty"),
+ 			Sum(Coalesce(mr_item.stock_qty, 0)).as_("stock_qty"),
+-			Coalesce(mr_item.uom, "").as_("uom"),
+-			Coalesce(mr_item.stock_uom, "").as_("stock_uom"),
+ 			Sum(Coalesce(mr_item.ordered_qty, 0)).as_("ordered_qty"),
+ 			Sum(Coalesce(mr_item.received_qty, 0)).as_("received_qty"),
+ 			(Sum(Coalesce(mr_item.stock_qty, 0)) - Sum(Coalesce(mr_item.received_qty, 0))).as_(
+@@ -61,9 +61,7 @@ def get_data(filters):
+ 			),
+ 			Sum(Coalesce(mr_item.received_qty, 0)).as_("received_qty"),
+ 			(Sum(Coalesce(mr_item.stock_qty, 0)) - Sum(Coalesce(mr_item.ordered_qty, 0))).as_("qty_to_order"),
+-			mr_item.item_name,
+-			mr_item.description,
+-			mr.company,
++			Max(mr.company).as_("company"),
+ 		)
+ 		.where(
+ 			(mr.material_request_type == "Purchase")
+@@ -75,9 +73,31 @@ def get_data(filters):
+ 
+ 	query = get_conditions(filters, query, mr, mr_item)  # add conditional conditions
+ 
+-	query = query.groupby(mr.name, mr_item.item_code).orderby(mr.transaction_date, mr.schedule_date)
+-	data = query.run(as_dict=True)
+-	return data
++	query = query.groupby(mr.name, mr_item.item_code).orderby(Max(mr.transaction_date), Max(mr.schedule_date))
++	rows = query.run(as_dict=True)
++	apply_representative_lines(rows)
++	return rows
++
++
++def apply_representative_lines(rows):
++	"""Fill the line-level columns from one real Material Request Item line: the first by idx."""
++	material_requests = list({row.material_request for row in rows})
++	representative = {}
++	if material_requests:
++		for line in frappe.get_all(
++			"Material Request Item",
++			filters={"parent": ("in", material_requests), "docstatus": 1},
++			fields=["parent", "item_code", "item_name", "description", "uom", "stock_uom"],
++			order_by="idx",
++		):
++			representative.setdefault((line.parent, line.item_code), line)
++
++	for row in rows:
++		line = representative.get((row.material_request, row.item_code))
++		row.item_name = line.item_name if line else None
++		row.description = line.description if line else None
++		row.uom = line.uom if line else ""
++		row.stock_uom = line.stock_uom if line else ""
+ 
+ 
+ def get_conditions(filters, query, mr, mr_item):
+diff --git a/erpnext/crm/report/lost_opportunity/lost_opportunity.py b/erpnext/crm/report/lost_opportunity/lost_opportunity.py
+index 090fe4ed29..af2735c9bd 100644
+--- a/erpnext/crm/report/lost_opportunity/lost_opportunity.py
++++ b/erpnext/crm/report/lost_opportunity/lost_opportunity.py
+@@ -5,7 +5,7 @@
+ import frappe
+ from frappe import _
+ from frappe.query_builder import DocType
+-from frappe.query_builder.custom import GROUP_CONCAT
++from frappe.query_builder.custom import GROUP_CONCAT, STRING_AGG
+ from frappe.utils.nestedset import get_descendants_of
+ 
+ from erpnext.accounts.report.utils import validate_date_range
+@@ -76,6 +76,12 @@ def get_columns():
+ 
+ 
+ def get_data(filters):
++	lost_reason = OpportunityLostReasonDetail.lost_reason
++	if frappe.db.db_type == "postgres":
++		lost_reasons = STRING_AGG(lost_reason, ", ")
++	else:
++		lost_reasons = GROUP_CONCAT(lost_reason).separator(", ")
++
+ 	query = (
+ 		frappe.qb.from_(Opportunity)
+ 		.left_join(OpportunityLostReasonDetail)
+@@ -89,7 +95,7 @@ def get_data(filters):
+ 			Opportunity.party_name,
+ 			Opportunity.customer_name,
+ 			Opportunity.opportunity_type,
+-			GROUP_CONCAT(OpportunityLostReasonDetail.lost_reason, alias="lost_reason").separator(", "),
++			lost_reasons.as_("lost_reason"),
+ 			Opportunity.sales_stage,
+ 			Opportunity.territory,
+ 		)
+diff --git a/erpnext/edi/doctype/code_list/code_list.py b/erpnext/edi/doctype/code_list/code_list.py
+index 70649e8cc5..d8f2b86742 100644
+--- a/erpnext/edi/doctype/code_list/code_list.py
++++ b/erpnext/edi/doctype/code_list/code_list.py
+@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING
+ import frappe
+ from frappe import _
+ from frappe.model.document import Document
++from frappe.query_builder.functions import Min
+ from frappe.utils import escape_html
+ 
+ if TYPE_CHECKING:
+@@ -188,8 +189,9 @@ def get_docnames_for(code_list: str, doctype: str, code: str) -> tuple[str]:
+ 			& (CommonCode.common_code == code)
+ 			& (CommonCode.code_list == code_list)
+ 		)
+-		.distinct()
+-		.orderby(DynamicLink.idx)
++		# postgres can't ORDER BY a non-selected column under DISTINCT, so group + Min instead
++		.groupby(DynamicLink.link_name)
++		.orderby(Min(DynamicLink.idx))
+ 	).run()
+ 
+ 	return tuple(d[0] for d in docnames) if docnames else ()
+diff --git a/erpnext/projects/doctype/project/project.py b/erpnext/projects/doctype/project/project.py
+index 32cabf9d74..590bcdbc66 100644
+--- a/erpnext/projects/doctype/project/project.py
++++ b/erpnext/projects/doctype/project/project.py
+@@ -9,18 +9,19 @@ from email_reply_parser import EmailReplyParser
+ from frappe import _, qb
+ from frappe.desk.reportview import get_match_cond
+ from frappe.model.document import Document
+-from frappe.query_builder import Case, Interval
+-from frappe.query_builder.functions import Count, CurDate, Date, Sum, UnixTimestamp
++from frappe.query_builder import Case
++from frappe.query_builder.functions import Count, Date, Sum, UnixTimestamp
+ from frappe.utils import (
+ 	add_days,
++	add_years,
+ 	create_batch,
+ 	flt,
+ 	get_datetime,
+ 	get_link_to_form,
+ 	get_string_between,
+ 	get_time,
+-	get_url,
+ 	getdate,
++	nowdate,
+ 	nowtime,
+ 	today,
+ )
+@@ -493,9 +494,9 @@ def get_timeline_data(doctype: str, name: str) -> dict[int, int]:
+ 
+ 	return dict(
+ 		frappe.qb.from_(timesheet_detail)
+-		.select(UnixTimestamp(timesheet_detail.from_time), Count("*"))
++		.select(UnixTimestamp(Date(timesheet_detail.from_time)), Count("*"))
+ 		.where(timesheet_detail.project == name)
+-		.where(timesheet_detail.from_time > CurDate() - Interval(years=1))
++		.where(timesheet_detail.from_time > add_years(nowdate(), -1))
+ 		.where(timesheet_detail.docstatus < 2)
+ 		.groupby(Date(timesheet_detail.from_time))
+ 		.run()
+@@ -575,7 +576,7 @@ def get_users_for_project(doctype, txt, searchfield, start, page_len, filters):
+ 		"""select name, concat_ws(' ', first_name, middle_name, last_name)
+ 		from `tabUser`
+ 		where enabled=1
+-			and name not in ("Guest", "Administrator")
++			and name not in ('Guest', 'Administrator')
+ 			and ({key} like %(txt)s
+ 				or full_name like %(txt)s)
+ 			{fcond} {mcond}
+diff --git a/erpnext/projects/report/daily_timesheet_summary/daily_timesheet_summary.py b/erpnext/projects/report/daily_timesheet_summary/daily_timesheet_summary.py
+index e5b80a6e71..77b731f55b 100644
+--- a/erpnext/projects/report/daily_timesheet_summary/daily_timesheet_summary.py
++++ b/erpnext/projects/report/daily_timesheet_summary/daily_timesheet_summary.py
+@@ -57,9 +57,15 @@ def get_data(conditions, filters):
+ def get_conditions(filters):
+ 	conditions = "`tabTimesheet`.docstatus = 1"
+ 	if filters.get("from_date"):
+-		conditions += " and `tabTimesheet Detail`.from_time >= timestamp(%(from_date)s, %(from_time)s)"
++		conditions += " and `tabTimesheet Detail`.from_time >= cast(concat(%(from_date)s, ' ', %(from_time)s) as {datetime})"
+ 	if filters.get("to_date"):
+-		conditions += " and `tabTimesheet Detail`.from_time < timestamp(%(to_date)s, %(to_time)s)"
++		conditions += (
++			" and `tabTimesheet Detail`.from_time < cast(concat(%(to_date)s, ' ', %(to_time)s) as {datetime})"
++		)
++
++	conditions = conditions.replace(
++		"{datetime}", "timestamp" if frappe.db.db_type == "postgres" else "datetime"
++	)
+ 
+ 	match_conditions = build_match_conditions("Timesheet")
+ 	if match_conditions:
+diff --git a/erpnext/regional/report/irs_1099/irs_1099.py b/erpnext/regional/report/irs_1099/irs_1099.py
+index 401a6bd9c4..952681c04c 100644
+--- a/erpnext/regional/report/irs_1099/irs_1099.py
++++ b/erpnext/regional/report/irs_1099/irs_1099.py
+@@ -131,7 +131,7 @@ def get_payer_address_html(company):
+ 		WHERE
+ 			is_your_company_address = 1
+ 		ORDER BY
+-			address_type="Postal" DESC, address_type="Billing" DESC
++			address_type='Postal' DESC, address_type='Billing' DESC
+ 		LIMIT 1
+ 	""",
+ 		{"company": company},
+@@ -155,11 +155,11 @@ def get_street_address_html(party_type, party):
+ 			`tabDynamic Link` link,
+ 			`tabAddress` address
+ 		WHERE
+-			link.parenttype = "Address"
++			link.parenttype = 'Address'
+ 				AND link.link_name = %(party)s
+ 		ORDER BY
+-			address.address_type="Postal" DESC,
+-			address.address_type="Billing" DESC
++			address.address_type='Postal' DESC,
++			address.address_type='Billing' DESC
+ 		LIMIT 1
+ 	""",
+ 		{"party": party},
+diff --git a/erpnext/selling/doctype/sales_order/sales_order.py b/erpnext/selling/doctype/sales_order/sales_order.py
+index d55c9afcb8..46823c7d79 100755
+--- a/erpnext/selling/doctype/sales_order/sales_order.py
++++ b/erpnext/selling/doctype/sales_order/sales_order.py
+@@ -698,8 +698,7 @@ class SalesOrder(SellingController):
+ 
+ 	def check_modified_date(self):
+ 		mod_db = frappe.db.get_value("Sales Order", self.name, "modified")
+-		date_diff = frappe.db.sql(f"select TIMEDIFF('{mod_db}', '{cstr(self.modified)}')")
+-		if date_diff and date_diff[0][0]:
++		if mod_db and cstr(mod_db) != cstr(self.modified):
+ 			frappe.throw(_("{0} {1} has been modified. Please refresh.").format(self.doctype, self.name))
+ 
+ 	def update_status(self, status):
+@@ -1399,10 +1398,10 @@ def make_material_request(source_name: str, target_doc: str | dict | Document |
+ 					"delivery_date": "schedule_date",
+ 					"bom_no": "bom_no",
+ 				},
+-				"condition": lambda item: not frappe.db.exists(
+-					"Product Bundle", {"name": item.item_code, "disabled": 0}
+-				)
+-				and get_remaining_qty(item) > 0,
++				"condition": lambda item: (
++					not frappe.db.exists("Product Bundle", {"name": item.item_code, "disabled": 0})
++					and get_remaining_qty(item) > 0
++				),
+ 				"postprocess": update_item,
+ 			},
+ 		},
+@@ -1863,16 +1862,21 @@ def make_sales_invoice(
+ 					"parent": "sales_order",
+ 				},
+ 				"postprocess": update_item,
+-				"condition": lambda doc: not args.get("skip_item_mapping")
+-				and select_item(doc)
+-				and (
+-					doc.name not in mapped_qty_by_item
+-					if is_unit_price_row(doc)
+-					else (
+-						doc.qty
+-						and (
+-							((doc.base_amount == 0 or is_amount_billable(doc)) and get_pending_qty(doc) > 0)
+-							or is_qty_billed_below_amount(doc)
++				"condition": lambda doc: (
++					not args.get("skip_item_mapping")
++					and select_item(doc)
++					and (
++						doc.name not in mapped_qty_by_item
++						if is_unit_price_row(doc)
++						else (
++							doc.qty
++							and (
++								(
++									(doc.base_amount == 0 or is_amount_billable(doc))
++									and get_pending_qty(doc) > 0
++								)
++								or is_qty_billed_below_amount(doc)
++							)
+ 						)
+ 					)
+ 				),
+@@ -1980,7 +1984,6 @@ def get_events(start, end, filters=None):
+ 			`tabSales Order`, `tabSales Order Item`
+ 		where `tabSales Order`.name = `tabSales Order Item`.parent
+ 			and `tabSales Order`.skip_delivery_note = 0
+-			and (ifnull(`tabSales Order Item`.delivery_date, '0000-00-00')!= '0000-00-00') \
+ 			and (`tabSales Order Item`.delivery_date between %(start)s and %(end)s)
+ 			and `tabSales Order`.docstatus < 2
+ 			{conditions}
+@@ -2152,9 +2155,11 @@ def make_purchase_order(source_name, selected_items=None, target_doc=None):
+ 						"pricing_rules",
+ 					],
+ 					"postprocess": update_item_for_packed_item,
+-					"condition": lambda doc, s=supplier: doc.parent_detail_docname in items_to_map
+-					and items_to_map[doc.parent_detail_docname] == s
+-					and flt(doc.ordered_qty) < flt(doc.qty),
++					"condition": lambda doc, s=supplier: (
++						doc.parent_detail_docname in items_to_map
++						and items_to_map[doc.parent_detail_docname] == s
++						and flt(doc.ordered_qty) < flt(doc.qty)
++					),
+ 				},
+ 			},
+ 			target_doc,
+diff --git a/erpnext/selling/report/inactive_customers/inactive_customers.py b/erpnext/selling/report/inactive_customers/inactive_customers.py
+index 8db4372600..d17abd4fbc 100644
+--- a/erpnext/selling/report/inactive_customers/inactive_customers.py
++++ b/erpnext/selling/report/inactive_customers/inactive_customers.py
+@@ -5,11 +5,13 @@
+ import frappe
+ from frappe import _
+ from frappe.permissions import get_user_permissions
+-from frappe.query_builder import Case, CustomFunction
++from frappe.query_builder import Case
+ from frappe.query_builder.functions import Count, Max, Sum
+-from frappe.utils import cint
++from frappe.utils import cint, nowdate
+ from pypika.analytics import RowNumber
+ 
++from erpnext.utilities.query import date_diff
++
+ 
+ def execute(filters=None):
+ 	filters = filters or {}
+@@ -43,9 +45,6 @@ def get_sales_details(doctype):
+ 	customer = frappe.qb.DocType("Customer")
+ 	sales = frappe.qb.DocType(doctype)
+ 
+-	date_diff = CustomFunction("DATEDIFF", ["d1", "d2"])
+-	current_date = CustomFunction("CURRENT_DATE", [])
+-
+ 	if doctype == "Sales Order":
+ 		date_col = sales.transaction_date
+ 		# a Closed order is only partially fulfilled, so count it pro rata by delivery
+@@ -64,7 +63,7 @@ def get_sales_details(doctype):
+ 		num_of_order = Count(Case().when(not_return, sales.name)).distinct()
+ 		last_order_date = Max(Case().when(not_return, date_col))
+ 
+-	days_since_last_order = date_diff(current_date(), last_order_date)
++	days_since_last_order = date_diff(nowdate(), last_order_date)
+ 
+ 	query = (
+ 		frappe.qb.from_(customer)
+diff --git a/erpnext/selling/report/payment_terms_status_for_sales_order/payment_terms_status_for_sales_order.py b/erpnext/selling/report/payment_terms_status_for_sales_order/payment_terms_status_for_sales_order.py
+index 10a022efd8..05d4500d4d 100644
+--- a/erpnext/selling/report/payment_terms_status_for_sales_order/payment_terms_status_for_sales_order.py
++++ b/erpnext/selling/report/payment_terms_status_for_sales_order/payment_terms_status_for_sales_order.py
+@@ -3,7 +3,9 @@
+ 
+ import frappe
+ from frappe import _, qb, query_builder
+-from frappe.query_builder import Criterion, functions
++from frappe.query_builder import Criterion
++from frappe.query_builder.functions import Max, Sum
++from frappe.utils import flt
+ from frappe.utils.dateutils import getdate
+ from pypika.terms import Bracket, LiteralValue
+ 
+@@ -186,9 +188,6 @@ def get_so_with_invoices(filters):
+ 	conditions = get_conditions(filters)
+ 	filter_criterions = build_filter_criterions(filters)
+ 
+-	datediff = query_builder.CustomFunction("DATEDIFF", ["cur_date", "due_date"])
+-	ifelse = query_builder.CustomFunction("IF", ["condition", "then", "else"])
+-
+ 	query_so = (
+ 		qb.from_(so)
+ 		.join(soi)
+@@ -200,7 +199,8 @@ def get_so_with_invoices(filters):
+ 		.select(
+ 			so.customer,
+ 			so.transaction_date.as_("submitted"),
+-			ifelse(datediff(ps.due_date, functions.CurDate()) < 0, "Overdue", "Unpaid").as_("status"),
++			# CASE + a Python date is portable; MySQL's IF()/DATEDIFF()/CURDATE() don't exist on postgres
++			query_builder.Case().when(ps.due_date < getdate(), "Overdue").else_("Unpaid").as_("status"),
+ 			ps.payment_term,
+ 			ps.description,
+ 			ps.due_date,
+@@ -236,15 +236,56 @@ def get_so_with_invoices(filters):
+ 			.on(si.name == sii.parent)
+ 			.inner_join(soi)
+ 			.on(soi.name == sii.so_detail)
+-			.select(sii.sales_order, sii.parent.as_("invoice"), si.base_grand_total.as_("invoice_amount"))
+-			.where((sii.sales_order.isin([x.name for x in sorders])) & (si.docstatus == 1))
+-			.groupby(sii.parent)
++			.select(
++				# One row per (invoice, sales_order). An invoice can bill several Sales Orders; grouping
++				# by the invoice alone and taking Max(sales_order) credited the whole invoice to one
++				# arbitrary order and starved the rest. sales_order/invoice are GROUP BY keys and
++				# base_grand_total is constant per invoice; the grand total is split across the orders
++				# below in proportion to each order's net line amount on this invoice.
++				sii.sales_order.as_("sales_order"),
++				sii.parent.as_("invoice"),
++				Sum(sii.base_net_amount).as_("order_net_amount"),
++				Max(si.base_grand_total).as_("invoice_grand_total"),
++			)
++			.where(
++				sii.parent.isin(
++					qb.from_(sii).select(sii.parent).where(sii.sales_order.isin([x.name for x in sorders]))
++				)
++				& (si.docstatus == 1)
++			)
++			.groupby(sii.parent, sii.sales_order)
++			# invoices are consumed FIFO; MariaDB returns them in group order implicitly
++			.orderby(sii.parent, sii.sales_order)
+ 		)
+ 		invoices = query_inv.run(as_dict=True)
++		allocate_invoice_amount_across_orders(invoices)
+ 
+ 	return sorders, invoices
+ 
+ 
++def allocate_invoice_amount_across_orders(invoices):
++	"""Split each invoice's grand total across the Sales Orders it bills, proportional to each order's net
++	line amount. A single-order invoice keeps the full grand total (ratio 1). The last order (sorted, so
++	both engines agree) absorbs the rounding residual, so the shares always sum back to the grand total."""
++	rows_by_invoice = {}
++	for row in invoices:
++		rows_by_invoice.setdefault(row.invoice, []).append(row)
++
++	for rows in rows_by_invoice.values():
++		rows.sort(key=lambda r: r.sales_order)
++		total_net = sum(flt(r.order_net_amount) for r in rows)
++		grand_total = flt(rows[0].invoice_grand_total)
++		if not total_net:
++			for r in rows:
++				r.invoice_amount = grand_total / len(rows)
++			continue
++		allocated = 0.0
++		for r in rows[:-1]:
++			r.invoice_amount = grand_total * flt(r.order_net_amount) / total_net
++			allocated += r.invoice_amount
++		rows[-1].invoice_amount = grand_total - allocated
++
++
+ def set_payment_terms_statuses(sales_orders, invoices, filters):
+ 	"""
+ 	compute status for payment terms with associated sales invoice using FIFO
+diff --git a/erpnext/selling/report/sales_analytics/sales_analytics.py b/erpnext/selling/report/sales_analytics/sales_analytics.py
+index e68ddeab21..c3f1907d45 100644
+--- a/erpnext/selling/report/sales_analytics/sales_analytics.py
++++ b/erpnext/selling/report/sales_analytics/sales_analytics.py
+@@ -545,8 +545,8 @@ class Analytics:
+ 			frappe.throw(_("Invalid Document Type {0}").format(self.filters.doc_type))
+ 
+ 		self.group_entries = frappe.db.sql(
+-			f""" select * from (select "Order Types" as name, 0 as lft,
+-			2 as rgt, '' as parent union select distinct order_type as name, 1 as lft, 1 as rgt, "Order Types" as parent
++			f""" select * from (select 'Order Types' as name, 0 as lft,
++			2 as rgt, '' as parent union select distinct order_type as name, 1 as lft, 1 as rgt, 'Order Types' as parent
+ 			from `tab{self.filters.doc_type}` where ifnull(order_type, '') != '') as b order by lft, name
+ 		""",
+ 			as_dict=1,
+diff --git a/erpnext/selling/report/sales_order_analysis/sales_order_analysis.py b/erpnext/selling/report/sales_order_analysis/sales_order_analysis.py
+index a2854ad10c..10c5ef4206 100644
+--- a/erpnext/selling/report/sales_order_analysis/sales_order_analysis.py
++++ b/erpnext/selling/report/sales_order_analysis/sales_order_analysis.py
+@@ -13,6 +13,7 @@ from frappe.utils.nestedset import get_descendants_of
+ 
+ import erpnext
+ from erpnext.accounts.report.utils import validate_date_range
++from erpnext.utilities.query import date_diff
+ 
+ 
+ def execute(filters=None):
+@@ -61,8 +62,7 @@ def get_data(filters):
+ 	si = qb.DocType("Sales Invoice")
+ 
+ 	# use the app's today rather than the DB server's CURRENT_DATE so delay_days is timezone-stable
+-	datediff = CustomFunction("DATEDIFF", ["end_date", "start_date"])
+-	delay = datediff(nowdate(), soi.delivery_date)
++	delay = date_diff(nowdate(), soi.delivery_date)
+ 	conversion_rate = Coalesce(so.conversion_rate, 1)
+ 	is_closed = so.status == "Closed"
+ 	no_delay = so.status.isin(["Completed", "To Bill", "Closed"])
+diff --git a/erpnext/setup/doctype/company/company.py b/erpnext/setup/doctype/company/company.py
+index 7a39d62f5e..bb3bd4d041 100644
+--- a/erpnext/setup/doctype/company/company.py
++++ b/erpnext/setup/doctype/company/company.py
+@@ -12,13 +12,13 @@ from frappe.contacts.address_and_contact import load_address_and_contact
+ from frappe.custom.doctype.property_setter.property_setter import make_property_setter
+ from frappe.desk.page.setup_wizard.setup_wizard import make_records
+ from frappe.utils import (
+-	add_months,
++	add_years,
+ 	cint,
+-	formatdate,
+ 	get_first_day,
+ 	get_last_day,
+ 	get_link_to_form,
+ 	get_timestamp,
++	nowdate,
+ 	today,
+ )
+ from frappe.utils.nestedset import NestedSet, get_root_of, rebuild_tree
+@@ -1132,12 +1132,12 @@ def get_all_transactions_annual_history(company):
+ 		where
+ 			company=%s
+ 			and
+-			transaction_date > date_sub(curdate(), interval 1 year)
++			transaction_date > %s
+ 
+ 		group by
+ 			transaction_date
+ 			""",
+-		(company),
++		(company, add_years(nowdate(), -1)),
+ 		as_dict=True,
+ 	)
+ 
+diff --git a/erpnext/setup/doctype/email_digest/email_digest.py b/erpnext/setup/doctype/email_digest/email_digest.py
+index a6f052240f..f798bdc103 100644
+--- a/erpnext/setup/doctype/email_digest/email_digest.py
++++ b/erpnext/setup/doctype/email_digest/email_digest.py
+@@ -8,7 +8,6 @@ import frappe
+ import frappe.desk.notifications
+ from dateutil.relativedelta import relativedelta
+ from frappe import _
+-from frappe.query_builder import Case
+ from frappe.query_builder.functions import Count, IfNull, Sum
+ from frappe.utils import (
+ 	add_to_date,
+@@ -298,7 +297,7 @@ class EmailDigest(Document):
+ 		todo_list = frappe.db.sql(
+ 			"""select *
+ 			from `tabToDo` where (owner=%s or assigned_by=%s) and status='Open'
+-			order by field(priority, 'High', 'Medium', 'Low') asc, date asc limit 20""",
++			order by case priority when 'High' then 1 when 'Medium' then 2 when 'Low' then 3 else 0 end asc, date asc limit 20""",
+ 			(user_id, user_id),
+ 			as_dict=True,
+ 		)
+diff --git a/erpnext/setup/doctype/sales_person/sales_person.py b/erpnext/setup/doctype/sales_person/sales_person.py
+index 367a35edad..54678c280e 100644
+--- a/erpnext/setup/doctype/sales_person/sales_person.py
++++ b/erpnext/setup/doctype/sales_person/sales_person.py
+@@ -8,9 +8,8 @@ from urllib.parse import urlencode
+ 
+ import frappe
+ from frappe import _
+-from frappe.query_builder import Interval
+-from frappe.query_builder.functions import Count, CurDate, UnixTimestamp
+-from frappe.utils import flt, get_link_to_form
++from frappe.query_builder.functions import Count, UnixTimestamp
++from frappe.utils import add_years, flt, get_link_to_form, nowdate
+ from frappe.utils.data import get_url_to_list
+ from frappe.utils.nestedset import NestedSet
+ 
+@@ -173,7 +172,7 @@ def get_timeline_data(doctype: str, name: str) -> dict[int, int]:
+ 			.select(UnixTimestamp(transaction[date_field]), Count("*"))
+ 			.where(sales_team.sales_person == name)
+ 			.where(transaction.docstatus == 1)
+-			.where(transaction[date_field] > CurDate() - Interval(years=1))
++			.where(transaction[date_field] > add_years(nowdate(), -1))
+ 			.groupby(transaction[date_field])
+ 			.run()
+ 		)

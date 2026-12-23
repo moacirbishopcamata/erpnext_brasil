@@ -1,0 +1,1021 @@
+diff --git a/erpnext/accounts/doctype/bank_clearance/bank_clearance.py b/erpnext/accounts/doctype/bank_clearance/bank_clearance.py
+index b02b242547..99b54844f0 100644
+--- a/erpnext/accounts/doctype/bank_clearance/bank_clearance.py
++++ b/erpnext/accounts/doctype/bank_clearance/bank_clearance.py
+@@ -7,11 +7,12 @@ from frappe import _, msgprint
+ from frappe.model.document import Document
+ from frappe.query_builder import Case
+ from frappe.query_builder.custom import ConstantColumn
+-from frappe.query_builder.functions import Coalesce, Sum
++from frappe.query_builder.functions import Coalesce, Max, Sum
+ from frappe.utils import cint, flt, fmt_money, getdate
+ from pypika import Order
+ 
+ import erpnext
++from erpnext.utilities.query import is_unset
+ 
+ form_grid_templates = {"journal_entries": "templates/form_grid/bank_reconciliation_grid.html"}
+ 
+@@ -269,14 +270,15 @@ def get_payment_entries_for_bank_clearance(
+ 		.select(
+ 			ConstantColumn("Journal Entry").as_("payment_document"),
+ 			journal_entry.name.as_("payment_entry"),
+-			journal_entry.cheque_no.as_("cheque_number"),
+-			journal_entry.cheque_date,
++			# constant per grouped entry and account, so Max() returns the same value on postgres
++			Max(journal_entry.cheque_no).as_("cheque_number"),
++			Max(journal_entry.cheque_date).as_("cheque_date"),
+ 			Sum(journal_entry_account.debit_in_account_currency).as_("debit"),
+ 			Sum(journal_entry_account.credit_in_account_currency).as_("credit"),
+-			journal_entry.posting_date,
+-			journal_entry_account.against_account,
+-			journal_entry.clearance_date,
+-			journal_entry_account.account_currency,
++			Max(journal_entry.posting_date).as_("posting_date"),
++			Max(journal_entry_account.against_account).as_("against_account"),
++			Max(journal_entry.clearance_date).as_("clearance_date"),
++			Max(journal_entry_account.account_currency).as_("account_currency"),
+ 		)
+ 		.where(
+ 			(journal_entry_account.account == account)
+@@ -288,13 +290,11 @@ def get_payment_entries_for_bank_clearance(
+ 	)
+ 
+ 	if not include_reconciled_entries:
+-		journal_entry_query = journal_entry_query.where(
+-			(journal_entry.clearance_date.isnull()) | (journal_entry.clearance_date == "0000-00-00")
+-		)
++		journal_entry_query = journal_entry_query.where(is_unset(journal_entry.clearance_date))
+ 
+ 	journal_entries = (
+ 		journal_entry_query.groupby(journal_entry_account.account, journal_entry.name)
+-		.orderby(journal_entry.posting_date)
++		.orderby(Max(journal_entry.posting_date))
+ 		.orderby(journal_entry.name, order=Order.desc)
+ 	).run(as_dict=True)
+ 
+@@ -363,9 +363,7 @@ def get_payment_entries_for_bank_clearance(
+ 	)
+ 
+ 	if not include_reconciled_entries:
+-		payment_entry_query = payment_entry_query.where(
+-			(pe.clearance_date.isnull()) | (pe.clearance_date == "0000-00-00")
+-		)
++		payment_entry_query = payment_entry_query.where(is_unset(pe.clearance_date))
+ 
+ 	payment_entries = (payment_entry_query.orderby(pe.posting_date).orderby(pe.name, order=Order.desc)).run(
+ 		as_dict=True
+@@ -406,9 +404,7 @@ def get_payment_entries_for_bank_clearance(
+ 	)
+ 
+ 	if not include_reconciled_entries:
+-		paid_purchase_invoices_query = paid_purchase_invoices_query.where(
+-			(pi.clearance_date.isnull()) | (pi.clearance_date == "0000-00-00")
+-		)
++		paid_purchase_invoices_query = paid_purchase_invoices_query.where(is_unset(pi.clearance_date))
+ 
+ 	paid_purchase_invoices = (
+ 		paid_purchase_invoices_query.orderby(pi.posting_date).orderby(pi.name, order=Order.desc)
+@@ -452,9 +448,7 @@ def get_payment_entries_for_bank_clearance(
+ 		)
+ 
+ 		if not include_reconciled_entries:
+-			pos_sales_invoices_query = pos_sales_invoices_query.where(
+-				(si_payment.clearance_date.isnull()) | (si_payment.clearance_date == "0000-00-00")
+-			)
++			pos_sales_invoices_query = pos_sales_invoices_query.where(is_unset(si_payment.clearance_date))
+ 
+ 		pos_sales_invoices = (
+ 			pos_sales_invoices_query.orderby(si.posting_date).orderby(si.name, order=Order.desc)
+diff --git a/erpnext/accounts/doctype/bank_reconciliation_tool/bank_reconciliation_tool.py b/erpnext/accounts/doctype/bank_reconciliation_tool/bank_reconciliation_tool.py
+index 5801ef0efe..66075c5e9f 100644
+--- a/erpnext/accounts/doctype/bank_reconciliation_tool/bank_reconciliation_tool.py
++++ b/erpnext/accounts/doctype/bank_reconciliation_tool/bank_reconciliation_tool.py
+@@ -9,7 +9,7 @@ import frappe
+ from frappe import _
+ from frappe.model.document import Document
+ from frappe.query_builder.custom import ConstantColumn
+-from frappe.query_builder.functions import Sum
++from frappe.query_builder.functions import Max, Sum
+ from frappe.utils import cint, create_batch, cstr, flt, getdate
+ 
+ from erpnext import (
+@@ -1699,12 +1699,14 @@ def get_je_matching_query(
+ 			Sum(getattr(jea, amount_field)).as_("paid_amount"),
+ 			ConstantColumn("Journal Entry").as_("doctype"),
+ 			je.name,
+-			je.cheque_no.as_("reference_no"),
+-			je.cheque_date.as_("reference_date"),
+-			je.pay_to_recd_from.as_("party"),
+-			jea.party_type,
+-			je.posting_date,
+-			jea.account_currency.as_("currency"),
++			# non-grouped columns are constant per grouped JE name (party_type/currency come from the
++			# single bank-account line) -> Max() keeps the GROUP BY valid on postgres with the same value
++			Max(je.cheque_no).as_("reference_no"),
++			Max(je.cheque_date).as_("reference_date"),
++			Max(je.pay_to_recd_from).as_("party"),
++			Max(jea.party_type).as_("party_type"),
++			Max(je.posting_date).as_("posting_date"),
++			Max(jea.account_currency).as_("currency"),
+ 		)
+ 		.where(je.docstatus == 1)
+ 		.where(je.voucher_type != "Opening Entry")
+@@ -1712,7 +1714,7 @@ def get_je_matching_query(
+ 		.where(jea.account == common_filters.bank_account)
+ 		.where(filter_by_date)
+ 		.groupby(je.name)
+-		.orderby(je.cheque_date if cint(filter_by_reference_date) else je.posting_date)
++		.orderby(Max(je.cheque_date) if cint(filter_by_reference_date) else Max(je.posting_date))
+ 	)
+ 
+ 	if frappe.flags.auto_reconcile_vouchers is True:
+diff --git a/erpnext/accounts/doctype/exchange_rate_revaluation/exchange_rate_revaluation.py b/erpnext/accounts/doctype/exchange_rate_revaluation/exchange_rate_revaluation.py
+index 42673c5bf9..76d7520ac7 100644
+--- a/erpnext/accounts/doctype/exchange_rate_revaluation/exchange_rate_revaluation.py
++++ b/erpnext/accounts/doctype/exchange_rate_revaluation/exchange_rate_revaluation.py
+@@ -7,7 +7,7 @@ from frappe import _, qb
+ from frappe.model.document import Document
+ from frappe.model.meta import get_field_precision
+ from frappe.query_builder import Criterion, Order
+-from frappe.query_builder.functions import NullIf, Sum
++from frappe.query_builder.functions import Max, NullIf, Sum
+ from frappe.utils import flt, get_link_to_form, nowdate
+ 
+ import erpnext
+@@ -212,12 +212,18 @@ class ExchangeRateRevaluation(Document):
+ 				accounts = [x[0] for x in res]
+ 
+ 			if accounts:
+-				having_clause = (qb.Field("balance") != qb.Field("balance_in_account_currency")) & (
+-					(qb.Field("balance_in_account_currency") != 0) | (qb.Field("balance") != 0)
+-				)
+-
+ 				gle = qb.DocType("GL Entry")
+ 
++				# balance expressions reused in both SELECT and HAVING; postgres can't reference a
++				# SELECT alias inside HAVING, so the aggregate expression must be repeated there.
++				balance = Sum(gle.debit) - Sum(gle.credit)
++				balance_in_account_currency = Sum(gle.debit_in_account_currency) - Sum(
++					gle.credit_in_account_currency
++				)
++				having_clause = (balance != balance_in_account_currency) & (
++					(balance_in_account_currency != 0) | (balance != 0)
++				)
++
+ 				# conditions
+ 				conditions = []
+ 				conditions.append(gle.account.isin(accounts))
+@@ -233,17 +239,15 @@ class ExchangeRateRevaluation(Document):
+ 					qb.from_(gle)
+ 					.select(
+ 						gle.account,
+-						gle.party_type,
+-						gle.party,
+-						gle.account_currency,
+-						(Sum(gle.debit_in_account_currency) - Sum(gle.credit_in_account_currency)).as_(
+-							"balance_in_account_currency"
+-						),
+-						(Sum(gle.debit) - Sum(gle.credit)).as_("balance"),
+-						(Sum(gle.debit) - Sum(gle.credit) == 0)
+-						^ (Sum(gle.debit_in_account_currency) - Sum(gle.credit_in_account_currency) == 0).as_(
+-							"zero_balance"
+-						),
++						# grouped by NullIf(party_type/party, ""); the bare columns + account_currency are
++						# constant per group -> Max() keeps the GROUP BY valid on postgres with the same value.
++						Max(gle.party_type).as_("party_type"),
++						Max(gle.party).as_("party"),
++						Max(gle.account_currency).as_("account_currency"),
++						balance_in_account_currency.as_("balance_in_account_currency"),
++						balance.as_("balance"),
++						# zero_balance is recomputed in Python below (after rounding), so the SQL value is
++						# unused -- dropped (it used MySQL's XOR operator, which postgres lacks).
+ 					)
+ 					.where(Criterion.all(conditions))
+ 					.groupby(gle.account, NullIf(gle.party_type, ""), NullIf(gle.party, ""))
+diff --git a/erpnext/accounts/doctype/payment_entry/payment_entry.py b/erpnext/accounts/doctype/payment_entry/payment_entry.py
+index bd86a6591d..84546953a6 100644
+--- a/erpnext/accounts/doctype/payment_entry/payment_entry.py
++++ b/erpnext/accounts/doctype/payment_entry/payment_entry.py
+@@ -10,10 +10,9 @@ import frappe
+ from frappe import ValidationError, _, qb, scrub, throw
+ from frappe.model.meta import get_field_precision
+ from frappe.query_builder import Tuple
+-from frappe.query_builder.functions import Count
++from frappe.query_builder.functions import Count, Max
+ from frappe.utils import cint, comma_or, flt, getdate, nowdate
+ from frappe.utils.data import comma_and, fmt_money, get_link_to_form
+-from pypika import Case
+ from pypika.functions import Coalesce, Sum
+ 
+ import erpnext
+@@ -900,7 +899,7 @@ class PaymentEntry(AccountsController):
+ 				je_accounts = frappe.db.sql(
+ 					"""select debit, credit from `tabJournal Entry Account`
+ 					where account = %s and party=%s and docstatus = 1 and parent = %s
+-					and (reference_type is null or reference_type in ("", "Sales Order", "Purchase Order"))
++					and (reference_type is null or reference_type in ('', 'Sales Order', 'Purchase Order'))
+ 					""",
+ 					(self.party_account, self.party, d.reference_name),
+ 					as_dict=True,
+@@ -2355,7 +2354,8 @@ def get_matched_payment_request_of_references(references=None):
+ 			PR.reference_doctype,
+ 			PR.reference_name,
+ 			PR.outstanding_amount.as_("allocated_amount"),
+-			PR.name.as_("payment_request"),
++			# only groups of a single request are used below, so Max() is that request's name
++			Max(PR.name).as_("payment_request"),
+ 			Count("*").as_("count"),
+ 		)
+ 		.where(Tuple(PR.reference_doctype, PR.reference_name, PR.outstanding_amount).isin(refs))
+@@ -2842,8 +2842,8 @@ def get_orders_to_be_billed(
+ 		"""
+ 		select
+ 			name as voucher_no,
+-			if({rounded_total_field}, {rounded_total_field}, {grand_total_field}) as invoice_amount,
+-			(if({rounded_total_field}, {rounded_total_field}, {grand_total_field}) - advance_paid) as outstanding_amount,
++			coalesce(nullif({rounded_total_field}, 0), {grand_total_field}) as invoice_amount,
++			(coalesce(nullif({rounded_total_field}, 0), {grand_total_field}) - advance_paid) as outstanding_amount,
+ 			transaction_date as posting_date
+ 		from
+ 			`tab{voucher_type}`
+@@ -2851,8 +2851,8 @@ def get_orders_to_be_billed(
+ 			{party_type} = %s
+ 			and docstatus = 1
+ 			and company = %s
+-			and status != "Closed"
+-			and if({rounded_total_field}, {rounded_total_field}, {grand_total_field}) > advance_paid
++			and status != 'Closed'
++			and coalesce(nullif({rounded_total_field}, 0), {grand_total_field}) > advance_paid
+ 			and abs(100 - per_billed) > 0.01
+ 			{condition}
+ 		order by
+@@ -2926,8 +2926,8 @@ def get_negative_outstanding_invoices(
+ 	return frappe.db.sql(
+ 		"""
+ 		select
+-			"{voucher_type}" as voucher_type, name as voucher_no, {account} as account,
+-			if({rounded_total_field}, {rounded_total_field}, {grand_total_field}) as invoice_amount,
++			'{voucher_type}' as voucher_type, name as voucher_no, {account} as account,
++			coalesce(nullif({rounded_total_field}, 0), {grand_total_field}) as invoice_amount,
+ 			outstanding_amount, posting_date,
+ 			due_date, conversion_rate as exchange_rate, %s as currency
+ 		from
+diff --git a/erpnext/accounts/doctype/process_period_closing_voucher/process_period_closing_voucher.py b/erpnext/accounts/doctype/process_period_closing_voucher/process_period_closing_voucher.py
+index 9031b0c640..cc0647adac 100644
+--- a/erpnext/accounts/doctype/process_period_closing_voucher/process_period_closing_voucher.py
++++ b/erpnext/accounts/doctype/process_period_closing_voucher/process_period_closing_voucher.py
+@@ -8,7 +8,7 @@ import frappe
+ from frappe import _, qb
+ from frappe.model.document import Document
+ from frappe.query_builder.functions import Count, Max, Min, Sum
+-from frappe.utils import add_days, flt, get_datetime
++from frappe.utils import flt, get_datetime
+ from frappe.utils.scheduler import is_scheduler_inactive
+ 
+ from erpnext.accounts.doctype.account_closing_balance.account_closing_balance import (
+@@ -624,7 +624,7 @@ def process_individual_date(docname: str, row_name, date, report_type, parentfie
+ 		Sum(gle.credit).as_("credit"),
+ 		Sum(gle.debit_in_account_currency).as_("debit_in_account_currency"),
+ 		Sum(gle.credit_in_account_currency).as_("credit_in_account_currency"),
+-		gle.account_currency,
++		Max(gle.account_currency).as_("account_currency"),
+ 	).where(
+ 		(gle.company.eq(company))
+ 		& (gle.is_cancelled.eq(0))
+diff --git a/erpnext/accounts/doctype/sales_invoice/sales_invoice.py b/erpnext/accounts/doctype/sales_invoice/sales_invoice.py
+index d613b5acfa..61f22b1de5 100644
+--- a/erpnext/accounts/doctype/sales_invoice/sales_invoice.py
++++ b/erpnext/accounts/doctype/sales_invoice/sales_invoice.py
+@@ -3037,10 +3037,12 @@ def make_delivery_note(source_name, target_doc=None):
+ 					"cost_center": "cost_center",
+ 				},
+ 				"postprocess": update_item,
+-				"condition": lambda doc: doc.delivered_by_supplier != 1
+-				and not doc.scio_detail
+-				and not doc.dn_detail
+-				and doc.qty - doc.delivered_qty > 0,
++				"condition": lambda doc: (
++					doc.delivered_by_supplier != 1
++					and not doc.scio_detail
++					and not doc.dn_detail
++					and doc.qty - doc.delivered_qty > 0
++				),
+ 			},
+ 			"Sales Taxes and Charges": {"doctype": "Sales Taxes and Charges", "reset_value": True},
+ 			"Sales Team": {
+@@ -3723,7 +3725,7 @@ def get_mode_of_payments_info(mode_of_payments, company):
+ 			mp.enabled = 1 and
+ 			mp.name in %s
+ 		group by
+-			mp.name
++			mp.name, mpa.default_account, mpa.parent
+ 		""",
+ 		(company, mode_of_payments),
+ 		as_dict=1,
+diff --git a/erpnext/accounts/doctype/unreconcile_payment/unreconcile_payment.py b/erpnext/accounts/doctype/unreconcile_payment/unreconcile_payment.py
+index 0a46bc0f01..c4618cf349 100644
+--- a/erpnext/accounts/doctype/unreconcile_payment/unreconcile_payment.py
++++ b/erpnext/accounts/doctype/unreconcile_payment/unreconcile_payment.py
+@@ -7,7 +7,7 @@ import frappe
+ from frappe import _, qb
+ from frappe.model.document import Document
+ from frappe.query_builder import Criterion
+-from frappe.query_builder.functions import Abs, Sum
++from frappe.query_builder.functions import Abs, Max, Sum
+ from frappe.utils import cstr, flt
+ from frappe.utils.data import comma_and
+ 
+@@ -310,18 +310,20 @@ def get_linked_payments_for_doc(
+ 			res = (
+ 				qb.from_(ple)
+ 				.select(
+-					ple.account,
+-					ple.party_type,
+-					ple.party,
+-					ple.company,
+-					ple.voucher_type.as_("reference_doctype"),
++					Max(ple.account).as_("account"),
++					Max(ple.party_type).as_("party_type"),
++					Max(ple.party).as_("party"),
++					Max(ple.company).as_("company"),
++					Max(ple.voucher_type).as_("reference_doctype"),
+ 					ple.voucher_no.as_("reference_name"),
+ 					Abs(Sum(ple.amount_in_account_currency)).as_("allocated_amount"),
+-					ple.account_currency,
++					Max(ple.account_currency).as_("account_currency"),
+ 				)
+ 				.where(Criterion.all(criteria))
+ 				.groupby(ple.voucher_no, ple.against_voucher_no)
+-				.having(qb.Field("allocated_amount") > 0)
++				.having(Abs(Sum(ple.amount_in_account_currency)) > 0)
++				# deterministic order across backends (postgres GROUP BY does not imply ordering)
++				.orderby(ple.voucher_no)
+ 				.run(as_dict=True)
+ 			)
+ 			return res
+@@ -336,17 +338,19 @@ def get_linked_payments_for_doc(
+ 			query = (
+ 				qb.from_(ple)
+ 				.select(
+-					ple.company,
+-					ple.account,
+-					ple.party_type,
+-					ple.party,
+-					ple.against_voucher_type.as_("reference_doctype"),
++					Max(ple.company).as_("company"),
++					Max(ple.account).as_("account"),
++					Max(ple.party_type).as_("party_type"),
++					Max(ple.party).as_("party"),
++					Max(ple.against_voucher_type).as_("reference_doctype"),
+ 					ple.against_voucher_no.as_("reference_name"),
+ 					Abs(Sum(ple.amount_in_account_currency)).as_("allocated_amount"),
+-					ple.account_currency,
++					Max(ple.account_currency).as_("account_currency"),
+ 				)
+ 				.where(Criterion.all(criteria))
+ 				.groupby(ple.against_voucher_no)
++				# deterministic order across backends (postgres GROUP BY does not imply ordering)
++				.orderby(ple.against_voucher_no)
+ 			)
+ 
+ 			res = query.run(as_dict=True)
+@@ -370,15 +374,18 @@ def get_linked_advances(company, docname):
+ 	return (
+ 		qb.from_(adv)
+ 		.select(
+-			adv.company,
+-			adv.against_voucher_type.as_("reference_doctype"),
++			# non-grouped columns are constant per against_voucher_no -> Max() is unchanged and postgres-valid
++			Max(adv.company).as_("company"),
++			Max(adv.against_voucher_type).as_("reference_doctype"),
+ 			adv.against_voucher_no.as_("reference_name"),
+ 			Abs(Sum(adv.amount)).as_("allocated_amount"),
+-			adv.currency,
++			Max(adv.currency).as_("currency"),
+ 		)
+ 		.where(Criterion.all(criteria))
+-		.having(qb.Field("allocated_amount") > 0)
++		.having(Abs(Sum(adv.amount)) > 0)
+ 		.groupby(adv.against_voucher_no)
++		# deterministic order across backends (postgres GROUP BY does not imply ordering)
++		.orderby(adv.against_voucher_no)
+ 		.run(as_dict=True)
+ 	)
+ 
+diff --git a/erpnext/accounts/report/accounts_receivable/accounts_receivable.py b/erpnext/accounts/report/accounts_receivable/accounts_receivable.py
+index ad4d933de2..a69e8543c0 100644
+--- a/erpnext/accounts/report/accounts_receivable/accounts_receivable.py
++++ b/erpnext/accounts/report/accounts_receivable/accounts_receivable.py
+@@ -5,10 +5,9 @@
+ from collections import OrderedDict
+ 
+ import frappe
+-from frappe import _, qb, query_builder, scrub
+-from frappe.database.schema import get_definition
++from frappe import _, qb, scrub
+ from frappe.permissions import get_allowed_docs_for_doctype
+-from frappe.query_builder import Criterion
++from frappe.query_builder import Case, Criterion
+ from frappe.query_builder.functions import Substring, Sum
+ from frappe.utils import cint, cstr, flt, getdate, nowdate
+ 
+@@ -691,7 +690,6 @@ class ReceivablePayableReport:
+ 	def get_future_payments_from_payment_entry(self):
+ 		pe = frappe.qb.DocType("Payment Entry")
+ 		pe_ref = frappe.qb.DocType("Payment Entry Reference")
+-		ifelse = query_builder.CustomFunction("IF", ["condition", "then", "else"])
+ 
+ 		return (
+ 			frappe.qb.from_(pe)
+@@ -704,11 +702,10 @@ class ReceivablePayableReport:
+ 				(pe.posting_date).as_("future_date"),
+ 				(pe_ref.allocated_amount).as_("future_amount"),
+ 				(pe.reference_no).as_("future_ref"),
+-				ifelse(
+-					pe.payment_type == "Receive",
+-					pe.source_exchange_rate * pe_ref.allocated_amount,
+-					pe.target_exchange_rate * pe_ref.allocated_amount,
+-				).as_("future_amount_in_base_currency"),
++				Case()
++				.when(pe.payment_type == "Receive", pe.source_exchange_rate * pe_ref.allocated_amount)
++				.else_(pe.target_exchange_rate * pe_ref.allocated_amount)
++				.as_("future_amount_in_base_currency"),
+ 			)
+ 			.where(
+ 				(pe.docstatus == 1)
+@@ -742,30 +739,39 @@ class ReceivablePayableReport:
+ 
+ 		if self.filters.get("party"):
+ 			if self.account_type == "Payable":
+-				query = query.select(
+-					Sum(jea.debit_in_account_currency - jea.credit_in_account_currency).as_("future_amount")
+-				)
+-				query = query.select(Sum(jea.debit - jea.credit).as_("future_amount_in_base_currency"))
++				future_amount = Sum(jea.debit_in_account_currency - jea.credit_in_account_currency)
++				future_amount_in_base_currency = Sum(jea.debit - jea.credit)
+ 			else:
+-				query = query.select(
+-					Sum(jea.credit_in_account_currency - jea.debit_in_account_currency).as_("future_amount")
+-				)
+-				query = query.select(Sum(jea.credit - jea.debit).as_("future_amount_in_base_currency"))
++				future_amount = Sum(jea.credit_in_account_currency - jea.debit_in_account_currency)
++				future_amount_in_base_currency = Sum(jea.credit - jea.debit)
+ 		else:
+-			query = query.select(
+-				Sum(jea.debit if self.account_type == "Payable" else jea.credit).as_(
+-					"future_amount_in_base_currency"
+-				)
+-			)
+-			query = query.select(
+-				Sum(
+-					jea.debit_in_account_currency
+-					if self.account_type == "Payable"
+-					else jea.credit_in_account_currency
+-				).as_("future_amount")
++			future_amount_in_base_currency = Sum(jea.debit if self.account_type == "Payable" else jea.credit)
++			future_amount = Sum(
++				jea.debit_in_account_currency
++				if self.account_type == "Payable"
++				else jea.credit_in_account_currency
+ 			)
+ 
+-		query = query.having(qb.Field("future_amount") > 0)
++		query = query.select(
++			future_amount.as_("future_amount"),
++			future_amount_in_base_currency.as_("future_amount_in_base_currency"),
++		)
++		# One row per (future-payment JE, invoice, party): group by the JE name (primary key, so the
++		# JE-level posting_date/cheque_no are deterministic) plus the per-reference dimensions, summing
++		# amounts across JE Account rows that hit the same invoice. Without this GROUP BY the implicit
++		# single-group aggregate collapsed every future JE payment into one row keyed by an arbitrary
++		# invoice, mis-allocating the whole sum.
++		group_by = (
++			je.name,
++			jea.reference_name,
++			jea.party,
++			jea.party_type,
++			je.posting_date,
++			je.cheque_no,
++		)
++		query = query.groupby(*group_by).orderby(*group_by)
++		# use the aggregate expression in HAVING; postgres can't reference a SELECT alias there
++		query = query.having(future_amount > 0)
+ 		return query.run(as_dict=True)
+ 
+ 	def allocate_future_payments(self, row):
+diff --git a/erpnext/accounts/report/budget_variance_report/budget_variance_report.py b/erpnext/accounts/report/budget_variance_report/budget_variance_report.py
+index 4af9184144..8ad5e7d665 100644
+--- a/erpnext/accounts/report/budget_variance_report/budget_variance_report.py
++++ b/erpnext/accounts/report/budget_variance_report/budget_variance_report.py
+@@ -3,12 +3,12 @@
+ 
+ import frappe
+ from frappe import _
+-from frappe.query_builder import CustomFunction
+ from frappe.utils import add_months, cstr, flt, formatdate
+ 
+ from erpnext.accounts.doctype.accounting_dimension.accounting_dimension import get_dimensions
+ from erpnext.accounts.utils import get_fiscal_year
+ from erpnext.controllers.trends import get_period_date_ranges
++from erpnext.utilities.query import month_name
+ 
+ 
+ def execute(filters=None):
+@@ -120,7 +120,6 @@ def build_budget_map(budget_records, filters):
+ 
+ def get_actual_transactions(dimension_name, filters):
+ 	budget_against = frappe.scrub(filters.get("budget_against"))
+-	monthname = CustomFunction("MONTHNAME", ["date"])
+ 
+ 	gle = frappe.qb.DocType("GL Entry")
+ 	budget = frappe.qb.DocType("Budget")
+@@ -133,7 +132,7 @@ def get_actual_transactions(dimension_name, filters):
+ 			gle.debit,
+ 			gle.credit,
+ 			gle.fiscal_year,
+-			monthname(gle.posting_date).as_("month_name"),
++			month_name(gle.posting_date).as_("month_name"),
+ 			budget[budget_against].as_("budget_against"),
+ 		)
+ 		.where(
+@@ -145,7 +144,7 @@ def get_actual_transactions(dimension_name, filters):
+ 			& (gle.voucher_type != "Period Closing Voucher")
+ 			& (budget[budget_against] == dimension_name)
+ 		)
+-		.groupby(gle.name)
++		.groupby(gle.name, budget[budget_against])
+ 		.orderby(gle.fiscal_year)
+ 	)
+ 
+diff --git a/erpnext/accounts/report/financial_statements.py b/erpnext/accounts/report/financial_statements.py
+index d33eb7b638..af8b3eed1f 100644
+--- a/erpnext/accounts/report/financial_statements.py
++++ b/erpnext/accounts/report/financial_statements.py
+@@ -719,7 +719,10 @@ def get_accounting_entries(
+ 			gl_entry.credit_in_account_currency
+ 			if not group_by_account
+ 			else Sum(gl_entry.credit_in_account_currency).as_("credit_in_account_currency"),
+-			gl_entry.account_currency,
++			# account_currency is constant per account, so Max() returns the same value on postgres
++			gl_entry.account_currency
++			if not group_by_account
++			else Max(gl_entry.account_currency).as_("account_currency"),
+ 		)
+ 		.where(gl_entry.company == filters.company)
+ 	)
+@@ -741,15 +744,29 @@ def get_accounting_entries(
+ 	ignore_is_opening = frappe.get_single_value("Accounts Settings", "ignore_is_opening_check_for_reporting")
+ 
+ 	if doctype == "GL Entry":
+-		query = query.select(gl_entry.posting_date, gl_entry.is_opening, gl_entry.fiscal_year)
++		# aggregate the non-grouped columns when grouping by account (postgres requirement)
++		if group_by_account:
++			query = query.select(
++				Max(gl_entry.posting_date).as_("posting_date"),
++				Max(gl_entry.is_opening).as_("is_opening"),
++				Max(gl_entry.fiscal_year).as_("fiscal_year"),
++			)
++		else:
++			query = query.select(gl_entry.posting_date, gl_entry.is_opening, gl_entry.fiscal_year)
+ 		query = query.where(gl_entry.is_cancelled == 0)
+ 		query = query.where(gl_entry.posting_date <= to_date)
+-		query = query.force_index("posting_date_company_index")
++		# FORCE INDEX is MariaDB-only
++		if frappe.db.db_type == "mariadb":
++			query = query.force_index("posting_date_company_index")
+ 
+ 		if ignore_opening_entries and not ignore_is_opening:
+ 			query = query.where(gl_entry.is_opening == "No")
+ 	else:
+-		query = query.select(gl_entry.closing_date.as_("posting_date"))
++		query = query.select(
++			Max(gl_entry.closing_date).as_("posting_date")
++			if group_by_account
++			else gl_entry.closing_date.as_("posting_date")
++		)
+ 		query = query.where(gl_entry.period_closing_voucher == period_closing_voucher)
+ 
+ 	query = apply_additional_conditions(doctype, query, from_date, ignore_closing_entries, filters)
+diff --git a/erpnext/accounts/report/inactive_sales_items/inactive_sales_items.py b/erpnext/accounts/report/inactive_sales_items/inactive_sales_items.py
+index 578c031fb4..98edea18d2 100644
+--- a/erpnext/accounts/report/inactive_sales_items/inactive_sales_items.py
++++ b/erpnext/accounts/report/inactive_sales_items/inactive_sales_items.py
+@@ -4,11 +4,11 @@
+ 
+ import frappe
+ from frappe import _
+-from frappe.query_builder import CustomFunction
+-from frappe.utils import cint
++from frappe.utils import cint, nowdate
+ from frappe.utils.nestedset import get_descendants_of
+ 
+ from erpnext.stock.doctype.company_restriction.company_restriction import get_allowed_masters_condition
++from erpnext.utilities.query import date_diff
+ 
+ 
+ def execute(filters=None):
+@@ -110,11 +110,8 @@ def get_sales_details(filters):
+ 	child_doctype = "Sales Order Item" if filters["based_on"] == "Sales Order" else "Sales Invoice Item"
+ 	child = frappe.qb.DocType(child_doctype)
+ 
+-	date_diff = CustomFunction("DATEDIFF", ["d1", "d2"])
+-	current_date = CustomFunction("CURRENT_DATE", [])
+-
+ 	date_col = parent.transaction_date if filters["based_on"] == "Sales Order" else parent.posting_date
+-	days_since_last_order = date_diff(current_date(), date_col)
++	days_since_last_order = date_diff(nowdate(), date_col)
+ 
+ 	query = (
+ 		frappe.qb.from_(parent)
+diff --git a/erpnext/accounts/report/purchase_register/purchase_register.py b/erpnext/accounts/report/purchase_register/purchase_register.py
+index 2b4929800d..149de1f94b 100644
+--- a/erpnext/accounts/report/purchase_register/purchase_register.py
++++ b/erpnext/accounts/report/purchase_register/purchase_register.py
+@@ -571,7 +571,7 @@ def get_internal_invoice_map(invoice_list):
+ def get_invoice_tax_map(invoice_list, invoice_expense_map, expense_accounts, include_payments=False):
+ 	tax_details = frappe.db.sql(
+ 		"""
+-		select parent, account_head, case add_deduct_tax when "Add" then sum(base_tax_amount_after_discount_amount)
++		select parent, account_head, case add_deduct_tax when 'Add' then sum(base_tax_amount_after_discount_amount)
+ 		else sum(base_tax_amount_after_discount_amount) * -1 end as tax_amount
+ 		from `tabPurchase Taxes and Charges`
+ 		where parent in (%s) and category in ('Total', 'Valuation and Total')
+diff --git a/erpnext/accounts/report/sales_payment_summary/sales_payment_summary.py b/erpnext/accounts/report/sales_payment_summary/sales_payment_summary.py
+index c161f5b50d..a5537bb618 100644
+--- a/erpnext/accounts/report/sales_payment_summary/sales_payment_summary.py
++++ b/erpnext/accounts/report/sales_payment_summary/sales_payment_summary.py
+@@ -133,14 +133,15 @@ def get_pos_invoice_data(filters):
+ 		"SELECT "
+ 		'posting_date, owner, sum(net_total) as "net_total", sum(total_taxes) as "total_taxes", '
+ 		'sum(paid_amount) as "paid_amount", sum(outstanding_amount) as "outstanding_amount", '
+-		"mode_of_payment, warehouse, cost_center "
++		"max(mode_of_payment) as mode_of_payment, warehouse, max(cost_center) as cost_center "
+ 		"FROM ("
+ 		"SELECT "
+-		"parent, item_code, warehouse, cost_center "
++		"parent, max(warehouse) as warehouse, max(cost_center) as cost_center "
+ 		"from `tabSales Invoice Item`  group by parent"
+ 		") t1 "
+ 		"left join "
+-		"(select parent, mode_of_payment from `tabSales Invoice Payment` group by parent) t3 "
++		"(select parent, max(mode_of_payment) as mode_of_payment from `tabSales Invoice Payment` "
++		"group by parent) t3 "
+ 		"on (t3.parent = t1.parent) "
+ 		"JOIN ("
+ 		"SELECT "
+@@ -271,7 +272,7 @@ def get_mode_of_payment_details(filters):
+ 				and a.voucher_type != 'Exchange Gain Or Loss'
+ 				and b.reference_type = 'Sales Invoice'
+ 				and b.reference_name in ({invoice_list_names})
+-				group by si.owner, si.posting_date, mode_of_payment
++				group by si.owner, si.posting_date, a.voucher_type
+ 			) t
+ 			group by t.owner, t.posting_date, t.mode_of_payment
+ 			""",
+diff --git a/erpnext/accounts/report/trial_balance/trial_balance.py b/erpnext/accounts/report/trial_balance/trial_balance.py
+index dee6a59761..5efa5d8acf 100644
+--- a/erpnext/accounts/report/trial_balance/trial_balance.py
++++ b/erpnext/accounts/report/trial_balance/trial_balance.py
+@@ -7,7 +7,7 @@ from frappe import _
+ from frappe.core.doctype.user_permission.user_permission import get_user_permissions
+ from frappe.desk.reportview import build_match_conditions
+ from frappe.permissions import get_allowed_docs_for_doctype
+-from frappe.query_builder.functions import Sum
++from frappe.query_builder.functions import Max, Sum
+ from frappe.utils import add_days, cstr, flt, formatdate, getdate
+ from pypika.terms import Bracket, LiteralValue
+ 
+@@ -281,7 +281,7 @@ def get_opening_balance(
+ 		frappe.qb.from_(closing_balance)
+ 		.select(
+ 			closing_balance.account,
+-			closing_balance.account_currency,
++			Max(closing_balance.account_currency).as_("account_currency"),
+ 			Sum(closing_balance.debit).as_("debit"),
+ 			Sum(closing_balance.credit).as_("credit"),
+ 			Sum(closing_balance.debit_in_account_currency).as_("debit_in_account_currency"),
+diff --git a/erpnext/accounts/report/trial_balance_simple/trial_balance_simple.json b/erpnext/accounts/report/trial_balance_simple/trial_balance_simple.json
+index 709df2aba3..5c4e624fa1 100644
+--- a/erpnext/accounts/report/trial_balance_simple/trial_balance_simple.json
++++ b/erpnext/accounts/report/trial_balance_simple/trial_balance_simple.json
+@@ -17,13 +17,13 @@
+  ],
+  "idx": 0, 
+  "is_standard": "Yes", 
+- "modified": "2026-12-09 12:00:00.000000",
++ "modified": "2026-12-23 12:00:00.000000",
+  "modified_by": "Administrator", 
+  "module": "Accounts", 
+  "name": "Trial Balance (Simple)", 
+  "owner": "Administrator", 
+  "prepared_report": 0, 
+- "query": "select fiscal_year as \"Fiscal Year:Data:80\",\n\tcompany as \"Company:Data:220\",\n\tposting_date as \"Posting Date:Date:100\",\n\taccount as \"Account:Link/Account:380\",\n\tsum(debit) as \"Debit:Currency:140\",\n\tsum(credit) as \"Credit:Currency:140\",\n\tfinance_book as \"Finance Book:Link/Finance Book:140\"\nfrom `tabGL Entry`\nwhere is_cancelled = 0 and company = %(company)s\ngroup by fiscal_year, company, posting_date, account\norder by fiscal_year, company, posting_date, account",
++ "query": "select fiscal_year as \"Fiscal Year:Data:80\",\n\tcompany as \"Company:Data:220\",\n\tposting_date as \"Posting Date:Date:100\",\n\taccount as \"Account:Link/Account:380\",\n\tsum(debit) as \"Debit:Currency:140\",\n\tsum(credit) as \"Credit:Currency:140\",\n\tcoalesce(finance_book, '') as \"Finance Book:Link/Finance Book:140\"\nfrom `tabGL Entry`\nwhere is_cancelled = 0 and company = %(company)s\ngroup by fiscal_year, company, posting_date, account, coalesce(finance_book, '')\norder by fiscal_year, company, posting_date, account, coalesce(finance_book, '')",
+  "ref_doctype": "GL Entry", 
+  "report_name": "Trial Balance (Simple)", 
+  "report_type": "Query Report", 
+diff --git a/erpnext/accounts/utils.py b/erpnext/accounts/utils.py
+index 46885d9560..2c7a070d92 100644
+--- a/erpnext/accounts/utils.py
++++ b/erpnext/accounts/utils.py
+@@ -13,7 +13,7 @@ from frappe.desk.reportview import build_match_conditions
+ from frappe.model.meta import get_field_precision
+ from frappe.model.naming import determine_consecutive_week_number
+ from frappe.query_builder import AliasedQuery, Case, Criterion, Field, Table
+-from frappe.query_builder.functions import Count, IfNull, Max, Round, Sum
++from frappe.query_builder.functions import Count, IfNull, Max, Min, Round, Sum
+ from frappe.query_builder.utils import DocType
+ from frappe.utils import (
+ 	add_days,
+@@ -1893,13 +1893,15 @@ def sort_stock_vouchers_by_posting_date(
+ 	sle = frappe.qb.DocType("Stock Ledger Entry")
+ 	voucher_nos = [v[1] for v in stock_vouchers]
+ 
++	# only voucher_type/voucher_no are used downstream; order by Min() of the (per-voucher constant)
++	# posting_datetime so postgres accepts the GROUP BY without selecting non-aggregated columns
+ 	sles = (
+ 		frappe.qb.from_(sle)
+-		.select(sle.voucher_type, sle.voucher_no, sle.posting_date, sle.posting_time, sle.creation)
++		.select(sle.voucher_type, sle.voucher_no)
+ 		.where((sle.is_cancelled == 0) & (sle.voucher_no.isin(voucher_nos)))
+ 		.groupby(sle.voucher_type, sle.voucher_no)
+-		.orderby(sle.posting_datetime)
+-		.orderby(sle.creation)
++		.orderby(Min(sle.posting_datetime))
++		.orderby(Min(sle.creation))
+ 	)
+ 
+ 	if company:
+@@ -1922,28 +1924,39 @@ def get_future_stock_vouchers(
+ 
+ 	SLE = DocType("Stock Ledger Entry")
+ 
++	conditions = (SLE.posting_datetime >= posting_datetime) & (SLE.is_cancelled == 0)
++	if to_datetime:
++		conditions &= SLE.posting_datetime <= to_datetime
++	if for_items:
++		conditions &= SLE.item_code.isin(for_items)
++	if for_warehouses:
++		conditions &= SLE.warehouse.isin(for_warehouses)
++	if company:
++		conditions &= SLE.company == company
++
++	# These SLE rows must stay locked for the duration of the repost so a concurrent stock
++	# transaction can't modify them mid-flight (the original DISTINCT ... FOR UPDATE did this).
++	# MariaDB carries the lock on the grouped query below; postgres rejects FOR UPDATE alongside
++	# GROUP BY, so lock the matching rows in a separate pass first -- the row locks are held until
++	# the surrounding transaction ends, giving the same protection. Only the locks are needed.
++	if frappe.db.db_type == "postgres":
++		frappe.qb.from_(SLE).select(SLE.name).where(conditions).for_update().run()
++
++	# distinct vouchers in chronological order; expressed as GROUP BY + Min() so it's valid on
++	# postgres (SELECT DISTINCT can't ORDER BY non-selected cols, and FOR UPDATE is invalid with both).
++	# posting_datetime is constant per voucher, so the ordering is unchanged vs the DISTINCT form.
+ 	query = (
+ 		frappe.qb.from_(SLE)
+ 		.select(SLE.voucher_type, SLE.voucher_no)
+-		.distinct()
+-		.where(SLE.posting_datetime >= posting_datetime)
+-		.where(SLE.is_cancelled == 0)
+-		.orderby(SLE.posting_datetime)
+-		.orderby(SLE.creation)
+-		.for_update()
++		.where(conditions)
++		.groupby(SLE.voucher_type, SLE.voucher_no)
++		.orderby(Min(SLE.posting_datetime))
++		.orderby(Min(SLE.creation))
+ 	)
+ 
+-	if for_items:
+-		query = query.where(SLE.item_code.isin(for_items))
+-
+-	if for_warehouses:
+-		query = query.where(SLE.warehouse.isin(for_warehouses))
+-
+-	if company:
+-		query = query.where(SLE.company == company)
+-
+-	if to_datetime:
+-		query = query.where(SLE.posting_datetime <= to_datetime)
++	# lock scanned rows on MariaDB; on postgres they were already locked above
++	if frappe.db.db_type != "postgres":
++		query = query.for_update()
+ 
+ 	future_stock_vouchers = query.run(as_dict=True)
+ 
+@@ -2520,61 +2533,56 @@ class QueryPaymentLedger:
+ 			filter_on_against_voucher_no.append(ple.against_voucher_no.like(f"%{self.voucher_no}%"))
+ 
+ 		# build outstanding amount filter
+-		filter_on_outstanding_amount = []
+-		if self.min_outstanding:
+-			if self.min_outstanding > 0:
+-				filter_on_outstanding_amount.append(
+-					Table("outstanding").amount_in_account_currency >= self.min_outstanding
+-				)
+-			else:
+-				filter_on_outstanding_amount.append(
+-					Table("outstanding").amount_in_account_currency <= self.min_outstanding
+-				)
+-		if self.max_outstanding:
+-			if self.max_outstanding > 0:
+-				filter_on_outstanding_amount.append(
+-					Table("outstanding").amount_in_account_currency <= self.max_outstanding
+-				)
+-			else:
+-				filter_on_outstanding_amount.append(
+-					Table("outstanding").amount_in_account_currency >= self.max_outstanding
+-				)
++		filter_on_outstanding_amount = self.get_outstanding_amount_filters(
++			Table("outstanding").amount_in_account_currency
++		)
+ 
+ 		if self.limit and self.get_invoices:
++			own_row = (ple.voucher_no == ple.against_voucher_no) & (
++				ple.voucher_type == ple.against_voucher_type
++			)
++			own_row_matches_filters = Criterion.all(
++				[own_row, *self.dimensions_filter, *self.voucher_posting_date]
++			)
++			outstanding_amount = Sum(ple.amount_in_account_currency)
+ 			outstanding_vouchers = (
+ 				qb.from_(ple)
+ 				.select(
+ 					ple.against_voucher_no.as_("voucher_no"),
+-					Sum(ple.amount_in_account_currency).as_("amount_in_account_currency"),
+-					Max(
+-						Case().when(
+-							(
+-								(ple.voucher_no == ple.against_voucher_no)
+-								& (ple.voucher_type == ple.against_voucher_type)
+-							),
+-							(ple.posting_date),
+-						)
+-					).as_("invoice_date"),
++					outstanding_amount.as_("amount_in_account_currency"),
++					Max(Case().when(own_row, ple.posting_date)).as_("invoice_date"),
+ 				)
+ 				.where(ple.delinked == 0)
+ 				.where(Criterion.all(filter_on_against_voucher_no))
+ 				.where(Criterion.all(self.common_filter))
+-				.where(Criterion.all(self.dimensions_filter))
+-				.where(Criterion.all(self.voucher_posting_date))
+-				.groupby(ple.against_voucher_type, ple.against_voucher_no, ple.party_type, ple.party)
+-				.orderby(ple.invoice_date, ple.voucher_no)
+-				.having(qb.Field("amount_in_account_currency") > 0)
++				.groupby(
++					ple.account, ple.against_voucher_type, ple.against_voucher_no, ple.party_type, ple.party
++				)
++				# order by the select aliases (postgres can't ORDER BY a non-existent ple column)
++				.orderby(qb.Field("invoice_date"), qb.Field("voucher_no"))
++				# postgres HAVING can't reference a select alias; use the aggregate expression
++				.having(outstanding_amount > 0)
++				.having(Criterion.all(self.get_outstanding_amount_filters(outstanding_amount)))
++				.having(Max(Case().when(own_row_matches_filters, 1).else_(0)) == 1)
+ 				.limit(self.limit)
+ 				.run()
+ 			)
+-			if outstanding_vouchers:
+-				filter_on_voucher_no.append(ple.voucher_no.isin([x[0] for x in outstanding_vouchers]))
+-				filter_on_against_voucher_no.append(
+-					ple.against_voucher_no.isin([x[0] for x in outstanding_vouchers])
+-				)
++			if not outstanding_vouchers:
++				return
++
++			filter_on_voucher_no.append(ple.voucher_no.isin([x[0] for x in outstanding_vouchers]))
++			filter_on_against_voucher_no.append(
++				ple.against_voucher_no.isin([x[0] for x in outstanding_vouchers])
++			)
+ 
+ 		# build query for voucher amount
+-		query_voucher_amount = (
++		# account is grouped, not aggregated: it is a join key against the outstanding CTE below, and
++		# it fixes the currency the amounts are summed in. The two CTEs aggregate over different row
++		# sets, so two Max() picks could disagree and the join would silently miss, leaving the
++		# outstanding NULL. posting_date/due_date are dates, so Max() there cannot depend on
++		# collation. cost_center and remarks are free text that genuinely varies per row, so they
++		# come off one real row instead -- see representative below.
++		grouped_voucher_amount = (
+ 			qb.from_(ple)
+ 			.select(
+ 				ple.account,
+@@ -2582,41 +2590,64 @@ class QueryPaymentLedger:
+ 				ple.voucher_no,
+ 				ple.party_type,
+ 				ple.party,
+-				ple.posting_date,
+-				ple.due_date,
+-				ple.account_currency.as_("currency"),
+-				ple.cost_center.as_("cost_center"),
++				Max(ple.posting_date).as_("posting_date"),
++				Max(ple.due_date).as_("due_date"),
++				Max(ple.account_currency).as_("currency"),
+ 				Sum(ple.amount).as_("amount"),
+ 				Sum(ple.amount_in_account_currency).as_("amount_in_account_currency"),
+-				ple.remarks,
++				Min(ple.name).as_("representative"),
+ 			)
+ 			.where(ple.delinked == 0)
+ 			.where(Criterion.all(filter_on_voucher_no))
+ 			.where(Criterion.all(self.common_filter))
+ 			.where(Criterion.all(self.dimensions_filter))
+ 			.where(Criterion.all(self.voucher_posting_date))
+-			.groupby(ple.voucher_type, ple.voucher_no, ple.party_type, ple.party)
++			.groupby(ple.account, ple.voucher_type, ple.voucher_no, ple.party_type, ple.party)
++		).as_("grouped")
++
++		# KNOWN DIVERGENCE: Min(name) is a text sort. Hash names are not reliably lower case -- the
++		# trace-id prefix is not lowered -- so the engines can pick different rows here.
++		representative_ple = qb.DocType("Payment Ledger Entry").as_("representative_ple")
++		query_voucher_amount = (
++			qb.from_(grouped_voucher_amount)
++			.inner_join(representative_ple)
++			.on(representative_ple.name == grouped_voucher_amount.representative)
++			.select(
++				grouped_voucher_amount.account,
++				grouped_voucher_amount.voucher_type,
++				grouped_voucher_amount.voucher_no,
++				grouped_voucher_amount.party_type,
++				grouped_voucher_amount.party,
++				grouped_voucher_amount.posting_date,
++				grouped_voucher_amount.due_date,
++				grouped_voucher_amount.currency,
++				grouped_voucher_amount.amount,
++				grouped_voucher_amount.amount_in_account_currency,
++				representative_ple.cost_center.as_("cost_center"),
++				representative_ple.remarks.as_("remarks"),
++			)
+ 		)
+ 
+ 		# build query for voucher outstanding
+ 		query_voucher_outstanding = (
+ 			qb.from_(ple)
+ 			.select(
++				# grouped, not aggregated: this is the other side of the join key -- see above
+ 				ple.account,
+ 				ple.against_voucher_type.as_("voucher_type"),
+ 				ple.against_voucher_no.as_("voucher_no"),
+ 				ple.party_type,
+ 				ple.party,
+-				ple.posting_date,
+-				ple.due_date,
+-				ple.account_currency.as_("currency"),
++				Max(ple.posting_date).as_("posting_date"),
++				Max(ple.due_date).as_("due_date"),
++				Max(ple.account_currency).as_("currency"),
+ 				Sum(ple.amount).as_("amount"),
+ 				Sum(ple.amount_in_account_currency).as_("amount_in_account_currency"),
+ 			)
+ 			.where(ple.delinked == 0)
+ 			.where(Criterion.all(filter_on_against_voucher_no))
+ 			.where(Criterion.all(self.common_filter))
+-			.groupby(ple.against_voucher_type, ple.against_voucher_no, ple.party_type, ple.party)
++			.groupby(ple.account, ple.against_voucher_type, ple.against_voucher_no, ple.party_type, ple.party)
+ 		)
+ 
+ 		# build CTE for combining voucher amount and outstanding
+@@ -2658,17 +2689,19 @@ class QueryPaymentLedger:
+ 
+ 		# build CTE filter
+ 		# only fetch invoices
++		# The combined CTE query has no GROUP BY, so these are row filters. MariaDB tolerates HAVING
++		# on a select alias here, but postgres does not; express them as WHERE on the source column.
+ 		if self.get_invoices:
+ 			self.cte_query_voucher_amount_and_outstanding = (
+-				self.cte_query_voucher_amount_and_outstanding.having(
+-					qb.Field("outstanding_in_account_currency") > 0
++				self.cte_query_voucher_amount_and_outstanding.where(
++					Table("outstanding").amount_in_account_currency > 0
+ 				)
+ 			)
+ 		# only fetch payments
+ 		elif self.get_payments:
+ 			self.cte_query_voucher_amount_and_outstanding = (
+-				self.cte_query_voucher_amount_and_outstanding.having(
+-					qb.Field("outstanding_in_account_currency") < 0
++				self.cte_query_voucher_amount_and_outstanding.where(
++					Table("outstanding").amount_in_account_currency < 0
+ 				)
+ 			)
+ 
+@@ -2719,6 +2752,18 @@ class QueryPaymentLedger:
+ 
+ 		return self.voucher_outstandings
+ 
++	def get_outstanding_amount_filters(self, amount):
++		filters = []
++		if self.min_outstanding:
++			filters.append(
++				amount >= self.min_outstanding if self.min_outstanding > 0 else amount <= self.min_outstanding
++			)
++		if self.max_outstanding:
++			filters.append(
++				amount <= self.max_outstanding if self.max_outstanding > 0 else amount >= self.max_outstanding
++			)
++		return filters
++
+ 
+ def create_gain_loss_journal(
+ 	company,
