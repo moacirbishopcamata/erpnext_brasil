@@ -332,14 +332,12 @@ Já registrado em `docs/nfce-qrcode.md` como pendente com fonte inacessível. Co
 - Percentual varia por estado e por produto; fonte única não encontrada.
 - Inventar número seria criar regra fiscal sem base.
 
-### 5.5 NFC-e não sai do POS do ERPNext
+### 5.5 NFC-e do caixa: falta homologar
 
-**Atualizado em 2026-12-22:** sai do `Sales Invoice` do caixa, on-line. O que falta está em `docs/nfce-pos.md`.
+**Pago em 2026-12-23:** a NFC-e sai do `Sales Invoice` do caixa e do `POS Invoice`, com contingência off-line e
+regeração da nota rejeitada (`docs/nfce-pos.md`, `docs/nfce-contingencia.md`). Nada foi transmitido a uma SEFAZ de
+verdade: a homologação exige certificado e CSC.
 
-- `POS Invoice` não recebe campo fiscal nenhum.
-- Depende do change `emitir-nfce-do-pos`.
-- **Contingência off-line feita em 2026-12-22** (`docs/nfce-contingencia.md`). Falta regerar com a mesma
-  chave a nota rejeitada depois da contingência.
 - **Cupom impresso feito em 2026-12-22** (`docs/nfce-pos.md`), pela versão 4.2 do manual do DANFE NFC-e. Falta conferir
   a versão 6.0 (março/2025), que não foi possível ler, e o QR Code no portal de homologação.
 - **Inutilização sem resposta da SEFAZ** (qualquer série): a tentativa não fica registrada, e repeti-la é recusado se a
@@ -765,9 +763,9 @@ um DocType **ligado e ausente do mapa** cairia em nota modelo 55 sem erro. Para 
 isso faz a combinação CST/cClassTrib passar pela tabela errada — aprovada aqui, rejeitada
 pela SEFAZ.
 
-### 🔴 Gap novo: NFC-e não sai do POS do ERPNext
+### ✅ NFC-e não saía do POS do ERPNext
 
-**Pago em parte em 2026-12-22**, ver 5.5.
+**Pago em 2026-12-23**, ver 5.5. O texto abaixo é o registro de quando o gap foi medido.
 
 `POS Invoice` é o documento de ponto de venda do ERPNext e **não recebe campo fiscal
 nenhum**. A NFC-e do app é emitida a partir de `Sales Invoice` com modelo 65.

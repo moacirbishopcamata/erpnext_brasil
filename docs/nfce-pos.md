@@ -1,7 +1,8 @@
 # NFC-e da venda do caixa
 
 Emissão on-line da NFC-e (modelo 65) a partir do `Sales Invoice` que o caixa do ERPNext 16 gera de fábrica
-(`is_pos = 1`). Botão **Brasil → Emitir NFC-e** na fatura enviada. Nada foi transmitido a uma SEFAZ de verdade: os
+(`is_pos = 1`), ou do `POS Invoice`, se `POS Settings > Invoice Type` estiver nesse modo. Botão
+**Brasil → Emitir NFC-e** na venda enviada. Nada foi transmitido a uma SEFAZ de verdade: os
 testes usam site real e transporte falso.
 
 ## O que cadastrar
@@ -34,11 +35,20 @@ A SEFAZ aceitaria a NF-e e a NFC-e da mesma venda, e o imposto dobraria. A emiss
 consolidada do caixa e trava a linha para que dois cliques não emitam duas vezes. O número da NFC-e fica em
 `br_numero_nfce`, separado do da NF-e, porque as séries são contadores diferentes.
 
+### O modo `POS Invoice`
+
+Cada venda tem a sua NFC-e, que pode sair antes ou depois do fechamento do caixa. O fechamento gera um `Sales Invoice`
+consolidado, que repete as vendas do dia: ele não emite nota e fica fora da EFD, senão o imposto dobraria.
+
+Venda a ente público não sai desse modo, porque o `POS Invoice` não tem empenho nem retenção: use `Sales Invoice`.
+
+A EFD exige a chave de toda venda enviada. Se faltar emitir alguma, o arquivo não é gerado, e a mensagem diz qual.
+
 ## O cupom impresso
 
 O modelo de impressão **Cupom NFC-e** (`Print Format` do `Sales Invoice`) sai por três caminhos: o botão
 **Brasil > Imprimir cupom** da venda, a impressão do Frappe e o caixa. Para o caixa, escolha **Cupom NFC-e** em
-`POS Profile > Print Format`.
+`POS Profile > Print Format`; no modo `POS Invoice`, escolha **Cupom NFC-e do Caixa**.
 
 - Tudo no papel vem do XML da nota emitida, e não do cadastro, que pode ter mudado. Só o protocolo e a data da
   autorização vêm do registro `Transmissao Fiscal`.
@@ -59,7 +69,7 @@ Leiaute: [Manual de Padrões Técnicos do DANFE NFC-e e QR Code, ENCAT, versão 
 - **Conferir o cupom**: contra a versão 6.0 do manual, e o QR Code no portal de homologação da SEFAZ, que exige
   certificado e CSC.
 - **Tributos da Lei 12.741/2012**: o cupom imprime `vTotTrib` se a nota o tiver, mas a emissão ainda não o calcula.
-- **`POS Invoice`** (modo opcional do caixa), entrega em domicílio, venda a prazo ou com total arredondado, ente
+- Entrega em domicílio, venda a prazo ou com total arredondado, ente
   público e cliente com endereço em outro estado: nesses casos, emita NF-e.
 - **Prazo de cancelamento**: 30 minutos (cláusula décima quinta), podendo a UF reduzir. O app não confere; a SEFAZ
   recusa.

@@ -17,7 +17,7 @@
       `Sales Invoice` via `consolidated_invoice` (Link somente-leitura) e `POS Invoice Merge Log`
 - [x] 1.2a (feito em 2026-12-22: `emissao_nfe._recusar_consolidada`, `tests_bench/test_emissao_nfe.py`) Recusar emissão sobre `Sales Invoice` com `is_consolidated = 1` — verificar com teste
       de bench que a recusa nomeia o motivo e que uma fatura de venda comum continua emitindo
-- [ ] 1.3 Levantar quais DocTypes do POS a emissão vai ler (`POS Invoice`, `POS Profile`,
+- [x] 1.3 (feito em 2026-12-23: a emissão não lê `POS Profile` nem o fechamento; `POS Invoice` recebe campos e hook nossos, e `test_nenhum_lido_tem_campo_ou_hook_nosso` impede declará-lo como leitura) Levantar quais DocTypes do POS a emissão vai ler (`POS Invoice`, `POS Profile`,
       fechamento de caixa) — verificar que cada um entrou em `setup/leituras_do_erpnext.py` com
       os campos exatos
 
@@ -45,7 +45,7 @@
       fiscais persistiram — verificar declarando `MODULOS_COBERTOS` e que a cobertura de bench
       sobe (`scripts/cobertura_de_bench.py`)
 
-- [ ] 3.4 **Decidido em 2026-12-22: começar pelo `Sales Invoice` do caixa (feito). Falta completar o `POS Invoice`.** No ERPNext 16 o padrão de fábrica do caixa
+- [x] 3.4 (`POS Invoice` completado em 2026-12-23: `tests_bench/test_pos_invoice.py`) **Decidido em 2026-12-22: começar pelo `Sales Invoice` do caixa.** No ERPNext 16 o padrão de fábrica do caixa
       (`POS Settings.invoice_type`) é gerar `Sales Invoice` com `is_pos = 1`, não `POS Invoice`. Além disso faltam no
       `POS Invoice` os campos `br_cst_icms` (item), `br_indicador_ie` e `br_natureza_operacao`, sem os quais não há
       NFC-e; o `Sales Invoice` já os tem. Recomendação: emitir primeiro a partir do `Sales Invoice` do caixa, e
@@ -59,7 +59,7 @@
 - [x] 4.2 (feito em 2026-12-22: `tests_bench/test_emissao_nfce.py`; protocolo e situação ficam em `Transmissao Fiscal`) Gravar no documento protocolo, chave e situação; apresentar código e motivo em pt-BR
       quando a SEFAZ rejeitar — verificar com teste de bench que relê do banco por caminho
       independente
-- [ ] 4.3 Confirmar que o bloqueio por consumo indevido recusa a transmissão do POS **antes** de
+- [x] 4.3 (feito em 2026-12-23: `test_cnpj_bloqueado_pela_sefaz_nao_gera_requisicao` vigia a rede e conta zero requisições) Confirmar que o bloqueio por consumo indevido recusa a transmissão do POS **antes** de
       chamar a SEFAZ — verificar com teste que conta as chamadas ao transporte (zero)
 - [x] 4.3a (feito em 2026-12-22) Chamar `garantir_relogio_confiavel()` (mudança `fonte-de-tempo-ntp-br`) como **primeira
       instrução** da emissão da NFC-e, antes de alocar número — verificar incluindo a função de emissão
@@ -103,7 +103,7 @@
       que a instalação limpa não processa fila nenhuma sem o operador ligar
 - [x] 6.5 (acrescentada e feita em 2026-12-22: `integracao/primeira_nota_nfce.py`) Consultar a primeira nota sem resposta e
       cancelá-la por substituição ou inutilizar o número
-- [ ] 6.6 Regerar com o mesmo número e a mesma chave a nota rejeitada depois da contingência
+- [x] 6.6 (feito em 2026-12-23: `integracao/regeracao_nfce.py`) Regerar com o mesmo número e a mesma chave a nota rejeitada depois da contingência
 
 ## 7. Cupom
 
@@ -121,8 +121,8 @@
 
 ## 8. Fechamento
 
-- [ ] 8.1 Documentar a frente em `docs/nfce-pos.md` e marcar o gap como pago em `docs/gaps.md` —
+- [x] 8.1 (feito em 2026-12-23; o gap 5.5 passou a ser só a homologação) Documentar a frente em `docs/nfce-pos.md` e marcar o gap como pago em `docs/gaps.md` —
       verificar que o gap deixa de constar como aberto
-- [ ] 8.2 Rodar a suíte pura, a de bench e o `ruff`, e conferir o bump de versão em
+- [x] 8.2 (feito em 2026-12-23, versão 0.233.0: suíte pura, `ruff` e os sete módulos de bench tocados) Rodar a suíte pura, a de bench e o `ruff`, e conferir o bump de versão em
       `erpnext_brasil/__init__.py` no mesmo commit — verificar que tudo está verde antes do
       commit local
