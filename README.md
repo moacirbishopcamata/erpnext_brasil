@@ -41,7 +41,7 @@ poucos meses. Isto aqui é uma tentativa de não repetir isso.
 
 ## Estado atual
 
-Este README cobre o núcleo original (cadastros, NF-e/NFC-e). O índice completo e sempre
+Versão **0.234.0** (2026-12-23). O índice completo e sempre
 atualizado de tudo que existe está em [`docs/README.md`](docs/README.md) — cada
 incremento tem seu próprio documento, com fonte citada e nível de confiança declarado
 quando a fonte é secundária.
@@ -52,27 +52,28 @@ quando a fonte é secundária.
 | CPF/CNPJ (inclusive **CNPJ alfanumérico**), Inscrição Estadual (27 UFs) | pronto |
 | Aritmética fiscal: ICMS, IPI, PIS/COFINS, **IBS/CBS** (Reforma Tributária), retenções | pronto |
 | **NF-e/NFC-e** — montagem, assinatura, transmissão SOAP nativa, eventos, QR Code | maduro — ciclo de vida completo |
+| **NFC-e no caixa** — `Sales Invoice` e `POS Invoice`, cupom com QR Code, contingência off-line com fila, regeração da nota rejeitada e disjuntor para quando a SEFAZ não responde | testado em site, com SEFAZ simulada; falta homologação; ver `docs/nfce-contingencia.md` |
 | **CT-e** (modelo 57) — rodoviário, **os onze eventos** do leiaute v4.00 | completo |
 | **MDF-e** (modelo 58) — rodoviário, **os sete eventos** do leiaute v3.00 | completo |
 | Autorizador/webservice por UF — NF-e (12 grupos), CT-e (4 grupos), MDF-e (nacional único) | pronto |
 | Certificado A1 e ambiente SEFAZ configuráveis via `Company` | pronto |
 | **Virada de 2027** — PIS/COFINS extintos por competência | PIS/COFINS extintos, CBS/IBS de 2027 (tributação integral, regime normal) e aviso de IPI; XML não validado no XSD (change `virada-2027`) |
 | **Jornada legal** (EC 141/2026) — aviso no empregado | pronto na suíte pura; falta `bench migrate`; ver `docs/rh-jornada.md` |
-| **Split payment** — simulação na nota de venda | não exercitada no bench; ver `docs/split-payment.md` |
+| **Split payment** — simulação na nota de venda | só consulta; conferida no bench e na tela; ver `docs/split-payment.md` |
 | **Contábil**: plano de contas, lançamentos, apuração ICMS/IPI, SPED Fiscal, ECD completa | pronto |
 | EFD-Contribuições, EFD-Reinf (R-4020/R-2099), DeSTDA (núcleo mínimo) | pronto |
-| **ECF** — arquivo de importação para o PVA (Bloco 0 completo, `C`/`E` vazios, Bloco 9 derivado), ficha `Respostas ECF` e geração integrada; o PVA recupera a ECD e a ECF anterior e calcula o resto | gera e anexa o arquivo, testado em site; não validado no PVA |
+| **ECF** — arquivo de importação para o PVA (Bloco 0 completo, `C`/`E` vazios, Bloco 9 derivado), ficha `Respostas ECF` e geração integrada; o PVA recupera a ECD e a ECF anterior e calcula o resto | gera e anexa o arquivo, testado em site e pela tela; não validado no PVA |
 | Boleto bancário (CNAB 240/400, emissão + conciliação de retorno) | pronto |
 | Pix (payload BR Code, `Company.chave_pix`) | pronto |
 | **RH/folha**: eSocial (S-1010/S-1200/S-1299/S-2200/S-2299), INSS, FGTS, IRRF | pronto |
 | **PostgreSQL** como banco do bench (Frappe experimental, ERPNext não oficial) | provado em site real — 2 patches ao Frappe em `contrib/frappe/`, ver `docs/postgresql.md` |
-| **Cherry** — configuração do bench por tela (`scripts/cherry/`, MIT) | v0.4.0 — perfis de banco (MariaDB e/ou PostgreSQL), instâncias por UUID, portas/Redis, sites, `apps.txt`; ver `docs/cherry.md` |
+| **Cherry** — configuração do bench por tela (`scripts/cherry/`, MIT) | v0.5.0 — perfis de banco (MariaDB e/ou PostgreSQL), instâncias por UUID, portas/Redis, sites, `apps.txt`; ver `docs/cherry.md` |
 | **Soda** — várias instâncias do ERP em portas diferentes, cada uma com UUID único | núcleo puro pronto (`erpnext_brasil/soda/`); ciclo de vida e interface em proposta; ver `docs/soda.md` |
 | **Chantilly** — monitor de RAM, CPU e armazenamento em segundo plano, com parar/iniciar o ERP | proposta (OpenSpec), sem código; ver `docs/chantilly.md` |
 | Transmissão real ao SEFAZ (certificado A1 de verdade) | bloqueado — sem certificado/homologação disponível para testar |
 | **NFS-e**, modais aquaviário/aéreo/ferroviário de CT-e/MDF-e | só os identificadores da NFS-e; emissão e modais **propostos** (change `nfse-e-modais-de-transporte`). A NFS-e nacional é obrigatória para ME/EPP do Simples a partir de 01/11/2026 (Resolução CGSN 191/2026, fonte secundária); ver `docs/nfse-estado.md` |
 | **Saúde** — Marley Health verificado em site de teste; laboratório SUS (exames, farmácia, armazém, LGPD) como módulo avulso | `sus_brasil` e as extensões `*_Brasil` vivem em **repositórios próprios**; ver `docs/healthcare-estado.md`, `docs/laboratorio-sus.md` e `docs/como-subir-os-modulos.md` |
-| **Bench de teste** (WSL2) | `version-16`: Frappe 16.68.0, ERPNext 16.64.0, HRMS 16.61.0 (atualizado em 2026-12-22); o site `v16` roda o código atual do `erpnext_brasil` — ver `docs/atualizacao-do-bench-2026-12-22.md` |
+| **Bench de teste** (WSL2) | `version-16`: Frappe 16.68.0, ERPNext 16.64.0, HRMS 16.61.0 (atualizado em 2026-12-22); os sites `v16` (MariaDB) e `v16pg` (PostgreSQL) estão migrados para a 0.234.0 — ver `docs/atualizacao-do-bench-2026-12-22.md` |
 
 ### CNPJ alfanumérico
 
@@ -414,7 +415,7 @@ checar que cada uma "funciona" sozinha — e por isso a primeira rodada real de
 do `File`, estado que não voltava entre testes) que a suíte pura, sem banco real, não
 tinha como pegar.
 
-Quase **4.000 testes** (3.999 na suíte pura em 2026-12-22) para o volume de código deste app são, também, o resultado
+Mais de **4.500 testes** (4.525 na suíte pura em 2026-12-23) para o volume de código deste app são, também, o resultado
 prático dessa disciplina: cada regra fiscal chega com o teste que a defende, e a
 arquitetura em si (camada pura sem `frappe`, dependência numa direção só) é imposta por
 teste, não só por convenção em prosa (`tests/test_arquitetura.py`).
@@ -429,6 +430,8 @@ declarando o nível de confiança quando a fonte é secundária. Alguns pontos d
 |---|---|
 | [arquitetura.md](docs/arquitetura.md) | Camadas, resiliência, DbC, como testar sem bench |
 | [montagem-da-nfe.md](docs/montagem-da-nfe.md) | Grupos `ide`, `emit`, `dest` e por que a chave é derivada |
+| [nfce-contingencia.md](docs/nfce-contingencia.md) | NFC-e com a SEFAZ fora do ar: contingência, fila, primeira nota e disjuntor |
+| [frappe-por-dentro.md](docs/frappe-por-dentro.md) | Como o Frappe se comporta em trava, cache, tarefa agendada e permissão, com provas |
 | [cte-estado.md](docs/cte-estado.md) | Estado do CT-e — conteúdo, assinatura, orquestração, os onze eventos |
 | [mdfe-estado.md](docs/mdfe-estado.md) | Estado do MDF-e — conteúdo, assinatura, orquestração, os sete eventos |
 | [cte-mdfe-autorizadores.md](docs/cte-mdfe-autorizadores.md) | Autorizador por UF de CT-e (4 grupos) e MDF-e (nacional único) |
@@ -444,7 +447,7 @@ declarando o nível de confiança quando a fonte é secundária. Alguns pontos d
 | [atualizacao-do-bench-2026-10-26.md](docs/atualizacao-do-bench-2026-10-26.md) | Bench-16 atualizado para Frappe 16.53 / ERPNext 16.52: CVE, backup, como voltar e testes |
 
 O planejamento de mudanças grandes vive em `openspec/changes/` (propostas, specs, design e tarefas em pt-BR). Em
-aberto: `finalizar-ecf`, `nfse-e-modais-de-transporte`, `emitir-nfce-do-pos`, `chantilly-monitor-de-recursos`,
+aberto: `nfse-e-modais-de-transporte`, `emitir-nfce-do-pos`, `chantilly-monitor-de-recursos`,
 entre outras; `openspec list` mostra o progresso de cada uma. As concluídas, e o Laboratório SUS (suspenso), estão em
 `openspec/changes/archive/`.
 
@@ -517,7 +520,7 @@ desenvolvimento, nos mesmos moldes de interface e funcionando em Windows (com WS
 
 | Ferramenta | Para que serve | Estado |
 |---|---|---|
-| [Cherry](docs/cherry.md) | configura o bench: banco (MariaDB e/ou PostgreSQL), portas, Redis, sites, `apps.txt` | existe (`0.2.1`) |
+| [Cherry](docs/cherry.md) | configura o bench: banco (MariaDB e/ou PostgreSQL), portas, Redis, sites, `apps.txt` | existe (`0.5.0`) |
 | [Soda](docs/soda.md) | cria e opera várias instâncias do ERP em portas diferentes, cada uma com **UUID único e descritivo único** | núcleo puro pronto; ciclo de vida e interface em proposta |
 | [Chantilly](docs/chantilly.md) | monitora consumo e desempenho (RAM, CPU, armazenamento, gráficos de calor e falhas) e para/inicia o ERP com elegância | proposta |
 
@@ -527,7 +530,7 @@ configuração Docker para portabilidade: [`docs/docker.md`](docs/docker.md).
 
 ## Dependências
 
-Nenhuma nova para o bench: `lxml`, `cryptography` e `requests` já acompanham o frappe.
+O app declara só o `lxml`; `cryptography` e `requests` já acompanham o frappe.
 Para rodar a suíte completa **fora** de um bench (como neste repositório), instale-as
 no ambiente de desenvolvimento:
 
@@ -548,13 +551,13 @@ sem bench, sem site, sem banco:
 python -m unittest discover -s erpnext_brasil/tests -t .
 ```
 
-3.999 testes na suíte pura (2026-12-22), cobrindo desde CPF/CNPJ e as 27 regras de Inscrição Estadual até a
+4.525 testes na suíte pura (2026-12-23), cobrindo desde CPF/CNPJ e as 27 regras de Inscrição Estadual até a
 montagem completa de NF-e/CT-e/MDF-e (com os dezoito eventos dos dois últimos), ECD/ECF,
 eSocial e cálculo de folha. `test_arquitetura.py` faz valer, de forma executável, que
 nenhum desses módulos importa `frappe` — a regra não fica só em prosa.
 
 `erpnext_brasil/tests_bench/` cobre, à parte, o que só é testável com um bench de
-verdade (`integracao/`, que fala com `frappe.get_doc`/banco) — ver
+verdade (`integracao/`, que fala com `frappe.get_doc`/banco): 382 testes, que **o CI não roda** — ver
 [`ambiente-dev-bench.md`](docs/ambiente-dev-bench.md) para como rodar.
 
 ## Licença

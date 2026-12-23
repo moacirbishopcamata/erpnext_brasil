@@ -69,9 +69,9 @@ Frappe `16.53.0`, ERPNext `16.52.1` e HRMS `16.52.0` agora "em dia". Falhas do s
 Falhas do script: **10 → 3**. Sobram `orjson` 3.11.9 (uma crítica e uma alta) e `pdfkit` 1.0.0 (alta). Detalhe em
 [`atualizacao-do-bench-2026-12-22.md`](atualizacao-do-bench-2026-12-22.md).
 
-## Imagens Docker (registradas em 2026-10-11, ainda não auditadas pelo script)
+## Imagens Docker (auditadas pelo script desde 2026-12-23)
 
-A configuração `docker/` ([`docker.md`](docker.md)) fixa versões de terceiros que `scripts/auditar_pilha.py` **ainda não verifica**. Registro do que está em uso, para a auditoria passar a conferi-las:
+A configuração `docker/` ([`docker.md`](docker.md)) fixa versões de terceiros. `scripts/auditar_pilha.py` as lê do `.env.example` e do `docker/construir.py`:
 
 | Componente | Versão no Compose | Origem | Observação |
 |---|---|---|---|
@@ -80,4 +80,8 @@ A configuração `docker/` ([`docker.md`](docker.md)) fixa versões de terceiros
 | Redis | 8.12-alpine | a linha 8.6 saiu de suporte em 2026-11 | o desenvolvimento local usa 7.2 |
 | Receita de imagem | commit `2b26e9ab8d75...` do frappe_docker (2026-10-09) | `docker/construir.py` | atualização manual e consciente |
 
-Pendente: estender `auditar_pilha.py` para ler essas versões (variáveis do `.env.example` e a constante `FRAPPE_DOCKER_COMMIT`) e conferi-las contra o fim de suporte e os avisos de segurança.
+Em 2026-12-23, as três imagens estavam em dia e dentro do suporte, e a receita estava **265 commits atrás** da `main` do
+`frappe_docker`. O script confere versão e fim de suporte; vulnerabilidades dentro das imagens, não.
+
+Na mesma execução, o bench tinha quatro falhas: `orjson` 3.11.9 (uma crítica e uma alta), `pdfkit` 1.0.0 (alta) e, nova,
+`pypdf` 6.21.4 (CVE-2026-150312, alta, corrigida na 7.2.0). As três bibliotecas vêm com o Frappe.

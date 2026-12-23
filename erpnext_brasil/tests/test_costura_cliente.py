@@ -448,5 +448,24 @@ class TestTelaDeGeracaoDoEfd(unittest.TestCase):
 		self.assertNotIn("show_alert", fonte)
 
 
+class TestBuscaDeEndereco(unittest.TestCase):
+	def test_endereco_de_uma_empresa_usa_a_consulta_do_frappe(self):
+		"""`link_doctype` não é campo de `Address`: sem `address_query`, a lista vem vazia para quem não é administrador."""
+		usos = [
+			(arquivo.name, bloco)
+			for arquivo in (RAIZ / "public" / "js").rglob("*.js")
+			for bloco in re.findall(
+				r"return \{.*?\n\t*\};|return \{.*?\};", sem_comentarios_js(arquivo.read_text("utf-8")), re.S
+			)
+			if "link_doctype" in bloco
+		]
+
+		self.assertGreaterEqual(len(usos), 2, "o teste deixou de achar as telas da ECF e da EFD")
+
+		for nome, bloco in usos:
+			with self.subTest(arquivo=nome):
+				self.assertIn("frappe.contacts.doctype.address.address.address_query", bloco)
+
+
 if __name__ == "__main__":
 	unittest.main()

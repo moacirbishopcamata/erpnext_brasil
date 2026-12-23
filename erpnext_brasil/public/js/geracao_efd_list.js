@@ -58,7 +58,9 @@ function abrir_dialogo() {
 					"A empresa pode ter vários endereços; o EFD declara um. A escolha é sua porque o sistema não tem como decidir sem ambiguidade.",
 				),
 				get_query() {
+					// O vínculo mora numa tabela filha: filtrado sem esta consulta, o Frappe responde 403 e a lista fica vazia.
 					return {
+						query: "frappe.contacts.doctype.address.address.address_query",
 						filters: { link_doctype: "Company", link_name: dialogo.get_value("company") },
 					};
 				},

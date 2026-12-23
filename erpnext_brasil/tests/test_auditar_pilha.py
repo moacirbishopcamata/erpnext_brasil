@@ -13,7 +13,9 @@ Teste-âncora: `test_faixa_so_com_a_versao_corrigida_nao_afeta_quem_esta_acima`.
 """
 
 import datetime
+import tempfile
 import unittest
+from pathlib import Path
 
 from scripts.auditar_pilha import (
 	Relatorio,
@@ -22,6 +24,7 @@ from scripts.auditar_pilha import (
 	classificar_advisories,
 	comparar_versoes,
 	faixa_afeta,
+	ler_compose,
 	ultima_afetada,
 )
 
@@ -126,6 +129,7 @@ class FontesFalsas:
 				"avisos": {"frappe": [], "erpnext": [], "hrms": [], "bench": []},
 				"vulns": {},
 				"quebradas": set(),
+				"atras": 0,
 			}
 		)
 		self.__dict__.update(mudancas)
@@ -148,6 +152,11 @@ class FontesFalsas:
 		self._checar("endoflife")
 
 		return self.ciclos[produto]
+
+	def commits_atras(self, commit):
+		self._checar("github")
+
+		return self.atras
 
 	def advisories(self, projeto):
 		self._checar("advisories")
@@ -400,6 +409,65 @@ class TestAuditar(unittest.TestCase):
 		relatorio = auditar(_instalados(apps={"frappe": "16.51.0", "hrms": None}), FontesFalsas(), HOJE)
 
 		self.assertTrue(any("hrms" in f for f in relatorio.falhas))
+
+
+class TestCompose(unittest.TestCase):
+	def _auditar(self, imagens=None, receita="a" * 40, **fontes):
+		compose = {
+			"imagens": imagens or {"mariadb": "11.8", "postgresql": "15.20", "redis": "8.12"},
+			"receita": receita,
+		}
+		relatorio = auditar(
+			_instalados(compose=compose), FontesFalsas(**{"ciclos": self._ciclos(), **fontes}), HOJE
+		)
+
+		return relatorio, {c["nome"]: c["situacao"] for c in relatorio.componentes}
+
+	def _ciclos(self, **mudancas):
+		return {
+			**FontesFalsas().ciclos,
+			"mariadb": {"latest": "11.8.9", "eol": "2028-06-04"},
+			"postgresql": {"latest": "15.21", "eol": "2027-11-11"},
+			**mudancas,
+		}
+
+	def test_tag_de_serie_ja_traz_a_ultima_correcao_e_versao_fechada_nao(self):
+		relatorio, situacoes = self._auditar()
+
+		self.assertEqual(situacoes["mariadb (Compose)"], "em dia")
+		self.assertEqual(situacoes["postgresql (Compose)"], "atrás da última (15.21)")
+		self.assertEqual(relatorio.falhas, [])
+
+	def test_imagem_de_serie_fora_de_suporte_falha(self):
+		ciclos = self._ciclos(postgresql={"latest": "15.21", "eol": "2026-01-01"})
+		relatorio, _ = self._auditar(ciclos=ciclos)
+
+		self.assertEqual(relatorio.falhas, ["postgresql (Compose): série fora de suporte desde 2026-01-01"])
+
+	def test_receita_atrasada_e_relatada_e_nao_falha(self):
+		relatorio, situacoes = self._auditar(atras=7)
+
+		self.assertEqual(situacoes["frappe_docker"], "7 commits atrás da main")
+		self.assertEqual(relatorio.falhas, [])
+
+	def test_fonte_fora_do_ar_nao_diz_que_a_receita_esta_em_dia(self):
+		relatorio, situacoes = self._auditar(quebradas={"github"})
+
+		self.assertEqual(situacoes["frappe_docker"], "não verificado")
+		self.assertIn("commit do frappe_docker (OSError)", relatorio.nao_verificados)
+
+	def test_le_o_que_o_repositorio_fixa(self):
+		compose = ler_compose()
+
+		self.assertTrue(all(compose["imagens"].values()), compose)
+		self.assertRegex(compose["receita"], r"^[0-9a-f]{40}$")
+
+	def test_sem_os_arquivos_tudo_vira_ausente_e_falha(self):
+		with tempfile.TemporaryDirectory() as pasta:
+			compose = ler_compose(Path(pasta))
+
+		relatorio = auditar(_instalados(compose=compose), FontesFalsas(), HOJE)
+		self.assertEqual(len(relatorio.falhas), 4)
 
 
 class TestRelatorio(unittest.TestCase):
