@@ -31,27 +31,7 @@ from erpnext_brasil.fiscal.documento.serializacao import para_xml
 from erpnext_brasil.fiscal.documento.soap import extrair_resultado, montar_envelope
 from erpnext_brasil.integracao.contexto_sefaz import ContextoSefaz
 
-__all__ = ["consultar_situacao", "enviar_autorizacao", "nao_respondeu"]
-
-
-def nao_respondeu(erro: Exception) -> bool:
-	"""O erro da requisição é ausência de resposta da SEFAZ, e não defeito daqui?
-
-	Certificado recusado (`SSLError`, que em `requests` é filho de `ConnectionError`) e HTTP 4xx são defeito daqui.
-	HTTP 5xx é queda, menos quando o corpo é uma falha SOAP que culpa o remetente (`Sender`): aí a requisição é que
-	está errada, e nunca seria aceita.
-	"""
-	from requests import exceptions as http
-
-	if isinstance(erro, http.SSLError):
-		return False
-
-	if isinstance(erro, http.HTTPError):
-		corpo = erro.response.content
-
-		return erro.response.status_code >= 500 and not (b"Fault" in corpo and b"Sender" in corpo)
-
-	return isinstance(erro, (http.ConnectionError, http.Timeout, http.ChunkedEncodingError))
+__all__ = ["consultar_situacao", "enviar_autorizacao"]
 
 
 def _mapear_resultado(resultado: RetornoAutorizacao) -> RespostaTransmissao:
@@ -98,22 +78,7 @@ def _enviar(servico: str, arvore: dict, modelo: str, contexto: ContextoSefaz) ->
 	xml_interno = para_xml(arvore)
 	envelope = montar_envelope(servico, xml_interno)
 
-	try:
-		resposta = contexto.sessao_http.post(
-			url,
-			data=envelope.encode("utf-8"),
-			headers={"Content-Type": "application/soap+xml; charset=utf-8"},
-			cert=(str(contexto.arquivo_cert), str(contexto.arquivo_chave)),
-			timeout=30,
-		)
-		resposta.raise_for_status()
-	except Exception as erro:
-		if nao_respondeu(erro):
-			raise SefazSemResposta(f"A SEFAZ não respondeu ({type(erro).__name__})") from erro
-
-		raise
-
-	return interpretar_autorizacao(extrair_resultado(resposta.content))
+	return interpretar_autorizacao(extrair_resultado(contexto.postar(url, envelope)))
 
 
 def _resolver_pendencia(

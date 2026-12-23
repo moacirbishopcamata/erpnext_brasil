@@ -20,7 +20,29 @@ só recebem e usam, nunca constroem um `ContextoSefaz` sozinhos.
 from dataclasses import dataclass
 from pathlib import Path
 
-__all__ = ["ContextoSefaz"]
+from erpnext_brasil.fiscal.documento.porta import SefazSemResposta
+
+__all__ = ["ContextoSefaz", "nao_respondeu"]
+
+
+def nao_respondeu(erro: Exception) -> bool:
+	"""O erro da requisição é ausência de resposta da SEFAZ, e não defeito daqui?
+
+	Certificado recusado (`SSLError`, que em `requests` é filho de `ConnectionError`) e HTTP 4xx são defeito daqui.
+	HTTP 5xx é queda, menos quando o corpo é uma falha SOAP que culpa o remetente (`Sender`): aí a requisição é que
+	está errada, e nunca seria aceita.
+	"""
+	from requests import exceptions as http
+
+	if isinstance(erro, http.SSLError):
+		return False
+
+	if isinstance(erro, http.HTTPError):
+		corpo = erro.response.content
+
+		return erro.response.status_code >= 500 and not (b"Fault" in corpo and b"Sender" in corpo)
+
+	return isinstance(erro, (http.ConnectionError, http.Timeout, http.ChunkedEncodingError))
 
 
 @dataclass(frozen=True)
@@ -33,3 +55,22 @@ class ContextoSefaz:
 	sessao_http: object
 	arquivo_cert: Path
 	arquivo_chave: Path
+
+	def postar(self, url: str, envelope: str) -> bytes:
+		"""Envia o envelope SOAP e devolve o corpo. Queda da SEFAZ vira `SefazSemResposta`; o resto sobe como veio."""
+		try:
+			resposta = self.sessao_http.post(
+				url,
+				data=envelope.encode("utf-8"),
+				headers={"Content-Type": "application/soap+xml; charset=utf-8"},
+				cert=(str(self.arquivo_cert), str(self.arquivo_chave)),
+				timeout=30,
+			)
+			resposta.raise_for_status()
+		except Exception as erro:
+			if nao_respondeu(erro):
+				raise SefazSemResposta(f"A SEFAZ não respondeu ({type(erro).__name__})") from erro
+
+			raise
+
+		return resposta.content

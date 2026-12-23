@@ -94,12 +94,15 @@ def _cancelar(pendencia, venda, justificativa: str) -> None:
 		)
 
 	with abrir_transporte(pendencia.chave_primeira, pendencia.company, pendencia.ambiente) as transporte:
-		resposta = transporte.cancelar(
-			pendencia.chave_primeira,
-			pendencia.protocolo_primeira,
-			justificativa,
-			substituta=pendencia.chave_acesso,
-		)
+		try:
+			resposta = transporte.cancelar(
+				pendencia.chave_primeira,
+				pendencia.protocolo_primeira,
+				justificativa,
+				substituta=pendencia.chave_acesso,
+			)
+		except SefazSemResposta as falha:
+			_voltar_a_consultar(pendencia, falha)
 
 	registro = registrar_evento(
 		venda,
@@ -117,6 +120,16 @@ def _cancelar(pendencia, venda, justificativa: str) -> None:
 				resposta.codigo, resposta.mensagem, registro
 			)
 		)
+
+
+def _voltar_a_consultar(pendencia, falha: Exception) -> None:
+	"""O cancelamento pode ter sido aceito sem que a resposta chegasse: repeti-lo seria recusado como duplicado."""
+	pendencia.primeira_nota = SituacaoDaPrimeiraNota.A_CONSULTAR.value
+	pendencia.save(ignore_permissions=True)
+	frappe.db.commit()
+	frappe.throw(
+		_("O cancelamento ficou sem resposta: {0}. A primeira nota será consultada de novo.").format(falha)
+	)
 
 
 def _inutilizar(pendencia, justificativa: str) -> None:
