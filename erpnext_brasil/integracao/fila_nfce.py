@@ -14,9 +14,11 @@ O aviso é um por empresa e por rodada, e não um por nota: uma queda num sábad
 
 from collections import Counter, defaultdict
 from datetime import datetime
+from time import monotonic
 
 import frappe
 from frappe import _
+from rq.timeouts import JobTimeoutException
 
 from erpnext_brasil.fiscal.autorizacao_posterior import Desfecho, autorizar_depois
 from erpnext_brasil.fiscal.contingencia_nfce import (
@@ -40,7 +42,12 @@ from erpnext_brasil.integracao.registro_de_transmissao import registrar_autoriza
 __all__ = ["autorizar_pendencia", "processar_pendencias", "resumo_de_pendencias", "transmitir_agora"]
 
 LIMITE_POR_RODADA = 30
-"""A tarefa agendada tem 300 segundos; o que sobrar vai na próxima, dez minutos depois."""
+
+TEMPO_DA_RODADA = 180
+"""Segundos em que ainda se começa a tratar outra nota; o que sobrar vai na próxima rodada, dez minutos depois.
+
+A tarefa agendada tem 300, e uma nota pode gastar 90 (três chamadas de 30). A folga garante os avisos do fim.
+"""
 
 FALHAS_ATE_DESISTIR = 3
 """Erros seguidos do próprio app (certificado vencido, por exemplo) que encerram a rodada da empresa."""
@@ -51,11 +58,13 @@ PENDENTE = SituacaoDaPendencia.PENDENTE.value
 def processar_pendencias(agora: datetime | None = None) -> None:
 	"""A rodada do agendador. `agora` é injetável para teste."""
 	avisos: dict[str, Counter] = defaultdict(Counter)
+	parar_em = monotonic() + TEMPO_DA_RODADA
 
-	_rodada({"situacao": PENDENTE}, autorizar_pendencia)
+	_rodada({"situacao": PENDENTE}, autorizar_pendencia, parar_em)
 	_rodada(
 		{"situacao": ["!=", PENDENTE], "primeira_nota": SituacaoDaPrimeiraNota.A_CONSULTAR.value},
 		consultar_primeira_nota,
+		parar_em,
 	)
 	_recolher_avisos(avisos)
 	_marcar_vencidas(agora or frappe.utils.now_datetime(), avisos)
@@ -71,7 +80,7 @@ def processar_pendencias(agora: datetime | None = None) -> None:
 	frappe.db.commit()
 
 
-def _rodada(filtros: dict, tratar) -> None:
+def _rodada(filtros: dict, tratar, parar_em: float) -> None:
 	"""Aplica `tratar` a cada pendência. Ele devolve `(continua, aviso)`; `continua` falso encerra a empresa."""
 	falhas: Counter = Counter()
 	encerradas: set[str] = set()
@@ -80,6 +89,9 @@ def _rodada(filtros: dict, tratar) -> None:
 	)
 
 	for pendencia in fila:
+		if monotonic() >= parar_em:
+			return
+
 		if pendencia.company in encerradas:
 			continue
 
@@ -88,6 +100,13 @@ def _rodada(filtros: dict, tratar) -> None:
 		except BloqueadoPorConsumoIndevido:
 			frappe.db.rollback()
 			continua, aviso = False, ""
+		except JobTimeoutException:
+			# O RQ avisa uma vez só: engolido, a tarefa seguiria até ser morta. O registro é daqui porque o Frappe não
+			# grava falha de tarefa `cron`.
+			frappe.db.rollback()
+			frappe.log_error(title=f"NFC-e em contingência: tempo esgotado em {pendencia.name}")
+			frappe.db.commit()
+			raise
 		except Exception:
 			# Uma pendência com defeito não pode segurar as outras, que têm prazo.
 			frappe.db.rollback()
