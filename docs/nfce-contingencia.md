@@ -15,6 +15,22 @@ transporte falso, e o XML foi conferido no XSD oficial (`scripts/conferir_contin
 4. Autorizada, encerra. Rejeitada ou denegada, sai da fila e avisa os responsáveis: o cupom já foi entregue.
 5. Passadas 24 horas, avisa uma vez, e continua tentando.
 
+A rodada do agendador para de começar notas depois de 180 segundos, e o resto fica para a seguinte. Se ainda assim o
+limite da tarefa estourar, a interrupção fica no `Error Log`.
+
+### O disjuntor: não esperar por quem não responde
+
+Cada emissão sem resposta pode custar 30 segundos, com o consumidor no caixa. Depois de **duas falhas seguidas**, a venda
+vai direto para a contingência. A cada **dois minutos**, uma venda procura a SEFAZ; se houver resposta, mesmo que de
+recusa, tudo volta ao normal. Falha de mais de dez minutos é esquecida. Os três números são escolha deste app
+(`fiscal/disjuntor.py`).
+
+- Vale por empresa e ambiente, e só com a contingência ligada.
+- Não há primeira nota: nenhum número é gasto, e a pendência diz **Não houve**, com o motivo na mensagem.
+- A venda que já tem número vai à SEFAZ mesmo assim; senão, o número anterior ficaria sem desfecho.
+- NF-e, CT-e e MDF-e não usam o disjuntor: não têm contingência no app.
+- Abrir e fechar não ficam registrados à parte. O rastro é a mensagem de cada pendência.
+
 ### A primeira nota
 
 A nota normal que ficou sem resposta pode ter sido autorizada. Encerrada a contingência, o app consulta a chave dela:

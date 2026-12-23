@@ -82,8 +82,8 @@ seguida vêm notificações, webhooks, server scripts e automações.
 
 - `get_all` e `get_doc` são para código interno. Função exposta à tela precisa de `check_permission`, `has_permission` ou
   `only_for`. Um teste da suíte pura já vigia isso em `integracao/`.
-- Os tipos anotados numa função `@frappe.whitelist()` são conferidos na requisição. Das 43 do app, duas têm parâmetro
-  sem tipo: `corrigir_cte` e `simular_split`. Nelas o Frappe não confere o que chega.
+- Os tipos anotados numa função `@frappe.whitelist()` são conferidos na requisição. Sem anotação, passa qualquer coisa;
+  um teste da suíte pura exige o tipo em `integracao/`.
 
 ## Cache
 
@@ -114,14 +114,9 @@ O RQ interrompe o job levantando `JobTimeoutException`, que é uma `Exception` c
 **Provado**: com limite de 1 segundo, um laço com `except Exception` engoliu o erro e deu as três voltas, em 3,4 segundos.
 O RQ mata o processo à força cerca de um minuto depois do limite.
 
-`fila_nfce._rodada` tem esse laço, com até 30 notas por rodada e até 30 segundos por chamada à SEFAZ. Com a SEFAZ
-respondendo devagar:
-
-- a nota em andamento é desfeita e volta na rodada seguinte; se já estiver autorizada, a duplicidade (204) leva à
-  consulta, e a nota **não** sai em dobro;
-- se o processo for morto, a rodada acaba antes dos avisos de prazo vencido, que atrasam.
-
-Está em `docs/gaps.md`, seção 5.6.
+`fila_nfce._rodada` tinha esse laço. Corrigido no mesmo dia: ela deixa de começar notas depois de 180 segundos, e a
+`JobTimeoutException` é registrada no `Error Log` e sobe. O registro é do app porque o Frappe não grava falha de tarefa
+`cron`. **Em laço de tarefa agendada, trate essa exceção antes do `except Exception`.**
 
 ## Migração
 
@@ -151,11 +146,10 @@ declaradas.
 | cryptography | 50.0.1 | certificado A1 | usado pelo app |
 | requests | 2.33.1 | SEFAZ, eSocial | usado pelo app |
 | PyQRCode | faixa `~=1.2.1` | cupom da NFC-e | usado pelo app |
-| **lxml** | 6.1.3 | todo o XML do app | **o Frappe não declara** |
+| **lxml** | 6.1.3 | todo o XML do app | o Frappe não declara; o app, sim |
 
-**O `lxml` chega por acaso.** Ele vem de `premailer` e de `python-docx`, dependências do Frappe, e o `pyproject.toml` do app
-tem `dependencies = []`. Se o Frappe trocar essas duas, o app perde a leitura de XML e a assinatura sem que nada avise na
-instalação. Está em `docs/gaps.md`, seção 5.6.
+**O `lxml` chegava por acaso**, por `premailer` e `python-docx`. Desde 2026-12-23 o app o declara, e
+`tests/test_dependencias.py` falha se o app importar outra biblioteca que nem ele nem o Frappe declarem.
 
 No navegador, o Desk usa jQuery 3.7.1, Bootstrap 4.6.2 e Vue 3, empacotados com esbuild.
 

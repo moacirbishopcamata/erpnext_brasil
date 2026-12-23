@@ -349,13 +349,22 @@ verdade: a homologação exige certificado e CSC.
 
 ### 5.6 Achados do estudo do Frappe — 2026-12-23
 
-Detalhe e provas em [`frappe-por-dentro.md`](frappe-por-dentro.md).
+Detalhe e provas em [`frappe-por-dentro.md`](frappe-por-dentro.md). **Os três foram pagos no mesmo dia:**
 
-- **Rodada da contingência engole o limite de tempo** (`fila_nfce._rodada`): `except Exception` apanha a
-  `JobTimeoutException` do RQ, e o processo é morto cerca de um minuto depois, antes dos avisos de prazo vencido. Não
-  duplica nota. Correção: parar a rodada por tempo decorrido e deixar essa exceção subir.
-- **`lxml` não é declarado** no `pyproject.toml`: chega por dependências indiretas do Frappe. Correção: declará-lo.
-- **`corrigir_cte` e `simular_split`** têm parâmetros sem tipo, que o Frappe não confere na requisição.
+- a rodada da contingência respeita o limite de tempo e registra a interrupção;
+- `lxml` está declarado no `pyproject.toml`, e `tests/test_dependencias.py` vigia as bibliotecas importadas;
+- todo parâmetro exposto tem tipo, e `tests/test_whitelist_com_permissao.py` vigia.
+
+### 5.7 O que a trilha de auditoria não cobre — 2026-12-23
+
+Todo DocType do app guarda histórico de alterações, e nenhum papel tem permissão de escrever ou apagar `Transmissao Fiscal`. Faltam:
+
+- **`Pendencia Nfce` pode ser apagada** pelo System Manager, mesmo pendente: o cupom já entregue nunca seria transmitido.
+- **XML dos eventos** (cancelamento, carta de correção, encerramento): só a resposta da SEFAZ é guardada.
+- **Inutilização sem resposta** não deixa registro (ver 5.5).
+- **Chave, protocolo e contador de numeração** são gravados com `db_set`, que não gera histórico. A emissão autorizada
+  tem o seu `Transmissao Fiscal`; o contador não tem trilha própria.
+- **Abertura e fechamento do disjuntor** só aparecem na mensagem das pendências.
 
 ### 5.2 Os 69 itens declarados em `docs/`
 
