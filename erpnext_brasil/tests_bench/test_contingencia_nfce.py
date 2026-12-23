@@ -608,6 +608,37 @@ class TestContingenciaNfce(FrappeTestCase):
 
 		self.assertEqual((resultado["situacao"], chamadas), ("Autorizado", 1))
 
+	def test_falha_do_cache_nao_desfaz_a_nota_autorizada(self):
+		erro = RuntimeError("OOM command not allowed")
+		metodos = ("get_value", "set_value", "delete_value")
+		cheio = mock.Mock(**{f"{metodo}.side_effect": erro for metodo in metodos})
+
+		with mock.patch.object(disjuntor_sefaz, "_cache", lambda: cheio):
+			venda, resultado = self._emitir_com(_autorizada())
+
+		# O fim da requisição grava; o que ficou por gravar se perde.
+		frappe.db.commit()
+		frappe.db.rollback()
+
+		self.assertEqual(resultado["situacao"], "Autorizado")
+		self.assertEqual(self._transmissoes(venda), ["Autorizado"])
+
+	def test_pendencia_nao_transmitida_nao_se_apaga(self):
+		"""Apagada, o cupom que o consumidor levou nunca chegaria à SEFAZ."""
+		venda, _ = self._em_contingencia()
+		nome = self._pendencia(venda).name
+
+		with self.assertRaises(frappe.ValidationError):
+			frappe.delete_doc(PENDENCIA, nome, ignore_permissions=True, force=True)
+
+		frappe.db.rollback()
+		self.assertEqual(self._pendencia(venda).situacao, "Pendente")
+
+		self._rodar(transmitir=_autorizada(), consultar=NAO_CONSTA)
+		self.assertEqual(self._pendencia(venda).situacao, "Autorizada")
+		frappe.delete_doc(PENDENCIA, nome, ignore_permissions=True, force=True)
+		self.assertFalse(frappe.db.exists(PENDENCIA, nome))
+
 	def test_a_pendencia_nao_aceita_dizer_que_houve_e_que_nao_houve(self):
 		venda, _ = self._em_contingencia()
 		pendencia = frappe.get_doc(PENDENCIA, self._pendencia(venda).name)

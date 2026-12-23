@@ -42,23 +42,38 @@ def _gravar(company: str, ambiente: str, disjuntor: Disjuntor) -> None:
 def vale_tentar(company: str, ambiente: str) -> bool:
 	"""A SEFAZ deve ser procurada agora? Se a resposta for sim com o disjuntor aberto, quem chamou é a sonda."""
 	agora = frappe.utils.now_datetime()
-	disjuntor = _ler(company, ambiente)
 
-	if disjuntor.bloqueia(agora):
-		return False
+	try:
+		disjuntor = _ler(company, ambiente)
 
-	if disjuntor.desarmado(agora):
-		_gravar(company, ambiente, disjuntor.com_sonda(agora))
+		if disjuntor.bloqueia(agora):
+			return False
+
+		if disjuntor.desarmado(agora):
+			_gravar(company, ambiente, disjuntor.com_sonda(agora))
+	except Exception:
+		_registrar_falha_do_cache()
 
 	return True
 
 
 def anotar_resposta(company: str, ambiente: str, resposta) -> None:
-	"""Conta a falta de resposta. Qualquer resposta, mesmo recusa, prova que a SEFAZ atende e fecha o disjuntor."""
-	if ficou_sem_resposta(resposta):
-		_gravar(company, ambiente, _ler(company, ambiente).com_falha(frappe.utils.now_datetime()))
-	else:
-		esquecer(company, ambiente)
+	"""Conta a falta de resposta. Qualquer resposta, mesmo recusa, prova que a SEFAZ atende e fecha o disjuntor.
+
+	Nunca levanta: a nota pode ter acabado de ser autorizada, e o erro desfaria o registro dela.
+	"""
+	try:
+		if ficou_sem_resposta(resposta):
+			_gravar(company, ambiente, _ler(company, ambiente).com_falha(frappe.utils.now_datetime()))
+		else:
+			esquecer(company, ambiente)
+	except Exception:
+		_registrar_falha_do_cache()
+
+
+def _registrar_falha_do_cache() -> None:
+	"""O Frappe tolera o Redis desligado, mas não os outros erros dele, como o de memória cheia."""
+	frappe.log_error(title="Disjuntor da NFC-e: falha no cache")
 
 
 def esquecer(company: str, ambiente: str) -> None:
