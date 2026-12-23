@@ -5,7 +5,9 @@ description = "Localização fiscal brasileira para o ERPNext"
 requires-python = ">=3.10"
 readme = "README.md"
 dynamic = ["version"]
-dependencies = []
+# `lxml` lê e assina todo o XML fiscal. O Frappe não o declara: chegava por acaso, por `premailer` e `python-docx`.
+# As outras bibliotecas que o app importa são dependências diretas do Frappe (`tests/test_dependencias.py` vigia).
+dependencies = ["lxml>=5.0"]
 
 [build-system]
 requires = ["flit_core >=3.4,<4"]

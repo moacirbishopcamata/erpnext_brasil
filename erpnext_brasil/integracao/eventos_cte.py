@@ -131,7 +131,7 @@ def cancelar_cte(doctype: str, name: str, justificativa: str) -> dict:
 
 
 @frappe.whitelist(methods=["POST"])
-def corrigir_cte(doctype: str, name: str, correcoes) -> dict:
+def corrigir_cte(doctype: str, name: str, correcoes: list | str) -> dict:
 	"""Envia uma carta de correção do CT-e (evento 110110).
 
 	`correcoes` é uma lista de `{"grupo_alterado", "campo_alterado", "valor_alterado"}` (mais
