@@ -103,7 +103,7 @@ def _registrar(
 	return registro.name
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def emitir_cte(doctype: str, name: str) -> dict:
 	"""Monta, assina, transmite e registra o CT-e de uma `Sales Invoice` de transporte.
 

@@ -196,7 +196,7 @@ def _marcar_vencidas(agora: datetime, avisos) -> None:
 		avisos[pendencia.company][_("Não transmitidas no prazo de 24 horas")] += 1
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def transmitir_agora(name: str) -> dict:
 	"""O botão da pendência: a mesma tentativa do agendador, sem esperar por ele."""
 	pendencia = frappe.get_doc(DOCTYPE, name)

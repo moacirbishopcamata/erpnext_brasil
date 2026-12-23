@@ -88,7 +88,7 @@ def _bloco_zero(company: str, address: str, data_inicial: str, data_final: str) 
 	return [*linhas, montar_0990(len(linhas) + 1)]
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def gerar_efd(company: str, address: str, data_inicial: str, data_final: str) -> dict:
 	"""Gera o arquivo do período e cria o `Arquivo SPED` correspondente.
 

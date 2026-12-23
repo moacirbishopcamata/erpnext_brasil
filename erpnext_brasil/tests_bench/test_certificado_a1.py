@@ -138,3 +138,23 @@ class TestAmbienteSefazDaEmpresa(_LimpaCamposDaCompanyMixin, FrappeTestCase):
 		frappe.db.set_value("Company", self.company, "br_ambiente_sefaz", "producao")  # sem acento
 
 		self.assertEqual(ambiente_sefaz_da_empresa(self.company), "homologacao")
+
+
+class TestCertificadoPrivado(_LimpaCamposDaCompanyMixin, FrappeTestCase):
+	def test_anexo_publico_e_recusado_ao_trocar_e_avisado_quando_ja_existia(self):
+		empresa = frappe.get_doc("Company", self.company)
+		empresa.br_certificado_a1 = "/files/certificado_teste.pfx"
+
+		with self.assertRaises(frappe.ValidationError):
+			empresa.save()
+
+		frappe.db.set_value("Company", self.company, "br_certificado_a1", "/files/certificado_teste.pfx")
+		frappe.clear_messages()
+		frappe.get_doc("Company", self.company).save()
+
+		self.assertIn("arquivo público", str(frappe.message_log))
+
+	def test_anexo_privado_e_aceito(self):
+		empresa = frappe.get_doc("Company", self.company)
+		empresa.br_certificado_a1 = "/private/files/certificado_teste.pfx"
+		empresa.save()

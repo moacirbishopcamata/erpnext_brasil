@@ -56,7 +56,7 @@ def _conferir_venda(doc) -> None:
 		frappe.throw(_("A venda {0} já tem uma NF-e na fila de transmissão.").format(doc.name))
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def emitir_nfce(name: str) -> dict:
 	"""Monta, assina, transmite e registra a NFC-e do `Sales Invoice` `name`, feito no caixa.
 

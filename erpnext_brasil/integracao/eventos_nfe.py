@@ -180,7 +180,7 @@ def registrar_evento(doc, tipo: str, resposta, ambiente: str, chave: str, situac
 	return registro.name
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def cancelar_nfe(doctype: str, name: str, justificativa: str) -> dict:
 	"""Cancela na SEFAZ a NF-e autorizada deste documento (evento 110111).
 
@@ -236,7 +236,7 @@ def cancelar_nfe(doctype: str, name: str, justificativa: str) -> dict:
 	}
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def enviar_carta_correcao(doctype: str, name: str, texto_correcao: str) -> dict:
 	"""Envia uma carta de correção da NF-e autorizada deste documento (evento 110110).
 

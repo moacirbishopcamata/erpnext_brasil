@@ -8,7 +8,8 @@ import frappe
 from frappe import _
 
 from erpnext_brasil.fiscal.relatorio_numeracao import faixas_sem_desfecho
-from erpnext_brasil.integracao.serie_fiscal import faixas_inutilizadas, situacoes_por_numero
+from erpnext_brasil.integracao.filtro_de_relatorio import empresa_do_relatorio
+from erpnext_brasil.integracao.serie_fiscal import faixas_inutilizadas, situacoes_por_serie
 
 
 def _colunas() -> list[dict]:
@@ -25,16 +26,16 @@ def _colunas() -> list[dict]:
 def execute(filters=None):
 	filtros = frappe._dict(filters or {})
 
-	if not filtros.get("company"):
-		frappe.throw(_("Informe a empresa."))
-
+	company = empresa_do_relatorio(filtros)
+	primeiro = max(frappe.utils.cint(filtros.get("primeiro_numero")), 1)
 	series = frappe.get_all(
 		"Numeracao Fiscal",
-		filters={"company": filtros.company},
+		filters={"company": company},
 		fields=["name", "modelo", "serie", "ultimo_numero"],
 		order_by="modelo, serie",
 		limit_page_length=0,
 	)
+	situacoes = situacoes_por_serie(company)
 	linhas = []
 
 	for serie in series:
@@ -42,11 +43,15 @@ def execute(filters=None):
 
 		for faixa in faixas_sem_desfecho(
 			ultimo,
-			situacoes_por_numero(filtros.company, serie.modelo, serie.serie),
+			situacoes.get((serie.modelo, int(serie.serie)), {}),
+			primeiro,
 			inutilizadas=faixas_inutilizadas(serie.name),
 		):
 			linhas.append({"modelo": serie.modelo, "serie": serie.serie, **faixa})
 
-	aviso = _("Candidatas à inutilização: faixas já inutilizadas pelo app não aparecem.")
+	aviso = _(
+		"Candidatas à inutilização: faixas já inutilizadas pelo app não aparecem. Número usado em outro sistema aparece "
+		"como sem registro: use o filtro do primeiro número para deixá-lo de fora."
+	)
 
 	return _colunas(), linhas, aviso

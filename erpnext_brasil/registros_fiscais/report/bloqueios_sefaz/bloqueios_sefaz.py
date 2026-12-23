@@ -8,6 +8,7 @@ from frappe import _
 from frappe.utils import get_datetime, now_datetime
 
 from erpnext_brasil.fiscal.relatorio_bloqueios import classificar
+from erpnext_brasil.integracao.filtro_de_relatorio import empresa_do_relatorio
 
 CAMPOS = ["cnpj", "ambiente", "bloqueado_em", "liberado_em", "codigo_status", "mensagem"]
 
@@ -28,10 +29,7 @@ def _colunas() -> list[dict]:
 def execute(filters=None):
 	filtros = frappe._dict(filters or {})
 
-	if not filtros.get("company"):
-		frappe.throw(_("Informe a empresa."))
-
-	criterios = {"company": filtros.company}
+	criterios = {"company": empresa_do_relatorio(filtros)}
 
 	if filtros.get("ambiente"):
 		criterios["ambiente"] = filtros.ambiente

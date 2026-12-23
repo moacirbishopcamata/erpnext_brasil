@@ -181,7 +181,7 @@ def estado_do_mdfe(name: str) -> dict:
 	}
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def encerrar_mdfe(name: str, codigo_municipio: str | None = None) -> dict:
 	"""Encerra a viagem do MDF-e autorizado deste `Shipment` (evento 110112).
 
@@ -226,7 +226,7 @@ def encerrar_mdfe(name: str, codigo_municipio: str | None = None) -> dict:
 	)
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def cancelar_mdfe(name: str, justificativa: str) -> dict:
 	"""Cancela na SEFAZ o MDF-e autorizado deste `Shipment` (evento 110111).
 

@@ -303,7 +303,7 @@ def consultar_cnpj(doctype: str, cnpj: str, atual: str | dict | None = None) -> 
 	return consultar(doctype, cnpj, atual)
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 @rate_limit(limit=20, seconds=60)
 def criar_endereco_pelo_cnpj(doctype: str, name: str) -> dict:
 	"""Cria o endereço do estabelecimento para a parte que ainda não tem nenhum."""

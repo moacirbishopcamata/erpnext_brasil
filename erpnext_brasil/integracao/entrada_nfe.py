@@ -110,7 +110,7 @@ def _divergencias(doc, nota) -> list[str]:
 	return achadas
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def importar_nfe(doctype: str, name: str, xml: str) -> dict:
 	"""Lê o XML e preenche o documento com o que a nota afirma sobre si mesma.
 

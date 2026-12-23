@@ -68,7 +68,7 @@ def _ficha_confirmada(company: str, ano_calendario: int):
 	return ficha
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def gerar_ecf(company: str, address: str, ano_calendario: int) -> dict:
 	"""Gera o arquivo do ano e cria o `Arquivo SPED` correspondente.
 

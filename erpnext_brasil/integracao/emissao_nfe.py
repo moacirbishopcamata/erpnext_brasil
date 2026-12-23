@@ -167,7 +167,7 @@ def recusar_ja_emitido(doc) -> None:
 		)
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def emitir_nfe(
 	doctype: str,
 	name: str,

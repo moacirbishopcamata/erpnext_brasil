@@ -63,7 +63,7 @@ def _transporte(company: str, ambiente: str, cnpj: str, uf: str) -> TransporteSe
 	)
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def inutilizar_faixa(numeracao: str, numero_inicial: int, numero_final: int, justificativa: str) -> dict:
 	"""Inutiliza `numero_inicial`–`numero_final` da série `numeracao` (`Numeracao Fiscal`).
 

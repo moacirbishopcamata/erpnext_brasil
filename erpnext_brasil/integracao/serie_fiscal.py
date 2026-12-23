@@ -16,11 +16,13 @@ from erpnext_brasil.fiscal.contingencia_nfce import SituacaoDaPrimeiraNota
 from erpnext_brasil.fiscal.documento.chave_acesso import ler_chave
 from erpnext_brasil.fiscal.relatorio_numeracao import DESFECHOS_QUE_FECHAM, EM_CONTINGENCIA
 
-__all__ = ["faixas_inutilizadas", "numeros_fechados", "situacoes_por_numero"]
+__all__ = ["faixas_inutilizadas", "numeros_fechados", "situacoes_por_numero", "situacoes_por_serie"]
 
 
-def situacoes_por_numero(company: str, modelo: str, serie: str) -> dict[int, set[str]]:
-	"""`{número: {situações}}` das autorizações da série. Chave ilegível não entra: o `DocType` já valida a chave."""
+def situacoes_por_serie(company: str) -> dict[tuple[str, int], dict[int, set[str]]]:
+	"""`{(modelo, série): {número: {situações}}}` das autorizações da empresa, numa leitura só.
+
+	Chave ilegível não entra: o `DocType` já valida a chave."""
 	registros = frappe.get_all(
 		"Transmissao Fiscal",
 		filters={"company": company, "tipo": "Autorização", "chave_acesso": ["is", "set"]},
@@ -28,7 +30,7 @@ def situacoes_por_numero(company: str, modelo: str, serie: str) -> dict[int, set
 		limit_page_length=0,
 	)
 	registros += _da_contingencia(company)
-	resultado: dict[int, set[str]] = {}
+	resultado: dict[tuple[str, int], dict[int, set[str]]] = {}
 
 	for registro in registros:
 		try:
@@ -36,10 +38,15 @@ def situacoes_por_numero(company: str, modelo: str, serie: str) -> dict[int, set
 		except ValueError:
 			continue
 
-		if chave.modelo == modelo and int(chave.serie) == int(serie):
-			resultado.setdefault(int(chave.numero), set()).add(registro.situacao)
+		da_serie = resultado.setdefault((chave.modelo, int(chave.serie)), {})
+		da_serie.setdefault(int(chave.numero), set()).add(registro.situacao)
 
 	return resultado
+
+
+def situacoes_por_numero(company: str, modelo: str, serie: str) -> dict[int, set[str]]:
+	"""`{número: {situações}}` das autorizações de uma série."""
+	return situacoes_por_serie(company).get((modelo, int(serie)), {})
 
 
 def _da_contingencia(company: str) -> list:

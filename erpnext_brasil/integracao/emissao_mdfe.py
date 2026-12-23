@@ -115,7 +115,7 @@ def _registrar(
 	return registro.name
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def emitir_mdfe(doctype: str, name: str) -> dict:
 	"""Monta, assina, transmite e registra o MDF-e de um `Shipment`.
 

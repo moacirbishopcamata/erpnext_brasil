@@ -130,6 +130,7 @@ doc_events = {
 			"erpnext_brasil.integracao.party.validar_tax_id",
 			"erpnext_brasil.integracao.party.validar_ie",
 			"erpnext_brasil.integracao.ente_publico.classificar_parte",
+			"erpnext_brasil.integracao.certificado_a1.exigir_certificado_privado",
 		]
 	},
 	"Customer": {

@@ -16,6 +16,8 @@ import hashlib
 from pathlib import Path
 
 import frappe
+from frappe.desk.query_report import run
+from frappe.handler import is_valid_http_method
 from frappe.tests.utils import FrappeTestCase
 
 from erpnext_brasil.integracao.alerta_fiscal import verificar_prontidao_efd
@@ -29,7 +31,7 @@ from erpnext_brasil.integracao.pix import gerar_payload_pix
 from erpnext_brasil.tests_bench import test_efd_inventario
 from erpnext_brasil.tests_bench.test_efd_inventario import ARMAZEM, EMPRESA
 
-MODULOS_COBERTOS = ("geracao_efd", "navegador_estoque", "alerta_fiscal", "pix")
+MODULOS_COBERTOS = ("geracao_efd", "navegador_estoque", "alerta_fiscal", "pix", "filtro_de_relatorio")
 
 SEM_PAPEL = "_teste_sem_papel@example.com"
 RESTRITO = "_teste_restrito@example.com"
@@ -183,3 +185,35 @@ class TestPermissoes(FrappeTestCase):
 		self.assertTrue(anexo.is_private)
 		self.assertIn(b"|01012026|31012026|", conteudo.split(b"\r\n")[0])
 		self.assertEqual(hashlib.sha256(conteudo).hexdigest(), registro.hash_conteudo)
+
+	def test_so_a_integracao_grava_o_registro_da_sefaz(self):
+		"""Quem criasse ou alterasse um `Transmissao Fiscal` forjaria uma autorização: a nota e o cupom saem dele."""
+		frappe.set_user(RESTRITO)
+
+		self.assertTrue(frappe.has_permission("Transmissao Fiscal", "read"))
+
+		for acao in ("create", "write", "delete"):
+			with self.subTest(acao=acao):
+				self.assertFalse(frappe.has_permission("Transmissao Fiscal", acao))
+
+	def test_relatorio_nao_mostra_empresa_que_o_usuario_nao_ve(self):
+		"""Pelo mesmo caminho da tela: o Frappe confere o papel, e a empresa é conferida pelo relatório."""
+		mes = {"from_date": "2026-01-01", "to_date": "2026-01-31"}
+		frappe.set_user(RESTRITO)
+
+		for relatorio in ("Bloqueios SEFAZ", "Lacunas de Numeracao", "Notas por Situacao"):
+			with self.subTest(relatorio=relatorio):
+				self.assertIn("result", run(relatorio, {"company": self.outra, **mes}))
+				self.assertRaises(frappe.PermissionError, run, relatorio, {"company": EMPRESA, **mes})
+
+	def test_link_nao_dispara_emissao(self):
+		"""`GET` e `QUERY` não levam token CSRF; o próprio Frappe precisa recusar o método antes de executá-lo."""
+		metodo = frappe.get_attr("erpnext_brasil.integracao.emissao_nfe.emitir_nfe")
+		self.addCleanup(setattr, frappe.local, "request", getattr(frappe.local, "request", None))
+
+		for sem_token in ("GET", "QUERY"):
+			frappe.local.request = frappe._dict(method=sem_token)
+			self.assertRaises(frappe.PermissionError, is_valid_http_method, metodo)
+
+		frappe.local.request = frappe._dict(method="POST")
+		is_valid_http_method(metodo)

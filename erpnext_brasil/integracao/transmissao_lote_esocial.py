@@ -80,7 +80,7 @@ def _resumo(lote) -> dict:
 	}
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def transmitir_lote_esocial(name: str) -> dict:
 	"""Envia ao eSocial o lote `name`, já montado e assinado, e grava o retorno.
 
@@ -127,7 +127,7 @@ def transmitir_lote_esocial(name: str) -> dict:
 	return _resumo(lote)
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def consultar_lote_esocial(name: str) -> dict:
 	"""Consulta o processamento de um lote já enviado, **sem** reenviá-lo."""
 	lote = frappe.get_doc("Lote eSocial", name)
