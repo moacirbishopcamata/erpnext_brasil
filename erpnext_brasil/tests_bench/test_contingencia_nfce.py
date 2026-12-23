@@ -623,6 +623,36 @@ class TestContingenciaNfce(FrappeTestCase):
 		self.assertEqual(resultado["situacao"], "Autorizado")
 		self.assertEqual(self._transmissoes(venda), ["Autorizado"])
 
+	def test_falha_ao_gravar_no_cache_nao_impede_a_contingencia(self):
+		sem_espaco = mock.Mock(
+			**{"get_value.return_value": None, "set_value.side_effect": RuntimeError("OOM")}
+		)
+
+		with mock.patch.object(disjuntor_sefaz, "_cache", lambda: sem_espaco):
+			venda, resultado = self._em_contingencia()
+
+		frappe.db.rollback()
+		sem_espaco.set_value.assert_called_once()
+		self.assertEqual(resultado["situacao"], contingencia_nfce.SITUACAO_CONTINGENCIA)
+		self.assertEqual(self._pendencia(venda).situacao, "Pendente")
+
+	def test_falha_ao_avisar_fica_registrada_e_o_aviso_volta(self):
+		self._em_contingencia()
+		amanha = frappe.utils.now_datetime() + timedelta(hours=25)
+		titulo = "NFC-e em contingência: falha ao avisar os responsáveis"
+		antes = frappe.db.count("Error Log", {"method": titulo})
+		self.avisos.side_effect = RuntimeError("sem e-mail")
+
+		with self.assertRaises(RuntimeError):
+			self._rodar(amanha, transmitir=FORA_DO_AR, consultar=FORA_DO_AR)
+
+		frappe.db.rollback()
+		self.assertEqual(frappe.db.count("Error Log", {"method": titulo}), antes + 1)
+
+		self.avisos.reset_mock(side_effect=True)
+		self._rodar(amanha, transmitir=FORA_DO_AR, consultar=FORA_DO_AR)
+		self.avisos.assert_called_once()
+
 	def test_pendencia_nao_transmitida_nao_se_apaga(self):
 		"""Apagada, o cupom que o consumidor levou nunca chegaria à SEFAZ."""
 		venda, _ = self._em_contingencia()

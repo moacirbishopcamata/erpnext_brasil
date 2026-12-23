@@ -57,7 +57,6 @@ PENDENTE = SituacaoDaPendencia.PENDENTE.value
 
 def processar_pendencias(agora: datetime | None = None) -> None:
 	"""A rodada do agendador. `agora` é injetável para teste."""
-	avisos: dict[str, Counter] = defaultdict(Counter)
 	parar_em = monotonic() + TEMPO_DA_RODADA
 
 	_rodada({"situacao": PENDENTE}, autorizar_pendencia, parar_em)
@@ -66,8 +65,22 @@ def processar_pendencias(agora: datetime | None = None) -> None:
 		consultar_primeira_nota,
 		parar_em,
 	)
+
+	try:
+		_avisar_responsaveis(agora or frappe.utils.now_datetime())
+	except Exception:
+		# Desfeitos, os avisos voltam na próxima rodada. O registro é daqui: o Frappe não grava falha de tarefa `cron`.
+		frappe.db.rollback()
+		frappe.log_error(title="NFC-e em contingência: falha ao avisar os responsáveis")
+		frappe.db.commit()
+		raise
+
+
+def _avisar_responsaveis(agora: datetime) -> None:
+	"""Um aviso por empresa, com o que foi recusado e o que venceu. Só grava que avisou depois de avisar."""
+	avisos: dict[str, Counter] = defaultdict(Counter)
 	_recolher_avisos(avisos)
-	_marcar_vencidas(agora or frappe.utils.now_datetime(), avisos)
+	_marcar_vencidas(agora, avisos)
 
 	for company, contagem in avisos.items():
 		linhas = "".join(f"<li>{motivo}: {quantas}</li>" for motivo, quantas in contagem.items())
