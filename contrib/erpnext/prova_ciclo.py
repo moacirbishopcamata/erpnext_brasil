@@ -5,10 +5,15 @@
 Rode dentro de `sites/`, só em site de teste (usa a empresa `_Teste Consumo Indevido`, criada pelos testes de bench):
 
     ../env/bin/python prova_ciclo.py <site> <saida.json>
+
+Termina com código 1 se algum passo falhar ou se a base não voltar ao que era.
 """
 
 import json, sys, traceback
 import frappe
+
+if len(sys.argv) != 3:
+	sys.exit("uso: prova_ciclo.py <site> <saida.json>")
 
 frappe.init(site=sys.argv[1])
 frappe.connect()
@@ -720,5 +725,8 @@ frappe.db.rollback()
 depois = {d: frappe.db.count(d) for d in antes}
 print("base intacta:", antes == depois, "" if antes == depois else (antes, depois))
 print("passos ok", len(feito), "falhas", falhas)
-json.dump(saida, open(sys.argv[2], "w"), default=str, indent=1, sort_keys=True)
 frappe.destroy()
+with open(sys.argv[2], "w", encoding="utf-8") as arquivo:
+	json.dump(saida, arquivo, default=str, indent=1, sort_keys=True)
+# Passo que falhou ou base alterada não pode terminar como sucesso.
+sys.exit(1 if falhas or antes != depois else 0)

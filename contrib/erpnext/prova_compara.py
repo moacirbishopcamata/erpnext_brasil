@@ -4,7 +4,16 @@
 
 import json, re, sys
 
-a, b = (json.load(open(x)) for x in sys.argv[1:3])
+if len(sys.argv) != 3:
+	sys.exit("uso: prova_compara.py <a.json> <b.json>")
+
+
+def le(caminho):
+	with open(caminho, encoding="utf-8") as arquivo:
+		return json.load(arquivo)
+
+
+a, b = le(sys.argv[1]), le(sys.argv[2])
 MUDA = re.compile(
 	r"_Test Fiscal Year (?=2026)|(MAT|ACC|SAL|PUR|MFG|STO|BOM|MR|PO|PR|SO|DN|SI|PE|SBB|ZZL|ZZS|WO|JV|SE|REC|SER)[-A-Za-z0-9 .]*-?\d+|\b[0-9a-z]{10}\b|\d{4}-\d\d-\d\d[ T]\d\d:\d\d:\d\d(\.\d+)?"
 )
@@ -53,3 +62,4 @@ for k in sorted(set(a) | set(b)):
 			else (i, j),
 		)
 print("iguais", ig, "diferentes", dif)
+sys.exit(1 if dif else 0)
