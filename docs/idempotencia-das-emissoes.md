@@ -49,7 +49,8 @@ desfecho. As tentativas Pendentes antigas não o têm: se a chave não consta, s
 
 Testes de bench no site MariaDB, com transporte falso, em `test_emissao_unica.py`, `test_eventos_*.py`,
 `test_inutilizacao_fiscal.py` e `test_contingencia_nfce.py`. Os de repetição falham com o código anterior. **Não
-provado:** nada foi enviado a uma SEFAZ de verdade, e estes testes não rodaram no PostgreSQL.
+provado:** nada foi enviado a uma SEFAZ de verdade. No PostgreSQL (`v16pg`), passam com os patches de
+[`contrib/erpnext`](../contrib/erpnext/README.md).
 
 ## O que falta
 
