@@ -386,6 +386,21 @@ class TestContingenciaNfce(FrappeTestCase):
 		self.assertEqual(self._pendencia(venda).primeira_nota, "Cancelar na SEFAZ")
 		self.assertTrue(frappe.db.exists("Transmissao Fiscal", rastro))
 
+	def test_cancelamento_sem_resposta_volta_a_consultar_a_primeira_nota(self):
+		"""Aceito sem a resposta chegar, o cancelamento repetido seria recusado, e a pendência nunca fecharia."""
+		venda, _ = self._em_contingencia()
+		self._rodar(transmitir=_autorizada(), consultar=ResultadoConsulta("100", "Autorizado", "100", "1"))
+		pendencia = self._pendencia(venda)
+
+		with self._sefaz(cancelar=FORA_DO_AR), self.assertRaisesRegex(frappe.ValidationError, "sem resposta"):
+			primeira_nota_nfce.resolver_primeira_nota(pendencia.name, JUSTIFICATIVA)
+
+		frappe.db.rollback()
+		self.assertEqual(self._pendencia(venda).primeira_nota, "A consultar")
+
+		self._rodar(consultar=ResultadoConsulta("101", "Cancelada", "101", "1"))
+		self.assertEqual(self._pendencia(venda).primeira_nota, "Resolvida")
+
 	def test_primeira_nota_que_nao_consta_tem_o_numero_inutilizado(self):
 		venda, resultado = self._em_contingencia()
 		self._rodar(transmitir=_autorizada(), consultar=NAO_CONSTA)

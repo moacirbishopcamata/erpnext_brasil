@@ -64,16 +64,7 @@ def enviar_evento(
 	xml_interno = para_xml(envelope)
 	soap = montar_envelope("RecepcaoEvento", xml_interno)
 
-	resposta = contexto.sessao_http.post(
-		url,
-		data=soap.encode("utf-8"),
-		headers={"Content-Type": "application/soap+xml; charset=utf-8"},
-		cert=(str(contexto.arquivo_cert), str(contexto.arquivo_chave)),
-		timeout=30,
-	)
-	resposta.raise_for_status()
-
-	resultado = interpretar_retorno_evento(extrair_resultado(resposta.content))
+	resultado = interpretar_retorno_evento(extrair_resultado(contexto.postar(url, soap)))
 
 	if resultado.homologado:
 		recebido_em = (

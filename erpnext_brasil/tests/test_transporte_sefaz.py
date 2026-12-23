@@ -365,6 +365,28 @@ class TestSemResposta(unittest.TestCase):
 			with self.subTest(erro=type(erro).__name__), self.assertRaises(SefazSemResposta):
 				self._transmitir(erro)
 
+	def test_evento_e_inutilizacao_tambem_distinguem_a_falta_de_resposta(self):
+		"""Um cancelamento pode ter sido aceito sem que a resposta chegasse: quem chama precisa saber a diferença."""
+		from requests import exceptions as http
+
+		from erpnext_brasil.fiscal.documento.porta import SefazSemResposta
+		from erpnext_brasil.integracao.transporte_sefaz import TransporteSefaz
+
+		pfx = _gerar_pfx()
+		faixa = {"ano": "26", "cnpj": "11222333000181", "modelo": "65", "serie": "1"}
+		faixa |= {"numero_inicial": "1", "numero_final": "1", "justificativa": JUSTIFICATIVA_TESTE}
+
+		for erro, esperado in ((http.ReadTimeout(), SefazSemResposta), (http.SSLError(), http.SSLError)):
+			sessao = Mock(post=Mock(side_effect=erro))
+
+			with TransporteSefaz(pfx, "teste123", "RO", "11222333000181", sessao=sessao) as transporte:
+				for enviar in (
+					lambda: transporte.cancelar(CHAVE_VALIDA, "135260000000001", JUSTIFICATIVA_TESTE),
+					lambda: transporte.inutilizar(**faixa),
+				):
+					with self.subTest(erro=type(erro).__name__), self.assertRaises(esperado):
+						enviar()
+
 	def test_certificado_recusado_e_requisicao_errada_nao_sao(self):
 		from requests import exceptions as http
 
