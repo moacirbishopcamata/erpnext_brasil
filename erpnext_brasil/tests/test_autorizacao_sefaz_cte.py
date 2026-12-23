@@ -18,10 +18,11 @@ import gzip
 import inspect
 import unittest
 from pathlib import Path
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 from erpnext_brasil.fiscal.cte_montagem import montar_cte_de_dados
 from erpnext_brasil.fiscal.documento.autorizadores_cte import AutorizadorDesconhecido, endpoint
+from erpnext_brasil.fiscal.documento.porta import SefazSemResposta
 from erpnext_brasil.fiscal.documento.resposta_cte import RetornoCteInvalido
 from erpnext_brasil.fiscal.documento.serializacao import para_xml
 from erpnext_brasil.integracao import autorizacao_sefaz_cte
@@ -169,6 +170,7 @@ class TestRespostas(unittest.TestCase):
 
 
 class TestFalhas(unittest.TestCase):
+	@patch("erpnext_brasil.integracao.contexto_sefaz.nao_respondeu", lambda erro: False)
 	def test_erro_http_sobe_sem_virar_resposta(self):
 		sessao = SessaoFalsa(_autorizado())
 		resposta = Mock()
@@ -176,6 +178,17 @@ class TestFalhas(unittest.TestCase):
 		sessao.post = Mock(return_value=resposta)
 
 		with self.assertRaises(RuntimeError):
+			enviar_autorizacao_cte(CTE, _contexto(sessao))
+
+	@patch("erpnext_brasil.integracao.contexto_sefaz.nao_respondeu", lambda erro: True)
+	def test_queda_da_sefaz_vira_sem_resposta(self):
+		"""Sem esta distinção, um CT-e que a SEFAZ autorizou sem responder sumiria do sistema."""
+		sessao = SessaoFalsa(_autorizado())
+		resposta = Mock()
+		resposta.raise_for_status = Mock(side_effect=RuntimeError("HTTP 500"))
+		sessao.post = Mock(return_value=resposta)
+
+		with self.assertRaises(SefazSemResposta):
 			enviar_autorizacao_cte(CTE, _contexto(sessao))
 
 	def test_uf_desconhecida_levanta_antes_de_qualquer_requisicao(self):
