@@ -66,7 +66,7 @@ quando a fonte é secundária.
 | Boleto bancário (CNAB 240/400, emissão + conciliação de retorno) | pronto |
 | Pix (payload BR Code, `Company.chave_pix`) | pronto |
 | **RH/folha**: eSocial (S-1010/S-1200/S-1299/S-2200/S-2299), INSS, FGTS, IRRF | pronto |
-| **PostgreSQL** como banco do bench (Frappe experimental, ERPNext não oficial) | provado em site real — 2 patches ao Frappe em `contrib/frappe/`, ver `docs/postgresql.md` |
+| **PostgreSQL** como banco do bench (Frappe experimental, ERPNext não oficial) | provado em site real — patches ao Frappe (`contrib/frappe/`) e ao ERPNext (`contrib/erpnext/`), estes **necessários para faturar**; ver `docs/postgresql.md` |
 | **Cherry** — configuração do bench por tela (`scripts/cherry/`, MIT) | v0.5.0 — perfis de banco (MariaDB e/ou PostgreSQL), instâncias por UUID, portas/Redis, sites, `apps.txt`; ver `docs/cherry.md` |
 | **Soda** — várias instâncias do ERP em portas diferentes, cada uma com UUID único | núcleo puro pronto (`erpnext_brasil/soda/`); ciclo de vida e interface em proposta; ver `docs/soda.md` |
 | **Chantilly** — monitor de RAM, CPU e armazenamento em segundo plano, com parar/iniciar o ERP | proposta (OpenSpec), sem código; ver `docs/chantilly.md` |

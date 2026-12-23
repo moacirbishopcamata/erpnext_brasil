@@ -816,6 +816,9 @@ cobertura real). Gaps que ficam declarados: **CI continua sem bench** (nem Maria
 Postgres); **`docker-compose.yml` continua só MariaDB**; **os PRs ao Frappe ainda não foram
 abertos**. Detalhe em [postgresql.md](postgresql.md).
 
+**Desde 2026-12-23 o PostgreSQL é o banco de trabalho.** 🟡 Faturar nele depende dos patches de `contrib/erpnext`,
+reaplicados a cada atualização do ERPNext; nada no CI cobra isso.
+
 ## Método
 
 
