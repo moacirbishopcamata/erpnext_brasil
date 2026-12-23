@@ -110,9 +110,12 @@ def _rodada(filtros: dict, tratar, parar_em: float) -> None:
 
 		try:
 			continua, aviso = tratar(pendencia.name)
+
+			if aviso:
+				_anotar_aviso(pendencia.name, aviso)
 		except BloqueadoPorConsumoIndevido:
 			frappe.db.rollback()
-			continua, aviso = False, ""
+			continua = False
 		except JobTimeoutException:
 			# O RQ avisa uma vez só: engolido, a tarefa seguiria até ser morta. O registro é daqui porque o Frappe não
 			# grava falha de tarefa `cron`.
@@ -125,10 +128,7 @@ def _rodada(filtros: dict, tratar, parar_em: float) -> None:
 			frappe.db.rollback()
 			frappe.log_error(title=f"NFC-e em contingência: {pendencia.name}")
 			falhas[pendencia.company] += 1
-			continua, aviso = falhas[pendencia.company] < FALHAS_ATE_DESISTIR, ""
-
-		if aviso:
-			_anotar_aviso(pendencia.name, aviso)
+			continua = falhas[pendencia.company] < FALHAS_ATE_DESISTIR
 
 		# Uma transação por nota: o que a SEFAZ já respondeu não se perde se a próxima falhar.
 		frappe.db.commit()

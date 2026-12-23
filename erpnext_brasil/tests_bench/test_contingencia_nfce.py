@@ -636,6 +636,27 @@ class TestContingenciaNfce(FrappeTestCase):
 		self.assertEqual(resultado["situacao"], contingencia_nfce.SITUACAO_CONTINGENCIA)
 		self.assertEqual(self._pendencia(venda).situacao, "Pendente")
 
+	def test_falha_ao_anotar_o_aviso_fica_registrada_e_nao_para_a_fila(self):
+		vendas = [self._em_contingencia()[0] for _ in range(2)]
+		titulos = [f"NFC-e em contingência: {self._pendencia(venda).name}" for venda in vendas]
+		recusa = RespostaTransmissao(codigo="225", mensagem="Falha de schema")
+
+		with mock.patch.object(fila_nfce, "_anotar_aviso", side_effect=RuntimeError("impasse")):
+			self._rodar(transmitir=recusa, consultar=NAO_CONSTA)
+
+		frappe.db.rollback()
+
+		for venda, titulo in zip(vendas, titulos, strict=True):
+			self.assertTrue(
+				frappe.db.exists("Error Log", {"method": titulo}), "a fila parou antes desta nota"
+			)
+			self.assertEqual(self._pendencia(venda).situacao, "Pendente")
+
+		self.avisos.assert_not_called()
+		self._rodar(transmitir=recusa, consultar=NAO_CONSTA)
+		self.assertEqual([self._pendencia(venda).situacao for venda in vendas], ["Rejeitada"] * 2)
+		self.avisos.assert_called_once()
+
 	def test_falha_ao_avisar_fica_registrada_e_o_aviso_volta(self):
 		self._em_contingencia()
 		amanha = frappe.utils.now_datetime() + timedelta(hours=25)
