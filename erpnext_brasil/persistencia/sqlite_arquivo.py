@@ -55,6 +55,8 @@ _CRIACAO = threading.Lock()
 
 
 class RepositorioSqlite:
+	"""`RepositorioDeDocumentos` num arquivo SQLite. Somente leitura, arquivo ausente é repositório vazio."""
+
 	formato = "sqlite"
 
 	def __init__(
@@ -245,6 +247,7 @@ class RepositorioSqlite:
 
 	@contextmanager
 	def transacao(self) -> Iterator[None]:
+		"""`BEGIN IMMEDIATE`: disputa a escrita na entrada, e não no primeiro `gravar`."""
 		if self._conexao is not None:
 			raise PersistenciaInvalida("transação aninhada não é permitida")
 

@@ -27,8 +27,8 @@ O número é alocado **aqui, mas só depois** de a montagem de prova validar tud
 o número de uma reemissão. A data de emissão é o instante da chamada, com o fuso do
 sistema — o XSD recusa `dhEmi` sem deslocamento.
 
-Estado de verificação: camada Frappe, **não** exercitada contra bench real (lacuna de
-`docs/gaps.md`, seção 2). A árvore que ela produz foi validada contra o `cte_v4.00.xsd` oficial
+Estado de verificação: exercitada em site real por `tests_bench/test_cte_documento.py`.
+A árvore que ela produz foi validada contra o `cte_v4.00.xsd` oficial
 nos cenários de ICMS 00/20/45/90/SN, só sem a assinatura.
 """
 

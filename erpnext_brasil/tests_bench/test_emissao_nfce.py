@@ -244,7 +244,7 @@ class TestEmissaoNfce(FrappeTestCase):
 
 		frappe.db.rollback()
 		numero = self._gravado(venda, "br_numero_nfce")
-		self.assertIn("NFC-e (539)", str(contexto.exception))
+		self.assertIn("NFC-e: a SEFAZ recusou (539)", str(contexto.exception))
 		self.assertTrue(numero)
 		self.assertFalse(self._gravado(venda, "br_chave_acesso"))
 		self.assertEqual(

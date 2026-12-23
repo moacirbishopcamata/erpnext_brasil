@@ -180,14 +180,10 @@ class TestOInstanteViajaAteORegistro(unittest.TestCase):
 		self.assertEqual(campo["fieldtype"], "Check")
 		self.assertEqual(campo["read_only"], 1)
 
-		for modulo in ("emissao_nfe", "emissao_cte"):
-			with self.subTest(modulo=modulo):
-				self.assertIn("'instante_corrigido'", ast.unparse(_arvore(modulo)))
+		self.assertIn("'instante_corrigido'", ast.unparse(_arvore("registro_de_transmissao")))
 
-	def test_os_dois_registradores_gravam_o_campo(self):
-		for modulo in ("emissao_nfe", "emissao_cte"):
-			with self.subTest(modulo=modulo):
-				self.assertIn("'deslocamento_relogio_ms'", ast.unparse(_arvore(modulo)))
+	def test_o_registro_grava_o_deslocamento(self):
+		self.assertIn("'deslocamento_relogio_ms'", ast.unparse(_arvore("registro_de_transmissao")))
 
 
 if __name__ == "__main__":

@@ -747,6 +747,7 @@ class InfoBancaria:
 
 
 def montar_inf_banc(info: InfoBancaria) -> dict:
+	"""O grupo `infBanc`. `InfoBancaria` já garante que só uma forma veio; aqui se confere o formato dela."""
 	if info.codigo_banco:
 		if not (3 <= len(info.codigo_banco) <= 5):
 			raise EventoInvalido(
@@ -836,6 +837,7 @@ class InfoPagamento:
 
 
 def montar_inf_pag(pagamento: InfoPagamento) -> dict:
+	"""O grupo `infPag`, com os campos na ordem do XSD. Levanta `EventoInvalido` com o campo a corrigir."""
 	grupo: dict = {}
 
 	if pagamento.nome is not None:

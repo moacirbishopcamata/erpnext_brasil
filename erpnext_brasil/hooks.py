@@ -1,3 +1,5 @@
+"""O que o app liga no Frappe. Só declaração: a regra e o porquê de cada item estão no módulo citado."""
+
 app_name = "erpnext_brasil"
 app_title = "ERPNext Brasil"
 app_publisher = "ERPNext Brasil contributors"

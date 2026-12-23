@@ -26,9 +26,8 @@ from unittest import mock
 import frappe
 from frappe.tests.utils import FrappeTestCase
 
-from erpnext_brasil.fiscal.documento.porta import Autorizacao, RespostaTransmissao
+from erpnext_brasil.fiscal.documento.porta import Autorizacao, RespostaTransmissao, SefazSemResposta
 from erpnext_brasil.integracao.emissao_mdfe import emitir_mdfe
-from erpnext_brasil.integracao.eventos_sefaz import TransporteIndisponivel
 from erpnext_brasil.tests_bench.test_cfop_sugestao import MATRIZ
 from erpnext_brasil.tests_bench.test_mdfe_documento import CONTADOR, TestMdfeDocumento, apagar_criados
 
@@ -70,7 +69,7 @@ class TransporteFalso:
 			)
 
 		if modelo == "pendente":
-			raise TransporteIndisponivel("Lote 1 (recibo 351) continuou em processamento")
+			raise SefazSemResposta("Lote 1 (recibo 351) continuou em processamento")
 
 		return RespostaTransmissao(codigo="539", mensagem="Rejeição: duplicidade", bruto={"cStat": "539"})
 
@@ -205,9 +204,11 @@ class TestEmissaoMdfe(FrappeTestCase):
 
 		frappe.db.rollback()
 
-		self.assertEqual(self._registros(shipment.name), [], "gravou desfecho que a SEFAZ não deu")
+		(registro,) = self._registros(shipment.name)
 		numero = frappe.db.get_value("Shipment", shipment.name, "br_numero_mdfe")
+		self.assertEqual(registro.situacao, "Pendente", "gravou desfecho que a SEFAZ não deu")
 		self.assertTrue(numero, "o número alocado se perdeu: a reemissão consumiria outro")
+		self.assertEqual(int(registro.chave_acesso[25:34]), int(numero))
 
 	def test_nao_reenvia_o_que_ja_foi_autorizado(self):
 		shipment = self._shipment()

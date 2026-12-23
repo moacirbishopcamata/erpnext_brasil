@@ -35,6 +35,8 @@ FORMATO = "documentos"
 
 
 class RepositorioJson:
+	"""`RepositorioDeDocumentos` num arquivo JSON, com trava entre processos e troca atômica."""
+
 	formato = "json"
 
 	def __init__(self, caminho: Path, *, espera_da_trava: float = 5.0):
@@ -109,6 +111,7 @@ class RepositorioJson:
 
 	@contextmanager
 	def transacao(self) -> Iterator[None]:
+		"""Relê o arquivo já com a trava: o que outro processo gravou antes não se perde."""
 		if self._estado is not None:
 			raise PersistenciaInvalida("transação aninhada não é permitida")
 

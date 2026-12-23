@@ -99,7 +99,9 @@ class TestBotoesPorEstado(unittest.TestCase):
 	def test_emitir_so_onde_nao_ha_manifesto_autorizado(self):
 		acoes = _tabela("ACOES_POR_ESTADO_MDFE")
 
-		self.assertEqual({e for e, b in acoes.items() if "emitir" in b}, {"Não emitido", "Rejeitado"})
+		emitem = {estado for estado, botoes in acoes.items() if "emitir" in botoes}
+
+		self.assertEqual(emitem, {"Não emitido", "Rejeitado", "Pendente"})
 
 	def test_encerrado_cancelado_e_denegado_nao_oferecem_nada(self):
 		acoes = _tabela("ACOES_POR_ESTADO_MDFE")

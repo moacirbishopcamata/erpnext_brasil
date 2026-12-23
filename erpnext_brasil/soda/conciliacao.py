@@ -55,6 +55,8 @@ class FatosDaInstancia:
 
 @dataclass(frozen=True)
 class Conciliacao:
+	"""O estado concluído a partir dos fatos, com o motivo."""
+
 	estado: Estado
 	motivo: str
 	incerto: bool = False
@@ -141,6 +143,8 @@ def conciliar(
 
 @dataclass(frozen=True)
 class Orfao:
+	"""Porta da faixa do Soda em uso por algo que nenhuma instância explica."""
+
 	porta: int
 	pid: int | None
 	descricao: str

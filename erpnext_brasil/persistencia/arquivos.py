@@ -41,6 +41,7 @@ def _trocar(origem: Path, destino: Path, dormir: Callable[[float], None], tentat
 
 
 def escrever_atomico(caminho: Path, texto: str, *, dormir: Callable[[float], None] = time.sleep) -> None:
+	"""Troca o conteúdo de `caminho` de uma vez, preservando as permissões. Se falhar, o original fica como estava."""
 	caminho.parent.mkdir(parents=True, exist_ok=True)
 	descritor, nome_temporario = tempfile.mkstemp(
 		dir=caminho.parent, prefix=f".{caminho.name}.", suffix=".tmp"

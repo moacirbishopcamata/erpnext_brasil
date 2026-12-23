@@ -36,6 +36,8 @@ _NATUREZA_POR_CLASSE = {
 
 @dataclass(frozen=True)
 class RestosAPagar:
+	"""O que foi empenhado no exercício e não foi pago até o fim dele."""
+
 	processados: Decimal
 	"""Liquidados e não pagos: o credor já entregou."""
 	nao_processados: Decimal

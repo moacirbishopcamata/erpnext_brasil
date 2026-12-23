@@ -14,7 +14,7 @@ embarcá-las evita que todo mundo redigite as mesmas listas.
 de dez mil posições e é atualizada pela Camex várias vezes por ano; CFOP passa de
 seiscentos códigos. Uma cópia embarcada dessas tabelas envelhece em silêncio — o app
 seguiria afirmando que um NCM extinto é válido. Para elas o caminho é importar da fonte
-oficial, em `importar.py`, que é também o desenho que o próprio ERPNext adota ao aceitar
+oficial, em `integracao/importar_codigos.py`, que é também o desenho que o próprio ERPNext adota ao aceitar
 genericode em vez de embutir listas.
 
 CNAE e CBO, grandes mas estáveis, vêm embarcadas em `tabelas_oficiais.py`.

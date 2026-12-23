@@ -44,7 +44,8 @@ O que ainda **não** está aqui, e por quê
 - **Contingência da NF-e (SVC).** `ativar_contingencia_svc` existe no módulo puro e ninguém a chama. A da NFC-e,
   que é off-line, está em `contingencia_nfce.py`.
 
-Estado de verificação: camada Frappe, **não** exercitada contra bench real.
+Estado de verificação: exercitada em site real por `tests_bench/test_emissao_nfe.py`.
+A SEFAZ é um duplo: nada foi transmitido de verdade.
 """
 
 from functools import partial
@@ -53,97 +54,36 @@ import frappe
 from frappe import _
 
 from erpnext_brasil.fiscal.codigos_de_erro import DOCUMENTO_CONSOLIDADO_NAO_EMITE, formatar
-from erpnext_brasil.fiscal.contingencia_nfce import Resultado, classificar_codigo
 from erpnext_brasil.fiscal.documento.nfe import MODELO_NFE, assinar_nfe
-from erpnext_brasil.fiscal.documento.porta import RespostaTransmissao, SefazSemResposta
-from erpnext_brasil.fiscal.documento.serializacao import para_xml
-from erpnext_brasil.fiscal.documento.transmissao_registro import (
-	SITUACAO_AUTORIZADO,
-	SITUACAO_DENEGADO,
-	SITUACAO_PENDENTE,
-	SITUACAO_REJEITADO,
-	TIPO_AUTORIZACAO,
-)
+from erpnext_brasil.fiscal.documento.transmissao_registro import SITUACAO_AUTORIZADO
 from erpnext_brasil.integracao.assinador_local import AssinadorLocal
 from erpnext_brasil.integracao.certificado_a1 import (
 	ambiente_sefaz_da_empresa,
 	carregar_certificado_da_empresa,
 )
 from erpnext_brasil.integracao.cobranca_documento import montar_cobranca_do_documento
-from erpnext_brasil.integracao.configuracao_fiscal import no_fuso_do_site, serie_padrao
+from erpnext_brasil.integracao.configuracao_fiscal import serie_padrao
 from erpnext_brasil.integracao.consumo_indevido import garantir_liberado, registrar_resposta
 from erpnext_brasil.integracao.guarda_de_relogio import garantir_relogio_confiavel
 from erpnext_brasil.integracao.instante_de_emissao import instante_de_emissao
 from erpnext_brasil.integracao.nfe_documento import montar_nfe_do_documento
 from erpnext_brasil.integracao.numeracao_fiscal import numero_do_documento
+from erpnext_brasil.integracao.registro_de_transmissao import (
+	ficou_sem_resposta,
+	recusar_nao_autorizado,
+	registrar_autorizacao,
+	resposta_da_sefaz,
+)
 from erpnext_brasil.integracao.transporte_pagamento import pag_do_documento, transp_do_documento
 from erpnext_brasil.integracao.transporte_sefaz import TransporteSefaz
 
 __all__ = [
-	"AMBIENTE_POR_CHAVE",
 	"assinar_nota",
 	"concluir_emissao",
 	"emitir_nfe",
 	"recusar_consolidada",
 	"recusar_ja_emitido",
-	"registrar_autorizacao",
-	"situacao_da_resposta",
 ]
-
-AMBIENTE_POR_CHAVE = {"producao": "Produção", "homologacao": "Homologação"}
-"""Chave interna (`certificado_a1`) → rótulo do DocType `Transmissao Fiscal`."""
-
-
-def situacao_da_resposta(resposta) -> str:
-	"""Traduz a resposta da SEFAZ para o domínio de `Transmissao Fiscal`.
-
-	Denegação **não** é rejeição: a SEFAZ recebeu e recusou por irregularidade do
-	destinatário, e o documento passa a existir com número consumido. Tratar as duas como
-	a mesma coisa esconderia essa diferença de quem precisa reemitir.
-	"""
-	if resposta.autorizada:
-		return SITUACAO_AUTORIZADO
-
-	if resposta.denegado:
-		return SITUACAO_DENEGADO
-
-	# Sem resposta não é recusa: a nota pode ter sido autorizada, e só a consulta dirá.
-	return SITUACAO_PENDENTE if _sem_resposta(resposta) else SITUACAO_REJEITADO
-
-
-def _sem_resposta(resposta) -> bool:
-	return classificar_codigo(resposta.codigo) is Resultado.SEM_RESPOSTA
-
-
-def registrar_autorizacao(
-	doc, arvore: dict, resposta, ambiente: str, chave: str, deslocamento_ms: float | None = None
-) -> str:
-	"""Grava o `Transmissao Fiscal` em qualquer desfecho. Devolve o nome do registro."""
-	autorizacao = resposta.autorizacao
-
-	registro = frappe.get_doc(
-		{
-			"doctype": "Transmissao Fiscal",
-			"documento_tipo": doc.doctype,
-			"documento": doc.name,
-			"chave_acesso": chave,
-			"tipo": TIPO_AUTORIZACAO,
-			"ambiente": AMBIENTE_POR_CHAVE[ambiente],
-			"company": doc.company,
-			"situacao": situacao_da_resposta(resposta),
-			"codigo_status": resposta.codigo,
-			"mensagem": resposta.mensagem,
-			"protocolo": autorizacao.protocolo if autorizacao else "",
-			"recebido_em": no_fuso_do_site(autorizacao.recebido_em) if autorizacao else None,
-			"xml_enviado": para_xml(arvore),
-			"xml_retorno": frappe.as_json(resposta.bruto),
-			"deslocamento_relogio_ms": deslocamento_ms,
-			"instante_corrigido": 0 if deslocamento_ms is None else 1,
-		}
-	)
-	registro.insert(ignore_permissions=True)
-
-	return registro.name
 
 
 def recusar_consolidada(doc) -> None:
@@ -188,7 +128,8 @@ def emitir_nfe(
 	# relógio comprovadamente errado recusa aqui, sem queimar número da série nem chamar a SEFAZ.
 	garantir_relogio_confiavel()
 
-	doc = frappe.get_doc(doctype, name)
+	# Com trava: dois cliques são duas requisições. A segunda espera e já encontra a chave gravada.
+	doc = frappe.get_doc(doctype, name, for_update=True)
 	doc.check_permission("submit")
 	recusar_consolidada(doc)
 	recusar_ja_emitido(doc)
@@ -281,29 +222,14 @@ def concluir_emissao(
 		registrador=partial(registrar_resposta, company=doc.company),
 	)
 
-	try:
-		resposta = transporte.transmitir(assinada)
-	except SefazSemResposta as falha:
-		resposta = RespostaTransmissao(codigo="", mensagem=str(falha))
-
+	resposta = resposta_da_sefaz(lambda: transporte.transmitir(assinada))
 	registro = registrar_autorizacao(doc, assinada, resposta, ambiente, chave, instante.deslocamento_ms)
 
 	# Antes de qualquer `commit`, que soltaria a trava da venda e deixaria um segundo clique emitir outra nota.
-	if ao_faltar_resposta and _sem_resposta(resposta):
+	if ao_faltar_resposta and ficou_sem_resposta(resposta):
 		return ao_faltar_resposta(chave, resposta)
 
-	if not resposta.autorizada:
-		# `commit` explícito: `throw` desfaz a transação do request/worker e levaria o registro
-		# junto, deixando a rejeição sem rastro — o oposto do que a docstring do módulo promete.
-		# Mesmo motivo de `consumo_indevido.registrar_resposta`.
-		frappe.db.commit()
-		mensagem = _("A SEFAZ recusou a {3} ({0}): {1}. Detalhes no registro {2}.")
-
-		if _sem_resposta(resposta):
-			mensagem = _("A {3} ficou sem resposta da SEFAZ {0}: {1}. Detalhes no registro {2}.")
-
-		frappe.throw(mensagem.format(resposta.codigo, resposta.mensagem, registro, sigla))
-
+	recusar_nao_autorizado(resposta, registro, sigla)
 	doc.db_set("br_chave_acesso", chave)
 
 	return {

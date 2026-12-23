@@ -30,6 +30,8 @@ __all__ = ["Passo", "ResultadoDoPlano", "executar_plano"]
 
 @dataclass(frozen=True)
 class Passo:
+	"""Uma ação e, se houver, como desfazê-la."""
+
 	nome: str
 	executar: Callable[[], None]
 	desfazer: Callable[[], None] | None = None
@@ -37,6 +39,8 @@ class Passo:
 
 @dataclass(frozen=True)
 class ResultadoDoPlano:
+	"""Até onde o plano foi e, se falhou, o que foi desfeito e o que não se conseguiu desfazer."""
+
 	concluidos: tuple[str, ...]
 	falhou_em: str | None = None
 	erro: str | None = None

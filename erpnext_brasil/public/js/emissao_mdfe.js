@@ -40,6 +40,7 @@ const JUSTIFICATIVA_MAXIMA_MDFE = 255;
 const COR_DA_SITUACAO_MDFE = {
 	"Não emitido": "gray",
 	Rejeitado: "orange",
+	Pendente: "orange",
 	Autorizado: "green",
 	Denegado: "red",
 	Cancelado: "red",
@@ -49,6 +50,7 @@ const COR_DA_SITUACAO_MDFE = {
 const ACOES_POR_ESTADO_MDFE = {
 	"Não emitido": ["emitir"],
 	Rejeitado: ["emitir"],
+	Pendente: ["emitir"],
 	Autorizado: ["encerrar", "cancelar"],
 };
 

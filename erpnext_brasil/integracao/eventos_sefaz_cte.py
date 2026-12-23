@@ -53,16 +53,9 @@ def enviar_evento_cte(
 	assinado = assinar_evento_cte(evento, assinador)
 	envelope = montar_envelope_evento(para_xml(assinado), codigo_da_uf(contexto.uf))
 
-	resposta = contexto.sessao_http.post(
-		url,
-		data=envelope.encode("utf-8"),
-		headers={"Content-Type": content_type_evento()},
-		cert=(str(contexto.arquivo_cert), str(contexto.arquivo_chave)),
-		timeout=30,
-	)
-	resposta.raise_for_status()
+	corpo = contexto.postar(url, envelope, content_type_evento())
 
-	retorno = interpretar_retorno_evento_cte(resposta.content)
+	retorno = interpretar_retorno_evento_cte(corpo)
 	bruto = {
 		"cStat": retorno.codigo,
 		"xMotivo": retorno.motivo,

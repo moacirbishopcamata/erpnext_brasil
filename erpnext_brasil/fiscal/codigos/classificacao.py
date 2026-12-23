@@ -23,7 +23,7 @@ A tabela é versionada e atualizada; por isso ela é **importada**, não embarca
 critério do NCM e do CFOP. O que fica no código é a leitura e a validação, não os dados.
 
 Este módulo é puro: recebe as linhas já lidas e devolve registros. A gravação no Frappe
-fica em `importar.py`.
+fica em `integracao/importar_codigos.py`.
 """
 
 import re

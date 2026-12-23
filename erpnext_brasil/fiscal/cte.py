@@ -40,7 +40,7 @@ para `chCTe` em outros grupos do próprio CT-e) que o campo é só a chave, sem 
 nota (diferente de `infNF`, para NF modelo 01/04 em papel, que carrega o detalhamento fiscal
 inteiro — esse grupo não foi implementado, é o caso legado, cada vez mais raro).
 
-`assinar_cte` reusa `fiscal.documento.assinatura.py` inteiro, sem alteração — `referencia_do_id`,
+`assinar_cte` reusa `fiscal/documento/assinatura.py` inteiro, sem alteração — `referencia_do_id`,
 `montar_signed_info` e `montar_signature` já eram genéricos (parametrizados por `id_elemento`,
 nunca fixados em `"NFe"`), então não havia nada a mudar para o CT-e. A única coisa a verificar
 era se o **perfil** de assinatura do CT-e é mesmo o mesmo da NF-e — não é suposição por analogia:
@@ -273,6 +273,7 @@ class IdentificacaoCte:
 	globalizado: bool = False
 
 	def validar(self) -> None:
+		"""Recusa valor fora do domínio do XSD com `CteInvalido`, que diz o campo. Não confere cadastro."""
 		if self.modal not in _MODAIS_VALIDOS:
 			raise CteInvalido(
 				f"modal deve ser um de {sorted(_MODAIS_VALIDOS)}, recebido {self.modal!r}", "modal"

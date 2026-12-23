@@ -8,7 +8,7 @@ Por que existe
 `0010`, `0020` e `0021` são declarações da empresa, sem padrão possível (`ecf_parametros.py`). O DocType é
 onde essas respostas moram, uma ficha por empresa e ano-calendário. Este módulo é a costura entre as duas
 formas do mesmo objeto: o dicionário de campos da ficha (nomes em minúsculas) e as `dataclass` que a regra
-pura consome. Fica na camada pura para ser testado sem bench, e `tests/test_respostas_ecf_doctype.py` confere
+pura consome. Fica na camada pura para ser testado sem bench, e `tests/test_ecf_respostas.py` confere
 que o JSON do DocType declara exatamente os campos que este módulo lê.
 
 Convenções

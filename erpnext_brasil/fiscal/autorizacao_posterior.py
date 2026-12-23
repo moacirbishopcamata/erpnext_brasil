@@ -30,6 +30,8 @@ DUPLICIDADE = "204"
 
 @dataclass(frozen=True)
 class Desfecho:
+	"""O que a tentativa de autorizar a nota off-line decidiu sobre a pendência."""
+
 	situacao: SituacaoDaPendencia
 	codigo: str = ""
 	mensagem: str = ""

@@ -10,7 +10,7 @@ O que **pode** ser conferido aqui é justamente o que some em silêncio num site
   registro nasce incompleto (a família dos 31 campos de `docs/gaps.md`);
 - **valor fora do `Select`** — mesmo destino: o registro fica sem tipo ou sem situação, e
   ninguém descobre até procurar um cancelamento que não está lá;
-- **ordem entre gravar e falhar** — se o `throw` viesse antes do `_registrar`, a rejeição
+- **ordem entre gravar e falhar** — se o `throw` viesse antes do `registrar_evento`, a rejeição
   da SEFAZ não deixaria rastro nenhum, que é exatamente o silêncio que `emissao_nfe` foi
   escrito para não repetir.
 
@@ -54,17 +54,22 @@ def _campos_declarados() -> set[str]:
 
 
 def _dicionario_gravado() -> ast.Dict:
-	"""O literal passado a `frappe.get_doc` dentro de `_registrar`."""
-	for no in ast.walk(_funcao("registrar_evento")):
+	"""O literal passado a `frappe.get_doc` dentro de `registrar_evento`."""
+	registro = ast.parse((RAIZ / "integracao" / "registro_de_transmissao.py").read_text(encoding="utf-8"))
+	funcao = next(
+		no for no in registro.body if isinstance(no, ast.FunctionDef) and no.name == "registrar_evento"
+	)
+
+	for no in ast.walk(funcao):
 		if isinstance(no, ast.Call) and isinstance(no.args and no.args[0], ast.Dict):
 			return no.args[0]
 
-	raise AssertionError("_registrar não passa um dicionário literal a frappe.get_doc")
+	raise AssertionError("registrar_evento não passa um dicionário literal a frappe.get_doc")
 
 
 def _rotulos_de_ambiente() -> set[str]:
-	"""Os valores de `AMBIENTE_POR_CHAVE`, lidos do fonte de `emissao_nfe`."""
-	fonte = (RAIZ / "integracao" / "emissao_nfe.py").read_text(encoding="utf-8")
+	"""Os valores de `AMBIENTE_POR_CHAVE`, lidos do fonte de `registro_de_transmissao`."""
+	fonte = (RAIZ / "integracao" / "registro_de_transmissao.py").read_text(encoding="utf-8")
 
 	for no in ast.walk(ast.parse(fonte)):
 		if isinstance(no, ast.Assign) and any(
@@ -72,7 +77,7 @@ def _rotulos_de_ambiente() -> set[str]:
 		):
 			return {v.value for v in no.value.values if isinstance(v, ast.Constant)}
 
-	raise AssertionError("AMBIENTE_POR_CHAVE não encontrado em emissao_nfe.py")
+	raise AssertionError("AMBIENTE_POR_CHAVE não encontrado em registro_de_transmissao.py")
 
 
 def _tem_decorador_whitelist(funcao: ast.FunctionDef) -> bool:
@@ -152,7 +157,7 @@ class TestDominios(unittest.TestCase):
 	def test_os_rotulos_de_ambiente_existem_no_doctype(self):
 		"""`AMBIENTE_POR_CHAVE` traduz a chave interna para o rótulo do `Select`.
 
-		Lido por AST porque `emissao_nfe` importa `frappe`: esta suíte roda sem bench.
+		Lido por AST porque `registro_de_transmissao` importa `frappe`: esta suíte roda sem bench.
 		"""
 		self.assertEqual(set(), _rotulos_de_ambiente() - _opcoes("ambiente"))
 
@@ -185,13 +190,11 @@ class TestOrdemDosEfeitos(unittest.TestCase):
 			with self.subTest(metodo=nome):
 				funcao = _funcao(nome)
 
-				# O **último** `throw`: o primeiro de `cancelar_nfe` é a recusa por
-				# protocolo ausente, que precede a transmissão de propósito — ali ainda
-				# não houve resposta da SEFAZ, logo não há o que registrar.
-				self.assertLess(
-					self._posicao(funcao, "registrar_evento"),
-					self._linhas(funcao, "throw")[-1],
-				)
+				# Os `throw` daqui precedem a transmissão: ainda não há resposta a registrar. O que vem depois dela é
+				# de `concluir_evento`, que registra, confirma no banco e só então levanta.
+				conclusao = self._posicao(funcao, "concluir_evento")
+				self.assertLess(self._posicao(funcao, "resposta_da_sefaz"), conclusao)
+				self.assertGreater(conclusao, max(self._linhas(funcao, "throw")))
 
 	def test_a_permissao_e_conferida_antes_de_transmitir(self):
 		"""Transmitir para a SEFAZ antes de checar permissão é irreversível."""

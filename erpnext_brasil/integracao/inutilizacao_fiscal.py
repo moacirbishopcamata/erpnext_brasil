@@ -11,7 +11,7 @@ daquela série não foram usados, e não existe documento nem chave (`transmissa
 
 Falha antes de gastar a chamada: faixa acima do contador, ou com número que já tem desfecho, é recusada aqui
 (`validar_faixa_a_inutilizar`). Rejeição da SEFAZ é gravada **e commitada** antes de virar erro — `throw` desfaz a
-transação, e a rejeição ficaria sem rastro (mesma disciplina de `eventos_cte._concluir`).
+transação, e a rejeição ficaria sem rastro (mesma disciplina de `registro_de_transmissao.recusar_nao_autorizado`).
 
 Estado de verificação: o envio real depende de certificado A1 e homologação; o bench exercita tudo com transporte
 falso (`tests_bench/test_inutilizacao_fiscal.py`).
@@ -34,8 +34,8 @@ from erpnext_brasil.integracao.certificado_a1 import (
 )
 from erpnext_brasil.integracao.configuracao_fiscal import agora_da_emissao
 from erpnext_brasil.integracao.consumo_indevido import garantir_liberado, registrar_resposta
-from erpnext_brasil.integracao.emissao_nfe import AMBIENTE_POR_CHAVE
 from erpnext_brasil.integracao.nfe_documento import emitente_da_empresa
+from erpnext_brasil.integracao.registro_de_transmissao import AMBIENTE_POR_CHAVE
 from erpnext_brasil.integracao.serie_fiscal import numeros_fechados
 from erpnext_brasil.integracao.transporte_sefaz import TransporteSefaz
 

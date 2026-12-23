@@ -37,7 +37,7 @@ implementação: a numeração é sequencial e a lacuna se justifica por inutili
 contador produziria duas notas com o mesmo `nNF` no histórico — uma rejeitada, outra
 autorizada — e é assim que se perde a rastreabilidade da série.
 
-Estado de verificação: camada Frappe, **não** exercitada contra bench real.
+Estado de verificação: exercitada em site real por `tests_bench/test_cte_documento.py`.
 """
 
 import frappe

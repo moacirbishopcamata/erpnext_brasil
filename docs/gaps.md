@@ -344,9 +344,10 @@ Já registrado em `docs/nfce-qrcode.md` como pendente com fonte inacessível. Co
   a versão 6.0 (março/2025), que não foi possível ler, e o QR Code no portal de homologação.
 - **Inutilização sem resposta da SEFAZ** (qualquer série): a tentativa não fica registrada, e repeti-la é recusado se a
   primeira tiver sido aceita. É preciso conferir a faixa no portal da SEFAZ.
-- **Nova tentativa depois de emissão sem resposta** (NF-e, ou NFC-e com a contingência desligada): o app reusa o número
+- **Nova tentativa depois de emissão sem resposta** (NF-e, CT-e, MDF-e, ou NFC-e com a contingência desligada): o app reusa o número
   com outra chave, sem consultar a primeira. Se ela tiver sido autorizada, a SEFAZ recusa a segunda por duplicidade, e
-  a venda fica sem a chave certa. O registro `Transmissao Fiscal` pendente guarda a chave a consultar.
+  a venda fica sem a chave certa. O registro `Transmissao Fiscal` pendente guarda a chave a consultar, e a tela mostra
+  "Pendente". O mesmo vale para o cancelamento, a carta de correção e o encerramento sem resposta.
 
 ### 5.2 Os 69 itens declarados em `docs/`
 

@@ -86,6 +86,7 @@ Funções puras: nenhuma dependência do Frappe.
 from dataclasses import dataclass
 from decimal import Decimal
 
+from erpnext_brasil.fiscal.contrato import garantir
 from erpnext_brasil.fiscal.impostos.apuracao import ApuracaoDocumento
 
 __all__ = [
@@ -267,9 +268,10 @@ def gerar_lancamentos_venda(apuracao: ApuracaoDocumento, *, historico: str = "Ve
 		(lancamento.valor for lancamento in lancamentos if lancamento.conta_debito == "Clientes"), ZERO
 	)
 
-	assert debito_clientes == apuracao.total_documento - total_is, (
+	garantir(
+		debito_clientes == apuracao.total_documento - total_is,
 		"Débito em Clientes não fecha com o total do documento — receita reconhecida "
-		"mais IPI deveria esgotar o total_documento (sem Imposto Seletivo, já barrado)"
+		"mais IPI deveria esgotar o total_documento (sem Imposto Seletivo, já barrado)",
 	)
 
 	return lancamentos
@@ -348,8 +350,9 @@ def gerar_lancamentos_compra(
 		(lancamento.valor for lancamento in lancamentos if lancamento.conta_credito == "Estoques"), ZERO
 	)
 
-	assert debito_estoques - credito_estoques == valor_total_nota - total_creditos, (
-		"Custo líquido em Estoques não fecha com nota menos créditos recuperados"
+	garantir(
+		debito_estoques - credito_estoques == valor_total_nota - total_creditos,
+		"Custo líquido em Estoques não fecha com nota menos créditos recuperados",
 	)
 
 	return lancamentos

@@ -29,7 +29,7 @@ Dois campos novos em `Company`/`Address` (`setup/custom_fields.py`)
   do logradouro — campo novo, mesmo padrão de `bairro`.
 
 O que continua **não** vindo de `Company`/`Address` — nível de confiança do
-`ecf_bloco_0.md` se mantém
+`docs/ecf-bloco-0.md` se mantém
 ------------------------------------------------------------------------------------------
 `indicador_situacao_inicio_periodo`, `tipo_ecf`, `retificadora` e a situação especial
 continuam parâmetros explícitos de `montar_identificacao_0000` (`codigo_versao_leiaute` deixou de ser

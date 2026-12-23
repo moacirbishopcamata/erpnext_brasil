@@ -37,6 +37,7 @@ from erpnext_brasil.fiscal.documento.transmissao_registro import (
 	SITUACAO_AUTORIZADO,
 	SITUACAO_CANCELADO,
 	SITUACAO_DENEGADO,
+	SITUACAO_PENDENTE,
 	SITUACAO_REJEITADO,
 	TIPO_AUTORIZACAO,
 	TIPO_CANCELAMENTO,
@@ -69,6 +70,7 @@ diferença decide o que a tela oferece — emitir, no primeiro caso, e reemitir,
 SITUACOES_DO_DOCUMENTO = (
 	SITUACAO_NAO_EMITIDO,
 	SITUACAO_REJEITADO,
+	SITUACAO_PENDENTE,
 	SITUACAO_AUTORIZADO,
 	SITUACAO_DENEGADO,
 	SITUACAO_CANCELADO,
@@ -77,7 +79,8 @@ SITUACOES_DO_DOCUMENTO = (
 
 A ordem **é** a regra, e por isso está declarada como dado e não espalhada em `if`. Ler de
 cima para baixo: não emitido cede a qualquer registro; rejeitado cede a uma autorização
-posterior (a segunda tentativa passou); autorizado cede à denegação e ao cancelamento, que
+posterior (a segunda tentativa passou); pendente vence a rejeição, porque a transmissão sem resposta pode
+ter sido autorizada mesmo que outra tentativa tenha sido recusada; autorizado cede à denegação e ao cancelamento, que
 são finais.
 """
 
@@ -88,6 +91,7 @@ _SITUACAO_POR_TIPO = {
 		SITUACAO_AUTORIZADO: SITUACAO_AUTORIZADO,
 		SITUACAO_DENEGADO: SITUACAO_DENEGADO,
 		SITUACAO_REJEITADO: SITUACAO_REJEITADO,
+		SITUACAO_PENDENTE: SITUACAO_PENDENTE,
 	},
 	TIPO_CANCELAMENTO: {SITUACAO_CANCELADO: SITUACAO_CANCELADO},
 }
@@ -185,6 +189,8 @@ def situacao_do_documento(registros) -> SituacaoFiscal:
 	documento — consulta, inutilização, carta de correção — é contado e ignorado na
 	decisão.
 
+	Sem resposta, a chave é a da transmissão pendente: é ela que se consulta no portal da SEFAZ.
+
 	A chave de acesso e o protocolo vêm **sempre da autorização**, mesmo quando a situação
 	é cancelada: é a autorização que os produziu, e um cancelamento sem chave à vista
 	deixaria o usuário sem o que informar ao contador.
@@ -221,6 +227,10 @@ def situacao_do_documento(registros) -> SituacaoFiscal:
 
 		if situacao != anterior and not nome:
 			nome = registro.nome
+
+	if situacao == SITUACAO_PENDENTE:
+		pendente = [r for r in lidos if r.tipo == TIPO_AUTORIZACAO and r.situacao == SITUACAO_PENDENTE][-1]
+		chave, nome = pendente.chave_acesso, pendente.nome
 
 	if situacao == SITUACAO_REJEITADO:
 		motivos = [r.nome for r in lidos if r.tipo == TIPO_AUTORIZACAO and r.situacao == SITUACAO_REJEITADO]

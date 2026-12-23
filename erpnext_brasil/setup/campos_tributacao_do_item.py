@@ -9,6 +9,7 @@ __all__ = ["get_custom_fields"]
 
 
 def get_custom_fields() -> dict[str, list[dict]]:
+	"""Campos do `Item`, no formato de `create_custom_fields`."""
 	campos = [
 		{
 			"fieldname": "br_secao_tributacao_venda",

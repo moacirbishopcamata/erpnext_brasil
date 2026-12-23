@@ -98,6 +98,8 @@ class RetornoCnabInvalido(ValueError):
 
 @dataclass(frozen=True)
 class RegistroDetalhe:
+	"""Um título do arquivo de retorno. A ocorrência diz o que houve com ele: use `foi_pago`, não a presença da linha."""
+
 	nosso_numero: str
 	codigo_ocorrencia: str
 	data_ocorrencia: date

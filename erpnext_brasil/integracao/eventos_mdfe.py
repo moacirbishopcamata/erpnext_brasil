@@ -8,8 +8,7 @@ protocolo sai do `Transmissao Fiscal` da autorização e o registro é gravado e
 `throw` — e três diferenças que vêm do manifesto:
 
 - **O `Shipment` não tem `company`.** A empresa é a de origem da coleta (`empresa_do_shipment`) e o
-  `Transmissao Fiscal` a exige; por isso este módulo tem o seu próprio `_registrar`, em vez de reaproveitar
-  o do CT-e, que lê `doc.company`.
+  `Transmissao Fiscal` a exige; por isso ela é passada a `concluir_evento`.
 - **O encerramento fecha a viagem** (`110112`): informa data, UF e município de encerramento. O padrão é o
   município de **descarga** do `Shipment` (onde a viagem termina); `codigo_municipio` permite informar
   outro, e quem encerra por conta de terceiro não é coberto (`indEncPorTerceiro` fica de fora).
@@ -51,7 +50,6 @@ from erpnext_brasil.fiscal.documento.evento_mdfe import (
 from erpnext_brasil.fiscal.documento.transmissao_registro import (
 	SITUACAO_AUTORIZADO,
 	SITUACAO_CANCELADO,
-	SITUACAO_REJEITADO,
 	TIPO_CANCELAMENTO,
 	TIPO_ENCERRAMENTO,
 )
@@ -62,9 +60,9 @@ from erpnext_brasil.integracao.certificado_a1 import (
 )
 from erpnext_brasil.integracao.configuracao_fiscal import agora_da_emissao
 from erpnext_brasil.integracao.consumo_indevido import garantir_liberado, registrar_resposta
-from erpnext_brasil.integracao.emissao_nfe import AMBIENTE_POR_CHAVE
 from erpnext_brasil.integracao.eventos_nfe import autorizacao_do_documento
 from erpnext_brasil.integracao.mdfe_documento import empresa_do_shipment, municipio_de_descarga
+from erpnext_brasil.integracao.registro_de_transmissao import concluir_evento, resposta_da_sefaz
 from erpnext_brasil.integracao.situacao_fiscal import situacao_fiscal
 from erpnext_brasil.integracao.transporte_sefaz import TransporteSefaz
 
@@ -99,58 +97,13 @@ def _transporte(chave: str, company: str, ambiente: str) -> TransporteSefaz:
 	)
 
 
-def _registrar(doc, company: str, tipo: str, resposta, ambiente: str, chave: str, situacao: str) -> str:
-	"""Grava o `Transmissao Fiscal` do evento. A `company` vem de fora: o `Shipment` não tem."""
-	autorizacao = resposta.autorizacao
-
-	registro = frappe.get_doc(
-		{
-			"doctype": "Transmissao Fiscal",
-			"documento_tipo": doc.doctype,
-			"documento": doc.name,
-			"chave_acesso": chave,
-			"tipo": tipo,
-			"ambiente": AMBIENTE_POR_CHAVE[ambiente],
-			"company": company,
-			"situacao": situacao,
-			"codigo_status": resposta.codigo,
-			"mensagem": resposta.mensagem,
-			"protocolo": autorizacao.protocolo if autorizacao else "",
-			"xml_retorno": frappe.as_json(resposta.bruto),
-		}
-	)
-	registro.insert(ignore_permissions=True)
-
-	return registro.name
-
-
 def _enviar(
 	doc, company: str, tipo: str, evento: dict, chave: str, ambiente: str, aceita: str, rotulo
 ) -> dict:
-	"""Transmite o evento, grava o desfecho e, se a SEFAZ recusou, **commita antes** de levantar."""
 	with _transporte(chave, company, ambiente) as transporte:
-		resposta = transporte.transmitir_evento_mdfe(evento, chave)
+		resposta = resposta_da_sefaz(lambda: transporte.transmitir_evento_mdfe(evento, chave))
 
-	aceito = resposta.autorizada
-	registro = _registrar(
-		doc, company, tipo, resposta, ambiente, chave, aceita if aceito else SITUACAO_REJEITADO
-	)
-
-	if not aceito:
-		# `throw` desfaz a transação do request e levaria o registro junto: a recusa ficaria sem rastro.
-		frappe.db.commit()
-		frappe.throw(
-			_("A SEFAZ recusou {0} ({1}): {2}. Detalhes no registro {3}.").format(
-				rotulo, resposta.codigo, resposta.mensagem, registro
-			)
-		)
-
-	return {
-		"situacao": aceita,
-		"chave_acesso": chave,
-		"protocolo": resposta.autorizacao.protocolo,
-		"registro": registro,
-	}
+	return concluir_evento(doc, tipo, resposta, ambiente, chave, aceita, rotulo, company)
 
 
 def _contexto(name: str, permissao: str):
@@ -222,7 +175,7 @@ def encerrar_mdfe(name: str, codigo_municipio: str | None = None) -> dict:
 		chave,
 		ambiente,
 		SITUACAO_AUTORIZADO,
-		_("o encerramento do MDF-e"),
+		_("Encerramento do MDF-e"),
 	)
 
 
@@ -263,5 +216,5 @@ def cancelar_mdfe(name: str, justificativa: str) -> dict:
 		chave,
 		ambiente,
 		SITUACAO_CANCELADO,
-		_("o cancelamento do MDF-e"),
+		_("Cancelamento do MDF-e"),
 	)

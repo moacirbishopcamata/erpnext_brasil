@@ -40,7 +40,6 @@ from erpnext_brasil.fiscal.documento.evento_cte import (
 from erpnext_brasil.fiscal.documento.transmissao_registro import (
 	SITUACAO_AUTORIZADO,
 	SITUACAO_CANCELADO,
-	SITUACAO_REJEITADO,
 	TIPO_CANCELAMENTO,
 	TIPO_CARTA_DE_CORRECAO,
 )
@@ -50,8 +49,8 @@ from erpnext_brasil.integracao.certificado_a1 import (
 )
 from erpnext_brasil.integracao.configuracao_fiscal import agora_da_emissao
 from erpnext_brasil.integracao.consumo_indevido import garantir_liberado, registrar_resposta
-from erpnext_brasil.integracao.emissao_nfe import AMBIENTE_POR_CHAVE
 from erpnext_brasil.integracao.eventos_nfe import autorizacao_do_documento
+from erpnext_brasil.integracao.registro_de_transmissao import concluir_evento, resposta_da_sefaz
 from erpnext_brasil.integracao.transporte_sefaz import TransporteSefaz
 
 __all__ = ["cancelar_cte", "corrigir_cte"]
@@ -61,7 +60,7 @@ SEQUENCIA_MAXIMA = 20
 
 
 def _transporte(chave: str, company: str, ambiente: str) -> TransporteSefaz:
-	"""UF e CNPJ lidos da chave — mesma razão de `eventos_nfe._transporte`."""
+	"""UF e CNPJ lidos da chave — mesma razão de `eventos_nfe.abrir_transporte`."""
 	lida = ler_chave(chave)
 	pfx, senha = carregar_certificado_da_empresa(company)
 
@@ -85,53 +84,6 @@ def _eventos_aceitos(doc, tipo: str, situacao: str) -> int:
 		"Transmissao Fiscal",
 		{"documento_tipo": doc.doctype, "documento": doc.name, "tipo": tipo, "situacao": situacao},
 	)
-
-
-def _registrar(doc, tipo: str, resposta, ambiente: str, chave: str, situacao: str) -> str:
-	autorizacao = resposta.autorizacao
-
-	registro = frappe.get_doc(
-		{
-			"doctype": "Transmissao Fiscal",
-			"documento_tipo": doc.doctype,
-			"documento": doc.name,
-			"chave_acesso": chave,
-			"tipo": tipo,
-			"ambiente": AMBIENTE_POR_CHAVE[ambiente],
-			"company": doc.company,
-			"situacao": situacao,
-			"codigo_status": resposta.codigo,
-			"mensagem": resposta.mensagem,
-			"protocolo": autorizacao.protocolo if autorizacao else "",
-			"xml_retorno": frappe.as_json(resposta.bruto),
-		}
-	)
-	registro.insert(ignore_permissions=True)
-
-	return registro.name
-
-
-def _concluir(doc, tipo, resposta, ambiente, chave, situacao_aceita, rotulo) -> dict:
-	"""Grava o registro e, se a SEFAZ recusou, **commita antes** de levantar (`throw` desfaz)."""
-	aceito = resposta.autorizada
-	registro = _registrar(
-		doc, tipo, resposta, ambiente, chave, situacao_aceita if aceito else SITUACAO_REJEITADO
-	)
-
-	if not aceito:
-		frappe.db.commit()
-		frappe.throw(
-			_("A SEFAZ recusou {0} ({1}): {2}. Detalhes no registro {3}.").format(
-				rotulo, resposta.codigo, resposta.mensagem, registro
-			)
-		)
-
-	return {
-		"situacao": situacao_aceita,
-		"chave_acesso": chave,
-		"protocolo": resposta.autorizacao.protocolo,
-		"registro": registro,
-	}
 
 
 @frappe.whitelist(methods=["POST"])
@@ -171,10 +123,10 @@ def cancelar_cte(doctype: str, name: str, justificativa: str) -> dict:
 		frappe.throw(str(erro))
 
 	with _transporte(chave, doc.company, ambiente) as transporte:
-		resposta = transporte.transmitir_evento_cte(evento, chave)
+		resposta = resposta_da_sefaz(lambda: transporte.transmitir_evento_cte(evento, chave))
 
-	return _concluir(
-		doc, TIPO_CANCELAMENTO, resposta, ambiente, chave, SITUACAO_CANCELADO, _("o cancelamento do CT-e")
+	return concluir_evento(
+		doc, TIPO_CANCELAMENTO, resposta, ambiente, chave, SITUACAO_CANCELADO, _("Cancelamento do CT-e")
 	)
 
 
@@ -215,14 +167,14 @@ def corrigir_cte(doctype: str, name: str, correcoes) -> dict:
 		frappe.throw(str(erro))
 
 	with _transporte(chave, doc.company, ambiente) as transporte:
-		resposta = transporte.transmitir_evento_cte(evento, chave)
+		resposta = resposta_da_sefaz(lambda: transporte.transmitir_evento_cte(evento, chave))
 
-	return _concluir(
+	return concluir_evento(
 		doc,
 		TIPO_CARTA_DE_CORRECAO,
 		resposta,
 		ambiente,
 		chave,
 		SITUACAO_AUTORIZADO,
-		_("a carta de correção do CT-e"),
+		_("Carta de correção do CT-e"),
 	)

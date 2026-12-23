@@ -24,7 +24,7 @@ teria produzido uma lista plana onde o layout exige agrupamento.
 `infMDFeTransp` (referência a outro MDF-e — sub-manifesto de transferência multimodal) não foi
 implementado ainda: caso menos comum, fora do escopo deste primeiro incremento.
 
-`assinar_mdfe` reusa `fiscal.documento.assinatura.py` inteiro, sem alteração — mesma disciplina
+`assinar_mdfe` reusa `fiscal/documento/assinatura.py` inteiro, sem alteração — mesma disciplina
 de `fiscal.cte.assinar_cte`: verificar antes de reaproveitar, nunca supor por "mesma família de
 documento" (o `modal` e o `procEmi` do `ide` já divergiram entre CT-e e MDF-e nesta mesma
 investigação, ver `docs/mdfe-estado.md` — a assinatura poderia ter divergido também). Duas
@@ -279,6 +279,7 @@ class IdentificacaoMdfe:
 	"""1 = produção, 2 = homologação — mesmo padrão-seguro de `cte.IdentificacaoCte`."""
 
 	def validar(self) -> None:
+		"""Recusa valor fora do domínio do XSD com `MdfeInvalido`, que diz o campo. Não confere cadastro."""
 		if self.tipo_emitente not in _EMITENTES_VALIDOS:
 			raise MdfeInvalido(
 				f"tipo_emitente deve ser um de {sorted(_EMITENTES_VALIDOS)}, recebido {self.tipo_emitente!r}",

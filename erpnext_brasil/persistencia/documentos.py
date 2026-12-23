@@ -83,19 +83,26 @@ class RepositorioDeDocumentos(Protocol):
 
 	formato: str
 
-	def obter(self, colecao: str, chave: str) -> Documento | None: ...
+	def obter(self, colecao: str, chave: str) -> Documento | None:
+		"""Uma cópia do documento, ou `None`. Alterá-la não altera o que está guardado."""
 
-	def listar(self, colecao: str) -> list[tuple[str, Documento]]: ...
+	def listar(self, colecao: str) -> list[tuple[str, Documento]]:
+		"""Pares (chave, cópia do documento), em ordem de chave."""
 
-	def colecoes(self) -> list[str]: ...
+	def colecoes(self) -> list[str]:
+		"""Nomes das coleções que têm documento, em ordem."""
 
-	def gravar(self, colecao: str, chave: str, documento: Documento) -> None: ...
+	def gravar(self, colecao: str, chave: str, documento: Documento) -> None:
+		"""Cria ou substitui. Recusa documento com chave que pareça guardar segredo (`validar_documento`)."""
 
-	def remover(self, colecao: str, chave: str) -> bool: ...
+	def remover(self, colecao: str, chave: str) -> bool:
+		"""Devolve se havia o que remover."""
 
-	def transacao(self) -> AbstractContextManager[None]: ...
+	def transacao(self) -> AbstractContextManager[None]:
+		"""Tudo ou nada: qualquer exceção desfaz o que se gravou dentro dela. Não aceita aninhamento."""
 
-	def versao_do_esquema(self) -> int: ...
+	def versao_do_esquema(self) -> int:
+		"""A versão do que está gravado; 0 quando ainda não há arquivo."""
 
 
 def validar_nome(valor: str, o_que: str) -> str:

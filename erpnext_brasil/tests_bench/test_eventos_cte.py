@@ -24,7 +24,7 @@ from unittest import mock
 import frappe
 from frappe.tests.utils import FrappeTestCase
 
-from erpnext_brasil.fiscal.documento.porta import Autorizacao, RespostaTransmissao
+from erpnext_brasil.fiscal.documento.porta import Autorizacao, RespostaTransmissao, SefazSemResposta
 from erpnext_brasil.integracao.eventos_cte import cancelar_cte, corrigir_cte
 from erpnext_brasil.tests_bench.test_emissao_cte import TestEmissaoCte, TransporteFalso
 
@@ -63,6 +63,9 @@ class TransporteDeEventoFalso:
 				),
 				bruto={"cStat": "135"},
 			)
+
+		if type(self).modo == "sem resposta":
+			raise SefazSemResposta("A SEFAZ não respondeu (ReadTimeout)")
 
 		return RespostaTransmissao(
 			codigo="494", mensagem="Rejeição: chave inexistente", bruto={"cStat": "494"}
@@ -165,6 +168,17 @@ class TestEventosCte(FrappeTestCase):
 		registros = self._registros(fatura.name, "Cancelamento")
 		self.assertEqual([r.situacao for r in registros], ["Rejeitado"])
 		self.assertEqual(registros[0].codigo_status, "494")
+
+	def test_sem_resposta_deixa_o_cancelamento_pendente(self):
+		fatura = self._fatura_autorizada()
+		TransporteDeEventoFalso.modo = "sem resposta"
+
+		with self.assertRaisesRegex(frappe.ValidationError, "sem resposta"):
+			cancelar_cte("Sales Invoice", fatura.name, JUSTIFICATIVA)
+
+		frappe.db.rollback()
+
+		self.assertEqual([r.situacao for r in self._registros(fatura.name, "Cancelamento")], ["Pendente"])
 
 	def test_rejeitado_nao_impede_cancelar_depois(self):
 		fatura = self._fatura_autorizada()

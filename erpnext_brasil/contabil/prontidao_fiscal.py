@@ -22,7 +22,7 @@ Puro: recebe dicionários simples
 ----------------------------------------
 Não conhece `Company`, `Item` nem Frappe — recebe o que já foi lido. Assim a regra do
 que é pendência fica testável sem bench, e a camada de integração
-(`integracao/prontidao_efd.py`) só faz a leitura.
+(`integracao/alerta_fiscal.py`) só faz a leitura.
 """
 
 from dataclasses import dataclass

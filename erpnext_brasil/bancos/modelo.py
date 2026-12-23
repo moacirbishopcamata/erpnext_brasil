@@ -163,6 +163,7 @@ class PerfilDeBanco:
 
 	@classmethod
 	def de_documento(cls, documento: Any) -> "PerfilDeBanco":
+		"""Reconstitui o perfil gravado. Levanta `PerfilInvalido` se o documento não o descreve."""
 		if not isinstance(documento, dict):
 			raise PerfilInvalido(f"o perfil precisa ser um objeto, recebido {type(documento).__name__}")
 

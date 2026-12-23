@@ -29,7 +29,7 @@ from datetime import datetime
 
 from erpnext_brasil.fiscal.codigos.uf import codigo_da_uf
 from erpnext_brasil.fiscal.documento.autorizadores_mdfe import endpoint
-from erpnext_brasil.fiscal.documento.porta import Autorizacao, RespostaTransmissao
+from erpnext_brasil.fiscal.documento.porta import Autorizacao, RespostaTransmissao, SefazSemResposta
 from erpnext_brasil.fiscal.documento.resposta_mdfe import (
 	ReciboLote,
 	RespostaMdfeInvalida,
@@ -66,16 +66,9 @@ def _post(servico: str, interno: str, contexto: ContextoSefaz) -> bytes:
 		)
 
 	envelope = montar_envelope(servico, interno, codigo_da_uf(contexto.uf))
-	resposta = contexto.sessao_http.post(
-		url,
-		data=envelope.encode("utf-8"),
-		headers={"Content-Type": content_type(servico)},
-		cert=(str(contexto.arquivo_cert), str(contexto.arquivo_chave)),
-		timeout=30,
-	)
-	resposta.raise_for_status()
+	corpo = contexto.postar(url, envelope, content_type(servico))
 
-	return resposta.content
+	return corpo
 
 
 def _mapear(retorno: RetornoLote, chave_enviada: str) -> RespostaTransmissao:
@@ -133,7 +126,7 @@ def enviar_autorizacao_mdfe(
 
 	Serializa e envelopa, não recebe XML pronto. Uma recusa do lote (sem recibo) volta como resposta
 	com o `cStat` e o motivo da SEFAZ; lote ainda pendente depois das tentativas levanta
-	`TransporteIndisponivel` — não é rejeição nem autorização.
+	`SefazSemResposta` — não é rejeição nem autorização.
 	"""
 	ambiente = "1" if contexto.ambiente == "producao" else "2"
 	recibo = interpretar_recibo_lote(_post(SERVICO_LOTE, montar_lote(para_xml(documento), id_lote), contexto))
@@ -150,7 +143,7 @@ def enviar_autorizacao_mdfe(
 		if not retorno.pendente:
 			return _mapear(retorno, _chave_do_documento(documento))
 
-	raise TransporteIndisponivel(
+	raise SefazSemResposta(
 		f"Lote {id_lote} (recibo {recibo.recibo}) continuou em processamento após "
 		f"{tentativas_consulta_recibo} consultas — a SEFAZ não decidiu a tempo, não é rejeição nem autorização"
 	)

@@ -3,9 +3,9 @@
 
 """`frappe.throw` desfaz a transação: o `Transmissao Fiscal` da rejeição precisa de `commit` antes.
 
-`emissao_nfe` e `emissao_cte` importam `frappe`, então a suíte pura não os executa; o que se trava
-aqui, lendo o fonte, é a ordem — `frappe.db.commit()` antes do `frappe.throw` que recusa a
-resposta da SEFAZ. A prova de comportamento está em `tests_bench/test_emissao_cte.py`.
+`registro_de_transmissao` importa `frappe`, então a suíte pura não o executa; o que se trava aqui, lendo o
+fonte, é a ordem — `frappe.db.commit()` antes do `frappe.throw` — e que toda emissão passa por ele. A
+prova de comportamento está em `tests_bench/test_emissao_*.py`.
 """
 
 import ast
@@ -28,9 +28,41 @@ def _chamadas(modulo: str, funcao: str) -> list[tuple[int, str]]:
 
 class TestCommitAntesDoThrow(unittest.TestCase):
 	def test_a_rejeicao_e_commitada_antes_de_virar_erro(self):
-		for modulo, funcao in (("emissao_nfe", "concluir_emissao"), ("emissao_cte", "emitir_cte")):
-			with self.subTest(modulo=modulo):
-				nomes = [nome for _, nome in _chamadas(modulo, funcao)]
-				ultimo_throw = len(nomes) - 1 - nomes[::-1].index("frappe.throw")
+		nomes = [nome for _, nome in _chamadas("registro_de_transmissao", "recusar_nao_autorizado")]
 
-				self.assertEqual(nomes[ultimo_throw - 1], "frappe.db.commit")
+		self.assertEqual(nomes, ["frappe.db.commit", "frappe.throw"])
+
+	def test_toda_emissao_usa_o_mesmo_caminho(self):
+		"""Três cópias já divergiram: a falta de resposta foi corrigida na NF-e e ficou para trás no CT-e e no MDF-e."""
+		for modulo in ("emissao_nfe", "emissao_cte", "emissao_mdfe"):
+			fonte = (RAIZ / f"{modulo}.py").read_text(encoding="utf-8")
+
+			for passo in (
+				"for_update=True",
+				"resposta_da_sefaz(",
+				"registrar_autorizacao(",
+				"recusar_nao_autorizado(",
+			):
+				with self.subTest(modulo=modulo, passo=passo):
+					self.assertIn(passo, fonte)
+
+	def test_todo_evento_usa_o_mesmo_caminho(self):
+		"""O cancelamento recusado da NF-e se perdia no `throw`; o do CT-e e o do MDF-e, não."""
+		for modulo in ("eventos_nfe", "eventos_cte", "eventos_mdfe"):
+			with self.subTest(modulo=modulo):
+				fonte = (RAIZ / f"{modulo}.py").read_text(encoding="utf-8")
+
+				self.assertIn("resposta_da_sefaz(", fonte)
+				self.assertIn("concluir_evento(", fonte)
+				self.assertNotIn('"Transmissao Fiscal",\n			"documento_tipo"', fonte)
+
+	def test_so_o_contexto_envia_a_sefaz(self):
+		"""Quem chama a sessão direto perde a distinção entre queda da SEFAZ e defeito daqui."""
+		diretos = [
+			caminho.name
+			for caminho in RAIZ.glob("*.py")
+			if "sessao_http.post(" in caminho.read_text(encoding="utf-8")
+		]
+
+		# O eSocial tem contexto e regras próprios.
+		self.assertEqual(sorted(diretos), ["contexto_sefaz.py", "transmissao_esocial.py"])

@@ -29,78 +29,36 @@ O que difere da NF-e
 - A recusa de cadastro (`CteInvalido`, códigos 1206/1207) sai com `mensagem_com_codigo` e **sem**
   `Transmissao Fiscal`: nada foi enviado, não há desfecho da SEFAZ a registrar.
 
-⚠️ `throw` faz rollback: sem o `commit` antes dele o `Transmissao Fiscal` da rejeição some junto.
-`emissao_nfe.emitir_nfe` não tem esse `commit` — ver o relatório da tarefa 3.2.
+- **Sem resposta da SEFAZ** o registro fica `Pendente`, com a chave: o CT-e pode ter sido autorizado.
 
-Estado de verificação: camada Frappe, **não** exercitada contra bench real nem contra a SEFAZ
-(falta a prova em homologação da 3.1).
+Estado de verificação: camada Frappe, exercitada por `tests_bench/test_emissao_cte.py` com o
+transporte trocado por um duplo; **não** testada contra a SEFAZ (falta a prova em homologação da 3.1).
 """
 
 from functools import partial
 
 import frappe
-from frappe import _
 
 from erpnext_brasil.fiscal.cte import CteInvalido, assinar_cte
-from erpnext_brasil.fiscal.documento.serializacao import para_xml
-from erpnext_brasil.fiscal.documento.transmissao_registro import SITUACAO_AUTORIZADO, TIPO_AUTORIZACAO
+from erpnext_brasil.fiscal.documento.transmissao_registro import SITUACAO_AUTORIZADO
 from erpnext_brasil.integracao.assinador_local import AssinadorLocal
 from erpnext_brasil.integracao.certificado_a1 import (
 	ambiente_sefaz_da_empresa,
 	carregar_certificado_da_empresa,
 )
 from erpnext_brasil.integracao.consumo_indevido import garantir_liberado, registrar_resposta
-from erpnext_brasil.integracao.cte_documento import montar_cte_do_documento
-from erpnext_brasil.integracao.emissao_nfe import AMBIENTE_POR_CHAVE, situacao_da_resposta
+from erpnext_brasil.integracao.cte_documento import MODELO_CTE, montar_cte_do_documento
 from erpnext_brasil.integracao.guarda_de_relogio import garantir_relogio_confiavel
 from erpnext_brasil.integracao.instante_de_emissao import instante_de_emissao
+from erpnext_brasil.integracao.registro_de_transmissao import (
+	recusar_ja_autorizado,
+	recusar_nao_autorizado,
+	registrar_autorizacao,
+	resposta_da_sefaz,
+)
 from erpnext_brasil.integracao.transporte_sefaz import TransporteSefaz
 
 __all__ = ["emitir_cte"]
-
-
-def _ja_autorizado(doc) -> str | None:
-	"""O nome do `Transmissao Fiscal` que já autorizou um CT-e desta fatura, ou `None`."""
-	return frappe.db.get_value(
-		"Transmissao Fiscal",
-		{
-			"documento_tipo": doc.doctype,
-			"documento": doc.name,
-			"tipo": TIPO_AUTORIZACAO,
-			"situacao": SITUACAO_AUTORIZADO,
-		},
-		"name",
-	)
-
-
-def _registrar(
-	doc, arvore: dict, resposta, ambiente: str, chave: str, deslocamento_ms: float | None = None
-) -> str:
-	"""Grava o `Transmissao Fiscal` em qualquer desfecho. Devolve o nome do registro."""
-	autorizacao = resposta.autorizacao
-
-	registro = frappe.get_doc(
-		{
-			"doctype": "Transmissao Fiscal",
-			"documento_tipo": doc.doctype,
-			"documento": doc.name,
-			"chave_acesso": chave,
-			"tipo": TIPO_AUTORIZACAO,
-			"ambiente": AMBIENTE_POR_CHAVE[ambiente],
-			"company": doc.company,
-			"situacao": situacao_da_resposta(resposta),
-			"codigo_status": resposta.codigo,
-			"mensagem": resposta.mensagem,
-			"protocolo": autorizacao.protocolo if autorizacao else "",
-			"xml_enviado": para_xml(arvore),
-			"xml_retorno": frappe.as_json(resposta.bruto),
-			"deslocamento_relogio_ms": deslocamento_ms,
-			"instante_corrigido": 0 if deslocamento_ms is None else 1,
-		}
-	)
-	registro.insert(ignore_permissions=True)
-
-	return registro.name
 
 
 @frappe.whitelist(methods=["POST"])
@@ -114,17 +72,10 @@ def emitir_cte(doctype: str, name: str) -> dict:
 	# relógio comprovadamente errado recusa aqui, sem queimar número da série nem chamar a SEFAZ.
 	garantir_relogio_confiavel()
 
-	doc = frappe.get_doc(doctype, name)
+	# Com trava: dois cliques são duas requisições. A segunda espera e já encontra a chave gravada.
+	doc = frappe.get_doc(doctype, name, for_update=True)
 	doc.check_permission("submit")
-
-	existente = _ja_autorizado(doc)
-
-	if existente:
-		frappe.throw(
-			_("{0} {1} já tem CT-e autorizado (registro {2}). Para desfazer, cancele o CT-e.").format(
-				doctype, name, existente
-			)
-		)
+	recusar_ja_autorizado(doc, MODELO_CTE, "CT-e")
 
 	ambiente = ambiente_sefaz_da_empresa(doc.company)
 	instante = instante_de_emissao()
@@ -150,21 +101,10 @@ def emitir_cte(doctype: str, name: str) -> dict:
 		guarda=garantir_liberado,
 		registrador=partial(registrar_resposta, company=doc.company),
 	)
-	resposta = transporte.transmitir_cte(assinada)
+	resposta = resposta_da_sefaz(lambda: transporte.transmitir_cte(assinada))
+	registro = registrar_autorizacao(doc, assinada, resposta, ambiente, chave, instante.deslocamento_ms)
 
-	registro = _registrar(doc, assinada, resposta, ambiente, chave, instante.deslocamento_ms)
-
-	if not resposta.autorizada:
-		# `commit` explícito: `throw` desfaz a transação do request/worker e levaria o registro
-		# junto — a rejeição ficaria sem rastro, o oposto do que o módulo promete. Mesmo motivo de
-		# `consumo_indevido.registrar_resposta`. O número alocado fica gravado com ele: rejeição não
-		# o consome na SEFAZ (a reemissão o reaproveita) e denegação consome.
-		frappe.db.commit()
-		frappe.throw(
-			_("A SEFAZ recusou o CT-e ({0}): {1}. Detalhes no registro {2}.").format(
-				resposta.codigo, resposta.mensagem, registro
-			)
-		)
+	recusar_nao_autorizado(resposta, registro, "CT-e")
 
 	doc.db_set("br_chave_acesso", chave)
 	doc.db_set("br_protocolo_autorizacao", resposta.autorizacao.protocolo)

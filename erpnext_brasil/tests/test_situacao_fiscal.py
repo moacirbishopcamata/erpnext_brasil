@@ -200,13 +200,20 @@ class TestTiposQueNaoAfirmamNada(unittest.TestCase):
 
 				self.assertEqual(SITUACAO_AUTORIZADO, situacao.situacao)
 
-	def test_pendente_nao_afirma_emissao(self):
-		"""Transmitido e sem resposta não é emitido — anunciar que é convidaria a
+	def test_pendente_aparece_com_a_chave_a_consultar(self):
+		"""Transmitido e sem resposta não é emitido, e também não é "Não emitido": mostrar assim convidaria a
 		reemitir por cima de algo que talvez tenha passado."""
-		situacao = situacao_do_documento([_autorizacao(SITUACAO_PENDENTE, protocolo="")])
+		pendente = _autorizacao(SITUACAO_PENDENTE, protocolo="")
 
-		self.assertEqual(SITUACAO_NAO_EMITIDO, situacao.situacao)
-		self.assertFalse(situacao.emitido)
+		for registros in ([pendente], [pendente, _autorizacao(SITUACAO_REJEITADO, protocolo="")]):
+			with self.subTest(registros=len(registros)):
+				situacao = situacao_do_documento(registros)
+
+				self.assertEqual(SITUACAO_PENDENTE, situacao.situacao)
+				self.assertEqual(pendente.chave_acesso, situacao.chave_acesso)
+				self.assertFalse(situacao.emitido)
+
+		self.assertEqual(SITUACAO_AUTORIZADO, situacao_do_documento([pendente, _autorizacao()]).situacao)
 
 	def test_todos_os_registros_sao_contados_mesmo_os_ignorados(self):
 		"""O usuário precisa saber que há histórico, ainda que ele não decida nada."""
