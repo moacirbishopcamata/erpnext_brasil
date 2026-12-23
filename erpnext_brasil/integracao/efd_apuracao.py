@@ -45,7 +45,7 @@ O que este módulo **não** faz
   saldo **aumenta** o imposto a recolher. Erra para mais, que é o lado seguro — mas erra,
   e por isso está declarado.
 
-Estado de verificação: camada Frappe, **não** exercitada contra bench real.
+Estado de verificação: exercitada em site real por `tests_bench/test_leitura_em_lote.py`; o arquivo não passou pelo PVA.
 """
 
 from decimal import Decimal

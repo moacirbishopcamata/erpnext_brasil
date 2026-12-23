@@ -34,7 +34,7 @@ O que este módulo **não** faz
   `docs/sped-fiscal.md`), e é o caso da esmagadora maioria.
 - **Não decide o período.** Recebe as datas de quem chama.
 
-Estado de verificação: camada Frappe, **não** exercitada contra bench real.
+Estado de verificação: exercitada em site real por `tests_bench/test_leitura_em_lote.py`; o arquivo não passou pelo PVA.
 """
 
 from collections import defaultdict
