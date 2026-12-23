@@ -54,6 +54,7 @@ import frappe
 
 from erpnext_brasil.contabil.apuracao_periodo import ApuracaoPeriodo
 from erpnext_brasil.contabil.efd_icms_ipi import montar_e001, montar_e100, montar_e110, montar_e990
+from erpnext_brasil.integracao.leitura_em_lote import documentos_do_periodo
 
 __all__ = ["CFOP_DE_ENTRADA", "CFOP_DE_SAIDA", "apuracao_do_periodo", "bloco_e_do_periodo"]
 
@@ -87,19 +88,17 @@ def apuracao_do_periodo(company: str, data_inicial: str, data_final: str) -> Apu
 	creditos = ZERO
 
 	for doctype in _DOCTYPES:
-		nomes = frappe.get_all(
+		documentos = documentos_do_periodo(
 			doctype,
-			filters={
-				"company": company,
-				"posting_date": ["between", [data_inicial, data_final]],
-				"docstatus": 1,
-			},
-			pluck="name",
+			company,
+			data_inicial,
+			data_final,
+			situacoes=(1,),
+			campos=(),
+			tabelas={"items": ("br_cfop_sugerido", "br_valor_icms")},
 		)
 
-		for nome in nomes:
-			doc = frappe.get_doc(doctype, nome)
-
+		for doc in documentos:
 			for linha in doc.get("items", []):
 				cfop = str(linha.get("br_cfop_sugerido") or "").strip()
 				# Devolução grava valor negativo; aqui a direção vem do CFOP, não do sinal.
