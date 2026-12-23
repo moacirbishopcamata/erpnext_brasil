@@ -1,6 +1,10 @@
 # Laboratório SUS: módulo avulso de laboratório, farmácia e armazém públicos
 
-Guia do change `laboratorio-sus-ciclo-completo` (`openspec/changes/laboratorio-sus-ciclo-completo/`). O que o módulo é, as decisões que o moldam, onde está cada
+> **Suspenso em 2026-12-22**, com 11 de 248 tarefas feitas. A proposta foi arquivada e as 33 especificações **não**
+> entraram em `openspec/specs/`, porque descrevem o que ainda não existe. Para retomar, mova a pasta de volta para
+> `openspec/changes/laboratorio-sus-ciclo-completo`.
+
+Guia do change `laboratorio-sus-ciclo-completo` (`openspec/changes/archive/2026-12-22-laboratorio-sus-ciclo-completo/`). O que o módulo é, as decisões que o moldam, onde está cada
 coisa, em que pé está e o que depende de gente ou de fonte. Estado em 2026-10-12: **plano completo** (33 capacidades, 247 tarefas, `openspec validate` passa) e **camada pura
 inicial implementada** (tarefas 2.1 a 2.8) mais três tarefas de fonte do grupo 1 (1.2, 1.3, 1.7).
 
@@ -46,7 +50,7 @@ Contexto de implantação que originou o pedido: **Porto Velho (RO)**, com distr
 
 | O quê | Onde |
 |---|---|
-| Plano (proposta, design com 30+ perigos, specs, tarefas) | `openspec/changes/laboratorio-sus-ciclo-completo/` |
+| Plano (proposta, design com 30+ perigos, specs, tarefas) | `openspec/changes/archive/2026-12-22-laboratorio-sus-ciclo-completo/` |
 | Repositórios (privados, ao lado do `erpnext_brasil`) | `sus_brasil` (núcleo, MIT), `hrms_brasil`, `healthcare_brasil`, `wms_sus_brasil` (extensões `*_Brasil`, esqueletos; o armazém fica no núcleo e o `wms_sus_brasil` só espelha o estoque do ERPNext) — em `github.com/moacirbishopcamata/<nome>` |
 | Camada pura implementada | `sus_brasil/puro/` (CPF/CNS, identificador Verhoeff, estados, custódia, faixa offline, rejeição/estabilidade, tempos, portas) |
 | Testes | `sus_brasil/tests/` (64 testes; `python -m unittest discover -s sus_brasil/tests -t .`) |
