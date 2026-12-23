@@ -101,6 +101,7 @@ precisa de tabela, cronograma ou comparação de alternativas.
 | [avaliacao-tropicalizacao.md](avaliacao-tropicalizacao.md) | Avaliação consolidada da tropicalização (2026-09-16, `0.133.0+`): inventário priorizado do que falta; os números vivos estão em `gaps.md` |
 | [tributacao-do-item.md](tributacao-do-item.md) | Tributação padrão do item, levada à venda e ao caixa, e o lançamento dos tributos no razão |
 | [nfce-pos.md](nfce-pos.md) | Emissão da NFC-e da venda do caixa: cadastro, regras com fonte, cupom impresso e o que falta |
+| [seguranca-e-desempenho.md](seguranca-e-desempenho.md) | Verificação de segurança (CSRF, CORS, permissões, HTML) e de desempenho: achados, correções e o que depende do administrador |
 | [nfce-contingencia.md](nfce-contingencia.md) | Contingência off-line da NFC-e: como funciona, a fila, a primeira nota, o que falta e as fontes |
 | [openspec-estado.md](openspec-estado.md) | Estado do OpenSpec em 2026-09-15 (estrutura, specs e changes); defasado, ver `openspec list` |
 | [doctypes.md](doctypes.md) | DocTypes do app (`Transmissao Fiscal`, `Lote eSocial`): por que campo não guarda histórico, as invariantes puras, e por que o DocType exigiu um módulo novo em vez de entrar em `fiscal/` |
