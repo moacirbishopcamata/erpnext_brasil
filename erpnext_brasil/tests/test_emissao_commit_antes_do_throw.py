@@ -38,9 +38,9 @@ class TestCommitAntesDoThrow(unittest.TestCase):
 			fonte = (RAIZ / f"{modulo}.py").read_text(encoding="utf-8")
 
 			for passo in (
-				"for_update=True",
-				"resposta_da_sefaz(",
-				"registrar_autorizacao(",
+				"travar_documento(",
+				"retomar(",
+				"transmitir_uma_vez(",
 				"recusar_nao_autorizado(",
 			):
 				with self.subTest(modulo=modulo, passo=passo):

@@ -279,6 +279,44 @@ class TestContingenciaNfce(FrappeTestCase):
 		# Só o número da primeira nota foi consumido: o da contingência voltou.
 		self.assertEqual(frappe.db.get_value("Numeracao Fiscal", SERIE, "ultimo_numero"), antes + 1)
 
+	def _sem_resposta_e_sem_contingencia(self) -> tuple[str, str]:
+		"""A primeira nota ficou sem resposta, e a contingência não chegou a ser gravada."""
+		venda = self._venda()
+
+		with (
+			mock.patch.object(contingencia_nfce, "para_json", side_effect=RuntimeError("disco cheio")),
+			self.assertRaises(RuntimeError),
+		):
+			self._emitir_com(FORA_DO_AR, venda)
+
+		frappe.db.rollback()
+
+		return venda, frappe.db.get_value("Transmissao Fiscal", {"documento": venda}, "chave_acesso")
+
+	def _consultando(self, resposta):
+		falso = mock.Mock(side_effect=[resposta])
+
+		return mock.patch.object(base.TransporteFalso, "consultar", falso, create=True)
+
+	def test_repetir_a_venda_adota_a_primeira_nota_se_ela_foi_autorizada(self):
+		venda, primeira = self._sem_resposta_e_sem_contingencia()
+
+		with self._consultando(ResultadoConsulta("100", "Autorizado", "100", "111260000000077")):
+			resultado = emitir_nfce(venda)
+
+		self.assertEqual((resultado["chave_acesso"], resultado["protocolo"]), (primeira, "111260000000077"))
+		self.assertFalse(frappe.db.exists(PENDENCIA, {"documento": venda}))
+		self.assertEqual(self._transmissoes(venda), ["Autorizado"])
+
+	def test_repetir_a_venda_com_a_sefaz_ainda_fora_vai_para_a_contingencia_com_a_primeira_chave(self):
+		venda, primeira = self._sem_resposta_e_sem_contingencia()
+
+		with self._consultando(FORA_DO_AR):
+			emitir_nfce(venda)
+
+		self.assertEqual(self._pendencia(venda).chave_primeira, primeira)
+		self.assertEqual(self._transmissoes(venda), ["Pendente"])
+
 	def test_venda_em_contingencia_nao_emite_de_novo(self):
 		venda, _ = self._em_contingencia()
 

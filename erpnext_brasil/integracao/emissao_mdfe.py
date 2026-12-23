@@ -44,7 +44,9 @@ from functools import partial
 import frappe
 from frappe import _
 
+from erpnext_brasil.fiscal.codigos.uf import sigla_da_uf
 from erpnext_brasil.fiscal.documento.chave_acesso import ler_chave
+from erpnext_brasil.fiscal.documento.porta import NadaEnviado
 from erpnext_brasil.fiscal.documento.transmissao_registro import SITUACAO_AUTORIZADO
 from erpnext_brasil.fiscal.mdfe import MdfeInvalido, assinar_mdfe
 from erpnext_brasil.integracao.assinador_local import AssinadorLocal
@@ -53,7 +55,7 @@ from erpnext_brasil.integracao.certificado_a1 import (
 	carregar_certificado_da_empresa,
 )
 from erpnext_brasil.integracao.consumo_indevido import garantir_liberado, registrar_resposta
-from erpnext_brasil.integracao.eventos_sefaz import TransporteIndisponivel
+from erpnext_brasil.integracao.emissao_unica import Emissao, Transmitida, retomar, transmitir_uma_vez
 from erpnext_brasil.integracao.guarda_de_relogio import garantir_relogio_confiavel
 from erpnext_brasil.integracao.instante_de_emissao import instante_de_emissao
 from erpnext_brasil.integracao.mdfe_documento import (
@@ -61,12 +63,8 @@ from erpnext_brasil.integracao.mdfe_documento import (
 	empresa_do_shipment,
 	montar_mdfe_do_documento,
 )
-from erpnext_brasil.integracao.registro_de_transmissao import (
-	recusar_ja_autorizado,
-	recusar_nao_autorizado,
-	registrar_autorizacao,
-	resposta_da_sefaz,
-)
+from erpnext_brasil.integracao.registro_de_transmissao import recusar_ja_autorizado, recusar_nao_autorizado
+from erpnext_brasil.integracao.tentativa_fiscal import travar_documento
 from erpnext_brasil.integracao.transporte_sefaz import TransporteSefaz
 
 __all__ = ["emitir_mdfe"]
@@ -84,13 +82,19 @@ def emitir_mdfe(doctype: str, name: str) -> dict:
 	garantir_relogio_confiavel()
 
 	# Com trava: dois cliques são duas requisições. A segunda espera e já encontra a chave gravada.
-	doc = frappe.get_doc(doctype, name, for_update=True)
+	doc = travar_documento(doctype, name)
 	doc.check_permission("submit")
 	recusar_ja_autorizado(doc, MODELO_MDFE, "MDF-e")
 
 	try:
 		company = empresa_do_shipment(doc)
 		ambiente = ambiente_sefaz_da_empresa(company)
+		emissao = Emissao(doc, MODELO_MDFE, "MDF-e", ambiente, company, _enviar)
+		anterior = retomar(emissao, lambda chave: _transporte_da_chave(chave, company, ambiente))
+
+		if anterior:
+			return _gravar_desfecho(doc, anterior)
+
 		instante = instante_de_emissao()
 		arvore, chave = montar_mdfe_do_documento(doc, ambiente, instante.momento)
 	except MdfeInvalido as erro:
@@ -103,33 +107,53 @@ def emitir_mdfe(doctype: str, name: str) -> dict:
 
 	# UF e CNPJ saem da própria árvore transmitida, não de uma segunda leitura do cadastro — mesma razão
 	# de `emitir_cte`. O MDF-e tem um autorizador nacional, mas o `cUF` do cabeçalho SOAP é o do emitente.
-	transporte = TransporteSefaz(
+	transporte = _transporte(company, ambiente, pfx, senha, emitente["enderEmit"]["UF"], emitente["CNPJ"])
+
+	try:
+		transmitida = transmitir_uma_vez(emissao, transporte, assinada, chave, instante.deslocamento_ms)
+	except NadaEnviado as erro:
+		# Não há para onde enviar: nada saiu daqui, e não há desfecho a registrar.
+		frappe.throw(_("O MDF-e não foi enviado: {0}").format(erro))
+
+	return _gravar_desfecho(doc, transmitida)
+
+
+def _enviar(transporte: TransporteSefaz, nota: dict):
+	"""O lote leva o número do próprio manifesto."""
+	chave = nota["MDFe"]["infMDFe"]["@Id"].removeprefix("MDFe")
+
+	return transporte.transmitir_mdfe(nota, ler_chave(chave).numero)
+
+
+def _transporte(company: str, ambiente: str, pfx: bytes, senha: str, uf: str, cnpj: str) -> TransporteSefaz:
+	return TransporteSefaz(
 		pfx=pfx,
 		senha=senha,
-		uf=emitente["enderEmit"]["UF"],
-		cnpj_emitente=emitente["CNPJ"],
+		uf=uf,
+		cnpj_emitente=cnpj,
 		ambiente=ambiente,
 		guarda=garantir_liberado,
 		registrador=partial(registrar_resposta, company=company),
 	)
 
-	try:
-		resposta = resposta_da_sefaz(lambda: transporte.transmitir_mdfe(assinada, ler_chave(chave).numero))
-	except TransporteIndisponivel as erro:
-		# Não há para onde enviar: nada saiu daqui, e não há desfecho a registrar.
-		frappe.throw(_("O MDF-e não foi enviado: {0}").format(erro))
 
-	registro = registrar_autorizacao(
-		doc, assinada, resposta, ambiente, chave, instante.deslocamento_ms, company=company
-	)
-	recusar_nao_autorizado(resposta, registro, "MDF-e")
+def _transporte_da_chave(chave: str, company: str, ambiente: str) -> TransporteSefaz:
+	lida = ler_chave(chave)
+	pfx, senha = carregar_certificado_da_empresa(company)
 
-	doc.db_set("br_chave_acesso", chave)
+	return _transporte(company, ambiente, pfx, senha, sigla_da_uf(lida.uf), lida.cnpj)
+
+
+def _gravar_desfecho(doc, transmitida: Transmitida) -> dict:
+	resposta = transmitida.resposta
+	recusar_nao_autorizado(resposta, transmitida.registro, "MDF-e")
+
+	doc.db_set("br_chave_acesso", transmitida.chave)
 	doc.db_set("br_protocolo_autorizacao", resposta.autorizacao.protocolo)
 
 	return {
 		"situacao": SITUACAO_AUTORIZADO,
-		"chave_acesso": chave,
+		"chave_acesso": transmitida.chave,
 		"protocolo": resposta.autorizacao.protocolo,
-		"registro": registro,
+		"registro": transmitida.registro,
 	}

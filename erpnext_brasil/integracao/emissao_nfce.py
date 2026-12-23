@@ -34,12 +34,19 @@ from erpnext_brasil.integracao.contingencia_nfce import (
 	emitir_em_contingencia,
 )
 from erpnext_brasil.integracao.disjuntor_sefaz import anotar_resposta, vale_tentar
-from erpnext_brasil.integracao.emissao_nfe import concluir_emissao, recusar_consolidada, recusar_ja_emitido
+from erpnext_brasil.integracao.emissao_nfe import (
+	concluir_emissao,
+	gravar_desfecho,
+	recusar_consolidada,
+	recusar_ja_emitido,
+	retomar_nota,
+)
 from erpnext_brasil.integracao.fila_fiscal import esta_na_fila
 from erpnext_brasil.integracao.guarda_de_relogio import garantir_relogio_confiavel
 from erpnext_brasil.integracao.instante_de_emissao import instante_de_emissao
 from erpnext_brasil.integracao.nfce_documento import CAMPO_DO_NUMERO, montar_nfce_do_documento
 from erpnext_brasil.integracao.numeracao_fiscal import numero_do_documento
+from erpnext_brasil.integracao.tentativa_fiscal import travar_documento
 
 __all__ = ["emitir_nfce"]
 
@@ -95,7 +102,7 @@ def emitir_nfce(name: str, doctype: str = "Sales Invoice") -> dict:
 		frappe.throw(_("A NFC-e não sai de {0}.").format(_(doctype)))
 
 	# Com trava: dois cliques no caixa são duas requisições. A segunda espera e já encontra a chave gravada.
-	doc = frappe.get_doc(doctype, name, for_update=True)
+	doc = travar_documento(doctype, name)
 	doc.check_permission("submit")
 	_conferir_venda(doc)
 
@@ -108,8 +115,14 @@ def emitir_nfce(name: str, doctype: str = "Sales Invoice") -> dict:
 	if contingencia_habilitada(doc.company):
 		contingencia = partial(emitir_em_contingencia, doc, serie, ambiente, (csc_id, csc))
 
-		if _dispensa_a_tentativa(doc, ambiente):
-			return contingencia("", RespostaTransmissao(codigo="", mensagem=_(SEM_TENTAR)))
+	anotar = partial(anotar_resposta, doc.company, ambiente)
+	anterior = retomar_nota(doc, MODELO_NFCE, ambiente, "NFC-e")
+
+	if anterior:
+		return gravar_desfecho(doc, anterior, "NFC-e", contingencia, anotar)
+
+	if contingencia and _dispensa_a_tentativa(doc, ambiente):
+		return contingencia("", RespostaTransmissao(codigo="", mensagem=_(SEM_TENTAR)))
 
 	instante = instante_de_emissao()
 	numero_do_documento(doc, MODELO_NFCE, serie, campo=CAMPO_DO_NUMERO)
@@ -131,5 +144,5 @@ def emitir_nfce(name: str, doctype: str = "Sales Invoice") -> dict:
 		ao_assinar=lambda assinada: anexar_infnfesupl(assinada, suplemento),
 		sigla="NFC-e",
 		ao_faltar_resposta=contingencia,
-		ao_responder=partial(anotar_resposta, doc.company, ambiente),
+		ao_responder=anotar,
 	)

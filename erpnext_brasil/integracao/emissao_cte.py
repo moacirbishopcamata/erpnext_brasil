@@ -39,7 +39,9 @@ from functools import partial
 
 import frappe
 
+from erpnext_brasil.fiscal.codigos.uf import sigla_da_uf
 from erpnext_brasil.fiscal.cte import CteInvalido, assinar_cte
+from erpnext_brasil.fiscal.documento.chave_acesso import ler_chave
 from erpnext_brasil.fiscal.documento.transmissao_registro import SITUACAO_AUTORIZADO
 from erpnext_brasil.integracao.assinador_local import AssinadorLocal
 from erpnext_brasil.integracao.certificado_a1 import (
@@ -48,14 +50,11 @@ from erpnext_brasil.integracao.certificado_a1 import (
 )
 from erpnext_brasil.integracao.consumo_indevido import garantir_liberado, registrar_resposta
 from erpnext_brasil.integracao.cte_documento import MODELO_CTE, montar_cte_do_documento
+from erpnext_brasil.integracao.emissao_unica import Emissao, Transmitida, retomar, transmitir_uma_vez
 from erpnext_brasil.integracao.guarda_de_relogio import garantir_relogio_confiavel
 from erpnext_brasil.integracao.instante_de_emissao import instante_de_emissao
-from erpnext_brasil.integracao.registro_de_transmissao import (
-	recusar_ja_autorizado,
-	recusar_nao_autorizado,
-	registrar_autorizacao,
-	resposta_da_sefaz,
-)
+from erpnext_brasil.integracao.registro_de_transmissao import recusar_ja_autorizado, recusar_nao_autorizado
+from erpnext_brasil.integracao.tentativa_fiscal import travar_documento
 from erpnext_brasil.integracao.transporte_sefaz import TransporteSefaz
 
 __all__ = ["emitir_cte"]
@@ -73,11 +72,24 @@ def emitir_cte(doctype: str, name: str) -> dict:
 	garantir_relogio_confiavel()
 
 	# Com trava: dois cliques são duas requisições. A segunda espera e já encontra a chave gravada.
-	doc = frappe.get_doc(doctype, name, for_update=True)
+	doc = travar_documento(doctype, name)
 	doc.check_permission("submit")
 	recusar_ja_autorizado(doc, MODELO_CTE, "CT-e")
 
 	ambiente = ambiente_sefaz_da_empresa(doc.company)
+	emissao = Emissao(
+		doc,
+		MODELO_CTE,
+		"CT-e",
+		ambiente,
+		doc.company,
+		lambda transporte, nota: transporte.transmitir_cte(nota),
+	)
+	anterior = retomar(emissao, lambda chave: _transporte_da_chave(chave, doc.company, ambiente))
+
+	if anterior:
+		return _gravar_desfecho(doc, anterior)
+
 	instante = instante_de_emissao()
 
 	try:
@@ -92,26 +104,42 @@ def emitir_cte(doctype: str, name: str) -> dict:
 
 	# UF e CNPJ saem da própria árvore transmitida, não de uma segunda leitura do cadastro — mesma
 	# razão de `emitir_nfe`: o autorizador é necessariamente o da UF declarada no documento.
-	transporte = TransporteSefaz(
+	transporte = _transporte(doc.company, ambiente, pfx, senha, emitente["enderEmit"]["UF"], emitente["CNPJ"])
+
+	return _gravar_desfecho(
+		doc, transmitir_uma_vez(emissao, transporte, assinada, chave, instante.deslocamento_ms)
+	)
+
+
+def _transporte(company: str, ambiente: str, pfx: bytes, senha: str, uf: str, cnpj: str) -> TransporteSefaz:
+	return TransporteSefaz(
 		pfx=pfx,
 		senha=senha,
-		uf=emitente["enderEmit"]["UF"],
-		cnpj_emitente=emitente["CNPJ"],
+		uf=uf,
+		cnpj_emitente=cnpj,
 		ambiente=ambiente,
 		guarda=garantir_liberado,
-		registrador=partial(registrar_resposta, company=doc.company),
+		registrador=partial(registrar_resposta, company=company),
 	)
-	resposta = resposta_da_sefaz(lambda: transporte.transmitir_cte(assinada))
-	registro = registrar_autorizacao(doc, assinada, resposta, ambiente, chave, instante.deslocamento_ms)
 
-	recusar_nao_autorizado(resposta, registro, "CT-e")
 
-	doc.db_set("br_chave_acesso", chave)
+def _transporte_da_chave(chave: str, company: str, ambiente: str) -> TransporteSefaz:
+	lida = ler_chave(chave)
+	pfx, senha = carregar_certificado_da_empresa(company)
+
+	return _transporte(company, ambiente, pfx, senha, sigla_da_uf(lida.uf), lida.cnpj)
+
+
+def _gravar_desfecho(doc, transmitida: Transmitida) -> dict:
+	resposta = transmitida.resposta
+	recusar_nao_autorizado(resposta, transmitida.registro, "CT-e")
+
+	doc.db_set("br_chave_acesso", transmitida.chave)
 	doc.db_set("br_protocolo_autorizacao", resposta.autorizacao.protocolo)
 
 	return {
 		"situacao": SITUACAO_AUTORIZADO,
-		"chave_acesso": chave,
+		"chave_acesso": transmitida.chave,
 		"protocolo": resposta.autorizacao.protocolo,
-		"registro": registro,
+		"registro": transmitida.registro,
 	}
