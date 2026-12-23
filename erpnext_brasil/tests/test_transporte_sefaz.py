@@ -598,6 +598,19 @@ class TestCorrigir(unittest.TestCase):
 
 		self.assertIn("recepcaoevento", sessao.chamadas[0]["url"].lower())
 
+	def test_a_sequencia_da_carta_vai_no_evento(self):
+		from erpnext_brasil.integracao.transporte_sefaz import TransporteSefaz
+
+		resposta = _resposta_soap(
+			"retEnvEventoResult", _ret_env_evento(inf_evento=_inf_evento(tipo_evento="110110"))
+		)
+		sessao = SessaoFalsa([resposta])
+
+		with TransporteSefaz(_gerar_pfx(), "teste123", "RO", "11222333000181", sessao=sessao) as transporte:
+			transporte.corrigir(CHAVE_VALIDA, TEXTO_CORRECAO_TESTE, 2)
+
+		self.assertIn("<nSeqEvento>2</nSeqEvento>", str(sessao.chamadas[0]))
+
 
 def _ret_inut(cstat="102", motivo="Inutilizacao de numero homologado", protocolo="111260000012345"):
 	return (

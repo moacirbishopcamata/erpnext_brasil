@@ -93,6 +93,9 @@ __all__ = [
 	"enviar_carta_correcao",
 ]
 
+SEQUENCIA_MAXIMA = 20
+"""`nSeqEvento` vai de 1 a 20 (`evento.py`): são 20 cartas por nota."""
+
 
 def autorizacao_do_documento(doctype: str, name: str) -> tuple[str, str]:
 	"""Devolve `(chave_acesso, protocolo)` da autorização deste documento.
@@ -129,6 +132,20 @@ def autorizacao_do_documento(doctype: str, name: str) -> tuple[str, str]:
 		)
 
 	return chave, protocolo
+
+
+def _cartas_aceitas(doc, chave: str) -> int:
+	"""Quantas cartas a SEFAZ já registrou nesta nota: a próxima leva a sequência seguinte."""
+	return frappe.db.count(
+		"Transmissao Fiscal",
+		{
+			"documento_tipo": doc.doctype,
+			"documento": doc.name,
+			"chave_acesso": chave,
+			"tipo": TIPO_CARTA_DE_CORRECAO,
+			"situacao": SITUACAO_AUTORIZADO,
+		},
+	)
 
 
 def abrir_transporte(chave: str, company: str, ambiente: str) -> TransporteSefaz:
@@ -196,7 +213,8 @@ def enviar_carta_correcao(doctype: str, name: str, texto_correcao: str) -> dict:
 
 	Devolve `{"situacao", "chave_acesso", "protocolo", "registro"}`.
 	"""
-	doc = frappe.get_doc(doctype, name)
+	# Com trava: duas cartas ao mesmo tempo sairiam com a mesma sequência.
+	doc = frappe.get_doc(doctype, name, for_update=True)
 	doc.check_permission("submit")
 
 	chave, _protocolo = autorizacao_do_documento(doctype, name)
@@ -205,10 +223,19 @@ def enviar_carta_correcao(doctype: str, name: str, texto_correcao: str) -> dict:
 	if ler_chave(chave).modelo == MODELO_NFCE:
 		frappe.throw(_("NFC-e não admite carta de correção. Dentro do prazo, cancele e emita de novo."))
 
+	sequencia = _cartas_aceitas(doc, chave) + 1
+
+	if sequencia > SEQUENCIA_MAXIMA:
+		frappe.throw(
+			_("A nota de {0} {1} já tem {2} cartas de correção — o limite do leiaute.").format(
+				doctype, name, SEQUENCIA_MAXIMA
+			)
+		)
+
 	ambiente = ambiente_sefaz_da_empresa(doc.company)
 
 	with abrir_transporte(chave, doc.company, ambiente) as transporte:
-		resposta = resposta_da_sefaz(lambda: transporte.corrigir(chave, texto_correcao))
+		resposta = resposta_da_sefaz(lambda: transporte.corrigir(chave, texto_correcao, sequencia))
 
 	return concluir_evento(
 		doc, TIPO_CARTA_DE_CORRECAO, resposta, ambiente, chave, SITUACAO_AUTORIZADO, _("Carta de correção")

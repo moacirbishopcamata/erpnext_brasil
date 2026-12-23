@@ -134,8 +134,11 @@ class TransporteFiscal(Protocol):
 		primeira versão desta porta não previa esse parâmetro."""
 		...
 
-	def corrigir(self, chave_acesso: str, texto_correcao: str) -> RespostaTransmissao:
+	def corrigir(self, chave_acesso: str, texto_correcao: str, sequencia: int = 1) -> RespostaTransmissao:
 		"""Solicita a carta de correção (evento 110110).
+
+		`sequencia` é a ordem da carta nesta nota (1 a 20). O `Id` do evento é tipo + chave + sequência: repetir a
+		sequência faz a SEFAZ recusar a segunda carta como duplicada.
 
 		Diferente de `cancelar`, não recebe `protocolo` — o schema da CC-e não exige o
 		protocolo da autorização, só a chave e o texto da correção. `texto_correcao` já

@@ -273,14 +273,10 @@ class TransporteSefaz:
 
 		return self._enviar_evento(evento, chave_acesso, protocolo_padrao=protocolo)
 
-	def corrigir(self, chave_acesso: str, texto_correcao: str) -> RespostaTransmissao:
-		"""Envia a carta de correção (110110) via `NFeRecepcaoEvento4`.
-
-		Não muda o estado do `DocumentoFiscal` — uma CC-e não autoriza nem cancela nada,
-		só emenda o texto de um documento já autorizado; `aplicar_resposta` não se aplica
-		ao retorno deste método.
-		"""
-		evento = montar_evento_correcao(**self._do_evento(chave_acesso), texto_correcao=texto_correcao)
+	def corrigir(self, chave_acesso: str, texto_correcao: str, sequencia: int = 1) -> RespostaTransmissao:
+		"""Envia a carta de correção (110110). Não muda o estado do documento: só emenda o texto do já autorizado."""
+		dados = self._do_evento(chave_acesso)
+		evento = montar_evento_correcao(**dados, texto_correcao=texto_correcao, numero_sequencia=sequencia)
 
 		return self._enviar_evento(evento, chave_acesso)
 

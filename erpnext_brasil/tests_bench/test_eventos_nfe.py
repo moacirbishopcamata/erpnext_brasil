@@ -8,13 +8,14 @@ próprio `throw`: um teste que só olhasse a mensagem passaria.
 """
 
 from datetime import datetime
+from typing import ClassVar
 from unittest import mock
 
 import frappe
 
 from erpnext_brasil.fiscal.documento.porta import Autorizacao, RespostaTransmissao, SefazSemResposta
 from erpnext_brasil.integracao.emissao_nfe import emitir_nfe
-from erpnext_brasil.integracao.eventos_nfe import cancelar_nfe
+from erpnext_brasil.integracao.eventos_nfe import cancelar_nfe, enviar_carta_correcao
 from erpnext_brasil.integracao.situacao_fiscal import situacao_fiscal
 from erpnext_brasil.tests_bench import test_emissao_nfe as emissao
 
@@ -25,6 +26,7 @@ JUSTIFICATIVA = "Pedido cancelado pelo cliente"
 
 class TransporteDeEvento:
 	resposta = None
+	cartas: ClassVar[list] = []
 
 	def __init__(self, *args, **kwargs):
 		pass
@@ -40,6 +42,11 @@ class TransporteDeEvento:
 			raise self.resposta
 
 		return self.resposta
+
+	def corrigir(self, chave, texto, sequencia=1):
+		self.cartas.append(sequencia)
+
+		return self.cancelar(chave, "", texto)
 
 
 class TestEventosNfe(emissao.TestEmissaoNfe):
@@ -57,12 +64,24 @@ class TestEventosNfe(emissao.TestEmissaoNfe):
 			trecho.start()
 			self.addCleanup(trecho.stop)
 
+		TransporteDeEvento.cartas = []
 		self.chave = emitir_nfe("Sales Invoice", self.fatura)["chave_acesso"]
 		frappe.db.commit()
 
 	def _cancelar(self, resposta):
 		with mock.patch.object(TransporteDeEvento, "resposta", resposta):
 			return cancelar_nfe("Sales Invoice", self.fatura, JUSTIFICATIVA)
+
+	def _aceita(self, protocolo: str = "135260000000001") -> RespostaTransmissao:
+		aceita = Autorizacao(
+			protocolo=protocolo, recebido_em=datetime.now().astimezone(), chave_acesso=self.chave
+		)
+
+		return RespostaTransmissao(codigo="135", mensagem="Registrado", autorizacao=aceita, bruto={})
+
+	def _corrigir(self, resposta):
+		with mock.patch.object(TransporteDeEvento, "resposta", resposta):
+			return enviar_carta_correcao("Sales Invoice", self.fatura, "Correção do endereço de entrega")
 
 	def _cancelamentos(self) -> list:
 		return frappe.get_all(
@@ -81,9 +100,15 @@ class TestEventosNfe(emissao.TestEmissaoNfe):
 				self.assertTrue(situacao_fiscal("Sales Invoice", self.fatura)["vale"])
 
 	def test_o_cancelamento_aceito_muda_a_situacao(self):
-		aceita = Autorizacao(
-			protocolo="135260000000001", recebido_em=datetime.now().astimezone(), chave_acesso=self.chave
-		)
-		self._cancelar(RespostaTransmissao(codigo="135", mensagem="Registrado", autorizacao=aceita, bruto={}))
+		self._cancelar(self._aceita())
 
 		self.assertEqual(situacao_fiscal("Sales Invoice", self.fatura)["situacao"], "Cancelado")
+
+	def test_cada_carta_aceita_avanca_a_sequencia_e_a_recusada_nao(self):
+		"""Com a sequência fixa em 1, a segunda carta tinha o mesmo `Id` da primeira e era recusada como duplicada."""
+		self._corrigir(self._aceita("135260000000011"))
+		recusa = RespostaTransmissao(codigo="501", mensagem="Rejeição: prazo", bruto={"cStat": "501"})
+		self.assertRaises(frappe.ValidationError, self._corrigir, recusa)
+		self._corrigir(self._aceita("135260000000012"))
+
+		self.assertEqual(TransporteDeEvento.cartas, [1, 2, 2])
