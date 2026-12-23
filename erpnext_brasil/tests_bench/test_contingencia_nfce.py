@@ -674,6 +674,35 @@ class TestContingenciaNfce(FrappeTestCase):
 		self._rodar(amanha, transmitir=FORA_DO_AR, consultar=FORA_DO_AR)
 		self.avisos.assert_called_once()
 
+	def test_falha_do_banco_na_etapa_dos_avisos_fica_registrada_e_nada_se_perde(self):
+		"""As duas gravações da etapa: apagar o aviso recolhido e marcar o prazo como avisado."""
+		titulo = "NFC-e em contingência: falha ao avisar os responsáveis"
+		recusa = RespostaTransmissao(codigo="225", mensagem="Falha de schema")
+		amanha = frappe.utils.now_datetime() + timedelta(hours=25)
+		gravar = frappe.db.set_value
+
+		for campo, valor, transmitir in (("aviso_a_enviar", "", recusa), ("prazo_avisado", 1, FORA_DO_AR)):
+			with self.subTest(campo=campo):
+				self._em_contingencia()
+				antes = frappe.db.count("Error Log", {"method": titulo})
+				self.avisos.reset_mock()
+
+				def falhar(doctype, name, field=None, value=None, *args, _alvo=(campo, valor), **kwargs):
+					if (field, value) == _alvo:
+						raise RuntimeError("impasse")
+
+					return gravar(doctype, name, field, value, *args, **kwargs)
+
+				with mock.patch.object(frappe.db, "set_value", falhar), self.assertRaises(RuntimeError):
+					self._rodar(amanha, transmitir=transmitir, consultar=NAO_CONSTA)
+
+				frappe.db.rollback()
+				self.assertEqual(frappe.db.count("Error Log", {"method": titulo}), antes + 1)
+				self.avisos.assert_not_called()
+
+				self._rodar(amanha, transmitir=transmitir, consultar=NAO_CONSTA)
+				self.avisos.assert_called_once()
+
 	def test_pendencia_nao_transmitida_nao_se_apaga(self):
 		"""Apagada, o cupom que o consumidor levou nunca chegaria à SEFAZ."""
 		venda, _ = self._em_contingencia()
