@@ -63,7 +63,7 @@ frappe/core/doctype/doctype/doctype.py`.
 ## O que ainda não foi feito
 
 - **Situação em 2026-12-23.** O defeito do 0001 continua no `develop` e tem issue aberta, sem resposta:
-  [frappe 48412](https://github.com/frappe/frappe/issues/48412). O caminho é comentar nela com esta correção, porque o
+  [frappe 48412](https://github.com/frappe/frappe/issues/48412). A correção foi oferecida lá em comentário, em 2026-12-23, porque o
   Frappe fecha sozinho o PR de quem não está em `.github/VOUCHED.td`. O 0002 já está corrigido no `develop`.
 - **Abrir os PRs.** Exige conta no GitHub com o fork do `frappe/frappe`; os patches estão
   prontos para `git am` num fork e `gh pr create`. Alvo: `develop` (o projeto faz backport

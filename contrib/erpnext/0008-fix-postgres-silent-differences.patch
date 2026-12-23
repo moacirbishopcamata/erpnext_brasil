@@ -1,0 +1,208 @@
+diff --git a/erpnext/accounts/doctype/purchase_invoice/purchase_invoice.py b/erpnext/accounts/doctype/purchase_invoice/purchase_invoice.py
+index 1460a35c54..3427175885 100644
+--- a/erpnext/accounts/doctype/purchase_invoice/purchase_invoice.py
++++ b/erpnext/accounts/doctype/purchase_invoice/purchase_invoice.py
+@@ -64,6 +64,7 @@ from erpnext.stock.doctype.purchase_receipt.purchase_receipt import (
+ from erpnext.stock.doctype.stock_reservation_entry.stock_reservation_entry import (
+ 	cancel_stock_reservation_entries,
+ )
++from erpnext.utilities.query import matches_text
+ 
+ 
+ class WarehouseMissingError(frappe.ValidationError):
+@@ -2134,22 +2135,18 @@ class PurchaseInvoice(BuyingController):
+ 			if cint(frappe.get_single_value("Accounts Settings", "check_supplier_invoice_uniqueness")):
+ 				fiscal_year = get_fiscal_year(self.posting_date, company=self.company, as_dict=True)
+ 
+-				pi = frappe.db.sql(
+-					"""select name from `tabPurchase Invoice`
+-					where
+-						bill_no = %(bill_no)s
+-						and supplier = %(supplier)s
+-						and name != %(name)s
+-						and docstatus < 2
+-						and posting_date between %(year_start_date)s and %(year_end_date)s""",
+-					{
+-						"bill_no": self.bill_no,
+-						"supplier": self.supplier,
+-						"name": self.name,
+-						"year_start_date": fiscal_year.year_start_date,
+-						"year_end_date": fiscal_year.year_end_date,
+-					},
+-				)
++				invoice = frappe.qb.DocType("Purchase Invoice")
++				pi = (
++					frappe.qb.from_(invoice)
++					.select(invoice.name)
++					.where(
++						matches_text(invoice.bill_no, self.bill_no)
++						& (invoice.supplier == self.supplier)
++						& (invoice.name != self.name)
++						& (invoice.docstatus < 2)
++						& invoice.posting_date[fiscal_year.year_start_date : fiscal_year.year_end_date]
++					)
++				).run()
+ 
+ 				if pi:
+ 					pi = pi[0][0]
+diff --git a/erpnext/accounts/doctype/tax_rule/tax_rule.py b/erpnext/accounts/doctype/tax_rule/tax_rule.py
+index bcccccb1a5..f2db2f95a8 100644
+--- a/erpnext/accounts/doctype/tax_rule/tax_rule.py
++++ b/erpnext/accounts/doctype/tax_rule/tax_rule.py
+@@ -16,6 +16,7 @@ from frappe.utils.nestedset import get_root_of
+ from erpnext import _refuse, require_party_permission, require_permission
+ from erpnext.setup.doctype.customer_group.customer_group import get_parent_customer_groups
+ from erpnext.setup.doctype.supplier_group.supplier_group import get_parent_supplier_groups
++from erpnext.utilities.query import matches_text
+ 
+ 
+ class IncorrectCustomerGroup(frappe.ValidationError):
+@@ -242,7 +243,12 @@ def get_tax_template(posting_date, args):
+ 				IfNull(TaxRule[key], "").isin(get_group_ancestors(doctype, get_parents, value))
+ 			)
+ 		else:
+-			query = query.where(IfNull(TaxRule[key], "").isin(["", value or ""]))
++			column = IfNull(TaxRule[key], "")
++			field = frappe.get_meta("Tax Rule").get_field(key)
++			if field and field.fieldtype == "Data":
++				query = query.where(matches_text(column, "", value or ""))
++			else:
++				query = query.where(column.isin(["", value or ""]))
+ 
+ 	tax_rule = query.run(as_dict=True)
+ 
+diff --git a/erpnext/manufacturing/doctype/bom/bom.py b/erpnext/manufacturing/doctype/bom/bom.py
+index 5439b3a5eb..2c92d52b56 100644
+--- a/erpnext/manufacturing/doctype/bom/bom.py
++++ b/erpnext/manufacturing/doctype/bom/bom.py
+@@ -12,7 +12,7 @@ from frappe.core.doctype.version.version import get_diff
+ from frappe.model.document import Document
+ from frappe.model.mapper import get_mapped_doc
+ from frappe.query_builder import Field
+-from frappe.query_builder.functions import Count, IfNull, Sum
++from frappe.query_builder.functions import Count, IfNull, NullIf, Sum
+ from frappe.utils import cast, cint, cstr, flt, get_link_to_form, parse_json, today
+ from frappe.website.website_generator import WebsiteGenerator
+ 
+@@ -1705,7 +1705,8 @@ def get_valuation_rate(data):
+ 		.select(
+ 			Case()
+ 			.when(
+-				Count(bin_table.name) > 0, IfNull(Sum(bin_table.stock_value) / Sum(bin_table.actual_qty), 0.0)
++				Count(bin_table.name) > 0,
++				IfNull(Sum(bin_table.stock_value) / NullIf(Sum(bin_table.actual_qty), 0), 0.0),
+ 			)
+ 			.else_(None)
+ 			.as_("valuation_rate")
+diff --git a/erpnext/selling/page/point_of_sale/point_of_sale.py b/erpnext/selling/page/point_of_sale/point_of_sale.py
+index 5a405062d2..9d54f86be7 100644
+--- a/erpnext/selling/page/point_of_sale/point_of_sale.py
++++ b/erpnext/selling/page/point_of_sale/point_of_sale.py
+@@ -256,6 +256,8 @@ def get_items(start, page_length, price_list, item_group, pos_profile, search_te
+ 			.where(ItemPrice.selling == 1)
+ 			.where((ItemPrice.valid_from <= current_date) | (ItemPrice.valid_from.isnull()))
+ 			.where((ItemPrice.valid_upto >= current_date) | (ItemPrice.valid_upto.isnull()))
++			# isnull() first: postgres puts NULL ahead of the dated prices in descending order
++			.orderby(ItemPrice.valid_from.isnull(), order=Order.asc)
+ 			.orderby(ItemPrice.valid_from, order=Order.desc)
+ 		).run(as_dict=True)
+ 
+diff --git a/erpnext/stock/get_item_details.py b/erpnext/stock/get_item_details.py
+index e69fc858fb..4a3231ac09 100644
+--- a/erpnext/stock/get_item_details.py
++++ b/erpnext/stock/get_item_details.py
+@@ -14,7 +14,7 @@ from frappe.model import child_table_fields, default_fields
+ from frappe.model.document import Document
+ from frappe.model.meta import get_field_precision
+ from frappe.model.utils import get_fetch_values
+-from frappe.query_builder.functions import IfNull, Sum
++from frappe.query_builder.functions import IfNull, NullIf, Sum
+ from frappe.utils import add_days, add_months, cint, cstr, flt, get_link_to_form, getdate, parse_json
+ from pypika import Order
+ from pypika.analytics import RowNumber
+@@ -1570,7 +1570,10 @@ def _order_item_prices(query, ip, pctx):
+ 
+ 	return (
+ 		query.orderby(IfNull(ip.batch_no, ""), order=Order.desc)
++		# isnull() first: postgres puts NULL ahead of the dated prices in descending order
++		.orderby(ip.valid_from.isnull(), order=Order.asc)
+ 		.orderby(ip.valid_from, order=Order.desc)
++		.orderby(ip.uom.isnull(), order=Order.asc)
+ 		.orderby(ip.uom, order=Order.desc)
+ 	)
+ 
+@@ -2165,7 +2168,7 @@ def _get_valuation_rate(item_code, company, warehouse=None):
+ 		pi_item = frappe.qb.DocType("Purchase Invoice Item")
+ 		valuation_rate = (
+ 			frappe.qb.from_(pi_item)
+-			.select(Sum(pi_item.base_net_amount) / Sum(pi_item.qty * pi_item.conversion_factor))
++			.select(Sum(pi_item.base_net_amount) / NullIf(Sum(pi_item.qty * pi_item.conversion_factor), 0))
+ 			.where((pi_item.docstatus == 1) & (pi_item.item_code == item_code))
+ 		).run()
+ 
+diff --git a/erpnext/stock/stock_ledger.py b/erpnext/stock/stock_ledger.py
+index 657e391610..db7f87f659 100644
+--- a/erpnext/stock/stock_ledger.py
++++ b/erpnext/stock/stock_ledger.py
+@@ -15,7 +15,7 @@ import frappe
+ from frappe import _, bold, scrub
+ from frappe.model.meta import get_field_precision
+ from frappe.query_builder import Case, Order
+-from frappe.query_builder.functions import Coalesce, CombineDatetime, Concat, Sum
++from frappe.query_builder.functions import Coalesce, CombineDatetime, Concat, NullIf, Sum
+ from frappe.utils import (
+ 	add_to_date,
+ 	cint,
+@@ -3054,7 +3054,7 @@ def get_valuation_rate(
+ 		table = frappe.qb.DocType("Stock Ledger Entry")
+ 		query = (
+ 			frappe.qb.from_(table)
+-			.select(Sum(table.stock_value_difference) / Sum(table.actual_qty))
++			.select(Sum(table.stock_value_difference) / NullIf(Sum(table.actual_qty), 0))
+ 			.where(
+ 				(table.item_code == item_code)
+ 				& (table.warehouse == warehouse)
+diff --git a/erpnext/utilities/query.py b/erpnext/utilities/query.py
+index db235352de..2574c4954e 100644
+--- a/erpnext/utilities/query.py
++++ b/erpnext/utilities/query.py
+@@ -1,8 +1,8 @@
+ import frappe
+ from frappe.query_builder import CustomFunction
+-from frappe.query_builder.functions import Cast
++from frappe.query_builder.functions import Cast, Lower
+ from pypika.enums import Comparator
+-from pypika.terms import AggregateFunction, BasicCriterion
++from pypika.terms import AggregateFunction, BasicCriterion, LiteralValue, ValueWrapper
+ 
+ 
+ def get_user_permission_conditions_qb(doctype, table=None):
+@@ -84,6 +84,28 @@ def regexp(term, pattern):
+ 	return term.regexp(pattern)
+ 
+ 
++def _fold(term):
++	"""Text without case, accents and trailing spaces, as postgres SQL."""
++	decomposed = CustomFunction("NORMALIZE", ["text", "form"])(
++		CustomFunction("RTRIM", ["text"])(term), LiteralValue("NFD")
++	)
++	without_accents = CustomFunction("REGEXP_REPLACE", ["text", "pattern", "replacement", "flags"])(
++		decomposed, r"[\u0300-\u036f]", "", "g"
++	)
++	return Lower(without_accents)
++
++
++def matches_text(term, *values):
++	"""True when free text equals one of the values, compared as MariaDB's default collation does.
++
++	MariaDB ignores case, accents and trailing spaces by itself, so the comparison is untouched there.
++	Not for Link fields: names that differ only by case are distinct documents on postgres.
++	"""
++	if frappe.db.db_type != "postgres":
++		return term.isin(values)
++	return _fold(term).isin([_fold(ValueWrapper(value)) for value in values])
++
++
+ def not_past(date_field, today):
+ 	"""True when an optional date is unset or later than today.
+ 

@@ -1,0 +1,415 @@
+# Copyright (c) 2026, ERPNext Brasil contributors
+# License: MIT. See license.txt
+"""Mede, num site, as diferenças do PostgreSQL que não aparecem como defeito. Uso, dentro de `sites/`:
+
+    ../env/bin/python prova_silencio.py <site> <saida.json> [-v]
+    python prova_silencio.py --comparar <mariadb.json> <postgres.json>
+
+Cria os dados numa transação, chama as funções do próprio ERPNext e desfaz tudo ao fim. O MariaDB é a
+referência. Sai com 1 se a base mudar ou, na comparação, se algum caso diferir. `-v` mostra cada recusa.
+"""
+
+import json
+import sys
+
+if sys.argv[1:2] == ["--comparar"]:
+	lidos = []
+	for caminho in sys.argv[2:4]:
+		with open(caminho, encoding="utf-8") as arquivo:
+			lidos.append(json.load(arquivo))
+
+	maria, postgres = lidos
+	casos = sorted(maria.keys() | postgres.keys())
+	diferentes = [k for k in casos if maria.get(k) != postgres.get(k)]
+
+	for k in diferentes:
+		print(f"DIFERENTE {k}\n    MariaDB    {maria.get(k)}\n    PostgreSQL {postgres.get(k)}")
+
+	print(f"{len(diferentes)} de {len(casos)} casos diferem")
+	sys.exit(bool(diferentes))
+
+import frappe
+from frappe.utils import add_days, today
+
+saida = {}
+P = "SILPG"
+VERBOSO = "-v" in sys.argv
+
+
+def caso(nome):
+	"""Roda a função na hora, guarda o que ela devolveu e desfaz o que ela gravou."""
+
+	def aplicar(funcao):
+		frappe.db.savepoint("caso")
+		frappe.local.message_log = []
+
+		try:
+			saida[nome] = funcao()
+		except Exception as erro:
+			saida[nome] = f"RECUSADO {type(erro).__name__}"
+
+			if VERBOSO:
+				print("   ", nome, repr(erro)[:300])
+
+		frappe.db.rollback(save_point="caso")
+		print(f"{nome:46} {saida[nome]}", flush=True)
+
+	return aplicar
+
+
+def novo(doctype, **campos):
+	return frappe.get_doc({"doctype": doctype, **campos}).insert(ignore_permissions=True)
+
+
+def gravar(doctype, nome, **campos):
+	"""Linha direto na tabela, sem as validações: monta o estado que a função vai ler."""
+	doc = frappe.get_doc({"doctype": doctype, **campos})
+	doc.name = nome
+	doc.db_insert()
+	return doc
+
+
+def item(codigo, **campos):
+	return novo(
+		"Item", item_code=codigo, item_name=codigo, item_group=GRUPO, stock_uom=UOM, **campos
+	).name
+
+
+def precos(codigo):
+	"""Preço base de 100, sem data inicial, e preço de 80 vigente desde ontem."""
+	for inicio, valor in ((None, 100), (add_days(today(), -1), 80)):
+		preco = novo("Item Price", item_code=codigo, price_list=LISTA, uom=UOM, price_list_rate=valor)
+		preco.db_set("valid_from", inicio)
+
+
+def aceita(*criar):
+	"""Quantos dos documentos o sistema aceitou."""
+	aceitos = 0
+
+	for funcao in criar:
+		frappe.db.savepoint("um")
+
+		try:
+			funcao()
+			aceitos += 1
+		except Exception as erro:
+			if VERBOSO:
+				print("   ", repr(erro)[:200])
+
+			frappe.db.rollback(save_point="um")
+
+	return aceitos
+
+
+def folha(doctype):
+	return frappe.get_all(doctype, {"is_group": 0}, pluck="name", order_by="name", limit=1)[0]
+
+
+def provar_precos():
+	@caso("preco: base sem data x vigente desde ontem")
+	def _():
+		from erpnext.stock.get_item_details import get_item_price, get_item_prices_for_stock_uom
+
+		i = item(P + "-1")
+		precos(i)
+		ctx = {"price_list": LISTA, "uom": UOM, "transaction_date": today()}
+		return [
+			float(get_item_price(ctx, i)[0].price_list_rate),
+			float(get_item_prices_for_stock_uom(ctx, [i])[i].price_list_rate),
+		]
+
+	@caso("preco no PDV: base sem data x vigente")
+	def _():
+		from erpnext.selling.page.point_of_sale import point_of_sale as pdv
+
+		i = item(P + "-2", is_stock_item=0)
+		precos(i)
+		pdv.check_pos_profile_access = lambda *a, **k: None
+		gravar("POS Profile", P, company=EMPRESA, warehouse=DEPOSITO, currency="BRL")
+		achados = pdv.get_items(0, 20, LISTA, "All Item Groups", P, i)["items"]
+		return [float(d["price_list_rate"]) for d in achados if d["item_code"] == i]
+
+	@caso("regra de preco: sem prioridade, 1 e 5 (grupo)")
+	def _():
+		from erpnext.accounts.doctype.pricing_rule.pricing_rule import get_pricing_rule_for_item
+		from erpnext.stock.get_item_details import ItemDetailsCtx
+
+		i = item(P + "-3")
+		comum = {
+			"selling": 1,
+			"company": EMPRESA,
+			"currency": "BRL",
+			"rate_or_discount": "Discount Percentage",
+			"price_or_product_discount": "Price",
+			"valid_from": add_days(today(), -5),
+		}
+		no_item = {"apply_on": "Item Code", "items": [{"item_code": i, "uom": UOM}]}
+		no_grupo = {"apply_on": "Item Group", "item_groups": [{"item_group": GRUPO}]}
+		novo("Pricing Rule", title="a", discount_percentage=5, **no_item, **comum)
+		novo("Pricing Rule", title="b", discount_percentage=10, has_priority=1, priority="1", **no_item, **comum)
+		novo("Pricing Rule", title="c", discount_percentage=30, has_priority=1, priority="5", **no_grupo, **comum)
+		regra = get_pricing_rule_for_item(
+			ItemDetailsCtx(
+				item_code=i,
+				item_group=GRUPO,
+				qty=1,
+				stock_qty=1,
+				uom=UOM,
+				stock_uom=UOM,
+				conversion_factor=1,
+				conversion_rate=1,
+				price_list=LISTA,
+				price_list_rate=100,
+				currency="BRL",
+				company=EMPRESA,
+				customer=CLIENTE,
+				warehouse=DEPOSITO,
+				transaction_date=today(),
+				transaction_type="selling",
+				doctype="Sales Invoice",
+				parenttype="Sales Invoice",
+				name=None,
+			)
+		)
+		return float(regra.get("discount_percentage") or 0)
+
+
+def provar_igualdade():
+	@caso("nota do fornecedor repetida (nf-1a / NF-1A)")
+	def _():
+		frappe.db.set_single_value("Accounts Settings", "check_supplier_invoice_uniqueness", 1)
+		i = item(P + "-5", is_stock_item=0)
+		fornecedor = novo(
+			"Supplier", supplier_name=P + " Fornecedor", supplier_group=folha("Supplier Group")
+		).name
+
+		def nota(numero):
+			return lambda: novo(
+				"Purchase Invoice",
+				company=EMPRESA,
+				supplier=fornecedor,
+				bill_no=numero,
+				bill_date=today(),
+				currency="BRL",
+				conversion_rate=1,
+				items=[{"item_code": i, "qty": 1, "rate": 10, "uom": UOM, "conversion_factor": 1}],
+			)
+
+		return {
+			"mesmo texto": aceita(nota("nf-9z"), nota("nf-9z")),
+			"outra caixa": aceita(nota("nf-1a"), nota("NF-1A")),
+			"numeros diferentes": aceita(nota("nf-2a"), nota("nf-2b"), nota("nf-2")),
+		}
+
+	@caso("codigo de barras repetido (abc / ABC)")
+	def _():
+		def com(codigo, barras):
+			return lambda: item(codigo, barcodes=[{"barcode": barras}])
+
+		return {
+			"mesmo texto": aceita(com(P + "-6", "zz-9"), com(P + "-7", "zz-9")),
+			"outra caixa": aceita(com(P + "-8", "silpg-abc"), com(P + "-9", "SILPG-ABC")),
+		}
+
+	@caso("leitura de codigo de barras em outra caixa")
+	def _():
+		from erpnext.stock.utils import scan_barcode
+
+		item(P + "-10", barcodes=[{"barcode": "silpg-leitura"}])
+		return bool(scan_barcode("SILPG-LEITURA"))
+
+	@caso("item repetido (silpg-x / SILPG-X)")
+	def _():
+		return aceita(lambda: item("silpg-x"), lambda: item("SILPG-X"))
+
+	@caso("cliente repetido (caixa e acento)")
+	def _():
+		for nome in ("Silpg Padaria São João", "SILPG PADARIA SAO JOAO"):
+			novo(
+				"Customer",
+				customer_name=nome,
+				customer_type="Company",
+				customer_group=folha("Customer Group"),
+				territory=folha("Territory"),
+			)
+
+		return sorted(frappe.get_all("Customer", {"customer_name": ["like", "silpg padaria%"]}, pluck="name"))
+
+	@caso("lead repetido por e-mail (caixa)")
+	def _():
+		def lead(email):
+			return lambda: novo("Lead", lead_name=P, email_id=email)
+
+		return {
+			"mesmo texto": aceita(lead("a@silpg.test"), lead("a@silpg.test")),
+			"outra caixa": aceita(lead("b@silpg.test"), lead("B@silpg.test")),
+		}
+
+	@caso("regra de imposto (Cuiabá/CUIABÁ/Cuiaba/Santos)")
+	def _():
+		from erpnext.accounts.doctype.tax_rule import tax_rule
+
+		gravar(
+			"Tax Rule",
+			P,
+			tax_type="Sales",
+			billing_city="Cuiabá",
+			company=EMPRESA,
+			sales_tax_template=P,
+			priority=1,
+		)
+		gravar("Sales Taxes and Charges Template", P, title=P, company=EMPRESA)
+		return [
+			bool(tax_rule.get_tax_template(today(), {"billing_city": cidade, "company": EMPRESA}))
+			for cidade in ("Cuiabá", "CUIABÁ", "Cuiaba", "Santos")
+		]
+
+	@caso("cupom em outra caixa")
+	def _():
+		gravar("Coupon Code", P, coupon_name=P, coupon_code="silpg10", coupon_type="Promotional")
+		return bool(frappe.db.get_value("Coupon Code", {"coupon_code": "SILPG10"}))
+
+
+def provar_estoque():
+	@caso("lote por validade: sem validade, 30 e 90 dias")
+	def _():
+		from erpnext.stock.doctype.serial_and_batch_bundle.serial_and_batch_bundle import get_auto_batch_nos
+
+		i = item(P + "-4", has_batch_no=1)
+
+		for sufixo, validade in (("SEM", None), ("30D", add_days(today(), 30)), ("90D", add_days(today(), 90))):
+			lote = f"{P}-{sufixo}"
+			novo("Batch", batch_id=lote, item=i, expiry_date=validade)
+			linha = {
+				"item_code": i,
+				"qty": 5,
+				"t_warehouse": DEPOSITO,
+				"basic_rate": 1,
+				"batch_no": lote,
+				"use_serial_batch_fields": 1,
+				"uom": UOM,
+				"stock_uom": UOM,
+				"conversion_factor": 1,
+			}
+			novo("Stock Entry", company=EMPRESA, stock_entry_type="Material Receipt", items=[linha]).submit()
+
+		lotes = get_auto_batch_nos(
+			frappe._dict(item_code=i, warehouse=DEPOSITO, qty=7, based_on="Expiry")
+		)
+		return [[d.batch_no, float(d.qty)] for d in lotes]
+
+	@caso("rotulo de lote sem validade")
+	def _():
+		from frappe.query_builder.functions import Concat
+
+		lote = frappe.qb.DocType("Batch")
+		novo("Batch", batch_id=P + "-R", item=item(P + "-11", has_batch_no=1))
+		consulta = frappe.qb.from_(lote).select(Concat("EXP-", lote.expiry_date)).where(lote.name == P + "-R")
+		return consulta.run()[0][0]
+
+	@caso("custo na ficha tecnica com saldo zerado")
+	def _():
+		from erpnext.manufacturing.doctype.bom.bom import get_valuation_rate
+
+		i = item(P + "-12", valuation_rate=7)
+		frappe.db.delete("Bin", {"item_code": i})
+		gravar("Bin", P, item_code=i, warehouse=DEPOSITO, actual_qty=0, stock_value=0)
+		return float(get_valuation_rate(frappe._dict(item_code=i, company=EMPRESA)) or 0)
+
+	@caso("custo de servico comprado e devolvido")
+	def _():
+		from erpnext.stock.get_item_details import _get_valuation_rate
+
+		i = item(P + "-13", is_stock_item=0)
+
+		for n, qtd in enumerate((1, -1)):
+			gravar(
+				"Purchase Invoice Item",
+				f"{P}-{n}",
+				item_code=i,
+				qty=qtd,
+				conversion_factor=1,
+				base_net_amount=10 * qtd,
+				docstatus=1,
+				parent=P,
+				parenttype="Purchase Invoice",
+			)
+
+		return float(_get_valuation_rate(i, EMPRESA, DEPOSITO)["valuation_rate"])
+
+	@caso("custo do lote antigo com saldo zerado")
+	def _():
+		from erpnext.stock.stock_ledger import get_valuation_rate
+
+		i = item(P + "-14", has_batch_no=1, valuation_rate=7)
+		novo("Batch", batch_id=P + "-Z", item=i).db_set("use_batchwise_valuation", 1)
+
+		for n, qtd in enumerate((5, -5)):
+			gravar(
+				"Stock Ledger Entry",
+				f"{P}-S{n}",
+				item_code=i,
+				warehouse=DEPOSITO,
+				batch_no=P + "-Z",
+				actual_qty=qtd,
+				stock_value_difference=10 * qtd,
+				company=EMPRESA,
+				voucher_type="Stock Entry",
+				voucher_no=f"{P}-{n}",
+				posting_date=today(),
+				posting_time="00:00:00",
+				posting_datetime=today(),
+				docstatus=1,
+			)
+
+		taxa = get_valuation_rate(i, DEPOSITO, "Stock Entry", "outro", company=EMPRESA, batch_no=P + "-Z")
+		return float(taxa or 0)
+
+	@caso("ordem do Total Stock Summary")
+	def _():
+		from erpnext.stock.report.total_stock_summary.total_stock_summary import execute
+
+		for n in (3, 1, 5, 2, 4):
+			i = item(f"{P}-ORD{n}")
+			frappe.db.delete("Bin", {"item_code": i})
+			gravar("Bin", f"{P}-B{n}", item_code=i, warehouse=DEPOSITO, actual_qty=n)
+
+		linhas = execute(frappe._dict(company=EMPRESA, group_by="Warehouse"))[1]
+		return [n for linha in linhas for n in "12345" if f"{P}-ORD{n}" in str(linha)]
+
+
+frappe.init(site=sys.argv[1])
+frappe.connect()
+frappe.set_user("Administrator")
+frappe.db.commit = lambda *a, **k: None
+frappe.flags.in_test = True
+CONTADOS = ("Item", "Customer", "Lead", "Item Price", "Purchase Invoice", "Batch", "Pricing Rule", "Bin")
+antes = {d: frappe.db.count(d) for d in CONTADOS}
+
+try:
+	EMPRESA = frappe.get_all("Company", {"country": "Brazil"}, pluck="name", order_by="creation", limit=1)[0]
+	DEPOSITO = frappe.get_all(
+		"Warehouse",
+		{"company": EMPRESA, "is_group": 0, "warehouse_type": ["is", "not set"]},
+		pluck="name",
+		order_by="name",
+		limit=1,
+	)[0]
+	GRUPO = folha("Item Group")
+	UOM = "Nos" if frappe.db.exists("UOM", "Nos") else frappe.get_all("UOM", pluck="name", limit=1)[0]
+	LISTA = novo("Price List", price_list_name=P, currency="BRL", selling=1, buying=1, enabled=1).name
+	CLIENTE = frappe.get_all("Customer", pluck="name", limit=1)[0]
+	provar_precos()
+	provar_igualdade()
+	provar_estoque()
+finally:
+	frappe.db.rollback()
+	frappe.clear_cache()
+
+depois = {d: frappe.db.count(d) for d in antes}
+print("base intacta" if antes == depois else f"BASE ALTERADA {antes} {depois}")
+
+with open(sys.argv[2], "w", encoding="utf-8") as arquivo:
+	json.dump(saida, arquivo, ensure_ascii=False, indent=1, sort_keys=True, default=str)
+
+sys.exit(antes != depois)
