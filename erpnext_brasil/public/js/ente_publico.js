@@ -11,6 +11,7 @@
 		"Sales Order",
 		"Delivery Note",
 		"Sales Invoice",
+		"POS Invoice",
 		"Purchase Order",
 		"Purchase Receipt",
 		"Purchase Invoice",

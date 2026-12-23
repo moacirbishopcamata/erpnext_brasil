@@ -57,6 +57,7 @@ __all__ = ["sugerir_cfop_compra_venda", "sugerir_cfop_subcontratacao", "venda_de
 _DOCUMENTOS_COMPRA_VENDA = {
 	"Sales Order": ("customer", "Customer", "venda"),
 	"Sales Invoice": ("customer", "Customer", "venda"),
+	"POS Invoice": ("customer", "Customer", "venda"),
 	"Delivery Note": ("customer", "Customer", "venda"),
 	"Purchase Order": ("supplier", "Supplier", "compra"),
 	"Purchase Invoice": ("supplier", "Supplier", "compra"),

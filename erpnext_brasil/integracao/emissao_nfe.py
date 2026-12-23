@@ -99,6 +99,14 @@ def recusar_consolidada(doc) -> None:
 		)
 
 
+def _recusar_venda_publica_do_caixa(doc) -> None:
+	"""O `POS Invoice` não tem empenho, operação nem retenção, que a nota ao ente público leva."""
+	if doc.doctype == "POS Invoice" and doc.get("br_ente_publico"):
+		frappe.throw(
+			_("{0} é venda a ente público: fature por Sales Invoice, fora do caixa.").format(doc.name)
+		)
+
+
 def recusar_ja_emitido(doc) -> None:
 	"""Uma venda tem um documento fiscal só: NF-e **ou** NFC-e. A SEFAZ aceitaria as duas, e o imposto dobraria."""
 	if doc.get("br_chave_acesso"):
@@ -133,6 +141,7 @@ def emitir_nfe(
 	doc.check_permission("submit")
 	recusar_consolidada(doc)
 	recusar_ja_emitido(doc)
+	_recusar_venda_publica_do_caixa(doc)
 
 	ambiente = ambiente_sefaz_da_empresa(doc.company)
 	serie = serie_padrao(doc.company, MODELO_NFE)

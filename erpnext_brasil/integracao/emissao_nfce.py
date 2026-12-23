@@ -36,6 +36,9 @@ from erpnext_brasil.integracao.numeracao_fiscal import numero_do_documento
 
 __all__ = ["emitir_nfce"]
 
+VENDAS_DO_CAIXA = ("Sales Invoice", "POS Invoice")
+"""O que o caixa grava: `Sales Invoice` de fábrica, ou `POS Invoice` conforme `POS Settings`."""
+
 
 def _conferir_venda(doc) -> None:
 	"""As recusas que dependem do documento do ERPNext, antes de consumir número."""
@@ -57,16 +60,21 @@ def _conferir_venda(doc) -> None:
 
 
 @frappe.whitelist(methods=["POST"])
-def emitir_nfce(name: str) -> dict:
-	"""Monta, assina, transmite e registra a NFC-e do `Sales Invoice` `name`, feito no caixa.
+def emitir_nfce(name: str, doctype: str = "Sales Invoice") -> dict:
+	"""Monta, assina, transmite e registra a NFC-e da venda `name`, feita no caixa.
+
+	`doctype` é um de `VENDAS_DO_CAIXA`. O `POS Invoice` pode ser emitido antes ou depois do fechamento do caixa.
 
 	Devolve `{"situacao", "chave_acesso", "protocolo", "registro"}`, como `emitir_nfe`. Em contingência, `situacao` é
 	"Em contingência", o protocolo vem vazio e `registro` é a `Pendencia Nfce`.
 	"""
 	garantir_relogio_confiavel()
 
+	if doctype not in VENDAS_DO_CAIXA:
+		frappe.throw(_("A NFC-e não sai de {0}.").format(_(doctype)))
+
 	# Com trava: dois cliques no caixa são duas requisições. A segunda espera e já encontra a chave gravada.
-	doc = frappe.get_doc("Sales Invoice", name, for_update=True)
+	doc = frappe.get_doc(doctype, name, for_update=True)
 	doc.check_permission("submit")
 	_conferir_venda(doc)
 

@@ -7,6 +7,9 @@
 EFD usa duas dessas tabelas. Num mês com milhares de notas, isso é a maior parte do tempo de geração do arquivo.
 Aqui saem uma consulta para os documentos e uma por tabela filha a cada `TAMANHO_DO_BLOCO` documentos.
 
+A fatura que o fechamento do caixa consolida fica de fora: ela repete vendas que já têm documento fiscal, cada uma no
+seu `POS Invoice`. Lê-la declararia as mesmas vendas de novo, como uma NF-e que não existe.
+
 Como `get_doc`, não filtra por permissão: quem chama confere antes (`geracao_efd.gerar_efd`).
 """
 
@@ -39,13 +42,18 @@ def documentos_do_periodo(
 	tabelas: dict[str, tuple[str, ...]],
 ) -> Iterator[frappe._dict]:
 	"""Os documentos por data e nome, com `tabelas` (campo da tabela filha → campos dela) preenchidas."""
+	filtros = {
+		"company": company,
+		"posting_date": ["between", [data_inicial, data_final]],
+		"docstatus": ["in", situacoes],
+	}
+
+	if frappe.get_meta(doctype).has_field("is_consolidated"):
+		filtros["is_consolidated"] = 0
+
 	documentos = frappe.get_all(
 		doctype,
-		filters={
-			"company": company,
-			"posting_date": ["between", [data_inicial, data_final]],
-			"docstatus": ["in", situacoes],
-		},
+		filters=filtros,
 		fields=[*SEMPRE, *_existentes(doctype, campos)],
 		order_by="posting_date, name",
 	)

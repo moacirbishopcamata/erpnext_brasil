@@ -179,11 +179,12 @@ def _campos_de_parte(insert_after: str) -> list[dict]:
 
 DOCUMENTOS_COM_CHAVE_DE_ACESSO = (
 	"Sales Invoice",
+	"POS Invoice",
 	"Delivery Note",
 	"Purchase Invoice",
 	"Purchase Receipt",
 )
-"""Os quatro DocTypes em que `chave_acesso_documento.validar_chave_acesso` está ligado.
+"""Os DocTypes em que `chave_acesso_documento.validar_chave_acesso` está ligado.
 
 A lista existe aqui, e não só em `hooks.py`, porque o hook lê `doc.get("br_chave_acesso")`
 e **retorna cedo quando o campo não existe** — sem erro, sem aviso. Enquanto o campo não
@@ -194,6 +195,7 @@ monta o campo por conta própria. Manter as duas listas juntas é o que impede a
 DOCUMENTOS_COM_CFOP_SUGERIDO = (
 	"Sales Order Item",
 	"Sales Invoice Item",
+	"POS Invoice Item",
 	"Delivery Note Item",
 	"Purchase Order Item",
 	"Purchase Invoice Item",
@@ -226,6 +228,7 @@ de tradução, não o valor gravado.
 
 DOCUMENTOS_COM_APURACAO = (
 	"Sales Invoice",
+	"POS Invoice",
 	"Delivery Note",
 	"Purchase Invoice",
 	"Purchase Receipt",

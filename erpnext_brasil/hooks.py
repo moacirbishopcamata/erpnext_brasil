@@ -21,7 +21,7 @@ app_include_css = [
 ]
 app_include_js = "/assets/erpnext_brasil/js/desk_transitions.js"
 
-# O que o modelo de impressão "Cupom NFC-e" chama para ler a nota da venda.
+# O que os modelos de impressão do cupom da NFC-e chamam para ler a nota da venda.
 jinja = {"methods": ["erpnext_brasil.integracao.cupom_nfce.cupom_da_venda"]}
 
 # `doctype_js` em vez de `app_include_js` para o botão de emissão: ele só faz sentido num
@@ -35,6 +35,8 @@ doctype_js = {
 		# Simulação do split payment: só consulta, em qualquer fatura salva.
 		"public/js/split_payment.js",
 	],
+	# O caixa no modo opcional, que grava `POS Invoice` em vez de `Sales Invoice`.
+	"POS Invoice": "public/js/emissao_nfe.js",
 	# O manifesto é do `Shipment` (a viagem), não da fatura: emitir, encerrar e cancelar, conforme o estado.
 	"Shipment": "public/js/emissao_mdfe.js",
 	# A entrada fica no `Purchase Invoice` porque é ali que a nota do fornecedor vira
@@ -84,6 +86,7 @@ for _tela_com_parte in (
 	"Sales Order",
 	"Delivery Note",
 	"Sales Invoice",
+	"POS Invoice",
 	"Purchase Order",
 	"Purchase Receipt",
 	"Purchase Invoice",
@@ -207,7 +210,7 @@ for _doctype in (
 	}
 
 # Antes da classificação e da apuração, que leem o que esta sugestão preenche.
-for _doctype in ("Sales Invoice", "Delivery Note"):
+for _doctype in ("Sales Invoice", "POS Invoice", "Delivery Note"):
 	doc_events[_doctype]["validate"].insert(
 		0, "erpnext_brasil.integracao.tributacao_sugestao.sugerir_tributacao"
 	)

@@ -63,7 +63,7 @@ ZERO = Decimal("0.00")
 CFOP_DE_ENTRADA = frozenset({"1", "2", "3"})
 CFOP_DE_SAIDA = frozenset({"5", "6", "7"})
 
-_DOCTYPES = ("Sales Invoice", "Purchase Invoice")
+_DOCTYPES = ("Sales Invoice", "POS Invoice", "Purchase Invoice")
 
 
 def _decimal(valor) -> Decimal:
