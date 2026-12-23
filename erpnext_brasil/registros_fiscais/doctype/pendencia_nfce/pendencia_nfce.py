@@ -28,16 +28,27 @@ tentativas.
 """
 
 import frappe
+from frappe import _
 from frappe.model.document import Document
 
 from erpnext_brasil.fiscal.contingencia_nfce import (
 	SituacaoDaPendencia,
+	SituacaoDaPrimeiraNota,
 	exige_tratamento_humano,
 	transmitir_ate,
 )
 
 
 class PendenciaNfce(Document):
+	def validate(self) -> None:
+		"""Ou houve primeira nota, e a chave dela está aqui, ou não houve. O registro não pode dizer as duas coisas."""
+		nao_houve = self.primeira_nota == SituacaoDaPrimeiraNota.NAO_HOUVE.value
+
+		if bool(self.chave_primeira) == nao_houve:
+			frappe.throw(
+				_("A chave da primeira nota não combina com a situação dela: {0}.").format(self.primeira_nota)
+			)
+
 	def before_save(self) -> None:
 		"""Deriva o prazo e o sinal de tratamento humano.
 

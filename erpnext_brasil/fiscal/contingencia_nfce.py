@@ -204,6 +204,9 @@ class SituacaoDaPrimeiraNota(Enum):
 
 	RESOLVIDA = "Resolvida"
 
+	NAO_HOUVE = "Não houve"
+	"""O disjuntor mandou a venda direto para a contingência: não há primeira nota nem número a inutilizar."""
+
 
 SERVICO_PARALISADO = frozenset({"108", "109"})
 """cStat "Serviço Paralisado" (momentaneamente e sem previsão): a SEFAZ responde só para dizer que não atende."""

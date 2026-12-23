@@ -106,7 +106,7 @@ function mostrar_contingencia(frm, contingencia) {
 					]),
 			contingencia.exige_tratamento ? "red" : "orange",
 		);
-	} else if (contingencia.primeira_nota !== "Resolvida") {
+	} else if (!["Resolvida", "Não houve"].includes(contingencia.primeira_nota)) {
 		frm.dashboard.add_indicator(
 			__("Primeira nota: {0}", [__(contingencia.primeira_nota)]),
 			"orange",

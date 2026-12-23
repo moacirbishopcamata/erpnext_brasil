@@ -9,7 +9,8 @@ Não é um segundo caminho de emissão: assinatura, envio, registro e tratamento
 Síncrona, e não pela fila como a NF-e: o consumidor espera o cupom na frente do caixa.
 
 Se a SEFAZ não responder e a empresa tiver ligado a contingência, a nota sai off-line por `contingencia_nfce`. Desligada
-(o padrão), a venda continua gravada e a emissão falha com erro. O cupom impresso é de `cupom_nfce`.
+(o padrão), a venda continua gravada e a emissão falha com erro. Depois de falhas seguidas, o disjuntor manda a venda
+direto para a contingência, sem esperar pela SEFAZ. O cupom impresso é de `cupom_nfce`.
 """
 
 from functools import partial
@@ -19,6 +20,7 @@ from frappe import _
 
 from erpnext_brasil.fiscal.documento.consulta_nfce import url_chave, url_qrcode
 from erpnext_brasil.fiscal.documento.nfe import MODELO_NFCE
+from erpnext_brasil.fiscal.documento.porta import RespostaTransmissao
 from erpnext_brasil.fiscal.documento.qrcode_nfce import (
 	anexar_infnfesupl,
 	montar_infnfesupl,
@@ -26,7 +28,12 @@ from erpnext_brasil.fiscal.documento.qrcode_nfce import (
 )
 from erpnext_brasil.integracao.certificado_a1 import ambiente_sefaz_da_empresa
 from erpnext_brasil.integracao.configuracao_fiscal import csc_da_empresa, serie_padrao
-from erpnext_brasil.integracao.contingencia_nfce import contingencia_habilitada, emitir_em_contingencia
+from erpnext_brasil.integracao.contingencia_nfce import (
+	contingencia_atende,
+	contingencia_habilitada,
+	emitir_em_contingencia,
+)
+from erpnext_brasil.integracao.disjuntor_sefaz import anotar_resposta, vale_tentar
 from erpnext_brasil.integracao.emissao_nfe import concluir_emissao, recusar_consolidada, recusar_ja_emitido
 from erpnext_brasil.integracao.fila_fiscal import esta_na_fila
 from erpnext_brasil.integracao.guarda_de_relogio import garantir_relogio_confiavel
@@ -38,6 +45,8 @@ __all__ = ["emitir_nfce"]
 
 VENDAS_DO_CAIXA = ("Sales Invoice", "POS Invoice")
 """O que o caixa grava: `Sales Invoice` de fábrica, ou `POS Invoice` conforme `POS Settings`."""
+
+SEM_TENTAR = "A SEFAZ não respondeu às emissões anteriores, e esta saiu direto em contingência."
 
 
 def _conferir_venda(doc) -> None:
@@ -57,6 +66,18 @@ def _conferir_venda(doc) -> None:
 
 	if esta_na_fila(doc.doctype, doc.name):
 		frappe.throw(_("A venda {0} já tem uma NF-e na fila de transmissão.").format(doc.name))
+
+
+def _dispensa_a_tentativa(doc, ambiente: str) -> bool:
+	"""O disjuntor está aberto e esta venda pode ir direto para a contingência?
+
+	A que já tem número foi transmitida antes: a contingência lhe daria outro, e o primeiro ficaria sem desfecho.
+	"""
+	return (
+		not doc.get(CAMPO_DO_NUMERO)
+		and contingencia_atende(doc.company)
+		and not vale_tentar(doc.company, ambiente)
+	)
 
 
 @frappe.whitelist(methods=["POST"])
@@ -82,6 +103,14 @@ def emitir_nfce(name: str, doctype: str = "Sales Invoice") -> dict:
 	serie = serie_padrao(doc.company, MODELO_NFCE)
 	# Lido antes de alocar número: sem CSC não há QR Code, e sem QR Code a SEFAZ recusa.
 	csc_id, csc = csc_da_empresa(doc.company)
+	contingencia = None
+
+	if contingencia_habilitada(doc.company):
+		contingencia = partial(emitir_em_contingencia, doc, serie, ambiente, (csc_id, csc))
+
+		if _dispensa_a_tentativa(doc, ambiente):
+			return contingencia("", RespostaTransmissao(codigo="", mensagem=_(SEM_TENTAR)))
+
 	instante = instante_de_emissao()
 	numero_do_documento(doc, MODELO_NFCE, serie, campo=CAMPO_DO_NUMERO)
 
@@ -93,11 +122,6 @@ def emitir_nfce(name: str, doctype: str = "Sales Invoice") -> dict:
 	)
 	suplemento = montar_infnfesupl(qrcode, url_chave(uf, ambiente))
 
-	contingencia = None
-
-	if contingencia_habilitada(doc.company):
-		contingencia = partial(emitir_em_contingencia, doc, serie, ambiente, (csc_id, csc))
-
 	return concluir_emissao(
 		doc,
 		arvore,
@@ -107,4 +131,5 @@ def emitir_nfce(name: str, doctype: str = "Sales Invoice") -> dict:
 		ao_assinar=lambda assinada: anexar_infnfesupl(assinada, suplemento),
 		sigla="NFC-e",
 		ao_faltar_resposta=contingencia,
+		ao_responder=partial(anotar_resposta, doc.company, ambiente),
 	)

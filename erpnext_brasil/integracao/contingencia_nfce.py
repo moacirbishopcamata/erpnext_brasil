@@ -20,7 +20,7 @@ from erpnext_brasil.fiscal.codigos_de_erro import (
 	DOCUMENTO_CONTINGENCIA_INDISPONIVEL_PARA_PESSOA_FISICA,
 	formatar,
 )
-from erpnext_brasil.fiscal.contingencia_nfce import Acao, Resultado, decidir
+from erpnext_brasil.fiscal.contingencia_nfce import Acao, Resultado, SituacaoDaPrimeiraNota, decidir
 from erpnext_brasil.fiscal.documento.consulta_nfce import url_chave, url_qrcode
 from erpnext_brasil.fiscal.documento.nfe import MODELO_NFCE
 from erpnext_brasil.fiscal.documento.qrcode_nfce import (
@@ -40,6 +40,7 @@ __all__ = [
 	"JUSTIFICATIVA",
 	"SITUACAO_CONTINGENCIA",
 	"assinar_em_contingencia",
+	"contingencia_atende",
 	"contingencia_habilitada",
 	"emitir_em_contingencia",
 ]
@@ -47,6 +48,7 @@ __all__ = [
 DOCTYPE = "Pendencia Nfce"
 SITUACAO_CONTINGENCIA = "Em contingência"
 JUSTIFICATIVA = "SEFAZ sem resposta na transmissão da NFC-e"
+JUSTIFICATIVA_SEM_TENTAR = "SEFAZ sem resposta nas transmissões anteriores da NFC-e"
 
 _PONTO_DE_VOLTA = "contingencia_nfce"
 _DIGITOS_DO_CPF = 11
@@ -57,10 +59,15 @@ def contingencia_habilitada(company: str) -> bool:
 	return bool(frappe.get_cached_value("Company", company, "br_contingencia_nfce"))
 
 
-def _recusar_pessoa_fisica(company: str) -> None:
+def contingencia_atende(company: str) -> bool:
+	"""A contingência não serve ao emitente com CPF."""
 	cpf = len(limpar(frappe.get_cached_value("Company", company, "tax_id") or "")) == _DIGITOS_DO_CPF
 
-	if decidir(Resultado.SEM_RESPOSTA, emitente_pessoa_fisica=cpf) is not Acao.CONTINGENCIAR:
+	return decidir(Resultado.SEM_RESPOSTA, emitente_pessoa_fisica=cpf) is Acao.CONTINGENCIAR
+
+
+def _recusar_pessoa_fisica(company: str) -> None:
+	if not contingencia_atende(company):
 		frappe.throw(
 			formatar(
 				DOCUMENTO_CONTINGENCIA_INDISPONIVEL_PARA_PESSOA_FISICA,
@@ -72,7 +79,10 @@ def _recusar_pessoa_fisica(company: str) -> None:
 def emitir_em_contingencia(
 	doc, serie: str, ambiente: str, csc: tuple[str, str], chave_primeira: str, resposta
 ) -> dict:
-	"""Emite de novo a venda `doc`, em contingência. `chave_primeira` é a da nota normal que ficou sem resposta."""
+	"""Emite a venda `doc` em contingência.
+
+	`chave_primeira` é a da nota normal que ficou sem resposta; vazia, a SEFAZ nem foi procurada (disjuntor aberto).
+	"""
 	frappe.db.savepoint(_PONTO_DE_VOLTA)
 
 	try:
@@ -97,13 +107,15 @@ def emitir_em_contingencia(
 
 def _emitir(doc, serie: str, ambiente: str, csc: tuple[str, str], chave_primeira: str, resposta):
 	instante = instante_de_emissao()
+	justificativa = JUSTIFICATIVA if chave_primeira else JUSTIFICATIVA_SEM_TENTAR
+	primeira_nota = SituacaoDaPrimeiraNota.A_CONSULTAR if chave_primeira else SituacaoDaPrimeiraNota.NAO_HOUVE
 
 	# Número novo: o Ajuste SINIEF 19/16 (cl. 11ª, § 2º, I) veda reusar em contingência o já transmitido como normal.
 	doc.db_set(CAMPO_DO_NUMERO, "", update_modified=False)
 	numero_do_documento(doc, MODELO_NFCE, serie, campo=CAMPO_DO_NUMERO)
 
 	arvore = montar_nfce_do_documento(
-		doc, serie=serie, ambiente=ambiente, agora=instante.momento, contingencia=JUSTIFICATIVA
+		doc, serie=serie, ambiente=ambiente, agora=instante.momento, contingencia=justificativa
 	)
 	chave = arvore["NFe"]["infNFe"]["@Id"].removeprefix("NFe")
 	nota = assinar_em_contingencia(arvore, doc.company, ambiente, csc, instante.momento)
@@ -118,6 +130,7 @@ def _emitir(doc, serie: str, ambiente: str, csc: tuple[str, str], chave_primeira
 			"emitida_em": instante.momento.replace(tzinfo=None, microsecond=0),
 			"nota": para_json(nota),
 			"chave_primeira": chave_primeira,
+			"primeira_nota": primeira_nota.value,
 			"codigo_status": resposta.codigo,
 			"mensagem": resposta.mensagem,
 		}
