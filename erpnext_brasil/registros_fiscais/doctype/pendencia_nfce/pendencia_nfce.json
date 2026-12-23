@@ -23,6 +23,7 @@
   "tentativas",
   "ultima_tentativa_em",
   "prazo_avisado",
+  "aviso_a_enviar",
   "secao_resposta",
   "protocolo",
   "codigo_status",
@@ -149,6 +150,13 @@
    "hidden": 1
   },
   {
+   "fieldname": "aviso_a_enviar",
+   "fieldtype": "Small Text",
+   "label": "Aviso a enviar",
+   "read_only": 1,
+   "hidden": 1
+  },
+  {
    "fieldname": "secao_resposta",
    "fieldtype": "Section Break",
    "label": "Resposta da SEFAZ"
@@ -219,7 +227,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-22 12:00:00.000000",
+ "modified": "2026-12-22 18:00:00.000000",
  "modified_by": "Administrator",
  "module": "Registros Fiscais",
  "name": "Pendencia Nfce",
