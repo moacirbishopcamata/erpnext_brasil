@@ -15,11 +15,10 @@ from erpnext_brasil.fiscal.documento.inutilizacao import (
 	interpretar_retorno_inutilizacao,
 	montar_inutilizacao,
 )
-from erpnext_brasil.fiscal.documento.porta import ResultadoInutilizacao
+from erpnext_brasil.fiscal.documento.porta import NadaEnviado, ResultadoInutilizacao
 from erpnext_brasil.fiscal.documento.serializacao import para_xml
 from erpnext_brasil.fiscal.documento.soap import extrair_resultado, montar_envelope
 from erpnext_brasil.integracao.contexto_sefaz import ContextoSefaz
-from erpnext_brasil.integracao.eventos_sefaz import TransporteIndisponivel
 
 __all__ = ["enviar_inutilizacao"]
 
@@ -63,9 +62,7 @@ def enviar_inutilizacao(
 	url = endpoint(contexto.uf, "NfeInutilizacao", ambiente=contexto.ambiente, modelo=modelo)
 
 	if not url:
-		raise TransporteIndisponivel(
-			f"Não há endpoint de NfeInutilizacao confirmado para a UF {contexto.uf!r}"
-		)
+		raise NadaEnviado(f"Não há endpoint de NfeInutilizacao confirmado para a UF {contexto.uf!r}")
 
 	xml_interno = para_xml(assinada)
 	soap = montar_envelope("NfeInutilizacao", xml_interno)

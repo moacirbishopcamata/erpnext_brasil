@@ -24,7 +24,12 @@ from erpnext_brasil.fiscal.documento.evento import (
 	interpretar_retorno_evento,
 	montar_env_evento,
 )
-from erpnext_brasil.fiscal.documento.porta import Autorizacao, RespostaTransmissao, TransporteIndisponivel
+from erpnext_brasil.fiscal.documento.porta import (
+	Autorizacao,
+	NadaEnviado,
+	RespostaTransmissao,
+	TransporteIndisponivel,
+)
 from erpnext_brasil.fiscal.documento.serializacao import para_xml
 from erpnext_brasil.fiscal.documento.soap import extrair_resultado, montar_envelope
 from erpnext_brasil.integracao.contexto_sefaz import ContextoSefaz
@@ -57,9 +62,7 @@ def enviar_evento(
 	url = endpoint(contexto.uf, "RecepcaoEvento", ambiente=contexto.ambiente, modelo=modelo)
 
 	if not url:
-		raise TransporteIndisponivel(
-			f"Não há endpoint de RecepcaoEvento confirmado para a UF {contexto.uf!r}"
-		)
+		raise NadaEnviado(f"Não há endpoint de RecepcaoEvento confirmado para a UF {contexto.uf!r}")
 
 	xml_interno = para_xml(envelope)
 	soap = montar_envelope("RecepcaoEvento", xml_interno)

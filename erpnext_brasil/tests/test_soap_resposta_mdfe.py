@@ -99,7 +99,7 @@ class TestEnvelope(unittest.TestCase):
 
 	def test_servico_desconhecido_e_recusado(self):
 		with self.assertRaises(EnvelopeSoapInvalido):
-			content_type("MDFeConsulta")
+			content_type("MDFeStatusServico")
 
 	def test_uf_e_xml_vazio_sao_recusados(self):
 		with self.assertRaises(EnvelopeSoapInvalido):

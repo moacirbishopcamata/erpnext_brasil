@@ -31,6 +31,8 @@ from typing import Protocol, runtime_checkable
 
 __all__ = [
 	"Autorizacao",
+	"EventoNaSefaz",
+	"NadaEnviado",
 	"RespostaTransmissao",
 	"ResultadoConsulta",
 	"ResultadoInutilizacao",
@@ -73,6 +75,19 @@ class RespostaTransmissao:
 
 
 @dataclass(frozen=True)
+class EventoNaSefaz:
+	"""Um evento (cancelamento, carta, encerramento) que a consulta mostrou registrado neste documento."""
+
+	tipo: str
+	"""O `tpEvento`: 110111, 110110, 110112."""
+	sequencia: int
+	protocolo: str
+	codigo: str = ""
+	mensagem: str = ""
+	registrado_em: datetime | None = None
+
+
+@dataclass(frozen=True)
 class ResultadoConsulta:
 	codigo: str
 	mensagem: str
@@ -80,6 +95,7 @@ class ResultadoConsulta:
 	protocolo: str = ""
 	recebido_em: datetime | None = None
 	"""Quando a SEFAZ autorizou a nota, e não quando se consultou."""
+	eventos: tuple[EventoNaSefaz, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -106,6 +122,10 @@ class SefazSemResposta(TransporteIndisponivel):
 	Separada da mãe porque é o **único** caso de contingência. Falta de endereço cadastrado e certificado
 	recusado são defeitos de configuração: contingenciar neles entregaria cupons que nunca seriam autorizados.
 	"""
+
+
+class NadaEnviado(TransporteIndisponivel):
+	"""Não há endereço para onde enviar: com certeza nada saiu daqui, e não fica tentativa em aberto."""
 
 
 @runtime_checkable
