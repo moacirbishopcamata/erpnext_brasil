@@ -340,12 +340,9 @@ verdade: a homologação exige certificado e CSC.
 
 - **Cupom impresso feito em 2026-12-22** (`docs/nfce-pos.md`), pela versão 4.2 do manual do DANFE NFC-e. Falta conferir
   a versão 6.0 (março/2025), que não foi possível ler, e o QR Code no portal de homologação.
-- **Inutilização sem resposta da SEFAZ** (qualquer série): a tentativa não fica registrada, e repeti-la é recusado se a
-  primeira tiver sido aceita. É preciso conferir a faixa no portal da SEFAZ.
-- **Nova tentativa depois de emissão sem resposta** (NF-e, CT-e, MDF-e, ou NFC-e com a contingência desligada): o app reusa o número
-  com outra chave, sem consultar a primeira. Se ela tiver sido autorizada, a SEFAZ recusa a segunda por duplicidade, e
-  a venda fica sem a chave certa. O registro `Transmissao Fiscal` pendente guarda a chave a consultar, e a tela mostra
-  "Pendente". O mesmo vale para o cancelamento, a carta de correção e o encerramento sem resposta.
+- **Pago em 2026-12-23:** repetir emissão, evento ou inutilização sem resposta consulta a SEFAZ antes de enviar
+  ([`idempotencia-das-emissoes.md`](idempotencia-das-emissoes.md)). Seguem abertos: a inutilização que já constava (563)
+  fica sem protocolo; códigos de fonte secundária a conferir; e o lote do eSocial cuja resposta se perde antes do protocolo.
 
 ### 5.6 Achados do estudo do Frappe — 2026-12-23
 
@@ -362,7 +359,6 @@ Todo DocType do app guarda histórico de alterações, e nenhum papel tem permis
 - **`Pendencia Nfce` rejeitada ou denegada pode ser apagada** pelo System Manager, e com ela o caso que falta tratar. A
   pendente não pode mais, desde 2026-12-23 (`on_trash`).
 - **XML dos eventos** (cancelamento, carta de correção, encerramento): só a resposta da SEFAZ é guardada.
-- **Inutilização sem resposta** não deixa registro (ver 5.5).
 - **Chave, protocolo e contador de numeração** são gravados com `db_set`, que não gera histórico. A emissão autorizada
   tem o seu `Transmissao Fiscal`; o contador não tem trilha própria.
 - **Abertura e fechamento do disjuntor** só aparecem na mensagem das pendências.

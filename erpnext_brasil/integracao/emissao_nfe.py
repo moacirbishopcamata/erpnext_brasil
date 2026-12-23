@@ -14,8 +14,8 @@ quem usa o sistema, o app não emitia nota, por falta de um adaptador.
 nfe_documento.montar_nfe_do_documento   árvore da NF-e
 certificado_a1.carregar_certificado…    PKCS#12 + senha da Company
 nfe.assinar_nfe                         assinatura enveloped
+emissao_unica.transmitir_uma_vez        grava a tentativa, envia, grava o desfecho
 TransporteSefaz.transmitir              TLS, envio e resolução do recibo
-Transmissao Fiscal                      o que aconteceu, persistido
 ```
 
 Quem monta o `ContextoSefaz` é o `TransporteSefaz`, não este módulo
