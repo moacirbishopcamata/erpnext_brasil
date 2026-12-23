@@ -49,6 +49,8 @@ Funções puras: nenhuma dependência do Frappe.
 
 from decimal import ROUND_HALF_UP, Decimal
 
+from erpnext_brasil.fiscal.contrato import garantir
+
 __all__ = ["ANO_VIGENTE", "TETO_POR_ANO", "INSSInvalido", "calcular_inss"]
 
 ANO_VIGENTE = 2026
@@ -112,9 +114,10 @@ def calcular_inss(salario_contribuicao: Decimal, ano: int = ANO_VIGENTE) -> Deci
 		raise INSSInvalido(f"salario_contribuicao {salario_contribuicao} excede o teto {teto} após limitação")
 
 	desconto_maximo = _arredondar(teto * faixas[-1][1] - faixas[-1][2])
-	assert valor <= desconto_maximo, (
+	garantir(
+		valor <= desconto_maximo,
 		f"INSS calculado ({valor}) maior que o desconto máximo da tabela ({desconto_maximo}) "
-		"— a tabela ou a fórmula têm um erro, não é o salário que está errado"
+		"— a tabela ou a fórmula têm um erro, não é o salário que está errado",
 	)
 
 	return valor

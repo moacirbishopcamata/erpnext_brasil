@@ -57,6 +57,8 @@ Funções puras: nenhuma dependência do Frappe.
 import re
 from datetime import datetime
 
+from erpnext_brasil.fiscal.contrato import garantir
+
 __all__ = ["TIPO_INSCRICAO_CNPJ", "TIPO_INSCRICAO_CPF", "EsocialIdInvalido", "gerar_id_evento"]
 
 TIPO_INSCRICAO_CNPJ = 1
@@ -97,6 +99,9 @@ def gerar_id_evento(tp_insc: int, nr_insc: str, momento: datetime, sequencial: i
 
 	id_evento = f"ID{tp_insc}{nr_insc_completo}{data_hora}{sequencial:05d}"
 
-	assert len(id_evento) == _TAMANHO_ID, f"Id gerado com {len(id_evento)} caracteres, esperado {_TAMANHO_ID}"
+	garantir(
+		len(id_evento) == _TAMANHO_ID,
+		f"Id gerado com {len(id_evento)} caracteres, esperado {_TAMANHO_ID}",
+	)
 
 	return id_evento

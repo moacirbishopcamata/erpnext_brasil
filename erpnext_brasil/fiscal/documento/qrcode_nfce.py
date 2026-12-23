@@ -78,6 +78,7 @@ import hashlib
 from datetime import datetime
 from decimal import ROUND_HALF_UP, Decimal
 
+from erpnext_brasil.fiscal.contrato import garantir
 from erpnext_brasil.fiscal.documento.chave_acesso import validar_chave
 from erpnext_brasil.fiscal.documento.serializacao import Cdata
 
@@ -130,7 +131,7 @@ def _montar_url(sequencia: str, csc: str, url_base: str) -> str:
 	# melhor que devolver um QR Code cujo hash a SEFAZ vai rejeitar sem dizer por quê —
 	# se isto um dia disparar, é hashlib se comportando diferente do esperado, não dado
 	# de entrada, porque a validação de entrada já aconteceu em `_validar_comuns`.
-	assert len(hash_qrcode) == 40, f"hash SHA-1 com tamanho inesperado: {len(hash_qrcode)}"
+	garantir(len(hash_qrcode) == 40, f"hash SHA-1 com tamanho inesperado: {len(hash_qrcode)}")
 
 	# Mesma regra da fonte de referência: só acrescenta "?p=" se a URL ainda não o tiver
 	# — não tenta ser mais esperta que isso (ex. detectar "?" de outros parâmetros).
@@ -227,7 +228,7 @@ def montar_infnfesupl(qrcode_url: str, url_consulta_chave: str) -> dict:
 
 	# Pós-condição: a ordem exigida pelo XSD (qrCode antes de urlChave) não é um
 	# acidente de como o dict foi escrito acima — checar de propósito.
-	assert list(grupo["infNFeSupl"]) == ["qrCode", "urlChave"], "ordem de infNFeSupl trocada"
+	garantir(list(grupo["infNFeSupl"]) == ["qrCode", "urlChave"], "ordem de infNFeSupl trocada")
 
 	return grupo
 
@@ -255,10 +256,11 @@ def anexar_infnfesupl(nfe_assinada: dict, inf_nfe_supl: dict) -> dict:
 	# se Signature está presente, a ordem de inserção do dict (que decide a ordem no XML)
 	# tem que refletir isso, não só "o grupo foi anexado em algum lugar".
 	chaves = list(novo)
-	assert "infNFeSupl" in chaves, "infNFeSupl não foi anexado"
+	garantir("infNFeSupl" in chaves, "infNFeSupl não foi anexado")
 	if "Signature" in chaves:
-		assert chaves.index("infNFeSupl") < chaves.index("Signature"), (
-			"infNFeSupl precisa vir antes de Signature na árvore"
+		garantir(
+			chaves.index("infNFeSupl") < chaves.index("Signature"),
+			"infNFeSupl precisa vir antes de Signature na árvore",
 		)
 
 	return {"NFe": novo}
