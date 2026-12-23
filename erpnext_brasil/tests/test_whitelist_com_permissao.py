@@ -104,6 +104,17 @@ class TestWhitelistComPermissao(unittest.TestCase):
 
 		self.assertEqual(aceitam_get, SO_LEITURA)
 
+	def test_todo_parametro_exposto_tem_tipo(self):
+		"""O Frappe confere na requisição o que chega contra a anotação. Sem ela, passa qualquer coisa."""
+		sem_tipo = [
+			f"{no.name}({parametro.arg})"
+			for _, no in _metodos_whitelisted()
+			for parametro in (*no.args.args, *no.args.kwonlyargs)
+			if parametro.annotation is None
+		]
+
+		self.assertEqual(sem_tipo, [])
+
 
 if __name__ == "__main__":
 	unittest.main()

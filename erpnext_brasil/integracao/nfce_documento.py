@@ -3,8 +3,8 @@
 
 """Venda do caixa → árvore `NFe` modelo 65. Irmão de `nfe_documento`, de quem reusa emitente e itens.
 
-Atende o `Sales Invoice` com `is_pos`, que é o que o caixa do ERPNext 16 gera de fábrica. O `POS Invoice` (modo
-opcional) ainda não tem os campos fiscais necessários: `openspec/changes/emitir-nfce-do-pos`, tarefa 3.4.
+Atende o `Sales Invoice` com `is_pos`, que é o que o caixa do ERPNext 16 gera de fábrica, e o `POS Invoice`, do modo
+opcional. Os dois têm os mesmos campos, nativos e do app.
 
 O que a NF-e exige do usuário e aqui é **fato da operação**: venda presencial no balcão não tem frete (`modFrete=9`),
 é interna e a consumidor final. Por isso o caixa não precisa preencher esses campos. Se o documento afirmar o
@@ -95,10 +95,13 @@ def _consumidor(doc) -> Destinatario | None:
 	)
 
 
-def montar_nfce_do_documento(doc, serie: str, ambiente: str, agora: datetime, contingencia: str = "") -> dict:
+def montar_nfce_do_documento(
+	doc, serie: str, ambiente: str, agora: datetime, contingencia: str = "", codigo_numerico: str = ""
+) -> dict:
 	"""A árvore `NFe` modelo 65, conferida e **ainda não assinada**. O QR Code entra depois da assinatura.
 
-	`contingencia` é a justificativa da emissão off-line; vazia, a emissão é a normal.
+	`contingencia` é a justificativa da emissão off-line; vazia, a emissão é a normal. `codigo_numerico` só é passado para
+	repetir a chave de uma nota já emitida; vazio, é sorteado.
 	"""
 	emitente, endereco = emitente_da_empresa(doc.company)
 	emitente = emitente_com_regime_ibs_cbs(emitente, doc.company, agora.date())
@@ -113,7 +116,7 @@ def montar_nfce_do_documento(doc, serie: str, ambiente: str, agora: datetime, co
 				natureza_operacao=doc.get("br_natureza_operacao") or NATUREZA_PADRAO,
 				serie=serie,
 				numero=numero,
-				codigo_numerico=sortear_codigo_numerico(numero),
+				codigo_numerico=codigo_numerico or sortear_codigo_numerico(numero),
 				emissao=agora,
 				modelo=MODELO_NFCE,
 				ambiente="1" if ambiente == "producao" else "2",

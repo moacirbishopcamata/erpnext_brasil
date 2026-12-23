@@ -2,7 +2,7 @@
 // License: MIT. See license.txt
 
 /**
- * Botões fiscais do Sales Invoice: emitir NF-e, cancelar e enviar carta de correção.
+ * Botões fiscais do Sales Invoice e do POS Invoice: emitir NF-e, cancelar e enviar carta de correção.
  *
  * Fecha o maior gap de uso que restava (docs/gaps.md): `integracao.emissao_nfe.emitir_nfe`
  * existia, exposto por `@frappe.whitelist()` e chamável só com `(doctype, name)` — e
@@ -54,7 +54,7 @@ const COR_DA_SITUACAO = {
 	Cancelado: "red",
 };
 
-frappe.ui.form.on("Sales Invoice", {
+const ao_abrir_a_venda = {
 	refresh(frm) {
 		if (frm.doc.docstatus !== 1) {
 			return;
@@ -79,7 +79,10 @@ frappe.ui.form.on("Sales Invoice", {
 			},
 		});
 	},
-});
+};
+
+frappe.ui.form.on("Sales Invoice", ao_abrir_a_venda);
+frappe.ui.form.on("POS Invoice", ao_abrir_a_venda);
 
 // Abre a impressão do navegador, como o caixa faz com o modelo do POS Profile.
 function oferecer_cupom(frm) {
@@ -103,7 +106,7 @@ function mostrar_contingencia(frm, contingencia) {
 					]),
 			contingencia.exige_tratamento ? "red" : "orange",
 		);
-	} else if (contingencia.primeira_nota !== "Resolvida") {
+	} else if (!["Resolvida", "Não houve"].includes(contingencia.primeira_nota)) {
 		frm.dashboard.add_indicator(
 			__("Primeira nota: {0}", [__(contingencia.primeira_nota)]),
 			"orange",
@@ -343,7 +346,7 @@ function confirmar_e_emitir_nfce(frm) {
 function emitir_nfce(frm) {
 	frappe.call({
 		method: "erpnext_brasil.integracao.emissao_nfce.emitir_nfce",
-		args: { name: frm.docname },
+		args: { name: frm.docname, doctype: frm.doctype },
 		freeze: true,
 		freeze_message: __("Emitindo a NFC-e…"),
 		callback(resposta) {

@@ -87,7 +87,7 @@ def ler_situacao(doctype: str, name: str, familia: str = FAMILIA_NFE) -> tuple[S
 	"""A situação fiscal e a contingência, sem conferir permissão: isso é de quem chama."""
 	contingencia = contingencia_do_documento(doctype, name)
 	registros = da_familia(registros_do_documento(doctype, name), familia)
-	substituidas = [contingencia.chave_primeira] if contingencia else []
+	substituidas = [contingencia.chave_primeira] if contingencia and contingencia.chave_primeira else []
 
 	return situacao_do_documento(sem_as_substituidas(registros, substituidas)), contingencia
 

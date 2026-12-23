@@ -5,6 +5,7 @@
  * Ações da NFC-e em contingência. A situação decide o que se oferece:
  *
  * - pendente: transmitir agora, sem esperar o agendador;
+ * - rejeitada: gerar a nota de novo, depois de corrigir o cadastro;
  * - primeira nota autorizada: cancelar por substituição;
  * - primeira nota que não consta: inutilizar o número.
  *
@@ -30,11 +31,19 @@ frappe.ui.form.on("Pendencia Nfce", {
 			frm.add_custom_button(__("Transmitir agora"), () => transmitir_agora(frm));
 		}
 
+		const rejeitada = frm.doc.situacao === "Rejeitada";
+
 		if (frm.doc.exige_tratamento) {
 			frm.dashboard.set_headline_alert(
-				__("O cupom já foi entregue e a nota não vale. Leve o motivo da recusa ao contador."),
+				rejeitada
+					? __("O cupom já foi entregue e a nota não vale. Corrija o cadastro que a SEFAZ recusou e gere a nota de novo.")
+					: __("O cupom já foi entregue e a nota não vale. Leve o motivo da recusa ao contador."),
 				"red",
 			);
+		}
+
+		if (rejeitada) {
+			frm.add_custom_button(__("Gerar a nota de novo"), () => gerar_de_novo(frm));
 		}
 
 		const acao = ACAO_DA_PRIMEIRA_NOTA[frm.doc.primeira_nota];
@@ -45,6 +54,29 @@ frappe.ui.form.on("Pendencia Nfce", {
 		}
 	},
 });
+
+function gerar_de_novo(frm) {
+	frappe.call({
+		method: "erpnext_brasil.integracao.regeracao_nfce.gerar_de_novo",
+		args: { name: frm.docname },
+		freeze: true,
+		freeze_message: __("Gerando a nota…"),
+		callback(resposta) {
+			if (!resposta.message) {
+				return;
+			}
+
+			frappe.show_alert(
+				{
+					message: __("Nota gerada com o mesmo número. Será transmitida pela fila ou por Transmitir agora."),
+					indicator: "orange",
+				},
+				10,
+			);
+			frm.reload_doc();
+		},
+	});
+}
 
 function transmitir_agora(frm) {
 	frappe.call({

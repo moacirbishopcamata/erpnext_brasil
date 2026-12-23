@@ -13,8 +13,10 @@ from unittest import mock
 
 import frappe
 from frappe.tests.utils import FrappeTestCase
+from rq.timeouts import JobTimeoutException
 
 from erpnext_brasil.fiscal.codigos_de_erro import DOCUMENTO_CONTINGENCIA_INDISPONIVEL_PARA_PESSOA_FISICA
+from erpnext_brasil.fiscal.disjuntor import PAUSA, Disjuntor
 from erpnext_brasil.fiscal.documento.porta import (
 	Autorizacao,
 	RespostaTransmissao,
@@ -23,17 +25,32 @@ from erpnext_brasil.fiscal.documento.porta import (
 	SefazSemResposta,
 )
 from erpnext_brasil.fiscal.documento.serializacao import de_json, para_xml
-from erpnext_brasil.integracao import contingencia_nfce, fila_nfce, inutilizacao_fiscal, primeira_nota_nfce
+from erpnext_brasil.integracao import (
+	contingencia_nfce,
+	disjuntor_sefaz,
+	fila_nfce,
+	inutilizacao_fiscal,
+	primeira_nota_nfce,
+)
+from erpnext_brasil.integracao.certificado_a1 import ambiente_sefaz_da_empresa
 from erpnext_brasil.integracao.consumo_indevido import BloqueadoPorConsumoIndevido
 from erpnext_brasil.integracao.emissao_nfce import emitir_nfce
 from erpnext_brasil.integracao.emissao_nfe import emitir_nfe
+from erpnext_brasil.integracao.regeracao_nfce import gerar_de_novo
 from erpnext_brasil.integracao.serie_fiscal import numeros_fechados
 from erpnext_brasil.integracao.situacao_fiscal import situacao_fiscal
 from erpnext_brasil.tests_bench import test_emissao_nfce as caixa
 from erpnext_brasil.tests_bench import test_emissao_nfe as base
-from erpnext_brasil.tests_bench.test_cfop_sugestao import MATRIZ
+from erpnext_brasil.tests_bench.test_cfop_sugestao import ITEM, MATRIZ
 
-MODULOS_COBERTOS = ("contingencia_nfce", "fila_nfce", "primeira_nota_nfce", "situacao_fiscal")
+MODULOS_COBERTOS = (
+	"contingencia_nfce",
+	"disjuntor_sefaz",
+	"fila_nfce",
+	"primeira_nota_nfce",
+	"regeracao_nfce",
+	"situacao_fiscal",
+)
 
 PENDENCIA = contingencia_nfce.DOCTYPE
 SERIE = f"{MATRIZ}-65-2"
@@ -105,10 +122,18 @@ class TestContingenciaNfce(FrappeTestCase):
 			"erpnext_brasil.integracao.emissao_nfe.assinar_nfe",
 			lambda arvore, assinador: {"NFe": {**arvore["NFe"], "Signature": assinatura}},
 		)
+		# A regeração lê o CSC por conta própria; o do caixa só vale para `emissao_nfce`.
+		self._trocar(
+			"erpnext_brasil.integracao.regeracao_nfce.csc_da_empresa", lambda company: ("000001", "SEGREDO")
+		)
 		self.avisos = mock.Mock()
 		self._trocar("erpnext_brasil.integracao.fila_nfce.notificar_responsaveis", self.avisos)
 		caixa.TestEmissaoNfce._cadastro(self, "Company", MATRIZ, br_contingencia_nfce=1)
 		frappe.db.commit()
+		# Uma queda simulada por um teste não pode mandar a venda do seguinte direto para a contingência.
+		self.disjuntor = (MATRIZ, ambiente_sefaz_da_empresa(MATRIZ))
+		disjuntor_sefaz.esquecer(*self.disjuntor)
+		self.addCleanup(disjuntor_sefaz.esquecer, *self.disjuntor)
 
 	def tearDown(self):
 		# Antes: ela começa por um `rollback`, que desfaria as exclusões daqui.
@@ -342,6 +367,28 @@ class TestContingenciaNfce(FrappeTestCase):
 
 		self.assertEqual([self._pendencia(v).situacao for v in vendas], ["Pendente", "Autorizada"])
 
+	def test_o_limite_de_tempo_da_tarefa_encerra_a_rodada_e_fica_registrado(self):
+		vendas = [self._em_contingencia()[0] for _ in range(2)]
+
+		with self._sefaz(transmitir=JobTimeoutException("tempo")) as sefaz:
+			with self.assertRaises(JobTimeoutException):
+				fila_nfce.processar_pendencias()
+
+		frappe.db.rollback()
+		titulo = f"NFC-e em contingência: tempo esgotado em {self._pendencia(vendas[0]).name}"
+
+		self.assertEqual(sefaz.operacoes, ["transmitir"], "engoliu o limite e seguiu para a outra nota")
+		self.assertTrue(frappe.db.exists("Error Log", {"method": titulo}))
+
+	def test_rodada_sem_tempo_nao_comeca_outra_nota_mas_avisa_o_prazo(self):
+		venda, _ = self._em_contingencia()
+		self._trocar("erpnext_brasil.integracao.fila_nfce.TEMPO_DA_RODADA", 0)
+		sefaz = self._rodar(agora=frappe.utils.now_datetime() + timedelta(hours=25))
+
+		self.assertEqual(sefaz.chamadas, [])
+		self.assertEqual(self._pendencia(venda).situacao, "Pendente")
+		self.assertIn("24 horas", str(self.avisos.call_args_list))
+
 	def test_prazo_vencido_avisa_uma_vez_e_continua_na_fila(self):
 		venda, _ = self._em_contingencia()
 		agora = frappe.utils.now_datetime()
@@ -443,3 +490,239 @@ class TestContingenciaNfce(FrappeTestCase):
 			inutilizacao_fiscal.inutilizar_faixa(SERIE, numero, numero, JUSTIFICATIVA)
 
 		self.assertEqual(sefaz.chamadas, [])
+
+	def _rejeitada(self) -> tuple[str, dict]:
+		venda, resultado = self._em_contingencia()
+		self._rodar(transmitir=RespostaTransmissao("778", "NCM inexistente"), consultar=NAO_CONSTA)
+		self.assertEqual(self._pendencia(venda).situacao, "Rejeitada")
+
+		return venda, resultado
+
+	def test_rejeitada_e_gerada_de_novo_com_a_mesma_chave_e_autorizada(self):
+		venda, resultado = self._rejeitada()
+		original = de_json(self._pendencia(venda).nota)["NFe"]["infNFe"]
+		caixa.TestEmissaoNfce._cadastro(self, "Item", ITEM, br_ncm="22021000")
+
+		gerar_de_novo(self._pendencia(venda).name)
+		frappe.db.commit()
+		pendencia = self._pendencia(venda)
+		corrigida = de_json(pendencia.nota)["NFe"]
+		inf = corrigida["infNFe"]
+
+		self.assertEqual((pendencia.situacao, pendencia.exige_tratamento), ("Pendente", 0))
+		self.assertEqual((inf["@Id"], inf["ide"]), (original["@Id"], original["ide"]))
+		ncm = [nota["det"][0]["prod"]["NCM"] for nota in (original, inf)]
+		self.assertEqual(ncm, ["22030000", "22021000"])
+		self.assertIn(resultado["chave_acesso"], str(corrigida["infNFeSupl"]["qrCode"]))
+
+		sefaz = self._rodar(transmitir=_autorizada(), consultar=NAO_CONSTA)
+		(transmitida,) = [c[1] for c in sefaz.chamadas if c[0] == "transmitir"]
+		self.assertIn("22021000", transmitida)
+		self.assertEqual(self._pendencia(venda).situacao, "Autorizada")
+		self.assertEqual(situacao_fiscal("Sales Invoice", venda)["situacao"], "Autorizado")
+
+	def test_correcao_que_muda_o_consumidor_e_recusada(self):
+		venda, _resultado = self._rejeitada()
+		guardada = self._pendencia(venda).nota
+		outro = {"tax_id": "529.982.247-25"}
+		caixa.TestEmissaoNfce._cadastro(self, "Customer", caixa.CONSUMIDOR, **outro)
+
+		with self.assertRaisesRegex(frappe.ValidationError, "o destinatário"):
+			gerar_de_novo(self._pendencia(venda).name)
+
+		frappe.db.rollback()
+		pendencia = self._pendencia(venda)
+		self.assertEqual((pendencia.nota, pendencia.situacao), (guardada, "Rejeitada"))
+
+	def test_so_a_rejeitada_e_gerada_de_novo(self):
+		venda, _resultado = self._em_contingencia()
+
+		with self.assertRaisesRegex(frappe.ValidationError, "Só a nota rejeitada"):
+			gerar_de_novo(self._pendencia(venda).name)
+
+	def _derrubar(self) -> int:
+		"""Duas vendas sem resposta abrem o disjuntor. Devolve o último número usado na série."""
+		for _ in range(2):
+			self._em_contingencia()
+
+		return self._ultimo_numero()
+
+	def _ultimo_numero(self) -> int:
+		return int(frappe.db.get_value("Numeracao Fiscal", SERIE, "ultimo_numero"))
+
+	def _emitir_contando(self, resultado, venda: str = "") -> tuple[str, dict, int]:
+		"""Emite e conta quantas vezes a SEFAZ foi procurada."""
+		venda = venda or self._venda()
+		falso = mock.Mock(side_effect=[resultado])
+
+		with mock.patch.object(base.TransporteFalso, "transmitir", falso):
+			emitida = emitir_nfce(venda)
+
+		frappe.db.rollback()
+
+		return venda, emitida, falso.call_count
+
+	def test_com_a_sefaz_fora_a_venda_nao_espera_nem_deixa_nota_que_nao_houve(self):
+		ultimo = self._derrubar()
+		venda, resultado, chamadas = self._emitir_contando(_autorizada())
+		pendencia = self._pendencia(venda)
+		ide = de_json(pendencia.nota)["NFe"]["infNFe"]["ide"]
+
+		self.assertEqual((chamadas, resultado["situacao"]), (0, contingencia_nfce.SITUACAO_CONTINGENCIA))
+		self.assertEqual(self._ultimo_numero(), ultimo + 1, "consumiu número de nota que não existe")
+		self.assertEqual((pendencia.chave_primeira or "", pendencia.primeira_nota), ("", "Não houve"))
+		self.assertEqual(self._transmissoes(venda), [], "registrou transmissão que não aconteceu")
+		self.assertEqual(ide["xJust"], contingencia_nfce.JUSTIFICATIVA_SEM_TENTAR)
+		self.assertIn("direto em contingência", frappe.db.get_value(PENDENCIA, pendencia.name, "mensagem"))
+
+		for anterior in self.vendas[:-1]:
+			frappe.db.delete(PENDENCIA, {"documento": anterior})
+
+		self.assertEqual(self._rodar(transmitir=_autorizada()).operacoes, ["transmitir"])
+		self.assertEqual(self._pendencia(venda).situacao, "Autorizada")
+		self.assertEqual(situacao_fiscal("Sales Invoice", venda)["situacao"], "Autorizado")
+
+	def test_acabada_a_pausa_uma_venda_procura_a_sefaz_e_normaliza_as_outras(self):
+		self._derrubar()
+		disjuntor_sefaz._gravar(*self.disjuntor, Disjuntor(2, frappe.utils.now_datetime() - PAUSA))
+
+		for _ in range(2):
+			_venda, resultado, chamadas = self._emitir_contando(_autorizada())
+			self.assertEqual((resultado["situacao"], chamadas), ("Autorizado", 1))
+
+	def test_enquanto_a_sonda_espera_as_outras_vendas_nao_vao_com_ela(self):
+		disjuntor_sefaz._gravar(*self.disjuntor, Disjuntor(2, frappe.utils.now_datetime() - PAUSA))
+
+		self.assertTrue(disjuntor_sefaz.vale_tentar(*self.disjuntor))
+		self.assertFalse(disjuntor_sefaz.vale_tentar(*self.disjuntor))
+
+	def test_venda_que_ja_tem_numero_vai_a_sefaz_mesmo_com_o_disjuntor_aberto(self):
+		"""Direto para a contingência, o número já transmitido ficaria sem desfecho na série."""
+		venda = self._venda()
+
+		with self.assertRaises(frappe.ValidationError):
+			self._emitir_com(RespostaTransmissao(codigo="225", mensagem="Falha de schema"), venda)
+
+		self._derrubar()
+		_venda, resultado, chamadas = self._emitir_contando(_autorizada(), venda)
+
+		self.assertEqual((resultado["situacao"], chamadas), ("Autorizado", 1))
+
+	def test_falha_do_cache_nao_desfaz_a_nota_autorizada(self):
+		erro = RuntimeError("OOM command not allowed")
+		metodos = ("get_value", "set_value", "delete_value")
+		cheio = mock.Mock(**{f"{metodo}.side_effect": erro for metodo in metodos})
+
+		with mock.patch.object(disjuntor_sefaz, "_cache", lambda: cheio):
+			venda, resultado = self._emitir_com(_autorizada())
+
+		# O fim da requisição grava; o que ficou por gravar se perde.
+		frappe.db.commit()
+		frappe.db.rollback()
+
+		self.assertEqual(resultado["situacao"], "Autorizado")
+		self.assertEqual(self._transmissoes(venda), ["Autorizado"])
+
+	def test_falha_ao_gravar_no_cache_nao_impede_a_contingencia(self):
+		sem_espaco = mock.Mock(
+			**{"get_value.return_value": None, "set_value.side_effect": RuntimeError("OOM")}
+		)
+
+		with mock.patch.object(disjuntor_sefaz, "_cache", lambda: sem_espaco):
+			venda, resultado = self._em_contingencia()
+
+		frappe.db.rollback()
+		sem_espaco.set_value.assert_called_once()
+		self.assertEqual(resultado["situacao"], contingencia_nfce.SITUACAO_CONTINGENCIA)
+		self.assertEqual(self._pendencia(venda).situacao, "Pendente")
+
+	def test_falha_ao_anotar_o_aviso_fica_registrada_e_nao_para_a_fila(self):
+		vendas = [self._em_contingencia()[0] for _ in range(2)]
+		titulos = [f"NFC-e em contingência: {self._pendencia(venda).name}" for venda in vendas]
+		recusa = RespostaTransmissao(codigo="225", mensagem="Falha de schema")
+
+		with mock.patch.object(fila_nfce, "_anotar_aviso", side_effect=RuntimeError("impasse")):
+			self._rodar(transmitir=recusa, consultar=NAO_CONSTA)
+
+		frappe.db.rollback()
+
+		for venda, titulo in zip(vendas, titulos, strict=True):
+			self.assertTrue(
+				frappe.db.exists("Error Log", {"method": titulo}), "a fila parou antes desta nota"
+			)
+			self.assertEqual(self._pendencia(venda).situacao, "Pendente")
+
+		self.avisos.assert_not_called()
+		self._rodar(transmitir=recusa, consultar=NAO_CONSTA)
+		self.assertEqual([self._pendencia(venda).situacao for venda in vendas], ["Rejeitada"] * 2)
+		self.avisos.assert_called_once()
+
+	def test_falha_ao_avisar_fica_registrada_e_o_aviso_volta(self):
+		self._em_contingencia()
+		amanha = frappe.utils.now_datetime() + timedelta(hours=25)
+		titulo = "NFC-e em contingência: falha ao avisar os responsáveis"
+		antes = frappe.db.count("Error Log", {"method": titulo})
+		self.avisos.side_effect = RuntimeError("sem e-mail")
+
+		with self.assertRaises(RuntimeError):
+			self._rodar(amanha, transmitir=FORA_DO_AR, consultar=FORA_DO_AR)
+
+		frappe.db.rollback()
+		self.assertEqual(frappe.db.count("Error Log", {"method": titulo}), antes + 1)
+
+		self.avisos.reset_mock(side_effect=True)
+		self._rodar(amanha, transmitir=FORA_DO_AR, consultar=FORA_DO_AR)
+		self.avisos.assert_called_once()
+
+	def test_falha_do_banco_na_etapa_dos_avisos_fica_registrada_e_nada_se_perde(self):
+		"""As duas gravações da etapa: apagar o aviso recolhido e marcar o prazo como avisado."""
+		titulo = "NFC-e em contingência: falha ao avisar os responsáveis"
+		recusa = RespostaTransmissao(codigo="225", mensagem="Falha de schema")
+		amanha = frappe.utils.now_datetime() + timedelta(hours=25)
+		gravar = frappe.db.set_value
+
+		for campo, valor, transmitir in (("aviso_a_enviar", "", recusa), ("prazo_avisado", 1, FORA_DO_AR)):
+			with self.subTest(campo=campo):
+				self._em_contingencia()
+				antes = frappe.db.count("Error Log", {"method": titulo})
+				self.avisos.reset_mock()
+
+				def falhar(doctype, name, field=None, value=None, *args, _alvo=(campo, valor), **kwargs):
+					if (field, value) == _alvo:
+						raise RuntimeError("impasse")
+
+					return gravar(doctype, name, field, value, *args, **kwargs)
+
+				with mock.patch.object(frappe.db, "set_value", falhar), self.assertRaises(RuntimeError):
+					self._rodar(amanha, transmitir=transmitir, consultar=NAO_CONSTA)
+
+				frappe.db.rollback()
+				self.assertEqual(frappe.db.count("Error Log", {"method": titulo}), antes + 1)
+				self.avisos.assert_not_called()
+
+				self._rodar(amanha, transmitir=transmitir, consultar=NAO_CONSTA)
+				self.avisos.assert_called_once()
+
+	def test_pendencia_nao_transmitida_nao_se_apaga(self):
+		"""Apagada, o cupom que o consumidor levou nunca chegaria à SEFAZ."""
+		venda, _ = self._em_contingencia()
+		nome = self._pendencia(venda).name
+
+		with self.assertRaises(frappe.ValidationError):
+			frappe.delete_doc(PENDENCIA, nome, ignore_permissions=True, force=True)
+
+		frappe.db.rollback()
+		self.assertEqual(self._pendencia(venda).situacao, "Pendente")
+
+		self._rodar(transmitir=_autorizada(), consultar=NAO_CONSTA)
+		self.assertEqual(self._pendencia(venda).situacao, "Autorizada")
+		frappe.delete_doc(PENDENCIA, nome, ignore_permissions=True, force=True)
+		self.assertFalse(frappe.db.exists(PENDENCIA, nome))
+
+	def test_a_pendencia_nao_aceita_dizer_que_houve_e_que_nao_houve(self):
+		venda, _ = self._em_contingencia()
+		pendencia = frappe.get_doc(PENDENCIA, self._pendencia(venda).name)
+		pendencia.primeira_nota = "Não houve"
+
+		with self.assertRaises(frappe.ValidationError):
+			pendencia.save(ignore_permissions=True)

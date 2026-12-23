@@ -332,14 +332,12 @@ Já registrado em `docs/nfce-qrcode.md` como pendente com fonte inacessível. Co
 - Percentual varia por estado e por produto; fonte única não encontrada.
 - Inventar número seria criar regra fiscal sem base.
 
-### 5.5 NFC-e não sai do POS do ERPNext
+### 5.5 NFC-e do caixa: falta homologar
 
-**Atualizado em 2026-12-22:** sai do `Sales Invoice` do caixa, on-line. O que falta está em `docs/nfce-pos.md`.
+**Pago em 2026-12-23:** a NFC-e sai do `Sales Invoice` do caixa e do `POS Invoice`, com contingência off-line e
+regeração da nota rejeitada (`docs/nfce-pos.md`, `docs/nfce-contingencia.md`). Nada foi transmitido a uma SEFAZ de
+verdade: a homologação exige certificado e CSC.
 
-- `POS Invoice` não recebe campo fiscal nenhum.
-- Depende do change `emitir-nfce-do-pos`.
-- **Contingência off-line feita em 2026-12-22** (`docs/nfce-contingencia.md`). Falta regerar com a mesma
-  chave a nota rejeitada depois da contingência.
 - **Cupom impresso feito em 2026-12-22** (`docs/nfce-pos.md`), pela versão 4.2 do manual do DANFE NFC-e. Falta conferir
   a versão 6.0 (março/2025), que não foi possível ler, e o QR Code no portal de homologação.
 - **Inutilização sem resposta da SEFAZ** (qualquer série): a tentativa não fica registrada, e repeti-la é recusado se a
@@ -348,6 +346,26 @@ Já registrado em `docs/nfce-qrcode.md` como pendente com fonte inacessível. Co
   com outra chave, sem consultar a primeira. Se ela tiver sido autorizada, a SEFAZ recusa a segunda por duplicidade, e
   a venda fica sem a chave certa. O registro `Transmissao Fiscal` pendente guarda a chave a consultar, e a tela mostra
   "Pendente". O mesmo vale para o cancelamento, a carta de correção e o encerramento sem resposta.
+
+### 5.6 Achados do estudo do Frappe — 2026-12-23
+
+Detalhe e provas em [`frappe-por-dentro.md`](frappe-por-dentro.md). **Os três foram pagos no mesmo dia:**
+
+- a rodada da contingência respeita o limite de tempo e registra a interrupção;
+- `lxml` está declarado no `pyproject.toml`, e `tests/test_dependencias.py` vigia as bibliotecas importadas;
+- todo parâmetro exposto tem tipo, e `tests/test_whitelist_com_permissao.py` vigia.
+
+### 5.7 O que a trilha de auditoria não cobre — 2026-12-23
+
+Todo DocType do app guarda histórico de alterações, e nenhum papel tem permissão de escrever ou apagar `Transmissao Fiscal`. Faltam:
+
+- **`Pendencia Nfce` rejeitada ou denegada pode ser apagada** pelo System Manager, e com ela o caso que falta tratar. A
+  pendente não pode mais, desde 2026-12-23 (`on_trash`).
+- **XML dos eventos** (cancelamento, carta de correção, encerramento): só a resposta da SEFAZ é guardada.
+- **Inutilização sem resposta** não deixa registro (ver 5.5).
+- **Chave, protocolo e contador de numeração** são gravados com `db_set`, que não gera histórico. A emissão autorizada
+  tem o seu `Transmissao Fiscal`; o contador não tem trilha própria.
+- **Abertura e fechamento do disjuntor** só aparecem na mensagem das pendências.
 
 ### 5.2 Os 69 itens declarados em `docs/`
 
@@ -765,9 +783,9 @@ um DocType **ligado e ausente do mapa** cairia em nota modelo 55 sem erro. Para 
 isso faz a combinação CST/cClassTrib passar pela tabela errada — aprovada aqui, rejeitada
 pela SEFAZ.
 
-### 🔴 Gap novo: NFC-e não sai do POS do ERPNext
+### ✅ NFC-e não saía do POS do ERPNext
 
-**Pago em parte em 2026-12-22**, ver 5.5.
+**Pago em 2026-12-23**, ver 5.5. O texto abaixo é o registro de quando o gap foi medido.
 
 `POS Invoice` é o documento de ponto de venda do ERPNext e **não recebe campo fiscal
 nenhum**. A NFC-e do app é emitida a partir de `Sales Invoice` com modelo 65.

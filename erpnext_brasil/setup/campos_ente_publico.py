@@ -13,7 +13,7 @@ from erpnext_brasil.fiscal.impostos.retencao_publica import DISPENSADO, NATUREZA
 
 __all__ = ["get_custom_fields"]
 
-DE_VENDA = ("Sales Order", "Delivery Note", "Sales Invoice")
+DE_VENDA = ("Sales Order", "Delivery Note", "Sales Invoice", "POS Invoice")
 DE_COMPRA = ("Purchase Order", "Purchase Receipt", "Purchase Invoice")
 COM_NFE = ("Delivery Note", "Sales Invoice")
 

@@ -15,6 +15,22 @@ transporte falso, e o XML foi conferido no XSD oficial (`scripts/conferir_contin
 4. Autorizada, encerra. Rejeitada ou denegada, sai da fila e avisa os responsáveis: o cupom já foi entregue.
 5. Passadas 24 horas, avisa uma vez, e continua tentando.
 
+A rodada do agendador para de começar notas depois de 180 segundos, e o resto fica para a seguinte. Se ainda assim o
+limite da tarefa estourar, a interrupção fica no `Error Log`.
+
+### O disjuntor: não esperar por quem não responde
+
+Cada emissão sem resposta pode custar 30 segundos, com o consumidor no caixa. Depois de **duas falhas seguidas**, a venda
+vai direto para a contingência. A cada **dois minutos**, uma venda procura a SEFAZ; se houver resposta, mesmo que de
+recusa, tudo volta ao normal. Falha de mais de dez minutos é esquecida. Os três números são escolha deste app
+(`fiscal/disjuntor.py`).
+
+- Vale por empresa e ambiente, e só com a contingência ligada.
+- Não há primeira nota: nenhum número é gasto, e a pendência diz **Não houve**, com o motivo na mensagem.
+- A venda que já tem número vai à SEFAZ mesmo assim; senão, o número anterior ficaria sem desfecho.
+- NF-e, CT-e e MDF-e não usam o disjuntor: não têm contingência no app.
+- Abrir e fechar não ficam registrados à parte. O rastro é a mensagem de cada pendência.
+
 ### A primeira nota
 
 A nota normal que ficou sem resposta pode ter sido autorizada. Encerrada a contingência, o app consulta a chave dela:
@@ -29,6 +45,16 @@ A nota normal que ficou sem resposta pode ter sido autorizada. Encerrada a conti
 O cancelamento por substituição vale por até 168 horas (NT 2018.004), a UF pode reduzir, e **São Paulo não o
 habilitou**: lá, trate com o contador. O cancelamento comum da NFC-e é de 30 minutos.
 
+### A nota rejeitada depois da contingência
+
+Corrija o cadastro que a SEFAZ recusou e use **Gerar a nota de novo** na pendência. A nota é montada outra vez com o
+mesmo número, a mesma chave e a mesma data, e volta para a fila.
+
+O Ajuste SINIEF 19/16 (cláusula décima primeira, § 1º, III, "a") veda mudar as variáveis do imposto, o remetente, o
+destinatário e a data. O app compara as duas notas e recusa a nova se algo disso mudou, dizendo o quê. NCM, descrição e
+inscrição estadual podem mudar; quantidade, valor e tributação da linha vêm da venda enviada e não mudam. Se o erro
+estiver neles, leve o caso ao contador. A nota **denegada** não se corrige.
+
 ### O cupom
 
 Sai em duas vias enquanto a nota está pendente, com "EMITIDA EM CONTINGÊNCIA / Pendente de autorização" em dois lugares
@@ -37,7 +63,6 @@ de cada uma. Autorizada a nota, a reimpressão traz o protocolo e deixa de se di
 
 ### O que falta
 
-- **Nota rejeitada depois da contingência**: corrigir e regerar com o mesmo número e a mesma chave não está no app.
 - Homologação, que exige certificado e CSC.
 
 ## Registro das fontes

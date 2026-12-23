@@ -23,10 +23,10 @@ def _percentual(valor) -> Decimal | None:
 def simular_split(
 	nota: str,
 	procedimento: str = "padrao",
-	percentual_ibs=None,
-	percentual_cbs=None,
-	ibs_extinto=0,
-	cbs_extinta=0,
+	percentual_ibs: str | float | None = None,
+	percentual_cbs: str | float | None = None,
+	ibs_extinto: str | float = 0,
+	cbs_extinta: str | float = 0,
 ) -> dict:
 	"""Simula o split payment das parcelas de uma nota, para a tela. Só lê: não grava nada nem altera a nota.
 

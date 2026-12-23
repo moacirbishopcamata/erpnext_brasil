@@ -41,6 +41,7 @@ from collections import defaultdict
 from decimal import Decimal
 
 import frappe
+from frappe import _
 
 from erpnext_brasil.contabil.efd_bloco_c import (
 	EMISSAO_PROPRIA,
@@ -56,6 +57,7 @@ from erpnext_brasil.contabil.efd_bloco_c import (
 	montar_c190,
 	montar_c990,
 )
+from erpnext_brasil.contabil.efd_icms_ipi import EfdInvalido
 from erpnext_brasil.fiscal.documento.chave_acesso import ler_chave
 from erpnext_brasil.fiscal.documento.situacao_icms import origem_da_mercadoria
 from erpnext_brasil.integracao.configuracao_fiscal import serie_padrao
@@ -68,10 +70,11 @@ ZERO = Decimal("0.00")
 SITUACAO_REGULAR = "00"
 SITUACAO_CANCELADO = "02"
 
-# `Sales Invoice` é saída e de emissão própria; `Purchase Invoice` é entrada, e quem
+# `Sales Invoice` e `POS Invoice` são saída e de emissão própria; `Purchase Invoice` é entrada, e quem
 # emitiu foi o fornecedor — daí `IND_EMIT` diferente e o participante ser outro campo.
 _ORIGENS = {
 	"Sales Invoice": (OPERACAO_SAIDA, EMISSAO_PROPRIA, "customer"),
+	"POS Invoice": (OPERACAO_SAIDA, EMISSAO_PROPRIA, "customer"),
 	"Purchase Invoice": (OPERACAO_ENTRADA, EMISSAO_TERCEIROS, "supplier"),
 }
 
@@ -151,6 +154,14 @@ def _documento_fiscal(doc, doctype: str, serie: str) -> DocumentoFiscal:
 		valor_icms=_somar_linhas(doc, "br_valor_icms"),
 		**federais,
 	)
+
+
+def _c100(doc, doctype: str, serie: str) -> dict:
+	"""O `C100` do documento. O que o leiaute recusa para o arquivo inteiro, dizendo qual documento corrigir."""
+	try:
+		return montar_c100(_documento_fiscal(doc, doctype, serie))
+	except EfdInvalido as erro:
+		frappe.throw(f"{_(doctype)} {doc.name}: {erro}", title=_("Documento fora do leiaute da EFD"))
 
 
 def _indicador_frete(doc) -> str:
@@ -259,7 +270,7 @@ def bloco_c_do_periodo(company: str, data_inicial: str, data_final: str) -> list
 		)
 
 		for doc in documentos:
-			linhas.append(montar_c100(_documento_fiscal(doc, doctype, serie)))
+			linhas.append(_c100(doc, doctype, serie))
 
 			# Documento cancelado não tem registro filho — a regra é a mesma do Bloco D.
 			if doc.docstatus == 2:

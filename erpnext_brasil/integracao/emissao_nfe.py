@@ -99,6 +99,14 @@ def recusar_consolidada(doc) -> None:
 		)
 
 
+def _recusar_venda_publica_do_caixa(doc) -> None:
+	"""O `POS Invoice` não tem empenho, operação nem retenção, que a nota ao ente público leva."""
+	if doc.doctype == "POS Invoice" and doc.get("br_ente_publico"):
+		frappe.throw(
+			_("{0} é venda a ente público: fature por Sales Invoice, fora do caixa.").format(doc.name)
+		)
+
+
 def recusar_ja_emitido(doc) -> None:
 	"""Uma venda tem um documento fiscal só: NF-e **ou** NFC-e. A SEFAZ aceitaria as duas, e o imposto dobraria."""
 	if doc.get("br_chave_acesso"):
@@ -133,6 +141,7 @@ def emitir_nfe(
 	doc.check_permission("submit")
 	recusar_consolidada(doc)
 	recusar_ja_emitido(doc)
+	_recusar_venda_publica_do_caixa(doc)
 
 	ambiente = ambiente_sefaz_da_empresa(doc.company)
 	serie = serie_padrao(doc.company, MODELO_NFE)
@@ -190,12 +199,14 @@ def concluir_emissao(
 	ao_assinar=None,
 	sigla: str = "NF-e",
 	ao_faltar_resposta=None,
+	ao_responder=None,
 ) -> dict:
 	"""Assina, transmite, registra e grava a chave. O trecho que a NF-e e a NFC-e têm em comum.
 
 	`ao_assinar` recebe a árvore assinada e devolve a que será enviada (na NFC-e, com o QR Code).
 	`ao_faltar_resposta` recebe `(chave, resposta)` e assume quando a SEFAZ não respondeu (a contingência da NFC-e).
 	Sem ele, a falta de resposta é erro para quem clicou, e o registro fica como pendente.
+	`ao_responder` recebe toda resposta, inclusive a falta dela (o disjuntor da NFC-e).
 	"""
 	chave = arvore["NFe"]["infNFe"]["@Id"].removeprefix("NFe")
 	assinada, pfx, senha = assinar_nota(arvore, doc.company)
@@ -223,6 +234,10 @@ def concluir_emissao(
 	)
 
 	resposta = resposta_da_sefaz(lambda: transporte.transmitir(assinada))
+
+	if ao_responder:
+		ao_responder(resposta)
+
 	registro = registrar_autorizacao(doc, assinada, resposta, ambiente, chave, instante.deslocamento_ms)
 
 	# Antes de qualquer `commit`, que soltaria a trava da venda e deixaria um segundo clique emitir outra nota.

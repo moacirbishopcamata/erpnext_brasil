@@ -44,6 +44,18 @@ class TestModeloDoCupom(unittest.TestCase):
 		self.assertEqual(re.sub(r"[ -]", "_", NOME).lower(), PASTA.name)
 		self.assertTrue((PASTA / "__init__.py").exists() and (PASTA.parent / "__init__.py").exists())
 
+	def test_o_caixa_tem_um_modelo_que_o_perfil_dele_enxerga(self):
+		"""O `POS Profile` filtra os modelos por `doc_type = POS Invoice`, qualquer que seja o documento da venda."""
+		pasta = PASTA.parent / "cupom_nfc_e_do_caixa"
+		dados = json.loads((pasta / "cupom_nfc_e_do_caixa.json").read_text(encoding="utf-8"))
+		modelo = (pasta / "cupom_nfc_e_do_caixa.html").read_text(encoding="utf-8")
+		(incluido,) = re.findall(r'include "erpnext_brasil/(.+?)"', modelo)
+
+		self.assertEqual((dados["name"], dados["doc_type"]), ("Cupom NFC-e do Caixa", "POS Invoice"))
+		self.assertEqual((dados["standard"], dados["custom_format"]), ("Yes", 1))
+		self.assertEqual(RAIZ / incluido, PASTA / "cupom_nfc_e.html")
+		self.assertTrue((pasta / "__init__.py").exists())
+
 	def test_a_tela_abre_o_modelo_pelo_nome_certo(self):
 		tela = (RAIZ / "public" / "js" / "emissao_nfe.js").read_text(encoding="utf-8")
 
