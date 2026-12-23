@@ -168,7 +168,8 @@ class NavegadorDeEstoque {
 
 		this.corpo.find("[data-endereco]").on("click", (e) => {
 			const alvo = $(e.currentTarget);
-			this.navegar_para(alvo.attr("data-endereco"), alvo.attr("data-rotulo"));
+			// "Topo" vem com o atributo vazio, e vazio não é endereço: viraria um passo sem nome na trilha.
+			this.navegar_para(alvo.attr("data-endereco") || null, alvo.attr("data-rotulo"));
 		});
 
 		this.corpo.find("[data-conteudo]").on("click", (e) => {
@@ -191,7 +192,7 @@ class NavegadorDeEstoque {
 		// O botão "ver o que tem aqui" só aparece dentro de um endereço: no topo ele
 		// significaria "o estoque inteiro", que é relatório, não navegação.
 		const ver_conteudo = atual
-			? `<button class="btn btn-xs btn-default" data-conteudo="${frappe.utils.escape_html(
+			? `<button class="btn btn-sm btn-default" data-conteudo="${frappe.utils.escape_html(
 					atual.nome
 				)}">${__("Ver o que tem aqui")}</button>`
 			: "";
