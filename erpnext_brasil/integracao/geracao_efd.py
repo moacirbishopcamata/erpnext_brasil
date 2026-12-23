@@ -46,6 +46,7 @@ a data saindo como `2026-01-01` na abertura e a gravação recusada. O arquivo *
 
 import frappe
 from frappe import _
+from frappe.rate_limiter import rate_limit
 
 from erpnext_brasil.contabil.arquivo_sped_registro import FINALIDADE_ORIGINAL, TIPO_EFD_ICMS_IPI
 from erpnext_brasil.contabil.efd_arquivo import montar_arquivo_efd, serializar_arquivo_efd
@@ -89,6 +90,8 @@ def _bloco_zero(company: str, address: str, data_inicial: str, data_final: str) 
 
 
 @frappe.whitelist(methods=["POST"])
+# Lê o período inteiro dentro do pedido: repetida sem limite, ocuparia todos os processos do servidor.
+@rate_limit(limit=10, seconds=60)
 def gerar_efd(company: str, address: str, data_inicial: str, data_final: str) -> dict:
 	"""Gera o arquivo do período e cria o `Arquivo SPED` correspondente.
 

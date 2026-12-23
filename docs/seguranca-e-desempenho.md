@@ -41,6 +41,27 @@ corpo como o `POST`. Serve para consulta com filtro grande ou com dado que não 
   falharia. O CNPJ e o CEP consultados já vão no corpo. Vale trocar quando o piso subir para 16.63.
 - SEFAZ e eSocial são SOAP, que exige `POST`; ViaCEP e consulta de CNPJ só oferecem `GET`.
 
+## Negação de serviço (DDoS)
+
+Ataque volumétrico se barra **antes** do Frappe, na rede. O app só pode evitar que um pedido ocupe o servidor sozinho.
+
+**No app**
+- Nenhum método é anônimo: sem login, nada do app executa.
+- A geração da EFD e da ECF aceita 10 pedidos por minuto por endereço; CNPJ e CEP já tinham limite.
+- "Lacunas de Numeracao" percorria todos os números até o contador, que vai a 999.999.999: um valor digitado errado
+  prendia o processo. Agora percorre só os conhecidos.
+- Planilha importada que passe de 50 MB descompactada é recusada, porque um ZIP pequeno pode se expandir a gigabytes.
+- A emissão em massa tem teto de documentos e vai para a fila; o bloqueio 656 da SEFAZ suspende as chamadas.
+
+**No site e na rede**, com quem administra:
+- Ponha o site atrás de um serviço com proteção contra DDoS (Cloudflare, AWS Shield ou o do provedor) e feche a porta do
+  servidor para o resto, ou o atacante o contorna pelo IP.
+- Ligue o limite global do Frappe, que conta segundos de processamento por janela e vem desligado. O valor depende do
+  servidor: `bench --site <site> set-config -p rate_limit '{"window": 3600, "limit": 3600}'`.
+- No `nginx`, use `limit_req` em `/api/method/login` e em `/api/`, com o IP real do visitante configurado. Sem ele, atrás
+  de um proxy todos parecem o mesmo endereço, e o limite por IP bloqueia todo mundo junto.
+- Mais de um processo web: com um só, um relatório longo para o site.
+
 ## Depende de quem administra
 
 - **GitHub**: a varredura de segredos, o bloqueio de push com segredo e os alertas do Dependabot estão desligados no

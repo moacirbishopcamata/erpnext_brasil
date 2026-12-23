@@ -11,6 +11,7 @@ espera, e não depende de baixar 157 KB do Portal da NF-e a cada execução.
 import io
 import unittest
 import zipfile
+from unittest import mock
 
 from erpnext_brasil.fiscal.codigos.classificacao import (
 	formato_valido_cclasstrib,
@@ -71,6 +72,12 @@ class TestLeitorXlsx(unittest.TestCase):
 		linhas = ler_planilha(arquivo)
 
 		self.assertEqual(linhas, [{"A": "A", "B": "B"}, {"A": "1", "B": "2"}])
+
+	def test_planilha_que_se_expande_demais_e_recusada(self):
+		arquivo = _montar_xlsx({"cst": [["A" * 2000]]})
+
+		with mock.patch("erpnext_brasil.fiscal.codigos.xlsx.TAMANHO_MAXIMO", 1000):
+			self.assertRaises(ValueError, ler_planilha, arquivo)
 
 	def test_descarta_linha_totalmente_vazia(self):
 		arquivo = _montar_xlsx({"cst": [["A"], [""], ["B"]]})
