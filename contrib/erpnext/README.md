@@ -56,9 +56,12 @@ A devolução é este diretório: público e sob a GPL-3.0, serve a quem mantém
 
 ## Diferenças que não dão erro
 
-A issue 56241 descreve casos em que o PostgreSQL responde sem erro, mas diferente do MariaDB. **Não os auditamos na v16:**
+A issue 56241 descreve casos em que o PostgreSQL responde sem erro, mas diferente do MariaDB. Auditados na 16.64.0 em
+2026-12-23 e **ainda não corrigidos** por estes patches: 14 de 17 casos diferem. Os que pesam mais:
 
-- comparação exata distingue maiúsculas e acentos (e-mail, código de barras, número de nota);
-- nulos vêm primeiro na ordem decrescente, o que pode trocar o preço escolhido por `valid_from`;
-- `MAX()` de texto segue outra ordem alfabética;
-- divisão por zero é erro, e no MariaDB é nulo.
+- com preço base sem data inicial, o PostgreSQL escolhe o preço base, e não o vigente, na venda e no PDV;
+- comparação exata distingue maiúsculas e acentos: passam nota de fornecedor, código de barras, item e e-mail repetidos;
+- divisão por zero é erro, e no MariaDB é nulo: a ficha técnica para se a matéria-prima estiver com saldo zero.
+
+Lista completa, limites e como repetir com `prova_silencio.py`:
+[`docs/auditoria-postgresql-v16.md`](../../docs/auditoria-postgresql-v16.md).
