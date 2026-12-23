@@ -359,7 +359,8 @@ Detalhe e provas em [`frappe-por-dentro.md`](frappe-por-dentro.md). **Os três f
 
 Todo DocType do app guarda histórico de alterações, e nenhum papel tem permissão de escrever ou apagar `Transmissao Fiscal`. Faltam:
 
-- **`Pendencia Nfce` pode ser apagada** pelo System Manager, mesmo pendente: o cupom já entregue nunca seria transmitido.
+- **`Pendencia Nfce` rejeitada ou denegada pode ser apagada** pelo System Manager, e com ela o caso que falta tratar. A
+  pendente não pode mais, desde 2026-12-23 (`on_trash`).
 - **XML dos eventos** (cancelamento, carta de correção, encerramento): só a resposta da SEFAZ é guardada.
 - **Inutilização sem resposta** não deixa registro (ver 5.5).
 - **Chave, protocolo e contador de numeração** são gravados com `db_set`, que não gera histórico. A emissão autorizada

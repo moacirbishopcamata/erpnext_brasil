@@ -34,6 +34,7 @@ from frappe.model.document import Document
 from erpnext_brasil.fiscal.contingencia_nfce import (
 	SituacaoDaPendencia,
 	SituacaoDaPrimeiraNota,
+	deve_tentar_autorizar,
 	exige_tratamento_humano,
 	transmitir_ate,
 )
@@ -60,6 +61,15 @@ class PendenciaNfce(Document):
 			self.transmitir_ate = transmitir_ate(frappe.utils.get_datetime(self.emitida_em))
 
 		self.exige_tratamento = int(exige_tratamento_humano(self._situacao()))
+
+	def on_trash(self) -> None:
+		"""A pendente é a única coisa que leva à SEFAZ o cupom já entregue. Vale para todos, até o Administrator."""
+		if deve_tentar_autorizar(self._situacao()):
+			frappe.throw(
+				_(
+					"A NFC-e {0} ainda não foi transmitida à SEFAZ, e o cupom já foi entregue. Transmita antes."
+				).format(self.name)
+			)
 
 	def _situacao(self) -> SituacaoDaPendencia:
 		"""A situação como valor do domínio.
