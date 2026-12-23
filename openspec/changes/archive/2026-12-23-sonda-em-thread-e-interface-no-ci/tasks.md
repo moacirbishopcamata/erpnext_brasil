@@ -7,7 +7,7 @@
 ## 2. Interface coberta e no CI (CH-06)
 
 - [x] 2.1 Testar os ramos de erro de `_gravar_banco` (OSError e JSON ilegível) e de `_copiar_new_site` (valor recusado) — verificar com a cobertura de `app.py` subindo e esses trechos fora da lista de linhas sem cobertura.
-- [ ] 2.2 (**feito no `ci.yml`; só se prova no primeiro run do CI do PR**) Acrescentar ao job `cherry` do CI `xvfb` e `python3-tk`, `xvfb-run` nos testes e um segundo piso de cobertura para `app.py`, mantendo o de 95% do núcleo — verificar com o job verde no PR (o único lugar onde isso se prova) e o tempo dele.
+- [x] 2.2 (provado em 2026-12-23 no CI do PR 54: job verde em 27 s, 162 testes, núcleo em 100% e `app.py` em 91%) Acrescentar ao job `cherry` do CI `xvfb` e `python3-tk`, `xvfb-run` nos testes e um segundo piso de cobertura para `app.py`, mantendo o de 95% do núcleo — verificar com o job verde no PR (o único lugar onde isso se prova) e o tempo dele.
 - [x] 2.3 Definir o piso de `app.py` dois pontos abaixo da cobertura medida, e dizer no `docs/cherry.md` por quê — verificar relendo o doc.
 
 ## 3. Versão e documentação

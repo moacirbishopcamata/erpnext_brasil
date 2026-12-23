@@ -37,7 +37,7 @@
 
 - [x] 6.1 Criar o DocType de respostas regulatórias por empresa e ano‑calendário (`0010`, `0020`, CEBAS), sem padrão, distinguindo sugestão de confirmado e declarando o que cada campo aceita — verificar com bench: salvar, reler por outro caminho e comparar; valor salvo não é sobrescrito por sugestão.
 - [x] 6.2 Implementar a geração integrada em `integracao/` (aplicabilidade, respostas, montagem, `Arquivo SPED` tipo ECF), com `has_permission` antes de qualquer leitura e sem `ignore_permissions` — verificar com `tests/test_whitelist_com_permissao.py` verde e teste de bench em que usuário sem papel recebe `PermissionError` sem registro criado.
-- [ ] 6.3 Expor a ação na tela da empresa com o resultado listando as etapas fora do sistema (importar no PVA, ECD transmitida, ECF anterior no Lucro Real) — verificar manualmente no bench e registrar em `docs/ecf-estado.md`.
+- [x] 6.3 Expor a ação na tela da empresa com o resultado listando as etapas fora do sistema (importar no PVA, ECD transmitida, ECF anterior no Lucro Real) — verificar manualmente no bench e registrar em `docs/ecf-estado.md`.
 
 ## 7. Fechamento
 
