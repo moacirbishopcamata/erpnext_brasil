@@ -1,8 +1,46 @@
 # NFS-e nacional — fontes lidas e o que elas dizem
 
-Levantamento de **2026-10-26** para a change `nfse-e-modais-de-transporte` (tarefa 1.1). Cada arquivo foi baixado de `gov.br/nfse` para um diretório novo e vazio, fora do repositório, e o ZIP foi extraído recusando caminho suspeito. O texto lido é o do disco, não resumo de busca.
+Levantamento de **2026-10-26** para a change `nfse-e-modais-de-transporte` (tarefa 1.1), **atualizado em 2026-12-23** (tarefa 4.1). Cada arquivo foi baixado de `gov.br/nfse` para um diretório novo e vazio, fora do repositório, e o ZIP foi extraído recusando caminho suspeito. O texto lido é o do disco, não resumo de busca.
 
-## Dois pacotes de esquemas, e eles não são o mesmo leiaute
+## Decisão de 2026-12-23: o alvo é o leiaute 1.02 (tarefa 4.1)
+
+O portal resolveu a dúvida de outubro. A página *Documentação Atual (Produção)*, modificada em 18/12/2026, declara **dois endpoints de produção em operação paralela**:
+
+| | Ambiente 1 | Ambiente 2 |
+|---|---|---|
+| Leiaute | `1.01` (NT 004 + NT 007) | `1.02` (NT 009) |
+| Sefin Nacional | `https://sefin.nfse.gov.br/SefinNacional/docs/index` | `https://sefin.nfse.gov.br/v2/docs/index` |
+| ADN | `https://adn.nfse.gov.br/docs/index.html` | `https://adn.nfse.gov.br/v2/docs/index.html` |
+| Pacote de XSD | `esquemas-xsd-v1.01-20260209.zip` | `esquemas-xsd-v1.02-20261208.zip` |
+| SHA-256 do pacote | `e7935cbd9470527c6cc32984c1b2263e614183bf0139ce2733eaaed2de9a8072` | `1674752917cda3f7d7ba318c4550e2dd9a1c5af93009680f24f42616db4529e3` |
+
+- O pacote `1.02` de Produção é **idêntico, byte a byte**, ao `esquemas-xsd-producao-restrita-20261208.zip`. O de Produção Restrita de 20/10/2026, o segundo alvo cogitado em outubro, **saiu do portal** e não é mais alvo de nada.
+- A notícia de 08/12/2026 (`…/noticias/releases-1-2-e-3-em-producao`) diz que os endpoints novos só aceitam documentos `1.02` e que os antigos ficam disponíveis durante a transição. A data do desligamento **não foi divulgada**: sairá em Nota Técnica.
+
+**Decisão do projeto:** emitir em `1.02` (`LEIAUTE_ALVO`, em `fiscal/leiaute_nfse.py`) e manter o `1.01` como segundo alvo de conformidade enquanto o endpoint dele existir. Escolher o `1.02` é decisão nossa, porque o portal aceita os dois. Os motivos: o `1.01` tem o desligamento anunciado, e só o `1.02` admite CNPJ alfanumérico. A versão é sempre um argumento explícito.
+
+### O que a Nota Técnica nº 009 v1.02 (23/10/2026) muda para este app
+
+Lida do PDF (`…/rtc/nt-009-se-cgnfse-v1-02.pdf`, 25 páginas, SHA-256 `1f68683881d15ec09af01a786ed52861dad0af18d5878665d23d082a5f75a3b0`):
+
+| Seção | Mudança | Consequência |
+|---|---|---|
+| 2.1 | CNPJ passa a caractere em todos os campos | identificadores com letras (tarefa 4.2) |
+| 2.2 | `finNFSe` muda de grupo; nascem as notas de ajuste | tarefa 4.3 |
+| 2.3 | `vDedRed` e `gReeRepRes` viram `vAjusteBC`; há tipos próprios de saúde (`6` repasse de plano de saúde, `105` glosa de serviços de saúde) | tarefas 4.3 e 5.x |
+| 2.4 | Simples: `opSimpNac = 4` (optante pendente), `regApIBSCBSSN`, `cAtvSN` | **não está em produção**: é a Release 4, "em desenvolvimento" no cronograma do portal. O XSD `1.02` ainda só aceita `opSimpNac` de 1 a 3 |
+| 2.11 | `indDest` e `dest` sobem para `infDPS` | tarefa 4.3 |
+| **2.17** | **a chave da NFS-e muda de composição**: o código de 9 dígitos vira série da DPS (5) + código alfanumérico (4) | a mesma sequência de 50 posições se lê de dois jeitos; quem lê precisa saber o leiaute (tarefa 4.2) |
+
+O `TSIdNFSe` do `1.02` também diz que o dígito verificador segue "baseado no módulo 11", com as letras tratadas pela representação numérica. **Os pesos e a ordem não estão escritos** no XSD nem no Anexo I, então o app continua sem calcular o dígito.
+
+**Série da DPS** (Anexo I das duas versões, regra `E0010`): `00001` a `49999` é a faixa do aplicativo próprio; 50000 a 69999 é do emissor móvel, 70000 a 79999 do emissor web e 80000 a 89999 da transcrição manual. O campo de série da empresa (tarefa 3.3) precisa recusar o que passar de 49999.
+
+**IBS e CBS**: para o Simples, a obrigação começa em 01/01/2027, e em 01/03/2027 para plataformas digitais e os subitens 1.03, 1.05, 1.09 e 16.01. Fonte: notícia do CGNFS-e de 13/11/2026 sobre o Ato Conjunto RFB/CGIBS nº 7/2026; o ato em si não foi lido.
+
+## Os dois pacotes de outubro (histórico)
+
+> Comparação feita em 2026-10-26 com o pacote de Produção Restrita de 20/10/2026, que não existe mais no portal. Vale como descrição geral do que a NT 009 muda; os padrões exatos são os do pacote `1.02` de 08/12/2026.
 
 O portal mantém a documentação em seções distintas. Duas delas trazem esquemas XSD da DPS e da NFS-e na versão `1.01`, com datas e conteúdos diferentes:
 
@@ -23,7 +61,7 @@ Comparação estrutural dos dois (script `comparar_xsd.py`, `lxml`, tipos e elem
 - **Tomador**: `xNome` do `TCInfoPessoa` passa de obrigatório a opcional.
 - **Textos livres** (`TSDesc*`): passam a exigir ao menos um caractere que não seja espaço.
 
-**Não está resolvido qual dos dois vale em produção hoje.** A notícia do portal (`gov.br/nfse/pt-br/noticias/plataforma-nfs-e-disponibiliza-novas-evolucoes-em-producao-restrita-e-divulga-cronograma-de-implantacao`) diz que o CNPJ alfanumérico foi para a Produção Restrita em 2026-07-27 e entraria em Produção em 2026-08-10, mas a página da documentação atual continua listando o pacote de fevereiro (numérico), atualizada em 2026-08-15. Uma de duas: a documentação atual ficou desatualizada, ou a promoção do leiaute novo não ocorreu como previsto. **O código não deve assumir um dos dois sem a decisão registrada** (ver "Consequências para a change").
+**Não estava resolvido, em outubro, qual dos dois valia em produção** (resolvido em 2026-12-23, acima). A notícia do portal (`gov.br/nfse/pt-br/noticias/plataforma-nfs-e-disponibiliza-novas-evolucoes-em-producao-restrita-e-divulga-cronograma-de-implantacao`) diz que o CNPJ alfanumérico foi para a Produção Restrita em 2026-07-27 e entraria em Produção em 2026-08-10, mas a página da documentação atual continua listando o pacote de fevereiro (numérico), atualizada em 2026-08-15. Uma de duas: a documentação atual ficou desatualizada, ou a promoção do leiaute novo não ocorreu como previsto. **O código não deve assumir um dos dois sem a decisão registrada** (ver "Consequências para a change").
 
 ## Arquivos baixados
 
@@ -46,7 +84,16 @@ Produção Restrita (`https://www.gov.br/nfse/pt-br/biblioteca/documentacao-tecn
 | `anexo_ii-sefin_adn-pedregevt_evt-snnfse_prodrest-v1-01-20261020.xlsx` | Anexo II, 2026-10-20 | `6e0660d18def5dc674923f0e2f3731ada5bdbfac966f1dc615c090104d28688d` |
 | `guia_emissor_publico_nacional_web_snnfse-ern_versao_1-2-1.pdf` | Guia do Emissor Web 1.2.1 (125 páginas) | `f24c78595f3e87539b4eb8e17e48b636d148aeb18f57a6ac4ac2a841a78f1588` |
 
-Notas Técnicas do CGNFS-e citadas pelo portal e **ainda não lidas**: nº 008 (DANFSe, v1.02, 2026-07-14), nº 009 v1.01 (2026-10-01, leiaute do IBS/CBS) e nº 010 (NFS-e Via). A nota técnica nº 009 é posterior ao pacote de fevereiro e é a candidata a explicar a reestruturação do grupo de IBS/CBS.
+Baixados em 2026-12-23, do endereço de cada arquivo com o sufixo `/@@download/file` (sem ele o portal devolve uma página HTML):
+
+| Arquivo | Versão / data | SHA-256 |
+|---|---|---|
+| `anexo-i-sefin-adn-dps-nfse-snnfse-v1-02-20261210.xlsx` | Anexo I v1.02, 2026-12-10 | `8cfdca673129cba16ec570a6cc87a13251b367f14947f7e6c11e6f82ca068f6a` |
+| `anexovii-indop_ibscbs_v1-03-00-nt009.xlsx` | Anexo VII v1.03.00 (NT 009) | `95f30a44ee94adeea57fb92f3a0337b1e62fdc106f393e73894087889be9e5aa` |
+
+Os anexos A, B e C e o Anexo I v1.01 foram baixados de novo no mesmo dia, com outros nomes de arquivo e o **mesmo hash** da tabela acima.
+
+Notas Técnicas do CGNFS-e **ainda não lidas**: nº 008 (DANFSe), nº 010 (NFS-e Via) e nº 011 (NFS-e Digi, 19/12/2026).
 
 ## Serviços de saúde na lista nacional (fonte primária: Anexo B)
 
@@ -71,6 +118,8 @@ Um laboratório de análises clínicas cabe, pela lista, em **4.02.01** ou em **
 - **Datas de promoção** do CNPJ alfanumérico e do leiaute de IBS/CBS (acima).
 
 ## Consequências para a change `nfse-e-modais-de-transporte`
+
+> Lista de outubro. Os itens 1 a 3 foram resolvidos pela decisão de 2026-12-23, no início deste documento.
 
 1. O `identificador_nfse.py` existente foi escrito contra o pacote de fevereiro e **precisa aceitar** o CNPJ alfanumérico (tipo de inscrição `2` com letras, chave e identificadores com letras) e a série como o pacote novo a define. Tarefa nova no grupo 4.
 2. A DPS não pode ser montada contra "o XSD" sem dizer qual: o leiaute alvo passa a ser um **parâmetro explícito** (`versao` + pacote), com a decisão de qual vale em produção registrada aqui quando o portal a resolver. Enquanto isso, os testes de conformidade rodam contra os dois pacotes.
