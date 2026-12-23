@@ -207,10 +207,10 @@ ERPNext 16.64.0 **não submetia fatura de venda** nele. As correções estão em
 
 | Verificação | Antes | Depois |
 |---|---|---|
-| Suíte de bench no `v16pg` (45 módulos) | 33 passam | em execução |
-| Suíte de bench no `v16` (45 módulos) | 45 passam | 8 módulos que usam o código alterado: passam |
+| Suíte de bench no `v16pg` (45 módulos) | 33 passam | **45 passam** |
+| Suíte de bench no `v16` (45 módulos) | 45 passam | 45 passam |
 | Relatórios recusados pelo banco no `v16pg` (163 executados) | 24, três deles por filtro errado do teste | nenhum |
-| Consultas suspeitas executadas uma a uma no `v16pg` | 25 de 39 recusadas | nenhuma de 61 |
+| Consultas suspeitas executadas uma a uma no `v16pg` | 25 de 39 recusadas | nenhuma de 61; uma parou por falta de ficha técnica no site |
 | Ciclo de compra, produção, venda e inventário | não rodado sem os patches | 73 passos de 73, valores iguais aos do MariaDB |
 
 A idempotência das emissões (`test_emissao_unica`, 41 testes) está provada nos dois bancos.
