@@ -31,7 +31,8 @@ ENDERECO = {
 	"phone": "6932221111",
 	"email_id": "fiscal@example.com",
 }
-EMPRESA = {"br_natureza_juridica": "2062", "br_cnae_principal": "4711302"}
+# O CNPJ é gravado aqui: a primeira empresa do site pode não ter um (no v16pg, é a `_Test Company`).
+EMPRESA = {"br_natureza_juridica": "2062", "br_cnae_principal": "4711302", "tax_id": "11222333000181"}
 
 
 class TestDadosDaEmpresaNaEcf(FrappeTestCase):
@@ -82,7 +83,7 @@ class TestDadosDaEmpresaNaEcf(FrappeTestCase):
 		cnpj, nome = frappe.db.get_value("Company", self.company, ["tax_id", "company_name"])
 
 		self.assertEqual((identificacao.cnpj, identificacao.nome_empresarial), (cnpj, nome))
-		self.assertTrue(cnpj)
+		self.assertEqual(cnpj, EMPRESA["tax_id"])
 
 	def test_empresa_ou_endereco_inexistente_falha_alto(self):
 		with self.assertRaises(frappe.DoesNotExistError):
