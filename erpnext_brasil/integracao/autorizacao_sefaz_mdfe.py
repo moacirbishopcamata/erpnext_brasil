@@ -29,7 +29,12 @@ from datetime import datetime
 
 from erpnext_brasil.fiscal.codigos.uf import codigo_da_uf
 from erpnext_brasil.fiscal.documento.autorizadores_mdfe import endpoint
-from erpnext_brasil.fiscal.documento.porta import Autorizacao, RespostaTransmissao, SefazSemResposta
+from erpnext_brasil.fiscal.documento.porta import (
+	Autorizacao,
+	NadaEnviado,
+	RespostaTransmissao,
+	SefazSemResposta,
+)
 from erpnext_brasil.fiscal.documento.resposta_mdfe import (
 	ReciboLote,
 	RespostaMdfeInvalida,
@@ -47,7 +52,6 @@ from erpnext_brasil.fiscal.documento.soap_mdfe import (
 	montar_lote,
 )
 from erpnext_brasil.integracao.contexto_sefaz import ContextoSefaz
-from erpnext_brasil.integracao.eventos_sefaz import TransporteIndisponivel
 
 __all__ = ["enviar_autorizacao_mdfe"]
 
@@ -61,7 +65,7 @@ def _post(servico: str, interno: str, contexto: ContextoSefaz) -> bytes:
 	url = endpoint(contexto.uf, servico, ambiente=contexto.ambiente)
 
 	if not url:
-		raise TransporteIndisponivel(
+		raise NadaEnviado(
 			f"Não há endpoint confirmado para {servico!r} do MDF-e (ambiente {contexto.ambiente!r})"
 		)
 

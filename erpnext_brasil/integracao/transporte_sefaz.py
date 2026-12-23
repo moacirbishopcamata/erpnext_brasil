@@ -49,14 +49,16 @@ from erpnext_brasil.fiscal.documento.evento import (
 	montar_evento_correcao,
 )
 from erpnext_brasil.fiscal.documento.porta import (
+	NadaEnviado,
 	RespostaTransmissao,
 	ResultadoConsulta,
 	ResultadoInutilizacao,
 )
 from erpnext_brasil.integracao.assinador_local import AssinadorLocal, carregar_certificado
-from erpnext_brasil.integracao.autorizacao_sefaz import consultar_situacao, enviar_autorizacao
+from erpnext_brasil.integracao.autorizacao_sefaz import enviar_autorizacao
 from erpnext_brasil.integracao.autorizacao_sefaz_cte import enviar_autorizacao_cte
 from erpnext_brasil.integracao.autorizacao_sefaz_mdfe import enviar_autorizacao_mdfe
+from erpnext_brasil.integracao.consulta_sefaz import consultar_situacao
 from erpnext_brasil.integracao.contexto_sefaz import ContextoSefaz
 from erpnext_brasil.integracao.eventos_sefaz import TransporteIndisponivel, enviar_evento
 from erpnext_brasil.integracao.eventos_sefaz_cte import enviar_evento_cte
@@ -231,8 +233,7 @@ class TransporteSefaz:
 		)
 
 	def consultar(self, chave_acesso: str) -> ResultadoConsulta:
-		"""Delega a `autorizacao_sefaz.consultar_situacao` — modelo lido da própria
-		chave (posições 21-22), mesma razão de `transmitir`."""
+		"""Delega a `consulta_sefaz.consultar_situacao`, que lê da própria chave o modelo: NF-e, NFC-e, CT-e ou MDF-e."""
 		return self._registrar(consultar_situacao(chave_acesso, self._contexto()))
 
 	def _enviar_evento(
@@ -273,14 +274,10 @@ class TransporteSefaz:
 
 		return self._enviar_evento(evento, chave_acesso, protocolo_padrao=protocolo)
 
-	def corrigir(self, chave_acesso: str, texto_correcao: str) -> RespostaTransmissao:
-		"""Envia a carta de correção (110110) via `NFeRecepcaoEvento4`.
-
-		Não muda o estado do `DocumentoFiscal` — uma CC-e não autoriza nem cancela nada,
-		só emenda o texto de um documento já autorizado; `aplicar_resposta` não se aplica
-		ao retorno deste método.
-		"""
-		evento = montar_evento_correcao(**self._do_evento(chave_acesso), texto_correcao=texto_correcao)
+	def corrigir(self, chave_acesso: str, texto_correcao: str, sequencia: int = 1) -> RespostaTransmissao:
+		"""Envia a carta de correção (110110). Não muda o estado do documento: só emenda o texto do já autorizado."""
+		dados = self._do_evento(chave_acesso)
+		evento = montar_evento_correcao(**dados, texto_correcao=texto_correcao, numero_sequencia=sequencia)
 
 		return self._enviar_evento(evento, chave_acesso)
 
@@ -302,7 +299,7 @@ class TransporteSefaz:
 		cuf = CODIGO_UF_POR_SIGLA.get(self._uf)
 
 		if cuf is None:
-			raise TransporteIndisponivel(f"UF {self._uf!r} sem código IBGE conhecido para inutilização")
+			raise NadaEnviado(f"UF {self._uf!r} sem código IBGE conhecido para inutilização")
 
 		return self._registrar(
 			enviar_inutilizacao(

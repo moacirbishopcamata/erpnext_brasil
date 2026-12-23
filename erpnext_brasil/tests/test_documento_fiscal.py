@@ -293,7 +293,7 @@ class TransporteFalso:
 	def cancelar(self, chave_acesso: str, protocolo: str, justificativa: str) -> RespostaTransmissao:
 		return self.resposta
 
-	def corrigir(self, chave_acesso: str, texto_correcao: str) -> RespostaTransmissao:
+	def corrigir(self, chave_acesso: str, texto_correcao: str, sequencia: int = 1) -> RespostaTransmissao:
 		return self.resposta
 
 	def inutilizar(self, ano, cnpj, modelo, serie, numero_inicial, numero_final, justificativa):

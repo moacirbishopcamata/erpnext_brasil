@@ -26,6 +26,7 @@ from erpnext_brasil.fiscal.documento.transmissao_registro import (
 	TIPO_CANCELAMENTO,
 )
 from erpnext_brasil.integracao.contingencia_nfce import DOCTYPE
+from erpnext_brasil.integracao.evento_unico import JA_REGISTRADO
 from erpnext_brasil.integracao.eventos_nfe import abrir_transporte
 from erpnext_brasil.integracao.inutilizacao_fiscal import inutilizar_faixa
 from erpnext_brasil.integracao.registro_de_transmissao import registrar_evento
@@ -105,6 +106,9 @@ def _cancelar(pendencia, venda, justificativa: str) -> None:
 		except SefazSemResposta as falha:
 			_voltar_a_consultar(pendencia, falha)
 
+	if resposta.codigo in JA_REGISTRADO:
+		_voltar_a_consultar(pendencia, f"{resposta.codigo} {resposta.mensagem}")
+
 	registro = registrar_evento(
 		venda,
 		TIPO_CANCELAMENTO,
@@ -123,13 +127,15 @@ def _cancelar(pendencia, venda, justificativa: str) -> None:
 		)
 
 
-def _voltar_a_consultar(pendencia, falha: Exception) -> None:
+def _voltar_a_consultar(pendencia, falha: Exception | str) -> None:
 	"""O cancelamento pode ter sido aceito sem que a resposta chegasse: repeti-lo seria recusado como duplicado."""
 	pendencia.primeira_nota = SituacaoDaPrimeiraNota.A_CONSULTAR.value
 	pendencia.save(ignore_permissions=True)
 	frappe.db.commit()
 	frappe.throw(
-		_("O cancelamento ficou sem resposta: {0}. A primeira nota será consultada de novo.").format(falha)
+		_(
+			"O cancelamento ficou sem resposta conclusiva: {0}. A primeira nota será consultada de novo."
+		).format(falha)
 	)
 
 

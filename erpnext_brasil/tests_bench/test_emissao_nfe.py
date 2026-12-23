@@ -174,6 +174,12 @@ class TestEmissaoNfe(FrappeTestCase):
 		self.assertEqual(analitico.cst_icms, "100")
 
 	def test_item_sem_origem_nao_emite_como_nacional(self):
+		# A emissão confirma a transação ao travar a venda: o `rollback` do fim do teste não devolve o cadastro.
+		origem = frappe.db.get_value("Item", ITEM, "br_origem_mercadoria")
+		self.addCleanup(frappe.db.commit)
+		self.addCleanup(
+			frappe.db.set_value, "Item", ITEM, "br_origem_mercadoria", origem, update_modified=False
+		)
 		frappe.db.set_value("Item", ITEM, "br_origem_mercadoria", "", update_modified=False)
 		frappe.db.set_value("Sales Invoice Item", {"parent": self.fatura}, "br_origem_mercadoria", "")
 		frappe.clear_document_cache("Item", ITEM)

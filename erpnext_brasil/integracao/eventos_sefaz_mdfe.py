@@ -18,7 +18,7 @@ from datetime import datetime
 from erpnext_brasil.fiscal.codigos.uf import codigo_da_uf
 from erpnext_brasil.fiscal.documento.autorizadores_mdfe import endpoint
 from erpnext_brasil.fiscal.documento.evento_mdfe import assinar_evento_mdfe
-from erpnext_brasil.fiscal.documento.porta import Autorizacao, RespostaTransmissao
+from erpnext_brasil.fiscal.documento.porta import Autorizacao, NadaEnviado, RespostaTransmissao
 from erpnext_brasil.fiscal.documento.resposta_mdfe import interpretar_retorno_evento_mdfe
 from erpnext_brasil.fiscal.documento.serializacao import para_xml
 from erpnext_brasil.fiscal.documento.soap_mdfe import SERVICO_EVENTO, content_type, montar_envelope
@@ -40,7 +40,7 @@ def enviar_evento_mdfe(
 	url = endpoint(contexto.uf, SERVICO_EVENTO, ambiente=contexto.ambiente)
 
 	if not url:
-		raise TransporteIndisponivel(
+		raise NadaEnviado(
 			f"Não há endpoint confirmado para {SERVICO_EVENTO!r} do MDF-e (ambiente {contexto.ambiente!r})"
 		)
 

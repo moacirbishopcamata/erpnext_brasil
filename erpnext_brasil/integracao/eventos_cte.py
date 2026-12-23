@@ -49,14 +49,12 @@ from erpnext_brasil.integracao.certificado_a1 import (
 )
 from erpnext_brasil.integracao.configuracao_fiscal import agora_da_emissao
 from erpnext_brasil.integracao.consumo_indevido import garantir_liberado, registrar_resposta
+from erpnext_brasil.integracao.evento_unico import EventoFiscal, registrar_uma_vez
 from erpnext_brasil.integracao.eventos_nfe import autorizacao_do_documento
-from erpnext_brasil.integracao.registro_de_transmissao import concluir_evento, resposta_da_sefaz
+from erpnext_brasil.integracao.tentativa_fiscal import travar_documento
 from erpnext_brasil.integracao.transporte_sefaz import TransporteSefaz
 
 __all__ = ["cancelar_cte", "corrigir_cte"]
-
-SEQUENCIA_MAXIMA = 20
-"""`nSeqEvento` vai de 1 a 20 (`evento_cte`): são 20 cartas por CT-e."""
 
 
 def _transporte(chave: str, company: str, ambiente: str) -> TransporteSefaz:
@@ -79,13 +77,6 @@ def _agora() -> str:
 	return agora_da_emissao().isoformat(timespec="seconds")
 
 
-def _eventos_aceitos(doc, tipo: str, situacao: str) -> int:
-	return frappe.db.count(
-		"Transmissao Fiscal",
-		{"documento_tipo": doc.doctype, "documento": doc.name, "tipo": tipo, "situacao": situacao},
-	)
-
-
 @frappe.whitelist(methods=["POST"])
 def cancelar_cte(doctype: str, name: str, justificativa: str) -> dict:
 	"""Cancela na SEFAZ o CT-e autorizado deste documento (evento 110111).
@@ -93,11 +84,8 @@ def cancelar_cte(doctype: str, name: str, justificativa: str) -> dict:
 	A justificativa (15 a 255 caracteres) é validada por `montar_evento_cancelamento_cte`, no
 	domínio puro. Devolve `{"situacao", "chave_acesso", "protocolo", "registro"}`.
 	"""
-	doc = frappe.get_doc(doctype, name)
+	doc = travar_documento(doctype, name)
 	doc.check_permission("cancel")
-
-	if _eventos_aceitos(doc, TIPO_CANCELAMENTO, SITUACAO_CANCELADO):
-		frappe.throw(_("O CT-e de {0} {1} já foi cancelado.").format(doctype, name))
 
 	chave, protocolo = autorizacao_do_documento(doctype, name)
 
@@ -123,11 +111,15 @@ def cancelar_cte(doctype: str, name: str, justificativa: str) -> dict:
 		frappe.throw(str(erro))
 
 	with _transporte(chave, doc.company, ambiente) as transporte:
-		resposta = resposta_da_sefaz(lambda: transporte.transmitir_evento_cte(evento, chave))
-
-	return concluir_evento(
-		doc, TIPO_CANCELAMENTO, resposta, ambiente, chave, SITUACAO_CANCELADO, _("Cancelamento do CT-e")
-	)
+		return registrar_uma_vez(
+			doc,
+			EventoFiscal(TIPO_CANCELAMENTO, "110111", SITUACAO_CANCELADO, _("Cancelamento do CT-e")),
+			chave,
+			ambiente,
+			transporte,
+			lambda _sequencia: transporte.transmitir_evento_cte(evento, chave),
+			texto=justificativa,
+		)
 
 
 @frappe.whitelist(methods=["POST"])
@@ -138,43 +130,42 @@ def corrigir_cte(doctype: str, name: str, correcoes: list | str) -> dict:
 	`"numero_item_alterado"` quando o campo está numa lista) — ou o JSON dela, como vem da tela.
 	Cada carta reporta as alterações que traz; quem chama decide se repete as anteriores.
 	"""
-	doc = frappe.get_doc(doctype, name)
+	doc = travar_documento(doctype, name)
 	doc.check_permission("submit")
 
 	chave, _protocolo = autorizacao_do_documento(doctype, name)
-	sequencia = _eventos_aceitos(doc, TIPO_CARTA_DE_CORRECAO, SITUACAO_AUTORIZADO) + 1
-
-	if sequencia > SEQUENCIA_MAXIMA:
-		frappe.throw(
-			_("O CT-e de {0} {1} já tem {2} cartas de correção — o limite do leiaute.").format(
-				doctype, name, SEQUENCIA_MAXIMA
-			)
-		)
-
 	ambiente = ambiente_sefaz_da_empresa(doc.company)
+	itens = (frappe.parse_json(correcoes) if isinstance(correcoes, str) else correcoes) or []
 
-	try:
-		itens = frappe.parse_json(correcoes) if isinstance(correcoes, str) else correcoes
-		evento = montar_evento_correcao_cte(
+	def montar(sequencia: int) -> dict:
+		return montar_evento_correcao_cte(
 			chave_acesso=chave,
-			correcoes=[CorrecaoCte(**item) for item in (itens or [])],
+			correcoes=[CorrecaoCte(**item) for item in itens],
 			cnpj_autor=ler_chave(chave).cnpj,
 			data_evento=_agora(),
 			numero_sequencia=sequencia,
 			ambiente="1" if ambiente == "producao" else "2",
 		)
+
+	try:
+		# A sequência certa só se sabe adiante; montar aqui recusa a carta inválida antes de abrir a tentativa.
+		montar(1)
 	except (EventoInvalido, TypeError) as erro:
 		frappe.throw(str(erro))
 
 	with _transporte(chave, doc.company, ambiente) as transporte:
-		resposta = resposta_da_sefaz(lambda: transporte.transmitir_evento_cte(evento, chave))
-
-	return concluir_evento(
-		doc,
-		TIPO_CARTA_DE_CORRECAO,
-		resposta,
-		ambiente,
-		chave,
-		SITUACAO_AUTORIZADO,
-		_("Carta de correção do CT-e"),
-	)
+		return registrar_uma_vez(
+			doc,
+			EventoFiscal(
+				TIPO_CARTA_DE_CORRECAO,
+				"110110",
+				SITUACAO_AUTORIZADO,
+				_("Carta de correção do CT-e"),
+				repete=True,
+			),
+			chave,
+			ambiente,
+			transporte,
+			lambda sequencia: transporte.transmitir_evento_cte(montar(sequencia), chave),
+			texto=frappe.as_json(itens),
+		)

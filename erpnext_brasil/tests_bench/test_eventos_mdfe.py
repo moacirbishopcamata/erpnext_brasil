@@ -20,6 +20,7 @@ Como rodar
 import frappe
 from frappe.tests.utils import FrappeTestCase
 
+from erpnext_brasil.fiscal.documento.porta import EventoNaSefaz, ResultadoConsulta
 from erpnext_brasil.integracao.emissao_mdfe import emitir_mdfe
 from erpnext_brasil.integracao.eventos_mdfe import cancelar_mdfe, encerrar_mdfe, estado_do_mdfe
 from erpnext_brasil.tests_bench.test_cfop_sugestao import MATRIZ
@@ -133,8 +134,29 @@ class TestEventosMdfe(FrappeTestCase):
 		frappe.db.rollback()
 
 		registros = self._registros(shipment, "Encerramento")
-		self.assertEqual([(r.situacao, r.codigo_status) for r in registros], [("Rejeitado", "573")])
+		self.assertEqual([(r.situacao, r.codigo_status) for r in registros], [("Rejeitado", "501")])
 		self.assertFalse(estado_do_mdfe(shipment)["encerrado"], "recusa não encerra")
+
+	def test_o_evento_sem_resposta_e_adotado_pela_consulta_e_nao_reenviado(self):
+		for tipo, codigo, situacao, operacao in (
+			("Encerramento", "110112", ("132", "Autorizado"), encerrar_mdfe),
+			("Cancelamento", "110111", ("101", "Cancelado"), lambda n: cancelar_mdfe(n, JUSTIFICATIVA)),
+		):
+			with self.subTest(tipo=tipo):
+				shipment = self._autorizado()
+				TransporteFalso.eventos = 0
+				TransporteFalso.resposta = "pendente"
+				self.assertRaises(frappe.ValidationError, operacao, shipment)
+				frappe.db.rollback()
+				self.assertEqual([r.situacao for r in self._registros(shipment, tipo)], ["Pendente"])
+
+				consta = EventoNaSefaz(codigo, 1, "135260000000088", "135")
+				TransporteFalso.consulta = ResultadoConsulta(situacao[0], "Situação", eventos=(consta,))
+				operacao(shipment)
+
+				(registro,) = self._registros(shipment, tipo)
+				self.assertEqual((registro.situacao, registro.protocolo), (situacao[1], "135260000000088"))
+				self.assertEqual(TransporteFalso.eventos, 1, "enviou o evento duas vezes")
 
 	# ------------------------------------------------------------------ cancelamento
 
