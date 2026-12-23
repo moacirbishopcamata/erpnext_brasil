@@ -52,12 +52,12 @@ def processar_pendencias(agora: datetime | None = None) -> None:
 	"""A rodada do agendador. `agora` é injetável para teste."""
 	avisos: dict[str, Counter] = defaultdict(Counter)
 
-	_rodada({"situacao": PENDENTE}, autorizar_pendencia, avisos)
+	_rodada({"situacao": PENDENTE}, autorizar_pendencia)
 	_rodada(
 		{"situacao": ["!=", PENDENTE], "primeira_nota": SituacaoDaPrimeiraNota.A_CONSULTAR.value},
 		consultar_primeira_nota,
-		avisos,
 	)
+	_recolher_avisos(avisos)
 	_marcar_vencidas(agora or frappe.utils.now_datetime(), avisos)
 
 	for company, contagem in avisos.items():
@@ -71,7 +71,7 @@ def processar_pendencias(agora: datetime | None = None) -> None:
 	frappe.db.commit()
 
 
-def _rodada(filtros: dict, tratar, avisos) -> None:
+def _rodada(filtros: dict, tratar) -> None:
 	"""Aplica `tratar` a cada pendência. Ele devolve `(continua, aviso)`; `continua` falso encerra a empresa."""
 	falhas: Counter = Counter()
 	encerradas: set[str] = set()
@@ -95,14 +95,35 @@ def _rodada(filtros: dict, tratar, avisos) -> None:
 			falhas[pendencia.company] += 1
 			continua, aviso = falhas[pendencia.company] < FALHAS_ATE_DESISTIR, ""
 
+		if aviso:
+			_anotar_aviso(pendencia.name, aviso)
+
 		# Uma transação por nota: o que a SEFAZ já respondeu não se perde se a próxima falhar.
 		frappe.db.commit()
 
-		if aviso:
-			avisos[pendencia.company][aviso] += 1
-
 		if not continua:
 			encerradas.add(pendencia.company)
+
+
+def _anotar_aviso(name: str, aviso: str) -> None:
+	"""Grava o aviso junto com o desfecho: a nota já sai da fila, e um envio que falhasse não teria segunda chance."""
+	anterior = frappe.db.get_value(DOCTYPE, name, "aviso_a_enviar")
+	texto = f"{anterior}\n{aviso}" if anterior else aviso
+	frappe.db.set_value(DOCTYPE, name, "aviso_a_enviar", texto, update_modified=False)
+
+
+def _recolher_avisos(avisos) -> None:
+	"""Junta os avisos por empresa e os apaga. Sem `commit`: se o envio falhar, voltam na próxima rodada."""
+	anotados = frappe.get_all(
+		DOCTYPE,
+		{"aviso_a_enviar": ["is", "set"]},
+		["name", "company", "aviso_a_enviar"],
+		limit_page_length=0,
+	)
+
+	for pendencia in anotados:
+		avisos[pendencia.company].update(pendencia.aviso_a_enviar.splitlines())
+		frappe.db.set_value(DOCTYPE, pendencia.name, "aviso_a_enviar", "", update_modified=False)
 
 
 def autorizar_pendencia(name: str) -> tuple[bool, str]:

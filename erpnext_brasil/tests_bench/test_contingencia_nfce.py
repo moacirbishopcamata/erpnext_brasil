@@ -305,6 +305,24 @@ class TestContingenciaNfce(FrappeTestCase):
 				self.assertIn("Recusadas", self.avisos.call_args.args[2])
 				self.assertEqual(self._rodar(transmitir=resposta, consultar=NAO_CONSTA).chamadas, [])
 
+	def test_aviso_que_nao_saiu_vai_na_rodada_seguinte(self):
+		self._em_contingencia()
+		recusa = {"transmitir": RespostaTransmissao(codigo="225", mensagem="Falha"), "consultar": NAO_CONSTA}
+		self.avisos.side_effect = RuntimeError("banco fora")
+
+		with self.assertRaises(RuntimeError):
+			self._rodar(**recusa)
+
+		frappe.db.rollback()
+		self.avisos.reset_mock(side_effect=True)
+
+		for _ in range(2):
+			self._rodar(**recusa)
+
+		self.avisos.assert_called_once()
+		self.assertIn("Recusadas", self.avisos.call_args.args[2])
+		self.assertIn("Inutilizar o número", self.avisos.call_args.args[2])
+
 	def test_sefaz_fora_do_ar_interrompe_a_rodada_da_empresa(self):
 		"""Trinta notas a trinta segundos cada estourariam o tempo da tarefa agendada."""
 		vendas = [self._em_contingencia()[0] for _ in range(2)]
