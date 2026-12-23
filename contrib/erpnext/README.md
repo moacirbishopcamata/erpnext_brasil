@@ -15,8 +15,9 @@ Patches feitos sobre o ERPNext **16.64.0** (tag `v16.64.0`), no clone do bench-1
 | `0006-fix-postgres-assets-queries.patch` | A taxa de depreciação gravava booleano em coluna `smallint`; lista de bens a depreciar | `test_depreciacao_ativo` no `v16pg` |
 | `0007-fix-postgres-selling-buying-and-other-queries.patch` | Vendas, compras, CRM, projetos, cadastros e o relatório 1099 | consultas executadas nos dois bancos, várias sem dados |
 | `0008-fix-postgres-silent-differences.patch` | Diferenças que não eram recusa do banco: preço sem data inicial vencendo o vigente (venda e PDV), nota de fornecedor repetida em outra caixa, regra de imposto por cidade com outra caixa ou acento, e divisão por zero com saldo zerado. Depende do 0002 | `prova_silencio.py` |
+| `0009-fix-postgres-duplicates-and-typed-text.patch` | **A busca de lotes da tela parava com erro.** Item, cliente, lead, cupom e código de barras passavam repetidos se mudasse a caixa; leitura de código de barras e procura de lead ou cliente por e-mail não achavam em outra caixa. Depende do 0002 e do 0008 | `prova_silencio.py` |
 
-São 72 arquivos. Onde o `develop` (lido em 2026-12-23) já trata o PostgreSQL, os patches seguem o código dele; o resto é
+São 78 arquivos. Onde o `develop` (lido em 2026-12-23) já trata o PostgreSQL, os patches seguem o código dele; o resto é
 nosso, como os três `cint` da fila de reavaliação e a função `first_in_group`.
 
 **No MariaDB** o ciclo dá o mesmo conteúdo com o ERPNext original e com o corrigido. Duas diferenças conhecidas, no
@@ -58,11 +59,10 @@ A devolução é este diretório: público e sob a GPL-3.0, serve a quem mantém
 ## Diferenças que não dão erro
 
 A issue 56241 descreve casos em que o PostgreSQL responde sem erro, mas diferente do MariaDB. Auditados na 16.64.0 em
-2026-12-23: 14 de 17 casos diferiam. O 0008 corrigiu sete; **sete continuam abertos**:
+2026-12-23 e corrigidos pelos patches 0008 e 0009: os 19 casos de `prova_silencio.py` coincidem nos dois bancos.
 
-- item, cliente, lead e código de barras com letras passam repetidos se mudar a caixa (no cliente, também o acento);
-- cupom e código de barras não são achados se digitados em outra caixa;
-- lote sem validade aparece com o rótulo `EXP-`.
+**Limites:** a recusa de cadastro repetido no PostgreSQL é uma consulta antes de gravar, não um índice, e cobre só item, cliente,
+lead, cupom e código de barras.
 
 Lista completa, limites e como repetir com `prova_silencio.py`:
 [`docs/auditoria-postgresql-v16.md`](../../docs/auditoria-postgresql-v16.md).

@@ -209,22 +209,45 @@ def provar_igualdade():
 		return {
 			"mesmo texto": aceita(com(P + "-6", "zz-9"), com(P + "-7", "zz-9")),
 			"outra caixa": aceita(com(P + "-8", "silpg-abc"), com(P + "-9", "SILPG-ABC")),
+			"diferentes": aceita(com(P + "-20", "silpg-abd"), com(P + "-21", "silpg-abe")),
 		}
 
 	@caso("leitura de codigo de barras em outra caixa")
 	def _():
+		from erpnext.stock.doctype.quick_stock_balance.quick_stock_balance import get_stock_item_details
+		from erpnext.stock.get_item_details import get_item_code
 		from erpnext.stock.utils import scan_barcode
 
-		item(P + "-10", barcodes=[{"barcode": "silpg-leitura"}])
-		return bool(scan_barcode("SILPG-LEITURA"))
+		i = item(P + "-10", barcodes=[{"barcode": "silpg-leitura"}])
+		lido = "SILPG-LEITURA"
+		return {
+			"formulario": scan_barcode(lido).get("item_code") == i,
+			"detalhes do item": aceita(lambda: get_item_code(barcode=lido)),
+			"saldo rapido": aceita(lambda: get_stock_item_details(DEPOSITO, today(), barcode=lido)),
+			"inexistente": bool(scan_barcode("SILPG-LEITURA-2")),
+		}
 
 	@caso("item repetido (silpg-x / SILPG-X)")
 	def _():
-		return aceita(lambda: item("silpg-x"), lambda: item("SILPG-X"))
+		def importar():
+			frappe.flags.in_import = True
+
+			try:
+				item("Silpg-X")
+			finally:
+				frappe.flags.in_import = False
+
+		return {
+			"outra caixa": aceita(lambda: item("silpg-x"), lambda: item("SILPG-X")),
+			"importado": aceita(importar),
+			"diferentes": aceita(lambda: item("silpg-y"), lambda: item("silpg-z")),
+			"renomeado para existente": aceita(lambda: frappe.rename_doc("Item", "silpg-y", "SILPG-Z")),
+			"renomeado so na caixa": aceita(lambda: frappe.rename_doc("Item", "silpg-y", "SILPG-Y")),
+		}
 
 	@caso("cliente repetido (caixa e acento)")
 	def _():
-		for nome in ("Silpg Padaria São João", "SILPG PADARIA SAO JOAO"):
+		for nome in ("Silpg Padaria São João", "SILPG PADARIA SAO JOAO", "silpg padaria são joão", "Silpg Padaria Sol"):
 			novo(
 				"Customer",
 				customer_name=nome,
@@ -243,7 +266,46 @@ def provar_igualdade():
 		return {
 			"mesmo texto": aceita(lead("a@silpg.test"), lead("a@silpg.test")),
 			"outra caixa": aceita(lead("b@silpg.test"), lead("B@silpg.test")),
+			"diferentes": aceita(lead("c@silpg.test"), lead("d@silpg.test")),
 		}
+
+	@caso("lead achado pelo e-mail em outra caixa")
+	def _():
+		"""As rotinas que criam o lead quando não o acham têm de achar o que já existe."""
+		from erpnext.crm.doctype.lead.lead import make_lead_from_communication
+
+		lead = novo("Lead", lead_name=P, email_id="e@silpg.test").name
+		oportunidade = frappe.get_doc({"doctype": "Opportunity", "contact_email": "E@silpg.test"})
+		oportunidade.make_new_lead_if_required()
+		agenda = frappe.get_doc({"doctype": "Appointment", "customer_email": "E@silpg.test", "customer_name": P})
+		agenda.link_customer_lead()
+		mensagem = novo("Communication", subject=P, sender="E@silpg.test", communication_type="Communication")
+		return [
+			oportunidade.party_name == lead,
+			agenda.party == lead,
+			make_lead_from_communication(mensagem.name) == lead,
+		]
+
+	@caso("cliente achado pelo e-mail do contato em outra caixa")
+	def _():
+		cliente = novo(
+			"Customer",
+			customer_name=P + " Contato",
+			customer_type="Company",
+			customer_group=folha("Customer Group"),
+			territory=folha("Territory"),
+		).name
+		novo(
+			"Contact",
+			first_name=P,
+			email_ids=[{"email_id": "f@silpg.test", "is_primary": 1}],
+			links=[{"link_doctype": "Customer", "link_name": cliente}],
+		)
+		oportunidade = frappe.get_doc({"doctype": "Opportunity", "contact_email": "F@silpg.test"})
+		oportunidade.make_new_lead_if_required()
+		agenda = frappe.get_doc({"doctype": "Appointment", "customer_email": "F@silpg.test", "customer_name": P})
+		agenda.link_customer_lead()
+		return [oportunidade.party_name == cliente, agenda.party == cliente]
 
 	@caso("regra de imposto (Cuiabá/CUIABÁ/Cuiaba/Santos)")
 	def _():
@@ -264,10 +326,23 @@ def provar_igualdade():
 			for cidade in ("Cuiabá", "CUIABÁ", "Cuiaba", "Santos")
 		]
 
-	@caso("cupom em outra caixa")
+	@caso("cupom repetido (caixa)")
 	def _():
-		gravar("Coupon Code", P, coupon_name=P, coupon_code="silpg10", coupon_type="Promotional")
-		return bool(frappe.db.get_value("Coupon Code", {"coupon_code": "SILPG10"}))
+		def cupom(nome, codigo):
+			return lambda: novo(
+				"Coupon Code",
+				coupon_name=nome,
+				coupon_code=codigo,
+				coupon_type="Promotional",
+				from_external_ecomm_platform=1,
+			)
+
+		return {
+			"mesmo codigo": aceita(cupom("silpg a", "silpg10"), cupom("silpg b", "silpg10")),
+			"codigo em outra caixa": aceita(cupom("silpg c", "silpg20"), cupom("silpg d", "SILPG20")),
+			"nome em outra caixa": aceita(cupom("silpg e", "silpg30"), cupom("SILPG E", "silpg31")),
+			"diferentes": aceita(cupom("silpg f", "silpg40"), cupom("silpg g", "silpg41")),
+		}
 
 
 def provar_estoque():
@@ -298,14 +373,52 @@ def provar_estoque():
 		)
 		return [[d.batch_no, float(d.qty)] for d in lotes]
 
-	@caso("rotulo de lote sem validade")
+	@caso("busca de lote: rotulo sem e com validade")
 	def _():
-		from frappe.query_builder.functions import Concat
+		from erpnext.controllers.queries import get_batch_no
 
-		lote = frappe.qb.DocType("Batch")
-		novo("Batch", batch_id=P + "-R", item=item(P + "-11", has_batch_no=1))
-		consulta = frappe.qb.from_(lote).select(Concat("EXP-", lote.expiry_date)).where(lote.name == P + "-R")
-		return consulta.run()[0][0]
+		i = item(P + "-11", has_batch_no=1)
+		resposta = {}
+
+		for sufixo, validade in (("SEM", None), ("COM", "2099-12-31")):
+			lote = f"{P}-R{sufixo}"
+			novo("Batch", batch_id=lote, item=i, manufacturing_date=None, expiry_date=validade).db_set(
+				"manufacturing_date", None
+			)
+
+			for legado in (0, 1):
+				if legado:
+					gravar(
+						"Stock Ledger Entry",
+						f"{lote}-L",
+						item_code=i,
+						warehouse=DEPOSITO,
+						batch_no=lote,
+						actual_qty=5,
+						company=EMPRESA,
+						posting_datetime=today(),
+						docstatus=1,
+					)
+				else:
+					linha = {
+						"item_code": i,
+						"qty": 5,
+						"t_warehouse": DEPOSITO,
+						"basic_rate": 1,
+						"batch_no": lote,
+						"use_serial_batch_fields": 1,
+						"uom": UOM,
+						"stock_uom": UOM,
+						"conversion_factor": 1,
+					}
+					novo(
+						"Stock Entry", company=EMPRESA, stock_entry_type="Material Receipt", items=[linha]
+					).submit()
+
+				achados = get_batch_no("Batch", lote, "name", 0, 20, {"item_code": i, "warehouse": DEPOSITO})
+				resposta[f"{sufixo} {'livro antigo' if legado else 'pacote'}"] = [list(d[:4]) for d in achados]
+
+		return resposta
 
 	@caso("custo na ficha tecnica com saldo zerado")
 	def _():
