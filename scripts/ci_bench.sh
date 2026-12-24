@@ -45,6 +45,8 @@ montar() {
 	local banco=$1
 	bench init --skip-assets --frappe-branch "$FRAPPE" --python "$(command -v python)" "$PASTA"
 	cd "$PASTA"
+	# Só os do Frappe: a impressão do cupom lê o estilo deles. Os dos outros apps nenhum teste usa.
+	bench build --app frappe
 	bench get-app --skip-assets --branch "$ERPNEXT" erpnext
 	bench get-app --skip-assets --branch "$HRMS" hrms
 
