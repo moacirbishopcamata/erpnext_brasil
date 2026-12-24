@@ -138,3 +138,9 @@ export MYSQLCLIENT_LDFLAGS="$(mariadb_config --libs)"
 ```
 
 Ver também [ambiente-dev-bench.md](ambiente-dev-bench.md).
+
+## Dados de exemplo
+
+`bench --site <site> execute erpnext_brasil.tests_bench.dados_de_exemplo.carregar` cria a "Papelaria Exemplo Ltda" (matriz e
+filial), clientes, fornecedores, itens e doze semanas de compras, vendas e pagamentos. Repetir não duplica. Só roda em site com
+`developer_mode` ou `allow_tests`, e nada é transmitido à SEFAZ.
