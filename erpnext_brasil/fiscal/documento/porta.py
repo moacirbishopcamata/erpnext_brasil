@@ -31,6 +31,8 @@ from typing import Protocol, runtime_checkable
 
 __all__ = [
 	"Autorizacao",
+	"EventoNaSefaz",
+	"NadaEnviado",
 	"RespostaTransmissao",
 	"ResultadoConsulta",
 	"ResultadoInutilizacao",
@@ -73,6 +75,19 @@ class RespostaTransmissao:
 
 
 @dataclass(frozen=True)
+class EventoNaSefaz:
+	"""Um evento (cancelamento, carta, encerramento) que a consulta mostrou registrado neste documento."""
+
+	tipo: str
+	"""O `tpEvento`: 110111, 110110, 110112."""
+	sequencia: int
+	protocolo: str
+	codigo: str = ""
+	mensagem: str = ""
+	registrado_em: datetime | None = None
+
+
+@dataclass(frozen=True)
 class ResultadoConsulta:
 	codigo: str
 	mensagem: str
@@ -80,6 +95,7 @@ class ResultadoConsulta:
 	protocolo: str = ""
 	recebido_em: datetime | None = None
 	"""Quando a SEFAZ autorizou a nota, e não quando se consultou."""
+	eventos: tuple[EventoNaSefaz, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -108,6 +124,10 @@ class SefazSemResposta(TransporteIndisponivel):
 	"""
 
 
+class NadaEnviado(TransporteIndisponivel):
+	"""Não há endereço para onde enviar: com certeza nada saiu daqui, e não fica tentativa em aberto."""
+
+
 @runtime_checkable
 class TransporteFiscal(Protocol):
 	"""Contrato mínimo de um transporte de documento fiscal.
@@ -134,8 +154,11 @@ class TransporteFiscal(Protocol):
 		primeira versão desta porta não previa esse parâmetro."""
 		...
 
-	def corrigir(self, chave_acesso: str, texto_correcao: str) -> RespostaTransmissao:
+	def corrigir(self, chave_acesso: str, texto_correcao: str, sequencia: int = 1) -> RespostaTransmissao:
 		"""Solicita a carta de correção (evento 110110).
+
+		`sequencia` é a ordem da carta nesta nota (1 a 20). O `Id` do evento é tipo + chave + sequência: repetir a
+		sequência faz a SEFAZ recusar a segunda carta como duplicada.
 
 		Diferente de `cancelar`, não recebe `protocolo` — o schema da CC-e não exige o
 		protocolo da autorização, só a chave e o texto da correção. `texto_correcao` já

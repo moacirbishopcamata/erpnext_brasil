@@ -199,6 +199,29 @@ Não há `LIKE` em filtro nenhum do app (Postgres distingue maiúsculas; MariaDB
 | Frappe corrigido: `get_value(..., [{"MAX": ...}])` | ✅ devolve valor (falhava antes) |
 | Testes do Frappe dos dois trechos, em `fr16pg.localhost` | ✅ 6/6 |
 
+## Faturar no PostgreSQL — 2026-12-23
+
+O usuário decidiu trabalhar em PostgreSQL. A suíte de bench rodou inteira no `v16pg` pela primeira vez e mostrou que o
+ERPNext 16.64.0 **não submetia fatura de venda** nele. As correções estão em
+[`contrib/erpnext`](../contrib/erpnext/README.md) e **precisam ser aplicadas em todo bench PostgreSQL**.
+
+| Verificação | Antes | Depois |
+|---|---|---|
+| Suíte de bench no `v16pg` (45 módulos) | 33 passam | **45 passam** |
+| Suíte de bench no `v16` (45 módulos) | 45 passam | 45 passam |
+| Relatórios recusados pelo banco no `v16pg` (163 executados) | 24, três deles por filtro errado do teste | nenhum |
+| Consultas suspeitas executadas uma a uma no `v16pg` | 25 de 39 recusadas | nenhuma de 61; uma parou por falta de ficha técnica no site |
+| Ciclo de compra, produção, venda e inventário | não rodado sem os patches | 73 passos de 73, valores iguais aos do MariaDB |
+
+A idempotência das emissões (`test_emissao_unica`, 41 testes) está provada nos dois bancos.
+
+**Limites:** 20 dos 163 relatórios pararam por falta de filtro e não foram avaliados, e parte das consultas rodou sem dados.
+A busca por SQL incompatível foi por leitura automática do código: consulta montada aos pedaços pode ter escapado. O ERPNext
+não tem suporte oficial a PostgreSQL na `version-16`: outras telas ainda podem falhar, e cada atualização do ERPNext
+exige reaplicar os patches e repetir a suíte.
+Há também diferenças que não dão erro, como a ordem dos nulos e a distinção de maiúsculas: auditadas em 2026-12-23 em
+[auditoria-postgresql-v16.md](auditoria-postgresql-v16.md). Os patches 0008 e 0009 corrigiram todos os casos provados.
+
 ## O que **não** foi feito, declarado
 
 - **Migrar o site MariaDB para Postgres.** Não existe migração de dados entre os dois no

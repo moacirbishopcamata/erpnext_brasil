@@ -8,7 +8,7 @@ protocolo sai do `Transmissao Fiscal` da autorização e o registro é gravado e
 `throw` — e três diferenças que vêm do manifesto:
 
 - **O `Shipment` não tem `company`.** A empresa é a de origem da coleta (`empresa_do_shipment`) e o
-  `Transmissao Fiscal` a exige; por isso ela é passada a `concluir_evento`.
+  `Transmissao Fiscal` a exige; por isso ela é passada a `registrar_uma_vez`.
 - **O encerramento fecha a viagem** (`110112`): informa data, UF e município de encerramento. O padrão é o
   município de **descarga** do `Shipment` (onde a viagem termina); `codigo_municipio` permite informar
   outro, e quem encerra por conta de terceiro não é coberto (`indEncPorTerceiro` fica de fora).
@@ -60,10 +60,11 @@ from erpnext_brasil.integracao.certificado_a1 import (
 )
 from erpnext_brasil.integracao.configuracao_fiscal import agora_da_emissao
 from erpnext_brasil.integracao.consumo_indevido import garantir_liberado, registrar_resposta
+from erpnext_brasil.integracao.evento_unico import EventoFiscal, registrar_uma_vez
 from erpnext_brasil.integracao.eventos_nfe import autorizacao_do_documento
 from erpnext_brasil.integracao.mdfe_documento import empresa_do_shipment, municipio_de_descarga
-from erpnext_brasil.integracao.registro_de_transmissao import concluir_evento, resposta_da_sefaz
 from erpnext_brasil.integracao.situacao_fiscal import situacao_fiscal
+from erpnext_brasil.integracao.tentativa_fiscal import travar_documento
 from erpnext_brasil.integracao.transporte_sefaz import TransporteSefaz
 
 __all__ = ["cancelar_mdfe", "encerrar_mdfe", "estado_do_mdfe"]
@@ -98,17 +99,24 @@ def _transporte(chave: str, company: str, ambiente: str) -> TransporteSefaz:
 
 
 def _enviar(
-	doc, company: str, tipo: str, evento: dict, chave: str, ambiente: str, aceita: str, rotulo
+	doc, company: str, fiscal: EventoFiscal, evento: dict, chave: str, ambiente: str, texto: str
 ) -> dict:
 	with _transporte(chave, company, ambiente) as transporte:
-		resposta = resposta_da_sefaz(lambda: transporte.transmitir_evento_mdfe(evento, chave))
-
-	return concluir_evento(doc, tipo, resposta, ambiente, chave, aceita, rotulo, company)
+		return registrar_uma_vez(
+			doc,
+			fiscal,
+			chave,
+			ambiente,
+			transporte,
+			lambda _sequencia: transporte.transmitir_evento_mdfe(evento, chave),
+			texto=texto,
+			company=company,
+		)
 
 
 def _contexto(name: str, permissao: str):
-	"""`(Shipment, company, ambiente)` — com a permissão checada e a empresa resolvida."""
-	doc = frappe.get_doc("Shipment", name)
+	"""`(Shipment, company, ambiente)` — travado, com a permissão checada e a empresa resolvida."""
+	doc = travar_documento("Shipment", name)
 	doc.check_permission(permissao)
 
 	try:
@@ -170,12 +178,11 @@ def encerrar_mdfe(name: str, codigo_municipio: str | None = None) -> dict:
 	return _enviar(
 		doc,
 		company,
-		TIPO_ENCERRAMENTO,
+		EventoFiscal(TIPO_ENCERRAMENTO, "110112", SITUACAO_AUTORIZADO, _("Encerramento do MDF-e")),
 		evento,
 		chave,
 		ambiente,
-		SITUACAO_AUTORIZADO,
-		_("Encerramento do MDF-e"),
+		texto=municipio,
 	)
 
 
@@ -211,10 +218,9 @@ def cancelar_mdfe(name: str, justificativa: str) -> dict:
 	return _enviar(
 		doc,
 		company,
-		TIPO_CANCELAMENTO,
+		EventoFiscal(TIPO_CANCELAMENTO, "110111", SITUACAO_CANCELADO, _("Cancelamento do MDF-e")),
 		evento,
 		chave,
 		ambiente,
-		SITUACAO_CANCELADO,
-		_("Cancelamento do MDF-e"),
+		texto=justificativa,
 	)

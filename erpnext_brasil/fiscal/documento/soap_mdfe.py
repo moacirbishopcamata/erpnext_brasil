@@ -31,6 +31,7 @@ Funções puras: nenhuma dependência do Frappe.
 from erpnext_brasil.fiscal.documento.soap import NAMESPACE_SOAP12, EnvelopeSoapInvalido
 
 __all__ = [
+	"SERVICO_CONSULTA",
 	"SERVICO_EVENTO",
 	"SERVICO_LOTE",
 	"SERVICO_RECIBO",
@@ -47,12 +48,14 @@ VERSAO_DADOS = "3.00"
 SERVICO_LOTE = "MDFeRecepcao"
 SERVICO_RECIBO = "MDFeRetRecepcao"
 SERVICO_EVENTO = "MDFeRecepcaoEvento"
+SERVICO_CONSULTA = "MDFeConsulta"
 """As chaves de `autorizadores_mdfe.ENDPOINTS` — que são também os nomes da operação SOAP."""
 
 _METODO = {
 	SERVICO_LOTE: "mdfeRecepcaoLote",
 	SERVICO_RECIBO: "mdfeRetRecepcao",
 	SERVICO_EVENTO: "mdfeRecepcaoEvento",
+	SERVICO_CONSULTA: "mdfeConsultaMDF",
 }
 
 

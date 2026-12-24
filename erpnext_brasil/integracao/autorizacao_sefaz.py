@@ -17,12 +17,11 @@ Funções livres, não métodos de classe: recebem um `ContextoSefaz` já pronto
 from datetime import datetime
 
 from erpnext_brasil.fiscal.documento.autorizadores_sefaz import endpoint
-from erpnext_brasil.fiscal.documento.chave_acesso import ler_chave
-from erpnext_brasil.fiscal.documento.consulta import montar_cons_reci_nfe, montar_cons_sit_nfe
+from erpnext_brasil.fiscal.documento.consulta import montar_cons_reci_nfe
 from erpnext_brasil.fiscal.documento.porta import (
 	Autorizacao,
+	NadaEnviado,
 	RespostaTransmissao,
-	ResultadoConsulta,
 	SefazSemResposta,
 	TransporteIndisponivel,
 )
@@ -31,7 +30,7 @@ from erpnext_brasil.fiscal.documento.serializacao import para_xml
 from erpnext_brasil.fiscal.documento.soap import extrair_resultado, montar_envelope
 from erpnext_brasil.integracao.contexto_sefaz import ContextoSefaz
 
-__all__ = ["consultar_situacao", "enviar_autorizacao"]
+__all__ = ["enviar_autorizacao"]
 
 
 def _recebimento(resultado: RetornoAutorizacao) -> datetime | None:
@@ -68,7 +67,7 @@ def _enviar(servico: str, arvore: dict, modelo: str, contexto: ContextoSefaz) ->
 	url = endpoint(contexto.uf, servico, ambiente=contexto.ambiente, modelo=modelo)
 
 	if not url:
-		raise TransporteIndisponivel(
+		raise NadaEnviado(
 			f"Não há endpoint confirmado para {servico!r} na UF {contexto.uf!r} "
 			f"(ambiente {contexto.ambiente!r}, modelo {modelo!r})"
 		)
@@ -140,21 +139,3 @@ def enviar_autorizacao(
 	)  # fmt: skip
 
 	return _mapear_resultado(resultado)
-
-
-def consultar_situacao(chave_acesso: str, contexto: ContextoSefaz) -> ResultadoConsulta:
-	"""Modelo lido da própria chave (posições 21-22) — mesma razão de `enviar_autorizacao`."""
-	tp_amb = "1" if contexto.ambiente == "producao" else "2"
-	modelo = ler_chave(chave_acesso).modelo
-
-	resultado = _enviar("NfeConsultaProtocolo", montar_cons_sit_nfe(chave_acesso, tp_amb), modelo, contexto)
-
-	# O `cStat` de fora é a situação **atual** da nota. O de dentro (`protNFe`) é o da autorização original, e continua
-	# 100 numa nota cancelada (101): ler o de dentro faria a cancelada passar por válida.
-	return ResultadoConsulta(
-		codigo=resultado.cstat_lote,
-		mensagem=resultado.motivo_lote,
-		estado_sefaz=resultado.cstat_lote,
-		protocolo=resultado.protocolo or "",
-		recebido_em=_recebimento(resultado),
-	)

@@ -173,7 +173,7 @@ def enviar_lote(
 
 def consultar_lote(protocolo_envio: str, contexto: ContextoEsocial) -> RetornoProcessamentoLote:
 	"""Consulta o processamento de um lote já enviado antes, sem reenviá-lo —
-	equivalente a `autorizacao_sefaz.consultar_situacao` para a NF-e."""
+	equivalente a `consulta_sefaz.consultar_situacao` para a NF-e."""
 	xml_resultado = _enviar("consultarLoteEventos", _xml_consulta(protocolo_envio), contexto)
 
 	return ler_retorno_processamento_lote(xml_resultado)

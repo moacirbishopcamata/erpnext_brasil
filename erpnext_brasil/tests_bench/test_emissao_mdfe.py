@@ -42,6 +42,8 @@ class TransporteFalso:
 
 	resposta = None
 	chamadas = 0
+	consultas = 0
+	consulta = None
 	eventos = 0
 
 	def __init__(self, *args, **kwargs):
@@ -73,11 +75,19 @@ class TransporteFalso:
 
 		return RespostaTransmissao(codigo="539", mensagem="Rejeição: duplicidade", bruto={"cStat": "539"})
 
+	def consultar(self, chave_acesso):
+		type(self).consultas += 1
+
+		return type(self).consulta
+
 	def transmitir_evento_mdfe(self, evento, chave_acesso):
 		type(self).eventos += 1
 
+		if type(self).resposta == "pendente":
+			raise SefazSemResposta("A SEFAZ não respondeu (ReadTimeout)")
+
 		if type(self).resposta == "evento_recusado":
-			return RespostaTransmissao(codigo="573", mensagem="Rejeição: evento", bruto={"cStat": "573"})
+			return RespostaTransmissao(codigo="501", mensagem="Rejeição: prazo", bruto={"cStat": "501"})
 
 		return RespostaTransmissao(
 			codigo="135",

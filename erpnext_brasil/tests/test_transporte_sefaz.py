@@ -77,10 +77,10 @@ def _ret_envi_nfe(cstat="104", motivo="Lote processado", inf_prot="", nrec=""):
 	)
 
 
-def _prot_nfe(cstat="100", motivo="Autorizado o uso da NF-e"):
+def _prot_nfe(cstat="100", motivo="Autorizado o uso da NF-e", chave="3" * 44):
 	return (
 		"<protNFe><infProt>"
-		f"<chNFe>{'3' * 44}</chNFe><dhRecbto>2026-08-24T10:00:01-04:00</dhRecbto>"
+		f"<chNFe>{chave}</chNFe><dhRecbto>2026-08-24T10:00:01-04:00</dhRecbto>"
 		f"<nProt>135260000123456</nProt><cStat>{cstat}</cStat><xMotivo>{motivo}</xMotivo>"
 		"</infProt></protNFe>"
 	)
@@ -317,7 +317,7 @@ class TestConsultar(unittest.TestCase):
 	def test_devolve_resultado_consulta(self):
 		from erpnext_brasil.integracao.transporte_sefaz import TransporteSefaz
 
-		retorno = _ret_envi_nfe("100", "Autorizado o uso da NF-e", _prot_nfe())
+		retorno = _ret_envi_nfe("100", "Autorizado o uso da NF-e", _prot_nfe(chave=CHAVE_VALIDA))
 		sessao = SessaoFalsa([_resposta_soap("nfeConsultaNFResult", retorno)])
 
 		with TransporteSefaz(_gerar_pfx(), "teste123", "RO", "11222333000181", sessao=sessao) as transporte:
@@ -331,7 +331,7 @@ class TestConsultar(unittest.TestCase):
 		"""O protocolo da autorização, de dentro, continua dizendo 100 depois do cancelamento."""
 		from erpnext_brasil.integracao.transporte_sefaz import TransporteSefaz
 
-		retorno = _ret_envi_nfe("101", "Cancelamento de NF-e homologado", _prot_nfe())
+		retorno = _ret_envi_nfe("101", "Cancelamento de NF-e homologado", _prot_nfe(chave=CHAVE_VALIDA))
 		sessao = SessaoFalsa([_resposta_soap("nfeConsultaNFResult", retorno)])
 
 		with TransporteSefaz(_gerar_pfx(), "teste123", "RO", "11222333000181", sessao=sessao) as transporte:
@@ -597,6 +597,19 @@ class TestCorrigir(unittest.TestCase):
 			transporte.corrigir(CHAVE_VALIDA, TEXTO_CORRECAO_TESTE)
 
 		self.assertIn("recepcaoevento", sessao.chamadas[0]["url"].lower())
+
+	def test_a_sequencia_da_carta_vai_no_evento(self):
+		from erpnext_brasil.integracao.transporte_sefaz import TransporteSefaz
+
+		resposta = _resposta_soap(
+			"retEnvEventoResult", _ret_env_evento(inf_evento=_inf_evento(tipo_evento="110110"))
+		)
+		sessao = SessaoFalsa([resposta])
+
+		with TransporteSefaz(_gerar_pfx(), "teste123", "RO", "11222333000181", sessao=sessao) as transporte:
+			transporte.corrigir(CHAVE_VALIDA, TEXTO_CORRECAO_TESTE, 2)
+
+		self.assertIn("<nSeqEvento>2</nSeqEvento>", str(sessao.chamadas[0]))
 
 
 def _ret_inut(cstat="102", motivo="Inutilizacao de numero homologado", protocolo="111260000012345"):

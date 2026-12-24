@@ -399,6 +399,15 @@ class TestAuditar(unittest.TestCase):
 				self.assertTrue(relatorio.nao_verificados, f"{fonte} caiu e o relatório não disse")
 				self.assertEqual(relatorio.codigo_de_saida, 1)
 
+	def test_sem_rede_nenhuma_linha_diz_em_dia(self):
+		relatorio = auditar(
+			_instalados(compose={"imagens": {"mariadb": "11.8"}, "receita": "a" * 40}),
+			FontesFalsas(quebradas={"github", "pypi", "endoflife"}),
+			HOJE,
+		)
+
+		self.assertEqual({c["situacao"] for c in relatorio.componentes}, {"não verificado"})
+
 	def test_componente_nao_encontrado_no_ambiente_falha(self):
 		relatorio = auditar(_instalados(runtimes={"python": "3.14.8", "mariadb": None}), FontesFalsas(), HOJE)
 

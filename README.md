@@ -66,7 +66,7 @@ quando a fonte é secundária.
 | Boleto bancário (CNAB 240/400, emissão + conciliação de retorno) | pronto |
 | Pix (payload BR Code, `Company.chave_pix`) | pronto |
 | **RH/folha**: eSocial (S-1010/S-1200/S-1299/S-2200/S-2299), INSS, FGTS, IRRF | pronto |
-| **PostgreSQL** como banco do bench (Frappe experimental, ERPNext não oficial) | provado em site real — 2 patches ao Frappe em `contrib/frappe/`, ver `docs/postgresql.md` |
+| **PostgreSQL** como banco do bench (Frappe experimental, ERPNext não oficial) | provado em site real — patches ao Frappe (`contrib/frappe/`) e ao ERPNext (`contrib/erpnext/`), estes **necessários para faturar**; ver `docs/postgresql.md` |
 | **Cherry** — configuração do bench por tela (`scripts/cherry/`, MIT) | v0.5.0 — perfis de banco (MariaDB e/ou PostgreSQL), instâncias por UUID, portas/Redis, sites, `apps.txt`; ver `docs/cherry.md` |
 | **Soda** — várias instâncias do ERP em portas diferentes, cada uma com UUID único | núcleo puro pronto (`erpnext_brasil/soda/`); ciclo de vida e interface em proposta; ver `docs/soda.md` |
 | **Chantilly** — monitor de RAM, CPU e armazenamento em segundo plano, com parar/iniciar o ERP | proposta (OpenSpec), sem código; ver `docs/chantilly.md` |
@@ -415,7 +415,7 @@ checar que cada uma "funciona" sozinha — e por isso a primeira rodada real de
 do `File`, estado que não voltava entre testes) que a suíte pura, sem banco real, não
 tinha como pegar.
 
-Mais de **4.500 testes** (4.525 na suíte pura em 2026-12-23) para o volume de código deste app são, também, o resultado
+Mais de **4.500 testes** (4.531 na suíte pura em 2026-12-23) para o volume de código deste app são, também, o resultado
 prático dessa disciplina: cada regra fiscal chega com o teste que a defende, e a
 arquitetura em si (camada pura sem `frappe`, dependência numa direção só) é imposta por
 teste, não só por convenção em prosa (`tests/test_arquitetura.py`).
@@ -551,13 +551,13 @@ sem bench, sem site, sem banco:
 python -m unittest discover -s erpnext_brasil/tests -t .
 ```
 
-4.525 testes na suíte pura (2026-12-23), cobrindo desde CPF/CNPJ e as 27 regras de Inscrição Estadual até a
+4.531 testes na suíte pura (2026-12-23), cobrindo desde CPF/CNPJ e as 27 regras de Inscrição Estadual até a
 montagem completa de NF-e/CT-e/MDF-e (com os dezoito eventos dos dois últimos), ECD/ECF,
 eSocial e cálculo de folha. `test_arquitetura.py` faz valer, de forma executável, que
 nenhum desses módulos importa `frappe` — a regra não fica só em prosa.
 
 `erpnext_brasil/tests_bench/` cobre, à parte, o que só é testável com um bench de
-verdade (`integracao/`, que fala com `frappe.get_doc`/banco): 382 testes, que **o CI não roda** — ver
+verdade (`integracao/`, que fala com `frappe.get_doc`/banco): 410 testes, que **o CI não roda** — ver
 [`ambiente-dev-bench.md`](docs/ambiente-dev-bench.md) para como rodar.
 
 ## Licença

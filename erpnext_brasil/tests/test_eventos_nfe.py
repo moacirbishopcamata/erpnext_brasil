@@ -191,9 +191,8 @@ class TestOrdemDosEfeitos(unittest.TestCase):
 				funcao = _funcao(nome)
 
 				# Os `throw` daqui precedem a transmissão: ainda não há resposta a registrar. O que vem depois dela é
-				# de `concluir_evento`, que registra, confirma no banco e só então levanta.
-				conclusao = self._posicao(funcao, "concluir_evento")
-				self.assertLess(self._posicao(funcao, "resposta_da_sefaz"), conclusao)
+				# de `registrar_uma_vez`, que registra, confirma no banco e só então levanta.
+				conclusao = self._posicao(funcao, "registrar_uma_vez")
 				self.assertGreater(conclusao, max(self._linhas(funcao, "throw")))
 
 	def test_a_permissao_e_conferida_antes_de_transmitir(self):

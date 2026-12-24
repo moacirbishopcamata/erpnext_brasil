@@ -38,13 +38,21 @@ class TestCommitAntesDoThrow(unittest.TestCase):
 			fonte = (RAIZ / f"{modulo}.py").read_text(encoding="utf-8")
 
 			for passo in (
-				"for_update=True",
-				"resposta_da_sefaz(",
-				"registrar_autorizacao(",
+				"travar_documento(",
+				"retomar(",
+				"transmitir_uma_vez(",
 				"recusar_nao_autorizado(",
 			):
 				with self.subTest(modulo=modulo, passo=passo):
 					self.assertIn(passo, fonte)
+
+	def test_a_tentativa_e_confirmada_antes_do_envio_e_travada_de_novo(self):
+		"""Gravada só depois da resposta, uma queda do servidor durante o envio não deixava rastro."""
+		fonte = (RAIZ / "tentativa_fiscal.py").read_text(encoding="utf-8")
+		abrir = fonte[fonte.index("def abrir_tentativa(") : fonte.index("def _conferir_que_ainda_e_minha(")]
+		passos = [abrir.index(p) for p in (".insert(", "frappe.db.commit()", "_conferir_que_ainda_e_minha(")]
+
+		self.assertEqual(passos, sorted(passos))
 
 	def test_todo_evento_usa_o_mesmo_caminho(self):
 		"""O cancelamento recusado da NF-e se perdia no `throw`; o do CT-e e o do MDF-e, não."""
@@ -52,8 +60,9 @@ class TestCommitAntesDoThrow(unittest.TestCase):
 			with self.subTest(modulo=modulo):
 				fonte = (RAIZ / f"{modulo}.py").read_text(encoding="utf-8")
 
-				self.assertIn("resposta_da_sefaz(", fonte)
-				self.assertIn("concluir_evento(", fonte)
+				self.assertIn("travar_documento(", fonte)
+				self.assertIn("registrar_uma_vez(", fonte)
+				self.assertNotIn("resposta_da_sefaz(", fonte)
 				self.assertNotIn('"Transmissao Fiscal",\n			"documento_tipo"', fonte)
 
 	def test_so_o_contexto_envia_a_sefaz(self):

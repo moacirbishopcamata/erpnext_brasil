@@ -14,8 +14,8 @@ quem usa o sistema, o app não emitia nota, por falta de um adaptador.
 nfe_documento.montar_nfe_do_documento   árvore da NF-e
 certificado_a1.carregar_certificado…    PKCS#12 + senha da Company
 nfe.assinar_nfe                         assinatura enveloped
+emissao_unica.transmitir_uma_vez        grava a tentativa, envia, grava o desfecho
 TransporteSefaz.transmitir              TLS, envio e resolução do recibo
-Transmissao Fiscal                      o que aconteceu, persistido
 ```
 
 Quem monta o `ContextoSefaz` é o `TransporteSefaz`, não este módulo
@@ -53,7 +53,9 @@ from functools import partial
 import frappe
 from frappe import _
 
+from erpnext_brasil.fiscal.codigos.uf import sigla_da_uf
 from erpnext_brasil.fiscal.codigos_de_erro import DOCUMENTO_CONSOLIDADO_NAO_EMITE, formatar
+from erpnext_brasil.fiscal.documento.chave_acesso import ler_chave
 from erpnext_brasil.fiscal.documento.nfe import MODELO_NFE, assinar_nfe
 from erpnext_brasil.fiscal.documento.transmissao_registro import SITUACAO_AUTORIZADO
 from erpnext_brasil.integracao.assinador_local import AssinadorLocal
@@ -64,16 +66,13 @@ from erpnext_brasil.integracao.certificado_a1 import (
 from erpnext_brasil.integracao.cobranca_documento import montar_cobranca_do_documento
 from erpnext_brasil.integracao.configuracao_fiscal import serie_padrao
 from erpnext_brasil.integracao.consumo_indevido import garantir_liberado, registrar_resposta
+from erpnext_brasil.integracao.emissao_unica import Emissao, Transmitida, retomar, transmitir_uma_vez
 from erpnext_brasil.integracao.guarda_de_relogio import garantir_relogio_confiavel
 from erpnext_brasil.integracao.instante_de_emissao import instante_de_emissao
 from erpnext_brasil.integracao.nfe_documento import montar_nfe_do_documento
 from erpnext_brasil.integracao.numeracao_fiscal import numero_do_documento
-from erpnext_brasil.integracao.registro_de_transmissao import (
-	ficou_sem_resposta,
-	recusar_nao_autorizado,
-	registrar_autorizacao,
-	resposta_da_sefaz,
-)
+from erpnext_brasil.integracao.registro_de_transmissao import ficou_sem_resposta, recusar_nao_autorizado
+from erpnext_brasil.integracao.tentativa_fiscal import travar_documento
 from erpnext_brasil.integracao.transporte_pagamento import pag_do_documento, transp_do_documento
 from erpnext_brasil.integracao.transporte_sefaz import TransporteSefaz
 
@@ -81,8 +80,10 @@ __all__ = [
 	"assinar_nota",
 	"concluir_emissao",
 	"emitir_nfe",
+	"gravar_desfecho",
 	"recusar_consolidada",
 	"recusar_ja_emitido",
+	"retomar_nota",
 ]
 
 
@@ -137,13 +138,18 @@ def emitir_nfe(
 	garantir_relogio_confiavel()
 
 	# Com trava: dois cliques são duas requisições. A segunda espera e já encontra a chave gravada.
-	doc = frappe.get_doc(doctype, name, for_update=True)
+	doc = travar_documento(doctype, name)
 	doc.check_permission("submit")
 	recusar_consolidada(doc)
 	recusar_ja_emitido(doc)
 	_recusar_venda_publica_do_caixa(doc)
 
 	ambiente = ambiente_sefaz_da_empresa(doc.company)
+	anterior = retomar_nota(doc, MODELO_NFE, ambiente)
+
+	if anterior:
+		return gravar_desfecho(doc, anterior, "NF-e")
+
 	serie = serie_padrao(doc.company, MODELO_NFE)
 	instante = instante_de_emissao()
 
@@ -191,6 +197,21 @@ def assinar_nota(arvore: dict, company: str) -> tuple[dict, bytes, str]:
 	return assinar_nfe(arvore, AssinadorLocal(pfx, senha)), pfx, senha
 
 
+def _transporte(company: str, ambiente: str, pfx: bytes, senha: str, uf: str, cnpj: str) -> TransporteSefaz:
+	return TransporteSefaz(
+		pfx=pfx,
+		senha=senha,
+		uf=uf,
+		cnpj_emitente=cnpj,
+		ambiente=ambiente,
+		# A proteção contra consumo indevido é injetada aqui, e não importada dentro de
+		# `transporte_sefaz`: aquele módulo não conhece `frappe`, e é isso que o mantém
+		# testável sem bench. Ver a nota na docstring dele.
+		guarda=garantir_liberado,
+		registrador=partial(registrar_resposta, company=company),
+	)
+
+
 def concluir_emissao(
 	doc,
 	arvore: dict,
@@ -220,36 +241,51 @@ def concluir_emissao(
 	# leitura do cadastro: assim o autorizador para onde se envia é necessariamente o da
 	# UF declarada no documento. Reler a Company abriria a hipótese de o cadastro ter
 	# mudado entre a montagem e o envio — e a nota iria para a SEFAZ errada, em silêncio.
-	transporte = TransporteSefaz(
-		pfx=pfx,
-		senha=senha,
-		uf=emitente["enderEmit"]["UF"],
-		cnpj_emitente=emitente["CNPJ"],
-		ambiente=ambiente,
-		# A proteção contra consumo indevido é injetada aqui, e não importada dentro de
-		# `transporte_sefaz`: aquele módulo não conhece `frappe`, e é isso que o mantém
-		# testável sem bench. Ver a nota na docstring dele.
-		guarda=garantir_liberado,
-		registrador=partial(registrar_resposta, company=doc.company),
+	transporte = _transporte(doc.company, ambiente, pfx, senha, emitente["enderEmit"]["UF"], emitente["CNPJ"])
+	modelo = arvore["NFe"]["infNFe"]["ide"]["mod"]
+	emissao = _emissao(doc, modelo, sigla, ambiente)
+	transmitida = transmitir_uma_vez(emissao, transporte, assinada, chave, instante.deslocamento_ms)
+
+	return gravar_desfecho(doc, transmitida, sigla, ao_faltar_resposta, ao_responder)
+
+
+def _emissao(doc, modelo: str, sigla: str, ambiente: str) -> Emissao:
+	return Emissao(
+		doc, modelo, sigla, ambiente, doc.company, lambda transporte, nota: transporte.transmitir(nota)
 	)
 
-	resposta = resposta_da_sefaz(lambda: transporte.transmitir(assinada))
+
+def retomar_nota(doc, modelo: str, ambiente: str, sigla: str = "NF-e") -> Transmitida | None:
+	"""O desfecho da NF-e ou NFC-e que ficou sem resposta, ou `None` se a venda pode ser emitida."""
+
+	def abrir(chave: str) -> TransporteSefaz:
+		lida = ler_chave(chave)
+		pfx, senha = carregar_certificado_da_empresa(doc.company)
+
+		return _transporte(doc.company, ambiente, pfx, senha, sigla_da_uf(lida.uf), lida.cnpj)
+
+	return retomar(_emissao(doc, modelo, sigla, ambiente), abrir)
+
+
+def gravar_desfecho(
+	doc, transmitida: Transmitida, sigla: str, ao_faltar_resposta=None, ao_responder=None
+) -> dict:
+	"""Grava a chave da nota autorizada. O que não foi autorizado vira erro, ou contingência se faltou resposta."""
+	resposta = transmitida.resposta
 
 	if ao_responder:
 		ao_responder(resposta)
 
-	registro = registrar_autorizacao(doc, assinada, resposta, ambiente, chave, instante.deslocamento_ms)
-
 	# Antes de qualquer `commit`, que soltaria a trava da venda e deixaria um segundo clique emitir outra nota.
 	if ao_faltar_resposta and ficou_sem_resposta(resposta):
-		return ao_faltar_resposta(chave, resposta)
+		return ao_faltar_resposta(transmitida.chave, resposta)
 
-	recusar_nao_autorizado(resposta, registro, sigla)
-	doc.db_set("br_chave_acesso", chave)
+	recusar_nao_autorizado(resposta, transmitida.registro, sigla)
+	doc.db_set("br_chave_acesso", transmitida.chave)
 
 	return {
 		"situacao": SITUACAO_AUTORIZADO,
-		"chave_acesso": chave,
+		"chave_acesso": transmitida.chave,
 		"protocolo": resposta.autorizacao.protocolo,
-		"registro": registro,
+		"registro": transmitida.registro,
 	}

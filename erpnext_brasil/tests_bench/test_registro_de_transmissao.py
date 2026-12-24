@@ -3,6 +3,7 @@
 
 """Dois cliques em emitir são duas requisições: a trava é provada com duas conexões ao banco."""
 
+from contextlib import contextmanager
 from unittest import mock
 
 import frappe
@@ -19,19 +20,31 @@ from erpnext_brasil.tests_bench import test_emissao_nfe as nfe
 MODULOS_COBERTOS = ("registro_de_transmissao",)
 
 
-def outra_requisicao_consegue_travar(doctype: str, name: str) -> bool:
+@contextmanager
+def outra_conexao():
+	"""Dentro do bloco, `frappe.db` é o de outra requisição: só enxerga o que foi confirmado."""
 	principal = frappe.local.db
 	frappe.connect(set_admin_as_user=False)
 
 	try:
-		frappe.db.get_value(doctype, name, "name", for_update=True, wait=False)
-	except frappe.QueryTimeoutError:
-		return False
+		yield
 	finally:
 		frappe.db.close()
 		frappe.local.db = principal
 
+
+def conexao_consegue_travar(doctype: str, name: str) -> bool:
+	try:
+		frappe.db.get_value(doctype, name, "name", for_update=True, wait=False)
+	except frappe.QueryTimeoutError:
+		return False
+
 	return True
+
+
+def outra_requisicao_consegue_travar(doctype: str, name: str) -> bool:
+	with outra_conexao():
+		return conexao_consegue_travar(doctype, name)
 
 
 def emitir_observando(modulo: str, transporte, doctype: str, name: str, emitir) -> bool:

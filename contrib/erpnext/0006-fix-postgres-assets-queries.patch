@@ -1,0 +1,28 @@
+diff --git a/erpnext/assets/doctype/asset/asset.py b/erpnext/assets/doctype/asset/asset.py
+index e4b10072d3..921cef8615 100644
+--- a/erpnext/assets/doctype/asset/asset.py
++++ b/erpnext/assets/doctype/asset/asset.py
+@@ -684,7 +684,7 @@ class Asset(AccountsController):
+ 
+ 			d.db_set(
+ 				"is_rate_of_depreciation_entered",
+-				self.is_entered_depreciation_rate(d),
++				cint(self.is_entered_depreciation_rate(d)),
+ 				update_modified=False,
+ 			)
+ 			d.rate_of_depreciation = self.get_depreciation_rate(d, on_validate=True)
+diff --git a/erpnext/assets/doctype/asset/depreciation.py b/erpnext/assets/doctype/asset/depreciation.py
+index 4387d69fed..f05129d294 100644
+--- a/erpnext/assets/doctype/asset/depreciation.py
++++ b/erpnext/assets/doctype/asset/depreciation.py
+@@ -107,7 +107,9 @@ def get_depreciable_assets_data(date):
+ 		)
+ 		.where(ds.journal_entry.isnull())
+ 		.where(ds.schedule_date <= date)
+-		.groupby(ads.name)
++		# a.name/a.creation are constant per ads.name; include them so postgres accepts the
++		# SELECT and ORDER BY (one row per Asset Depreciation Schedule either way)
++		.groupby(ads.name, a.name, a.creation)
+ 		.orderby(a.creation, order=Order.desc)
+ 	)
+ 

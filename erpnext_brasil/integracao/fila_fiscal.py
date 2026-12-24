@@ -20,8 +20,8 @@ Levantados em `docs/transmissoes-sincronas-e-assincronas.md`:
 com os mesmos testes; aqui só se decide **quando** ele roda.
 
 A tentação era criar um `Transmissao Fiscal` "Pendente" antes de enfileirar, para a tela ter
-o que mostrar. Isso produziria **dois registros** por emissão — o pendente e o que
-`emitir_nfe` grava —, e alguém teria de conciliá-los. O estado "enfileirado" não pertence ao
+o que mostrar. Mas um Pendente quer dizer "talvez esteja na SEFAZ", e a emissão o consulta
+antes de enviar: criado aqui, afirmaria um envio que ainda não houve. O estado "enfileirado" não pertence ao
 registro fiscal: pertence à fila, e é dela que se pergunta.
 
 `deduplicate` é a barreira que o `freeze` não é

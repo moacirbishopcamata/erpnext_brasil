@@ -83,7 +83,8 @@ from erpnext_brasil.integracao.certificado_a1 import (
 )
 from erpnext_brasil.integracao.configuracao_fiscal import agora_da_emissao
 from erpnext_brasil.integracao.consumo_indevido import garantir_liberado, registrar_resposta
-from erpnext_brasil.integracao.registro_de_transmissao import concluir_evento, resposta_da_sefaz
+from erpnext_brasil.integracao.evento_unico import EventoFiscal, registrar_uma_vez
+from erpnext_brasil.integracao.tentativa_fiscal import travar_documento
 from erpnext_brasil.integracao.transporte_sefaz import TransporteSefaz
 
 __all__ = [
@@ -161,7 +162,7 @@ def cancelar_nfe(doctype: str, name: str, justificativa: str) -> dict:
 
 	Devolve `{"situacao", "chave_acesso", "protocolo", "registro"}`.
 	"""
-	doc = frappe.get_doc(doctype, name)
+	doc = travar_documento(doctype, name)
 	doc.check_permission("cancel")
 
 	chave, protocolo = autorizacao_do_documento(doctype, name)
@@ -176,11 +177,15 @@ def cancelar_nfe(doctype: str, name: str, justificativa: str) -> dict:
 	ambiente = ambiente_sefaz_da_empresa(doc.company)
 
 	with abrir_transporte(chave, doc.company, ambiente) as transporte:
-		resposta = resposta_da_sefaz(lambda: transporte.cancelar(chave, protocolo, justificativa))
-
-	return concluir_evento(
-		doc, TIPO_CANCELAMENTO, resposta, ambiente, chave, SITUACAO_CANCELADO, _("Cancelamento da nota")
-	)
+		return registrar_uma_vez(
+			doc,
+			EventoFiscal(TIPO_CANCELAMENTO, "110111", SITUACAO_CANCELADO, _("Cancelamento da nota")),
+			chave,
+			ambiente,
+			transporte,
+			lambda _sequencia: transporte.cancelar(chave, protocolo, justificativa),
+			texto=justificativa,
+		)
 
 
 @frappe.whitelist(methods=["POST"])
@@ -196,7 +201,8 @@ def enviar_carta_correcao(doctype: str, name: str, texto_correcao: str) -> dict:
 
 	Devolve `{"situacao", "chave_acesso", "protocolo", "registro"}`.
 	"""
-	doc = frappe.get_doc(doctype, name)
+	# Com trava: duas cartas ao mesmo tempo sairiam com a mesma sequência.
+	doc = travar_documento(doctype, name)
 	doc.check_permission("submit")
 
 	chave, _protocolo = autorizacao_do_documento(doctype, name)
@@ -208,8 +214,14 @@ def enviar_carta_correcao(doctype: str, name: str, texto_correcao: str) -> dict:
 	ambiente = ambiente_sefaz_da_empresa(doc.company)
 
 	with abrir_transporte(chave, doc.company, ambiente) as transporte:
-		resposta = resposta_da_sefaz(lambda: transporte.corrigir(chave, texto_correcao))
-
-	return concluir_evento(
-		doc, TIPO_CARTA_DE_CORRECAO, resposta, ambiente, chave, SITUACAO_AUTORIZADO, _("Carta de correção")
-	)
+		return registrar_uma_vez(
+			doc,
+			EventoFiscal(
+				TIPO_CARTA_DE_CORRECAO, "110110", SITUACAO_AUTORIZADO, _("Carta de correção"), repete=True
+			),
+			chave,
+			ambiente,
+			transporte,
+			lambda sequencia: transporte.corrigir(chave, texto_correcao, sequencia),
+			texto=texto_correcao,
+		)

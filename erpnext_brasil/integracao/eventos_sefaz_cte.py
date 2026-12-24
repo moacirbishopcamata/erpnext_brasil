@@ -19,7 +19,7 @@ from datetime import datetime
 from erpnext_brasil.fiscal.codigos.uf import codigo_da_uf
 from erpnext_brasil.fiscal.documento.autorizadores_cte import endpoint
 from erpnext_brasil.fiscal.documento.evento_cte import assinar_evento_cte
-from erpnext_brasil.fiscal.documento.porta import Autorizacao, RespostaTransmissao
+from erpnext_brasil.fiscal.documento.porta import Autorizacao, NadaEnviado, RespostaTransmissao
 from erpnext_brasil.fiscal.documento.resposta_cte import interpretar_retorno_evento_cte
 from erpnext_brasil.fiscal.documento.serializacao import para_xml
 from erpnext_brasil.fiscal.documento.soap_cte import (
@@ -45,7 +45,7 @@ def enviar_evento_cte(
 	url = endpoint(contexto.uf, SERVICO_EVENTO, ambiente=contexto.ambiente)
 
 	if not url:
-		raise TransporteIndisponivel(
+		raise NadaEnviado(
 			f"Não há endpoint confirmado para {SERVICO_EVENTO!r} do CT-e na UF {contexto.uf!r} "
 			f"(ambiente {contexto.ambiente!r})"
 		)
