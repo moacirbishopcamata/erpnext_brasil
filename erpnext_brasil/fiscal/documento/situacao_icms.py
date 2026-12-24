@@ -20,6 +20,7 @@ O CSOSN 900 não é montado por este app, e por isso não aparece nas listas.
 from erpnext_brasil.fiscal.documento.imposto_item import CSOSN_COM_CREDITO, ImpostoInvalido
 from erpnext_brasil.fiscal.documento.nfe import MODELO_NFCE
 from erpnext_brasil.fiscal.impostos.simples_nacional import CRT_COM_CSOSN, CRT_DO_MEI
+from erpnext_brasil.fiscal.tributacao_padrao import problemas_do_icms
 
 __all__ = ["origem_da_mercadoria", "situacao_do_icms"]
 
@@ -48,6 +49,12 @@ def situacao_do_icms(linha: dict, crt: str, nao_contribuinte: bool, modelo: str,
 
 		if not cst:
 			raise ImpostoInvalido(f"CST do ICMS é obrigatório na nota e está vazio em {onde}", "br_cst_icms")
+
+		# No Simples não se confere: a apuração já ignora a alíquota da linha.
+		problemas = problemas_do_icms(cst, linha.get("br_aliquota_icms"), linha.get("br_reducao_icms"))
+
+		if problemas:
+			raise ImpostoInvalido(f"{onde}: {'; '.join(problemas)}", "br_cst_icms")
 
 		return {"cst_icms": cst}
 

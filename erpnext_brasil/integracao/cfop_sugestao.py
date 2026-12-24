@@ -146,6 +146,8 @@ def sugerir_cfop_compra_venda(doc, method=None):
 
 	parte = frappe.get_cached_doc(doctype_parte, doc.get(campo_parte))
 	transferencia = _transferencia_do_mesmo_titular(doc, parte)
+	# O do documento prevalece: é o que vai ao `indIEDest`. Pedido e rascunho ainda sem ele usam o do cadastro.
+	nao_contribuinte = (doc.get("br_indicador_ie") or parte.get("br_indicador_ie")) == "Não Contribuinte"
 
 	for linha in doc.get("items", []):
 		item = frappe.get_cached_doc("Item", linha.item_code) if linha.get("item_code") else None
@@ -160,8 +162,10 @@ def sugerir_cfop_compra_venda(doc, method=None):
 				continue
 
 			montar = cfop_transferencia_saida if transferencia else cfop_venda
+			# Só a venda tem código próprio conforme quem compra.
+			destinatario = {} if transferencia else {"nao_contribuinte": nao_contribuinte}
 			linha.br_cfop_sugerido = montar(
-				mesmo_estado=mesmo_estado, producao_propria=bool(producao_propria)
+				mesmo_estado=mesmo_estado, producao_propria=bool(producao_propria), **destinatario
 			)
 		else:
 			finalidade_bruta = item.get("br_finalidade_compra")

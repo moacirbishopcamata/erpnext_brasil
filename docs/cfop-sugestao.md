@@ -70,3 +70,8 @@ motivo já registrado para o resto da camada `integracao/`.
 - `integracao/cfop_sugestao.py` — `sugerir_cfop_compra_venda`,
   `sugerir_cfop_subcontratacao`; camada fina, não testável sem bench.
 - `hooks.py` — `doc_events` dos seis documentos novos.
+
+## Venda interestadual a não contribuinte — 2026-12-24
+
+Saía com `6101`/`6102`; passou a sair com `6107`/`6108` quando o indicador de IE, do documento ou do cliente, é "Não Contribuinte".
+Fonte: SEFAZ-SP, Resposta à Consulta 16089/2017 (`legislacao.fazenda.sp.gov.br/Paginas/RC16089_2017.aspx`).

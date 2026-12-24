@@ -35,6 +35,7 @@ from erpnext_brasil.fiscal.codigos.repositorio import RepositorioClassificacao
 __all__ = [
 	"GRUPOS_DO_XML",
 	"Incompatibilidade",
+	"problemas_dos_grupos",
 	"problemas_dos_itens",
 	"validar_classificacao",
 	"validar_com_repositorio",
@@ -239,3 +240,43 @@ def validar_grupos_informados(
 			)
 
 	return problemas
+
+
+def problemas_dos_grupos(itens_do_xml: list[dict], repositorio: RepositorioClassificacao) -> list[str]:
+	"""Confere os grupos de IBS/CBS **já montados** contra o que o CST de cada item admite.
+
+	O app monta só a tributação integral. Isenção, redução, diferimento e monofásico passavam pela conferência do código e
+	saíam com o grupo errado, para a SEFAZ recusar. Sem a tabela oficial importada não há o que conferir.
+	"""
+	mensagens = []
+
+	for numero, item in enumerate(itens_do_xml, start=1):
+		ibscbs = item["imposto"].get("IBSCBS")
+
+		# No regime do DAS vai `gTribSN` no lugar de `gIBSCBS`, qualquer que seja o CST.
+		if not ibscbs or "gTribSN" in ibscbs:
+			continue
+
+		presentes = _nomes_dos_grupos(ibscbs)
+
+		# Na compra pública, `gRed` vem do redutor da LC 214/2025, e não do CST.
+		if "gTribCompraGov" in presentes:
+			presentes -= {"gRed"}
+
+		mensagens += [
+			f"Item {numero}: {problema.mensagem}"
+			for problema in validar_grupos_informados(ibscbs["CST"], presentes, repositorio.cst())
+		]
+
+	return mensagens
+
+
+def _nomes_dos_grupos(no: dict) -> set[str]:
+	"""Os grupos em qualquer profundidade: `gRed` e `gDif` ficam dentro de cada tributo."""
+	nomes = set()
+
+	for nome, filho in no.items():
+		if isinstance(filho, dict):
+			nomes |= {nome} | _nomes_dos_grupos(filho)
+
+	return nomes

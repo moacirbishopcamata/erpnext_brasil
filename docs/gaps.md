@@ -350,6 +350,21 @@ verdade: a homologação exige certificado e CSC.
 `integracao/nfe_documento.py` não os chama: a venda do regime normal a consumidor final não contribuinte de outra UF sai
 sem `ICMSUFDest` e sem os totais dele. Faltam a alíquota interna e o FCP de cada UF de destino, com fonte e vigência.
 
+### 5.9 A devolução não tem NF-e — 2026-12-24
+
+O sistema monta só `finNFe` 1. A emissão a partir de uma devolução é recusada (código 1208) antes de consumir número. Faltam
+`finNFe` 4, `NFref` com a chave da nota original, os CFOP de devolução e as quantidades positivas.
+
+### 5.10 O CT-e sai sem o grupo do IBS e da CBS — 2026-12-24
+
+`fiscal/cte.py` não monta esse grupo. A NT 2026.002 do CT-e (v1.00) prevê a recusa em produção desde 03/08/2026; a regra foi
+lida em resultado de busca, não no texto integral da nota. **Até isso ser feito, conte com a recusa do CT-e em produção.**
+
+### 5.11 Só a tributação integral do IBS/CBS é montada — 2026-12-24
+
+Os CST que vedam `gIBSCBS` (isenção, imunidade) ou exigem `gRed`, `gDif` ou o monofásico não têm montagem. A nota com eles é
+recusada antes do envio (código 1202), desde que a tabela oficial esteja importada; sem a tabela, sairia e a SEFAZ recusaria.
+
 ### 5.6 Achados do estudo do Frappe — 2026-12-23
 
 Detalhe e provas em [`frappe-por-dentro.md`](frappe-por-dentro.md). **Os três foram pagos no mesmo dia:**

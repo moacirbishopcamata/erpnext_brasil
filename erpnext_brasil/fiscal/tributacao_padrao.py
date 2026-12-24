@@ -20,6 +20,7 @@ __all__ = [
 	"CAMPOS_DO_IBS_CBS",
 	"CAMPOS_DO_ICMS",
 	"CAMPOS_DO_SIMPLES",
+	"problemas_do_icms",
 	"problemas_do_padrao",
 	"sugestao_para_linha",
 ]
@@ -46,11 +47,29 @@ CST_COM_ALIQUOTA = ("00", "20")
 CST_COM_REDUCAO = "20"
 
 
+def problemas_do_icms(cst: str, aliquota, reducao) -> list[str]:
+	"""CST, alíquota e redução que não combinam. Vale para o cadastro e para a linha da nota.
+
+	Sem isto o item saía de um jeito e o total de outro: CST 40 com alíquota não leva `vICMS`, mas a apuração o somava no
+	total (rejeição 532) e o descontava da base de PIS e COFINS.
+	"""
+	problemas = []
+
+	if cst in CST_COM_ALIQUOTA and (aliquota or 0) <= 0:
+		problemas.append(f"o CST {cst} do ICMS pede a alíquota: sem ela a nota sairia com ICMS de 0%")
+
+	if cst not in CST_COM_ALIQUOTA and aliquota:
+		problemas.append("há alíquota de ICMS, mas o CST não é de operação tributada (00 ou 20)")
+
+	if (cst == CST_COM_REDUCAO) != bool(reducao):
+		problemas.append("a redução da base do ICMS e o CST 20 só existem juntos")
+
+	return problemas
+
+
 def problemas_do_padrao(item: dict) -> list[str]:
 	"""O que falta ou sobra na tributação cadastrada; lista vazia quando está completa ou ausente."""
 	cst = item.get("br_cst_icms_venda") or ""
-	aliquota = item.get("br_aliquota_icms_venda") or 0
-	reducao = item.get("br_reducao_icms_venda") or 0
 	problemas = []
 
 	if cst and cst not in CST_ICMS_SUPORTADOS:
@@ -61,14 +80,7 @@ def problemas_do_padrao(item: dict) -> list[str]:
 	if csosn and csosn not in CSOSN_SUPORTADOS:
 		problemas.append(f"o CSOSN {csosn} não é emitido por este app")
 
-	if cst in CST_COM_ALIQUOTA and aliquota <= 0:
-		problemas.append(f"o CST {cst} do ICMS pede a alíquota: sem ela a nota sairia com ICMS de 0%")
-
-	if cst not in CST_COM_ALIQUOTA and aliquota:
-		problemas.append("há alíquota de ICMS, mas o CST não é de operação tributada (00 ou 20)")
-
-	if (cst == CST_COM_REDUCAO) != bool(reducao):
-		problemas.append("a redução da base do ICMS e o CST 20 só existem juntos")
+	problemas += problemas_do_icms(cst, item.get("br_aliquota_icms_venda"), item.get("br_reducao_icms_venda"))
 
 	if bool(item.get("br_cst_ibs_cbs_venda")) != bool(item.get("br_cclasstrib_venda")):
 		problemas.append("o CST do IBS/CBS e o cClassTrib só existem juntos")

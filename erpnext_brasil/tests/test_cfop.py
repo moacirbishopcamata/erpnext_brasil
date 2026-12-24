@@ -53,6 +53,18 @@ class TestCfopVenda(unittest.TestCase):
 		self.assertEqual(cfop_venda(mesmo_estado=False, producao_propria=False), "6102")
 
 
+class TestCfopVendaANaoContribuinte(unittest.TestCase):
+	def test_so_fora_do_estado_ha_codigo_proprio(self):
+		for mesmo_estado, producao_propria, esperado in (
+			(False, True, "6107"),
+			(False, False, "6108"),
+			(True, True, "5101"),
+			(True, False, "5102"),
+		):
+			with self.subTest(esperado=esperado):
+				self.assertEqual(cfop_venda(mesmo_estado, producao_propria, nao_contribuinte=True), esperado)
+
+
 class TestCfopDevolucaoVenda(unittest.TestCase):
 	def test_producao_propria_mesmo_estado(self):
 		self.assertEqual(cfop_devolucao_venda(mesmo_estado=True, producao_propria=True), "1201")

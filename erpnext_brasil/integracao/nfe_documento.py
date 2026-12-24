@@ -29,9 +29,8 @@ O **CST ou CSOSN do ICMS** depende do regime de quem emite, e a escolha é confe
 `fiscal/documento/situacao_icms.py`. Os `Select` só oferecem o que `montar_imposto_item` monta.
 A **origem da mercadoria** também é exigida: até 2026-12-22 saía sempre como nacional.
 
-Já o **código numérico** (`cNF`) é sorteado aqui, e isso não é inventar dado de negócio: o
-leiaute pede um número cuja única regra é não repetir o `nNF` nem ter todos os dígitos
-iguais (rejeição 897, regra B03-10).
+Já o **código numérico** (`cNF`) é sorteado aqui: a única regra dele é não repetir o `nNF` nem ter
+todos os dígitos iguais (rejeição 897, regra B03-10).
 
 O indicador de IE é traduzido, não repassado
 ----------------------------------------------------
@@ -79,6 +78,7 @@ from erpnext_brasil.integracao.regime_ibs_cbs import (
 	emitente_com_regime_ibs_cbs,
 	tipo_do_regime_ibs_cbs,
 )
+from erpnext_brasil.integracao.validacao_fiscal import conferir_grupos_montados
 from erpnext_brasil.setup.custom_fields import CRT_POR_REGIME, INDICADOR_IE_POR_ROTULO
 
 __all__ = ["DadosInsuficientes", "emitente_da_empresa", "itens_do_documento", "montar_nfe_do_documento"]
@@ -282,6 +282,8 @@ def itens_do_documento(doc, emissao: datetime, modelo: str = MODELO_NFE):
 				),
 			}
 		)
+
+	conferir_grupos_montados(itens)
 
 	return itens, produtos, apuracao
 

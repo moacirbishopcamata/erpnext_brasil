@@ -155,7 +155,7 @@ class TestGruposDoItem(unittest.TestCase):
 class TestSituacaoDoIcms(unittest.TestCase):
 	def test_cada_regime_usa_o_seu_codigo(self):
 		for crt in ("2", "3"):
-			self.assertEqual(situacao({"br_cst_icms": "00"}, crt), {"cst_icms": "00"})
+			self.assertEqual(situacao({"br_cst_icms": "00", "br_aliquota_icms": 18}, crt), {"cst_icms": "00"})
 
 		for crt in ("1", "4"):
 			self.assertEqual(situacao({"br_csosn": "102"}, crt), {"csosn": "102"})

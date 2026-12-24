@@ -75,6 +75,8 @@ NATUREZAS_PADRAO = {
 	"6101": "Venda de producao do estabelecimento",
 	"5102": "Venda de mercadoria adquirida de terceiros",
 	"6102": "Venda de mercadoria adquirida de terceiros",
+	"6107": "Venda de producao a nao contribuinte",
+	"6108": "Venda de mercadoria a nao contribuinte",
 	# Devolução de venda — entrada
 	"1201": "Devolucao de venda de producao do estabelecimento",
 	"2201": "Devolucao de venda de producao do estabelecimento",

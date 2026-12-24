@@ -34,6 +34,8 @@ não serviço nem industrialização de terceiros):
 | Compra | `1102` | `2102` | comercialização |
 | Venda | `5101` | `6101` | produção própria do estabelecimento |
 | Venda | `5102` | `6102` | mercadoria adquirida/recebida de terceiros |
+| Venda a não contribuinte | — | `6107` | produção própria do estabelecimento |
+| Venda a não contribuinte | — | `6108` | mercadoria adquirida/recebida de terceiros |
 | Devolução de venda (entrada) | `1201` | `2201` | produção própria devolvida pelo cliente |
 | Devolução de venda (entrada) | `1202` | `2202` | mercadoria de terceiros devolvida pelo cliente |
 | Devolução de compra (saída) | `5201` | `6201` | industrialização, devolvida ao fornecedor |
@@ -127,15 +129,23 @@ def cfop_compra(mesmo_estado: bool, finalidade: str, exterior: bool = False) -> 
 	return f"{prefixo}1{sufixo}"
 
 
-def cfop_venda(mesmo_estado: bool, producao_propria: bool, exterior: bool = False) -> str:
+def cfop_venda(
+	mesmo_estado: bool, producao_propria: bool, exterior: bool = False, nao_contribuinte: bool = False
+) -> str:
 	"""`5101`/`6101` (produção própria do estabelecimento) ou `5102`/`6102`
 	(mercadoria adquirida/recebida de terceiros) — saída por venda. `exterior=True`
 	monta `7101`/`7102` (venda para o exterior/exportação) em vez disso —
-	`mesmo_estado` é ignorado, exportação não distingue UF de destino."""
+	`mesmo_estado` é ignorado, exportação não distingue UF de destino.
+
+	Fora do estado, a venda a não contribuinte tem código próprio: `6107`/`6108` (SEFAZ-SP, Resposta à Consulta 16089/2017,
+	lida em 2026-12-24). Dentro do estado não há essa distinção."""
 	sufixo = "01" if producao_propria else "02"
 
 	if exterior:
 		return f"71{sufixo}"
+
+	if nao_contribuinte and not mesmo_estado:
+		return "6107" if producao_propria else "6108"
 
 	prefixo = "5" if mesmo_estado else "6"
 

@@ -15,7 +15,7 @@ framework.
 import frappe
 from frappe import _
 
-from erpnext_brasil.fiscal.codigos.compatibilidade import problemas_dos_itens
+from erpnext_brasil.fiscal.codigos.compatibilidade import problemas_dos_grupos, problemas_dos_itens
 from erpnext_brasil.fiscal.codigos_de_erro import (
 	DOCUMENTO_CLASSIFICACAO_INCOMPATIVEL,
 	formatar,
@@ -77,4 +77,15 @@ def validar_classificacao_dos_itens(doc, method=None):
 		frappe.throw(
 			formatar(DOCUMENTO_CLASSIFICACAO_INCOMPATIVEL, "<br>".join(mensagens)),
 			title=_("Classificação tributária incompatível"),
+		)
+
+
+def conferir_grupos_montados(itens: list[dict]) -> None:
+	"""Última conferência antes de assinar: o XML montado contra a tabela oficial do IBS/CBS."""
+	mensagens = problemas_dos_grupos(itens, repositorio_da_requisicao())
+
+	if mensagens:
+		frappe.throw(
+			formatar(DOCUMENTO_CLASSIFICACAO_INCOMPATIVEL, "<br>".join(mensagens)),
+			title=_("Tributação ainda não emitida por este sistema"),
 		)
