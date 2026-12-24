@@ -46,6 +46,8 @@ VOLUMES="${VOLUMES:-/mnt/g/erpnext-dados}"
 
 # Node e as ferramentas instaladas por `uv tool` vivem fora do PATH padrão.
 export PATH="$HOME/.local/node/bin:$HOME/.local/bin:$PATH"
+# O executável; `BENCH`, acima, é a pasta. Sem a variável no ambiente, vale o local padrão do pipx.
+BENCH_BIN="${BENCH_BIN:-$HOME/.local/bin/bench}"
 
 vermelho() { printf '\033[31m%s\033[0m\n' "$1"; }
 verde() { printf '\033[32m%s\033[0m\n' "$1"; }
@@ -215,7 +217,7 @@ if [ -z "$SITE" ]; then
 	QUANTOS=$(echo "$SITES" | grep -c .)
 
 	if [ "$QUANTOS" -eq 1 ]; then
-		"$HOME/.local/bin/bench" use "$SITES" > /dev/null 2>&1
+		"$BENCH_BIN" use "$SITES" > /dev/null 2>&1
 		SITE="$SITES"
 		amarelo "Site padrão definido: $SITE"
 	elif [ "$QUANTOS" -eq 0 ]; then
@@ -239,4 +241,4 @@ echo
 
 # `bench serve` e não `bench start`: o `start` usa o Procfile, que sobe outro Redis nas
 # mesmas portas e falha. Aqui a infraestrutura já está de pé.
-exec "$HOME/.local/bin/bench" serve --port "$PORTA"
+exec "$BENCH_BIN" serve --port "$PORTA"

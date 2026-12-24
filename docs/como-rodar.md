@@ -15,6 +15,7 @@ Depois: <http://localhost:8000>, usuário `Administrator`.
 | Variável | Padrão | Para quê |
 |---|---|---|
 | `BENCH` | `~/frappe-bench` | outro bench (ex.: `~/frappe-bench-16`) |
+| `BENCH_BIN` | `~/.local/bin/bench` | o executável do bench; `BENCH`, acima, é a pasta |
 | `PORTA` | `8000` | rodar dois benches ao mesmo tempo |
 | `PORTA_MARIADB` | `3306` | quando a 3306 já está tomada |
 | `REDIS_CACHE` / `REDIS_QUEUE` | `13000` / `11000` | idem |

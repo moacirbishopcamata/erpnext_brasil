@@ -25,6 +25,8 @@ REDIS="${REDIS_SERVER:-$HOME/redis-7.2.16/src/redis-server}"
 [ -x "$REDIS" ] || REDIS=redis-server
 
 export PATH="$HOME/.local/bin:$PATH"
+# O executável; `BENCH`, acima, é a pasta. Sem a variável no ambiente, vale o local padrão do pipx.
+BENCH_BIN="${BENCH_BIN:-$HOME/.local/bin/bench}"
 
 cd "$BENCH" || { echo "bench não encontrado: $BENCH"; exit 1; }
 
@@ -54,16 +56,16 @@ if [ -d "$FONTE" ]; then
 fi
 
 if [ ! -d "apps/$APP" ]; then
-	bench get-app --branch "$RAMO" "$FONTE" || exit 1
+	"$BENCH_BIN" get-app --branch "$RAMO" "$FONTE" || exit 1
 fi
 
 if ! grep -qx "$APP" sites/apps.txt; then
 	printf '%s\n' "$(cat sites/apps.txt)" "$APP" > sites/apps.txt.novo && mv sites/apps.txt.novo sites/apps.txt
 fi
 
-if ! bench --site "$SITE" list-apps | grep -q "^$APP "; then
-	bench --site "$SITE" install-app "$APP" || exit 1
+if ! "$BENCH_BIN" --site "$SITE" list-apps | grep -q "^$APP "; then
+	"$BENCH_BIN" --site "$SITE" install-app "$APP" || exit 1
 fi
 
-bench --site "$SITE" migrate || exit 1
-bench --site "$SITE" list-apps
+"$BENCH_BIN" --site "$SITE" migrate || exit 1
+"$BENCH_BIN" --site "$SITE" list-apps
