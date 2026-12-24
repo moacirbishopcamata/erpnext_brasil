@@ -867,7 +867,7 @@ Postgres); **`docker-compose.yml` continua só MariaDB**; **os PRs ao Frappe ain
 abertos**. Detalhe em [postgresql.md](postgresql.md).
 
 **Desde 2026-12-23 o PostgreSQL é o banco de trabalho.** 🟡 Faturar nele depende dos patches de `contrib/erpnext`,
-reaplicados a cada atualização do ERPNext; nada no CI cobra isso.
+e **cancelar** a fatura, do `contrib/frappe/0004`, reaplicados a cada atualização; nada no CI cobra isso.
 
 🟡 **Cadastro repetido no PostgreSQL é barrado só em parte.** Os 19 casos provados coincidem com o MariaDB depois dos patches 0008 e
 0009, mas a recusa é uma consulta antes de gravar, não um índice: gravações simultâneas ainda passam. Fornecedor, conta, depósito e

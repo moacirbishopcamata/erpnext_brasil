@@ -48,7 +48,7 @@ class TestDevolucaoNfe(venda.TestEmissaoNfe):
 	def _apagar(fatura: str) -> None:
 		"""A emissão confirma a transação: sem isto, cada execução deixaria faturas submetidas no site.
 
-		Sem `cancel()`: no PostgreSQL ele falha no ERPNext, que grava `True` em `Payment Ledger Entry.delinked`, um smallint.
+		Sem `cancel()`: ele marca os lançamentos como cancelados e os deixa no banco.
 		"""
 		frappe.db.rollback()
 		frappe.db.delete("Transmissao Fiscal", {"documento": fatura})

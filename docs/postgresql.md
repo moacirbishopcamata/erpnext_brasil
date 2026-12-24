@@ -159,6 +159,13 @@ site com ERPNext o `before_tests` dele ainda tropeça em fixtures, `Could not fi
 _Test warehouse - _TC`, que não é alvo deste app): `test_doctype` 5/5 OK (os quatro que já
 existiam sobre `link_filters` mais o novo), `test_query` 1/1 OK.
 
+### Correção 2c — no Frappe: booleano em coluna de marcação — 2026-12-24
+
+Cancelar uma fatura submetida falhava com `DatatypeMismatch`: `delink_original_entry`, do ERPNext, faz
+`.set(ple.delinked, True)`, e a coluna é `smallint`. Outros cinco pontos do ERPNext tinham o mesmo defeito, medidos um a um.
+Corrigido na raiz, no construtor de consultas do Frappe, como o `develop` faz (`contrib/frappe/0004`), e não nos seis arquivos.
+Prova: `tests_bench/test_cancelamento_de_fatura.py`, que relê `delinked` e `is_cancelled` do banco.
+
 Os patches estão em `contrib/frappe/`, com o texto dos PRs e o histórico — ver o README de lá.
 A regra de trabalho desde então (memória do projeto): **`git pull` do Frappe, ERPNext e hrms
 antes de qualquer correção**, para não corrigir o que já foi corrigido nem retroceder.

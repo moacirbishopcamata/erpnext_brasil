@@ -28,6 +28,10 @@ frappe/core/doctype/doctype/doctype.py`.
 | `0002-fix-query-do-not-apply-default-ORDER-BY-to-aggregate.patch` | `get_value(dt, filtros, [{"MAX": campo}])` gerava `SELECT MAX(...) ... ORDER BY creation` — Postgres recusa ("creation must appear in the GROUP BY clause"). O motor passa a não aplicar ordenação a consulta só de agregados, como já faz com `DISTINCT`/`GROUP BY`. Teste novo: `test_aggregate_only_query_drops_default_order_by`. | `bench execute frappe.db.get_value --args '["User", {"enabled": 1}, [{"MAX": "creation"}]]'` — falhava, devolve o valor; e o caso real do ERPNext (`stock_closing_entry.py:31`) deixa de derrubar o `before_tests` |
 | `0003-chore-deps-bump-pypdf-Werkzeug-PyJWT-oauthlib-and-We.patch` | Sobe `pypdf` 6.19.0, `Werkzeug` 3.1.9, `PyJWT~=2.15.0`, `oauthlib~=4.0.0`, `WeasyPrint==70.0`: a `develop` já tem pypdf/PyJWT/oauthlib, a `version-16` não (PR #43668 sem backport; #43624 fechado). Não é de PostgreSQL | PDF gerado, JWT e servidor OAuth em teste de fumaça (a suíte do Frappe não foi rodada); `docs/auditoria-da-pilha.md` |
 
+| `0004-fix-query-write-booleans-as-1-0-which-PostgreSQL-acc.patch` | **Fatura submetida não se cancelava no PostgreSQL**: o ERPNext grava `True` em colunas de marcação, que são `smallint`, e o banco recusa. Seis pontos dele quebravam (cancelar fatura, cancelamento parcial, desfazer conciliação, conciliação em lote). O construtor de consultas passa a escrever `'1'`/`'0'`. Código e teste do `develop`, lidos em 2026-12-24; a `version-16` não tem | `tests_bench/test_cancelamento_de_fatura.py`: falhava no `v16pg`, passa nele e no `v16`; `test_query_builder` do Frappe: 74 testes em PostgreSQL |
+
+O 0004 foi feito sobre o Frappe **16.68.0**. Não há PR a abrir para ele: já está no `develop`.
+
 ## Texto sugerido para os PRs (em inglês, como o projeto pede)
 
 ### PR 1 — `fix(doctype): accept already-decoded link_filters on PostgreSQL`

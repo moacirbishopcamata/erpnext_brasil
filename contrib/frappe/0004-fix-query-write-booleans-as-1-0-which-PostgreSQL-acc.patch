@@ -1,0 +1,73 @@
+From e23d866000ac40651b5878644f78fd754ba24170 Mon Sep 17 00:00:00 2001
+From: Moacir Bishop Camata <moacirbishopcamata@gmail.com>
+Date: Thu, 24 Dec 2026 17:54:59 -0400
+Subject: [PATCH] fix(query): write booleans as '1'/'0', which PostgreSQL
+ accepts in Check columns
+
+Check fields are smallint, and PostgreSQL rejects `SET "delinked"=true` with a DatatypeMismatch.
+On ERPNext 16 that breaks cancelling a submitted invoice, partial cancellation, unreconciling a
+payment and Process Payment Reconciliation. The value is quoted because a bare 1 is not valid as
+a condition (`... OR 1`), while '1' fits both uses.
+
+Same code and test as `develop` (frappe/query_builder/terms.py, read on 2026-12-24); version-16
+does not have it.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ frappe/query_builder/terms.py      |  4 ++++
+ frappe/tests/test_query_builder.py | 17 +++++++++++++++++
+ 2 files changed, 21 insertions(+)
+
+diff --git a/frappe/query_builder/terms.py b/frappe/query_builder/terms.py
+index 1bfccad62a..d292a629f0 100644
+--- a/frappe/query_builder/terms.py
++++ b/frappe/query_builder/terms.py
+@@ -70,6 +70,10 @@ class ParameterizedValueWrapper(ValueWrapper):
+ 				self.value = format_time(self.value)
+ 			elif isinstance(self.value, datetime):
+ 				self.value = frappe.db.format_datetime(self.value)
++			elif isinstance(self.value, bool):
++				# emit '1'/'0': fits both `SET check_field = '1'` (smallint) and
++				# `WHERE ... OR '0'` (a condition), where postgres rejects a bare 1
++				self.value = str(int(self.value))
+ 
+ 			sql = self.get_value_sql(
+ 				quote_char=quote_char,
+diff --git a/frappe/tests/test_query_builder.py b/frappe/tests/test_query_builder.py
+index e77e061bde..80729fb766 100644
+--- a/frappe/tests/test_query_builder.py
++++ b/frappe/tests/test_query_builder.py
+@@ -3,6 +3,8 @@ from collections.abc import Callable
+ from datetime import datetime, time
+ from zoneinfo import ZoneInfo
+ 
++from pypika.terms import ValueWrapper
++
+ import frappe
+ from frappe.core.doctype.doctype.test_doctype import new_doctype
+ from frappe.database.operator_map import func_in
+@@ -653,6 +655,21 @@ class TestParameterization(IntegrationTestCase):
+ 		self.assertIn("param1", params)
+ 		self.assertEqual(params["param1"], "some_value")
+ 
++	def test_bool_conditions(self):
++		# bools go out as '1'/'0': quoted, so they work as a value and as a condition
++		DocType = frappe.qb.DocType("DocType")
++
++		for value, literal in ((True, "='1'"), (False, "='0'")):
++			query, params = frappe.qb.update(DocType).set(DocType.is_submittable, value).walk()
++			self.assertIn(literal, query)
++			self.assertEqual(params, {})
++
++		# as a condition, postgres accepts neither a bare 1 nor `true` next to a smallint
++		user = frappe.qb.DocType("User")
++		condition = frappe.qb.from_(user).select(user.name).where((user.enabled == 1) | ValueWrapper(False))
++		self.assertIn("OR '0'", condition.walk()[0])
++		condition.run()  # and the database accepts it
++
+ 	def test_where_conditions_functions(self):
+ 		DocType = frappe.qb.DocType("DocType")
+ 		query = (
+-- 
+2.43.0
+
