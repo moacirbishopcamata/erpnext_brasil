@@ -10,6 +10,7 @@ erro explícito, não escolha silenciosa — mesma disciplina já aplicada em `d
 
 import unittest
 from decimal import Decimal
+from typing import ClassVar
 
 from erpnext_brasil.fiscal.documento.imposto_item import (
 	ImpostoInvalido,
@@ -100,10 +101,11 @@ class TestICMSIsentoNaoTributado(unittest.TestCase):
 		self.assertEqual(set(icms40), {"orig", "CST"})
 
 	def test_csts_aceitos(self):
-		for cst in ("40", "41", "60"):
+		"""O leiaute não tem `ICMS41`: a não tributada divide o grupo com a isenta."""
+		for cst, tag in (("40", "ICMS40"), ("41", "ICMS40"), ("60", "ICMS60")):
 			with self.subTest(cst=cst):
 				grupo = montar_imposto_item(apuracao(), cst_icms=cst)["imposto"]
-				self.assertIn(f"ICMS{cst}", grupo["ICMS"])
+				self.assertEqual(grupo["ICMS"], {tag: {"orig": "0", "CST": cst}})
 
 
 class TestSimplesNacional(unittest.TestCase):
@@ -139,6 +141,8 @@ class TestExclusividadeMercadoriaServico(unittest.TestCase):
 					"aliquota": Decimal("0.05"),
 					"municipio": "3550308",
 					"item_lista_servico": "01.01",
+					"exigibilidade": "1",
+					"incentivo_fiscal": False,
 				},
 			)
 
@@ -185,6 +189,8 @@ class TestISSQN(unittest.TestCase):
 				"aliquota": Decimal("0.05"),
 				"municipio": "3550308",
 				"item_lista_servico": "01.01",
+				"exigibilidade": "1",
+				"incentivo_fiscal": False,
 			},
 		)["imposto"]
 
@@ -202,6 +208,8 @@ class TestISSQN(unittest.TestCase):
 				"aliquota": Decimal("0.05"),
 				"municipio": "3550308",
 				"item_lista_servico": "01.01",
+				"exigibilidade": "1",
+				"incentivo_fiscal": False,
 			},
 		)["imposto"]
 
@@ -216,8 +224,37 @@ class TestISSQN(unittest.TestCase):
 					"aliquota": Decimal("0.05"),
 					"municipio": "",
 					"item_lista_servico": "01.01",
+					"exigibilidade": "1",
+					"incentivo_fiscal": False,
 				},
 			)
+
+
+class TestExigibilidadeDoIss(unittest.TestCase):
+	SERVICO: ClassVar[dict] = {
+		"base": Decimal("1000.00"),
+		"aliquota": Decimal("0.05"),
+		"municipio": "3550308",
+		"item_lista_servico": "14.01",
+	}
+
+	def test_exigibilidade_e_incentivo_vao_ao_xml(self):
+		for incentivo, esperado in ((True, "1"), (False, "2")):
+			with self.subTest(incentivo=incentivo):
+				issqn = {**self.SERVICO, "exigibilidade": "1", "incentivo_fiscal": incentivo}
+				grupo = montar_imposto_item(apuracao(), issqn=issqn)["imposto"]["ISSQN"]
+				self.assertEqual((grupo["indISS"], grupo["indIncentivo"]), ("1", esperado))
+
+	def test_exigibilidade_fora_da_tabela_ou_vazia_e_erro(self):
+		for valor in ("", "0", "8", None):
+			with self.subTest(valor=valor), self.assertRaises(ImpostoInvalido) as ctx:
+				issqn = {**self.SERVICO, "exigibilidade": valor, "incentivo_fiscal": False}
+				montar_imposto_item(apuracao(), issqn=issqn)
+
+			self.assertEqual(ctx.exception.campo, "exigibilidade")
+
+	def test_quem_nao_informa_a_exigibilidade_nao_recebe_um_padrao(self):
+		self.assertRaises(TypeError, montar_imposto_item, apuracao(), issqn=dict(self.SERVICO))
 
 
 class TestIBSCBSSempreEncaixado(unittest.TestCase):
@@ -268,6 +305,8 @@ class TestConformidadeDeTags(unittest.TestCase):
 				"aliquota": Decimal("0.05"),
 				"municipio": "3550308",
 				"item_lista_servico": "01.01",
+				"exigibilidade": "1",
+				"incentivo_fiscal": False,
 			},
 		)
 		self.assertEqual(self._tags(grupo) - self.elementos, set())
@@ -370,11 +409,11 @@ class TestMontarIcmsUfDest(unittest.TestCase):
 		self.assertEqual(set(grupo) - elementos, set())
 
 
-class TestIcmsUfDestDentroDoGrupoIcms(unittest.TestCase):
-	"""Confirma o posicionamento oficial: ICMSUFDest é irmão de ICMS00 dentro de
-	ICMS, não um grupo separado no nível de `imposto` (det/imposto/ICMS/ICMSUFDest)."""
+class TestPosicaoDoIcmsUfDest(unittest.TestCase):
+	"""O esquema é uma sequência: `ICMSUFDest` é irmão de `ICMS`, depois da COFINS e antes do IBS/CBS
+	(`leiauteNFe_v4.00.xsd`)."""
 
-	def test_fica_dentro_de_icms_irmao_do_cst(self):
+	def test_fica_entre_a_cofins_e_o_ibs_cbs(self):
 		resultado = calcular_difal(
 			valor_operacao=Decimal("1000.00"),
 			aliquota_interestadual=Decimal("0.12"),
@@ -389,8 +428,25 @@ class TestIcmsUfDestDentroDoGrupoIcms(unittest.TestCase):
 
 		grupo = montar_imposto_item(apuracao(), cst_icms="00", icms_uf_dest=icms_uf_dest)["imposto"]
 
-		self.assertIn("ICMS00", grupo["ICMS"])
-		self.assertIn("ICMSUFDest", grupo["ICMS"])
+		self.assertEqual(list(grupo["ICMS"]), ["ICMS00"])
+		self.assertEqual(list(grupo), ["ICMS", "IPI", "PIS", "COFINS", "ICMSUFDest", "IBSCBS"])
+
+	def test_a_aliquota_interestadual_e_uma_das_tres_do_esquema(self):
+		"""`pICMSInter` é enumeração com duas casas. Fora dela, falha aqui, e não na SEFAZ."""
+		difal = calcular_difal(Decimal("1000.00"), Decimal("0.12"), Decimal("0.18"))
+		destino = {
+			"aliquota_interna_destino": Decimal("0.18"),
+			"percentual_partilha_destino": Decimal("1"),
+		}
+
+		for fracao, esperado in (("0.04", "4.00"), ("0.07", "7.00"), ("0.12", "12.00"), ("0.120", "12.00")):
+			with self.subTest(fracao=fracao):
+				grupo = montar_icms_uf_dest(difal, aliquota_interestadual=Decimal(fracao), **destino)
+				self.assertEqual(grupo["pICMSInter"], esperado)
+
+		for fracao in ("0", "0.18", "12"):
+			with self.subTest(fracao=fracao), self.assertRaises(ImpostoInvalido):
+				montar_icms_uf_dest(difal, aliquota_interestadual=Decimal(fracao), **destino)
 
 	def test_icms_uf_dest_com_issqn_e_erro(self):
 		icms_uf_dest = montar_icms_uf_dest(
@@ -408,6 +464,8 @@ class TestIcmsUfDestDentroDoGrupoIcms(unittest.TestCase):
 					"aliquota": Decimal("0.05"),
 					"municipio": "3550308",
 					"item_lista_servico": "01.01",
+					"exigibilidade": "1",
+					"incentivo_fiscal": False,
 				},
 				icms_uf_dest=icms_uf_dest,
 			)

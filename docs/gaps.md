@@ -344,6 +344,12 @@ verdade: a homologação exige certificado e CSC.
   ([`idempotencia-das-emissoes.md`](idempotencia-das-emissoes.md)). Seguem abertos: a inutilização que já constava (563)
   fica sem protocolo; códigos de fonte secundária a conferir; e o lote do eSocial cuja resposta se perde antes do protocolo.
 
+### 5.8 A NF-e interestadual a não contribuinte sai sem o DIFAL — 2026-12-24
+
+`calcular_difal` e `montar_icms_uf_dest` existem e passam no XSD (`scripts/conferir_impostos_no_xsd.py`), mas
+`integracao/nfe_documento.py` não os chama: a venda do regime normal a consumidor final não contribuinte de outra UF sai
+sem `ICMSUFDest` e sem os totais dele. Faltam a alíquota interna e o FCP de cada UF de destino, com fonte e vigência.
+
 ### 5.6 Achados do estudo do Frappe — 2026-12-23
 
 Detalhe e provas em [`frappe-por-dentro.md`](frappe-por-dentro.md). **Os três foram pagos no mesmo dia:**

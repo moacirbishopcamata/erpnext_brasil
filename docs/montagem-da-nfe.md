@@ -127,9 +127,11 @@ fazê-lo pela metade seria pior que ser explícito sobre o recorte.
 COFINS "Outr" zerados no Simples ([tributacao-do-item.md](tributacao-do-item.md)). ISSQN para item de serviço. **DIFAL** (`ICMSUFDest`, EC 87/2015) —
 `montar_icms_uf_dest` fecha a lacuna entre o cálculo (`calcular_difal`, que já existia)
 e o XML: nove campos confirmados contra a NT 2015.003 e, de forma independente, contra
-o manifesto oficial de elementos (`fiscal/documento/elementos_nfe.json`). O grupo entra
-**dentro** de `ICMS`, irmão de `ICMS00`/etc — não fora dele (caminho oficial
-`det/imposto/ICMS/ICMSUFDest`). `vICMSUFRemet` continua existindo no leiaute mesmo
+o manifesto oficial de elementos (`fiscal/documento/elementos_nfe.json`). O grupo é
+irmão de `ICMS`, depois da `COFINS` e antes do `IBSCBS`, e `pICMSInter` só aceita `4.00`, `7.00` ou `12.00`
+(`leiauteNFe_v4.00.xsd`, validado em 2026-12-24; até então este documento e o código o punham dentro de `ICMS`, e o
+esquema recusa). A emissão ainda **não** calcula o DIFAL: ver `gaps.md`. O CST 41 vai no grupo `ICMS40`, porque não existe
+`ICMS41`, e o ISSQN exige `indISS` e `indIncentivo`. `vICMSUFRemet` continua existindo no leiaute mesmo
 sendo estruturalmente zero desde 2019 (100% da partilha vai para o destino) —
 `percentual_partilha_destino` é sempre parâmetro explícito, nunca hardcodado como 1.
 

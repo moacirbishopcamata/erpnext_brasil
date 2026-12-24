@@ -97,6 +97,15 @@ CSOSN_SUPORTADOS = tuple(_GRUPO_DO_CSOSN)
 
 ORIGENS_VALIDAS = tuple(ORIGEM_MERCADORIA.codigos)
 
+_GRUPO_DO_CST_SEM_IMPOSTO = {"40": "ICMS40", "41": "ICMS40", "60": "ICMS60"}
+"""O leiaute não tem `ICMS41`: a não tributada vai no grupo `ICMS40`, com CST 41 (`leiauteNFe_v4.00.xsd`)."""
+
+EXIGIBILIDADES_DO_ISS = ("1", "2", "3", "4", "5", "6", "7")
+"""Valores de `indISS` no `leiauteNFe_v4.00.xsd`."""
+
+_P_ICMS_INTER = {Decimal("0.04"): "4.00", Decimal("0.07"): "7.00", Decimal("0.12"): "12.00"}
+"""`pICMSInter` é enumeração no `leiauteNFe_v4.00.xsd`, com duas casas: `12.0000` é recusado."""
+
 CENQ_TRIBUTACAO_NORMAL = "999"
 
 # CSTs em que `vICMSDeson`/`motDesICMS` fazem sentido — desoneração condicional
@@ -242,8 +251,24 @@ def _grupo_cofins(apuracao: ApuracaoItem) -> dict:
 	}
 
 
-def _grupo_issqn(base: Decimal, aliquota: Decimal, municipio: str, item_lista_servico: str) -> dict:
-	"""ISSQN — para item de serviço. Mutuamente exclusivo com ICMS no mesmo item."""
+def _grupo_issqn(
+	base: Decimal,
+	aliquota: Decimal,
+	municipio: str,
+	item_lista_servico: str,
+	exigibilidade: str,
+	incentivo_fiscal: bool,
+) -> dict:
+	"""ISSQN — para item de serviço. Mutuamente exclusivo com ICMS no mesmo item.
+
+	`exigibilidade` (`indISS`, 1 a 7) e `incentivo_fiscal` (`indIncentivo`) são obrigatórios no leiaute e não têm
+	padrão aqui: supor "exigível, sem incentivo" afirmaria ao fisco algo que ninguém informou.
+	"""
+	if exigibilidade not in EXIGIBILIDADES_DO_ISS:
+		raise ImpostoInvalido(
+			f"Exigibilidade do ISS {exigibilidade!r} não existe no leiaute (1 a 7)", "exigibilidade"
+		)
+
 	if not municipio:
 		raise ImpostoInvalido("Município de incidência do ISSQN é obrigatório", "municipio")
 
@@ -262,6 +287,8 @@ def _grupo_issqn(base: Decimal, aliquota: Decimal, municipio: str, item_lista_se
 		# pareceria natural por analogia com cMunFGIBS, mas não existe no leiaute.
 		"cMunFG": municipio,
 		"cListServ": item_lista_servico,
+		"indISS": exigibilidade,
+		"indIncentivo": "1" if incentivo_fiscal else "2",
 	}
 
 
@@ -286,6 +313,12 @@ def montar_icms_uf_dest(
 			"percentual_partilha_destino",
 		)
 
+	if aliquota_interestadual not in _P_ICMS_INTER:
+		raise ImpostoInvalido(
+			f"Alíquota interestadual {aliquota_interestadual} não existe no leiaute (4%, 7% ou 12%)",
+			"aliquota_interestadual",
+		)
+
 	difal = resultado_difal["difal"]
 	v_icms_uf_dest = arredondar(difal * percentual_partilha_destino)
 	v_icms_uf_remet = arredondar(difal - v_icms_uf_dest)
@@ -299,7 +332,7 @@ def montar_icms_uf_dest(
 	grupo.update(
 		{
 			"pICMSUFDest": _percentual(aliquota_interna_destino),
-			"pICMSInter": _percentual(aliquota_interestadual),
+			"pICMSInter": _P_ICMS_INTER[aliquota_interestadual],
 			"pICMSInterPart": _percentual(percentual_partilha_destino),
 		}
 	)
@@ -329,10 +362,9 @@ def montar_imposto_item(
 	    Nacional informa CSOSN. Informar ISSQN torna o item de serviço, e é incompatível com
 	    ICMS/IPI no mesmo item — mercadoria e serviço não se misturam no mesmo detalhe.
 
-	    `icms_uf_dest` (saída de `montar_icms_uf_dest`) entra como `ICMSUFDest`, **dentro**
-	    do grupo `ICMS` — irmão de `ICMS00`/`ICMSSN101`/etc, não fora dele (confirmado
-	    contra o caminho oficial `det/imposto/ICMS/ICMSUFDest`, não um grupo separado no
-	    nível de `imposto`). Incompatível com ISSQN pela mesma razão que ICMS em si é.
+	    `icms_uf_dest` (saída de `montar_icms_uf_dest`) entra como `ICMSUFDest`, irmão de `ICMS`, depois da
+	    `COFINS` e antes do `IBSCBS` (sequência do `leiauteNFe_v4.00.xsd`, conferida em 2026-12-24; até então ia
+	    dentro de `ICMS`, e o esquema recusa). Incompatível com ISSQN pela mesma razão que ICMS em si é.
 
 	    `origem` é o dígito da Tabela A (`ORIGEM_MERCADORIA`). Quem emite tem de informá-lo: o padrão "0" afirma
 	    que a mercadoria é nacional.
@@ -370,16 +402,15 @@ def montar_imposto_item(
 		grupo["ICMS"] = {"ICMS00": _grupo_icms_integral(apuracao, origem)}
 	elif cst_icms == "20":
 		grupo["ICMS"] = {"ICMS20": _grupo_icms_reduzido(apuracao, origem)}
-	elif cst_icms in ("40", "41", "60"):
-		grupo["ICMS"] = {f"ICMS{cst_icms}": _grupo_icms_isento_ou_nao_tributado(cst_icms, origem)}
+	elif cst_icms in _GRUPO_DO_CST_SEM_IMPOSTO:
+		grupo["ICMS"] = {
+			_GRUPO_DO_CST_SEM_IMPOSTO[cst_icms]: _grupo_icms_isento_ou_nao_tributado(cst_icms, origem)
+		}
 	else:
 		raise ImpostoInvalido(
 			f"CST de ICMS {cst_icms!r} não é montado por este módulo — ver docstring para o escopo coberto",
 			"cst_icms",
 		)
-
-	if icms_uf_dest:
-		grupo["ICMS"]["ICMSUFDest"] = icms_uf_dest
 
 	if not issqn:
 		# Sem indicação, a própria apuração responde: o total soma este mesmo valor.
@@ -391,6 +422,10 @@ def montar_imposto_item(
 	if not issqn and not apuracao.pis_cofins.extinto:
 		grupo["PIS"] = _grupo_pis(apuracao)
 		grupo["COFINS"] = _grupo_cofins(apuracao)
+
+	# A posição importa: o esquema é uma sequência, e o DIFAL vem depois da COFINS e antes do IBS/CBS.
+	if icms_uf_dest:
+		grupo["ICMSUFDest"] = icms_uf_dest
 
 	ibscbs = grupo_ibscbs_item(
 		apuracao.ibs_cbs,
