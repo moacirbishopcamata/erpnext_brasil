@@ -296,8 +296,8 @@ class TestACosturaDoCfopDeTransferencia(unittest.TestCase):
 
 	def test_a_venda_continua_sendo_o_caminho_padrao(self):
 		"""Degradação segura: sem prova de mesmo titular, a operação é venda."""
-		self.assertIn("cfop_transferencia_saida if transferencia else cfop_venda", _COSTURA)
-		self.assertIn("cfop_transferencia_entrada if transferencia else cfop_compra", _COSTURA)
+		self.assertIn("(False, False): cfop_venda", _COSTURA)
+		self.assertIn("(False, False): cfop_compra", _COSTURA)
 
 
 if __name__ == "__main__":

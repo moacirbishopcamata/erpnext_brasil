@@ -225,7 +225,7 @@ estruturalmente correto quando alguém decide entrar em contingência.
 
 ## Ainda não montados
 
-- `NFref` (documento referenciado) e `finNFe` 4: por isso a emissão a partir de uma devolução é recusada (código 1208);
+- `NFref` e `finNFe` 4 para a devolução de **compra**; a de venda sai desde a 0.239.0 (`gaps.md`, 5.9);
 - `xCpl` do endereço, `cEAN` do cadastro do item e frete lançado na tabela de impostos (só `br_frete` da linha chega).
 
 ## O dado do cadastro no formato do leiaute — 2026-12-24

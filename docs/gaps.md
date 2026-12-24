@@ -350,10 +350,22 @@ verdade: a homologação exige certificado e CSC.
 `integracao/nfe_documento.py` não os chama: a venda do regime normal a consumidor final não contribuinte de outra UF sai
 sem `ICMSUFDest` e sem os totais dele. Faltam a alíquota interna e o FCP de cada UF de destino, com fonte e vigência.
 
-### 5.9 A devolução não tem NF-e — 2026-12-24
+### 5.9 A devolução de venda não tinha NF-e — resolvido em 2026-12-24 (0.239.0)
 
-O sistema monta só `finNFe` 1. A emissão a partir de uma devolução é recusada (código 1208) antes de consumir número. Faltam
-`finNFe` 4, `NFref` com a chave da nota original, os CFOP de devolução e as quantidades positivas.
+`fiscal/documento/devolucao.py` tem as regras, com as fontes; `integracao/devolucao_nfe.py` lê a fatura original. A nota sai
+com `tpNF` 0, `finNFe` 4, `NFref` com a chave da venda, CFOP de devolução, valores positivos e `tPag` 90. A linha que não
+repete a tributação da venda é recusada (código 1208) antes de consumir número. Na EFD, o `C100` dela passou a ser entrada.
+
+O que falta:
+
+- **devolução de compra**: é nota de saída do comprador, e a `Purchase Invoice` não tem número nem emissão própria. Só o
+  CFOP (`5201`/`5202` e os de transferência) já é sugerido;
+- devolução recebida do **contribuinte**, que emite a nota dele: não há onde guardar a chave dela, e o `C100` a exige;
+- devolução de venda a ente público: recusada, com mensagem;
+- venda e devolução em regimes diferentes (a empresa mudou de CST para CSOSN no meio): recusada pela conferência do ICMS;
+- frete na devolução parcial: o ERPNext copia o da linha inteira, e cabe a quem devolve ajustar;
+- `tPag` 90 e o Convênio de 1970, art. 54, vieram de fonte secundária;
+- na devolução feita antes desta versão, o CFOP gravado é o de venda: é recusada, e precisa ser refeita.
 
 ### 5.10 O CT-e sai sem o grupo do IBS e da CBS — resolvido em 2026-12-24 (0.238.0)
 

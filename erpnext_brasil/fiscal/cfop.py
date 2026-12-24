@@ -80,6 +80,8 @@ __all__ = [
 	"CfopInvalido",
 	"cfop_compra",
 	"cfop_devolucao_compra",
+	"cfop_devolucao_transferencia_entrada",
+	"cfop_devolucao_transferencia_saida",
 	"cfop_devolucao_venda",
 	"cfop_entrada_para_industrializacao",
 	"cfop_remessa_para_industrializacao",
@@ -251,6 +253,22 @@ def cfop_transferencia_entrada(mesmo_estado: bool, finalidade: str) -> str:
 	prefixo = "1" if mesmo_estado else "2"
 
 	return f"{prefixo}15{sufixo}"
+
+
+def cfop_devolucao_transferencia_saida(mesmo_estado: bool, producao_propria: bool) -> str:
+	"""`1208`/`2208` ou `1209`/`2209` — volta, a quem remeteu, a mercadoria enviada em transferência.
+
+	Classifica pela **origem**, como a saída que desfaz. Texto lido no CONFAZ (Convênio SINIEF s/nº de 1970, anexo do
+	CFOP), em 2026-12-24.
+	"""
+	return f"{'1' if mesmo_estado else '2'}20{'8' if producao_propria else '9'}"
+
+
+def cfop_devolucao_transferencia_entrada(mesmo_estado: bool, finalidade: str) -> str:
+	"""`5208`/`6208` ou `5209`/`6209` — quem recebeu em transferência devolve. Classifica pela **finalidade**."""
+	_validar_finalidade(finalidade)
+
+	return f"{'5' if mesmo_estado else '6'}20{'8' if finalidade == FINALIDADE_INDUSTRIALIZACAO else '9'}"
 
 
 def cfop_transferencia_uso_e_consumo(mesmo_estado: bool, entrada: bool = False) -> str:

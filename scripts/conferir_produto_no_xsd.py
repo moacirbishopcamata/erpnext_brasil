@@ -13,7 +13,7 @@ Precisa de rede, como `conferir_compra_publica_no_xsd.py`, de quem reusa o esque
 
 import sys
 from collections.abc import Callable
-from datetime import date
+from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 from pathlib import Path
 
@@ -22,7 +22,18 @@ from lxml import etree
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from erpnext_brasil.fiscal.documento.cobranca import Duplicata, Fatura, montar_cobr
-from erpnext_brasil.fiscal.documento.nfe import Destinatario, Emitente, montar_dest, montar_emit
+from erpnext_brasil.fiscal.documento.devolucao import (
+	identificacao_da_devolucao,
+	pagamento_da_devolucao,
+)
+from erpnext_brasil.fiscal.documento.nfe import (
+	Destinatario,
+	Emitente,
+	Identificacao,
+	montar_dest,
+	montar_emit,
+	montar_ide,
+)
 from erpnext_brasil.fiscal.documento.produto import montar_prod, montar_rastro
 from erpnext_brasil.fiscal.documento.serializacao import para_xml
 from erpnext_brasil.fiscal.documento.transporte import montar_transp
@@ -94,7 +105,25 @@ def _com_cobranca(inf: dict) -> None:
 	inf.update(cobr=cobranca["cobr"], pag=pagamento)
 
 
+def _como_devolucao(inf: dict) -> None:
+	"""A chave de origem é a da própria nota de exemplo: é válida, e o XSD não compara as duas."""
+	dados = Identificacao(
+		uf="35",
+		municipio_fato_gerador="3550308",
+		natureza_operacao="Devolucao de venda",
+		serie="1",
+		numero="43",
+		codigo_numerico="87654321",
+		emissao=datetime(2027, 3, 10, 14, 30, tzinfo=timezone(timedelta(hours=-3))),
+		**identificacao_da_devolucao(inf["@Id"].removeprefix("NFe")),
+	)
+	inf["ide"] = montar_ide(dados, inf["@Id"])
+	inf["pag"] = pagamento_da_devolucao()["pag"]
+	_com_produto(cfop="1202")(inf)
+
+
 CASOS = {
+	"devolução de venda": _como_devolucao,
 	"lote e atividade": _com_produto(
 		lotes=[montar_rastro("L1", 1, "2026-01-01", "2027-01-01")], atividade_sn="01"
 	),

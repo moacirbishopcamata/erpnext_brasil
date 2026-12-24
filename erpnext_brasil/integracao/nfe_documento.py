@@ -3,49 +3,33 @@
 
 """Mapeia um documento do ERPNext para a árvore da NF-e.
 
-Lê um `Sales Invoice` e produz o que `fiscal/documento/nfe.montar_nfe` espera. Limite de tamanho, casas decimais e
-caracteres são do lado puro, que recebe o dado como o cadastro o guarda.
+Lê um `Sales Invoice` e produz o que `montar_nfe` espera. Tamanho, casas decimais e caracteres são do lado puro.
 
-Não calcula imposto: reaproveita a mesma apuração
----------------------------------------------------------
-`documento.apurar_impostos` já roda no `validate` e grava os valores nos campos `br_*`.
-Aqui a apuração é **recalculada** pelas mesmas funções (`mapeamento.item_fiscal_de_linha`
-e `operacao_de_documento`), não lida dos campos gravados: `montar_imposto_item` precisa do
-`ApuracaoItem` inteiro, e refazê-lo a partir dos campos soltos seria uma segunda tradução,
-com sua própria chance de divergir do que a tela mostra.
+Não calcula imposto: **refaz** a apuração do `validate` com as mesmas funções de `mapeamento`. Lê-la dos campos `br_*` seria
+uma segunda tradução, com sua própria chance de divergir do que a tela mostra.
 
-O que este módulo **se recusa** a inventar
---------------------------------------------------
-Falha alto em vez de escolher por conta própria:
+O que este módulo **se recusa** a inventar, e por isso falha alto:
 
-- **`transp` e `pag`** são obrigatórios no XSD, e `montar_infnfe` já recusa sem eles.
-  "Sem transporte" (`modFrete="9"`) e "sem pagamento a destacar" (`tPag="90"`) são
-  **afirmações sobre a operação**, não padrões razoáveis de assumir — vêm de quem chama.
-- **Natureza da operação, NCM, CFOP, CST do ICMS, endereço, indicador de IE**: sem eles
-  não há documento. Cada ausência levanta `DadosInsuficientes` dizendo qual campo falta e
-  **em qual cadastro** — mensagem que manda a pessoa ao lugar certo, não "erro ao emitir".
+- **`transp` e `pag`** vêm de quem chama: "sem transporte" (`modFrete="9"`) e "sem pagamento a destacar" (`tPag="90"`) são
+  **afirmações sobre a operação**, não padrões razoáveis de assumir.
+- **Natureza da operação, NCM, CFOP, CST do ICMS, endereço, indicador de IE**: cada ausência levanta
+  `DadosInsuficientes` dizendo qual campo falta e **em qual cadastro**.
 
 O **CST ou CSOSN do ICMS** depende do regime de quem emite, e a escolha é conferida em
 `fiscal/documento/situacao_icms.py`. Os `Select` só oferecem o que `montar_imposto_item` monta.
 A **origem da mercadoria** também é exigida: até 2026-12-22 saía sempre como nacional.
 
-Já o **código numérico** (`cNF`) é sorteado aqui: a única regra dele é não repetir o `nNF` nem ter
-todos os dígitos iguais (rejeição 897, regra B03-10).
-
-O indicador de IE é traduzido, não repassado
-----------------------------------------------------
-`br_indicador_ie` guarda texto legível ("Contribuinte ICMS"), porque é o que o usuário
-escolhe numa tela. O `indIEDest` do leiaute é `"1"`/`"2"`/`"9"`. `INDICADOR_IE_POR_ROTULO`
-faz a ponte, e há teste garantindo que ela cobre exatamente as opções que
-`setup/custom_fields.INDICADORES_IE` oferece — se alguém acrescentar uma opção na tela sem
-mapeá-la aqui, o teste falha em vez de a emissão quebrar no cliente.
+O indicador de IE é traduzido, não repassado: a tela guarda texto legível, e o `indIEDest` é `"1"`/`"2"`/`"9"`. A ponte é
+`INDICADOR_IE_POR_ROTULO`, e um teste garante que ela cobre todas as opções da tela.
 """
 
+from dataclasses import replace
 from datetime import datetime
 
 import frappe
 
 from erpnext_brasil.fiscal.codigos.uf import codigo_da_uf
+from erpnext_brasil.fiscal.documento.devolucao import identificacao_da_devolucao
 from erpnext_brasil.fiscal.documento.imposto_item import montar_imposto_item
 from erpnext_brasil.fiscal.documento.nfe import (
 	DESTINO_INTERESTADUAL,
@@ -241,7 +225,11 @@ def itens_do_documento(doc, emissao: datetime, modelo: str = MODELO_NFE):
 	cabecalho["regime_ibs_cbs"] = tipo_do_regime_ibs_cbs(doc.company)
 	cabecalho["compra_publica"] = compra_publica_do_documento(doc)
 	operacao = operacao_de_documento(cabecalho)
-	conferir_ano_de_emissao(operacao.ano, emissao)
+
+	# A devolução repete os tributos do ano da venda, que pode ser outro (NT 2026.005, item 2.4).
+	if not doc.get("is_return"):
+		conferir_ano_de_emissao(operacao.ano, emissao)
+
 	apuracao = apurar_documento([item_fiscal_de_linha(linha.as_dict()) for linha in doc.items], operacao)
 
 	composicao = composicao_da_empresa(doc.company, emissao.date())
@@ -289,12 +277,20 @@ def itens_do_documento(doc, emissao: datetime, modelo: str = MODELO_NFE):
 
 
 def montar_nfe_do_documento(
-	doc, serie: str, ambiente: str, transp: dict, pag: dict, cobr=None, agora: datetime | None = None
+	doc,
+	serie: str,
+	ambiente: str,
+	transp: dict,
+	pag: dict,
+	cobr=None,
+	agora: datetime | None = None,
+	devolvida: str = "",
 ) -> dict:
 	"""A árvore `NFe` completa e **ainda não assinada**, a partir de um documento.
 
 	`transp` e `pag` vêm de quem chama porque descrevem fatos da operação que este módulo
-	não tem como saber — ver docstring do módulo.
+	não tem como saber — ver docstring do módulo. `devolvida` é a chave da nota que uma devolução desfaz; nesse caso
+	`doc` já vem em valores positivos (`devolucao_nfe.em_valores_positivos`).
 	"""
 	if not doc.get("items"):
 		raise DadosInsuficientes(f"{doc.doctype} {doc.name} não tem itens")
@@ -304,10 +300,14 @@ def montar_nfe_do_documento(
 	emitente = emitente_com_regime_ibs_cbs(emitente, doc.company, emissao.date())
 	itens, produtos, apuracao = itens_do_documento(doc, emissao)
 	publicos = grupos_da_nota(doc, emitente.cnpj)
+	identificacao = _identificacao(doc, endereco_emitente, serie, ambiente, emissao)
+
+	if devolvida:
+		identificacao = replace(identificacao, **identificacao_da_devolucao(devolvida))
 
 	return montar_nfe(
 		montar_infnfe(
-			identificacao=_identificacao(doc, endereco_emitente, serie, ambiente, emissao),
+			identificacao=identificacao,
 			emitente=emitente,
 			destinatario=_destinatario(doc),
 			itens=itens,

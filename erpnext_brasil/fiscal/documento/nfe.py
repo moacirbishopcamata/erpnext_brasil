@@ -38,7 +38,7 @@ from datetime import datetime
 
 from erpnext_brasil.fiscal.documento.assinatura import Assinador, montar_signature
 from erpnext_brasil.fiscal.documento.autorizadores_sefaz import UF_CONTINGENCIA_SVC
-from erpnext_brasil.fiscal.documento.chave_acesso import calcular_dv, montar_chave
+from erpnext_brasil.fiscal.documento.chave_acesso import calcular_dv, montar_chave, validar_chave
 from erpnext_brasil.fiscal.documento.serializacao import para_xml
 from erpnext_brasil.fiscal.documento.texto import texto_do_leiaute, texto_livre
 from erpnext_brasil.fiscal.ufs import resolver_uf
@@ -78,6 +78,7 @@ DESTINATARIO_EM_HOMOLOGACAO = "NF-E EMITIDA EM AMBIENTE DE HOMOLOGACAO - SEM VAL
 PRODUTO_EM_HOMOLOGACAO = "NOTA FISCAL EMITIDA EM AMBIENTE DE HOMOLOGACAO - SEM VALOR FISCAL"
 
 AMBIENTE_HOMOLOGACAO = "2"
+FINALIDADE_DEVOLUCAO = "4"
 
 MAXIMO_DO_TEXTO = 60
 """Nome, logradouro, bairro e município: o mesmo `maxLength` no XSD."""
@@ -190,6 +191,8 @@ class Identificacao:
 	"""`dhCont` — só preenchido quando `tipo_emissao != "1"`. Ver `ativar_contingencia_svc`."""
 	justificativa_contingencia: str = ""
 	"""`xJust` — obrigatório junto de `contingencia_desde`, 15 a 256 caracteres."""
+	nota_devolvida: str = ""
+	"""Chave da nota que esta devolve (`NFref/refNFe`). Só na devolução; ver `documento/devolucao.py`."""
 
 	def validar(self) -> None:
 		"""Pré-condições do grupo `ide`, incluindo a regra da rejeição 897."""
@@ -223,6 +226,18 @@ class Identificacao:
 				f"Modelo deve ser {MODELO_NFE} (NF-e) ou {MODELO_NFCE} (NFC-e), recebido {self.modelo!r}",
 				"modelo",
 			)
+
+		# Só na NF-e: na NFC-e a finalidade 4 nem existe, e `nfce.py` a recusa com o motivo próprio.
+		if self.modelo == MODELO_NFE and (self.finalidade == FINALIDADE_DEVOLUCAO) != bool(
+			self.nota_devolvida
+		):
+			raise NFeInvalida(
+				"A devolução (finNFe 4) exige a chave da nota devolvida, e só ela a informa — rejeição 321",
+				"nota_devolvida",
+			)
+
+		if self.nota_devolvida:
+			validar_chave(self.nota_devolvida)
 
 		if self.tipo_emissao in (TIPO_EMISSAO_SVCAN, TIPO_EMISSAO_SVCRS) and self.modelo != MODELO_NFE:
 			raise NFeInvalida(
@@ -370,6 +385,10 @@ def montar_ide(identificacao: Identificacao, chave: str) -> dict:
 	if identificacao.tipo_emissao != TIPO_EMISSAO_NORMAL:
 		grupo["dhCont"] = identificacao.contingencia_desde.isoformat(timespec="seconds")
 		grupo["xJust"] = texto_livre(identificacao.justificativa_contingencia)
+
+	# Depois da contingência e antes de `gCompraGov`: é a posição do `NFref` no XSD.
+	if identificacao.nota_devolvida:
+		grupo["NFref"] = {"refNFe": validar_chave(identificacao.nota_devolvida)}
 
 	return grupo
 

@@ -138,9 +138,9 @@ dígito errado, unidade de carga fora do domínio, data de emissão sem fuso, RN
 """
 
 DOCUMENTO_DEVOLUCAO_NAO_EMITE = 1208
-"""NF-e pedida a partir de uma devolução, que exige `finNFe` 4 e a nota referenciada, ainda não montados.
+"""A devolução não pode virar NF-e: falta a nota original, ela não vale, a tributação difere ou quem emite é o cliente.
 
-Sem a recusa, ela sairia como venda comum, com quantidade negativa, e queimaria um número da série.
+Um código só, porque a ação é a mesma: corrigir a devolução. O motivo vai na mensagem. Recusa antes de consumir número.
 """
 
 # --------------------------------------------------------------------------------- estoque

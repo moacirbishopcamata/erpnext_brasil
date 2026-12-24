@@ -163,8 +163,16 @@ function montar_area_fiscal(frm, situacao) {
 	// o número foi consumido, e reemitir com ele é impossível — oferecer o botão ali
 	// convidaria a uma rejeição garantida.
 	if (!situacao.emitido) {
-		// O servidor recusa a nota de devolução (código 1208): o botão só levaria ao erro.
+		// Do contribuinte, a nota de devolução é a dele: o servidor recusaria (1208), e o botão só levaria ao erro.
 		if (frm.doc.is_return) {
+			if (frm.doc.br_indicador_ie !== "Contribuinte ICMS") {
+				frm.add_custom_button(
+					__("Emitir NF-e de devolução"),
+					() => confirmar_e_emitir(frm),
+					__("Brasil"),
+				);
+			}
+
 			return;
 		}
 

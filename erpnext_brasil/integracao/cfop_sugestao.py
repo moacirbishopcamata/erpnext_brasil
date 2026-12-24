@@ -42,6 +42,10 @@ from erpnext_brasil.fiscal.cfop import (
 	FINALIDADE_COMERCIALIZACAO,
 	FINALIDADE_INDUSTRIALIZACAO,
 	cfop_compra,
+	cfop_devolucao_compra,
+	cfop_devolucao_transferencia_entrada,
+	cfop_devolucao_transferencia_saida,
+	cfop_devolucao_venda,
 	cfop_remessa_para_industrializacao,
 	cfop_retorno_de_industrializacao,
 	cfop_transferencia_entrada,
@@ -130,6 +134,21 @@ def venda_dentro_do_estado(doc) -> bool:
 	)
 
 
+# (é transferência, é devolução) -> quem monta o CFOP. A venda pede a origem da mercadoria; a compra, a finalidade.
+_CFOP_DE_VENDA = {
+	(False, False): cfop_venda,
+	(True, False): cfop_transferencia_saida,
+	(False, True): cfop_devolucao_venda,
+	(True, True): cfop_devolucao_transferencia_saida,
+}
+_CFOP_DE_COMPRA = {
+	(False, False): cfop_compra,
+	(True, False): cfop_transferencia_entrada,
+	(False, True): cfop_devolucao_compra,
+	(True, True): cfop_devolucao_transferencia_entrada,
+}
+
+
 def sugerir_cfop_compra_venda(doc, method=None):
 	"""`doc_event` de `validate` para pedidos/documentos de compra e venda —
 	escreve `br_cfop_sugerido` em cada linha de item, quando há dado suficiente."""
@@ -145,7 +164,7 @@ def sugerir_cfop_compra_venda(doc, method=None):
 		return
 
 	parte = frappe.get_cached_doc(doctype_parte, doc.get(campo_parte))
-	transferencia = _transferencia_do_mesmo_titular(doc, parte)
+	operacao = (bool(_transferencia_do_mesmo_titular(doc, parte)), bool(doc.get("is_return")))
 	# O do documento prevalece: é o que vai ao `indIEDest`. Pedido e rascunho ainda sem ele usam o do cadastro.
 	nao_contribuinte = (doc.get("br_indicador_ie") or parte.get("br_indicador_ie")) == "Não Contribuinte"
 
@@ -161,9 +180,9 @@ def sugerir_cfop_compra_venda(doc, method=None):
 			if producao_propria is None:
 				continue
 
-			montar = cfop_transferencia_saida if transferencia else cfop_venda
-			# Só a venda tem código próprio conforme quem compra.
-			destinatario = {} if transferencia else {"nao_contribuinte": nao_contribuinte}
+			montar = _CFOP_DE_VENDA[operacao]
+			# Só a venda tem código próprio conforme quem compra; a volta de 6107/6108 é 2201/2202.
+			destinatario = {"nao_contribuinte": nao_contribuinte} if montar is cfop_venda else {}
 			linha.br_cfop_sugerido = montar(
 				mesmo_estado=mesmo_estado, producao_propria=bool(producao_propria), **destinatario
 			)
@@ -176,7 +195,7 @@ def sugerir_cfop_compra_venda(doc, method=None):
 
 			# ⚠️ Na entrada a transferência classifica pela **finalidade**, não pela origem —
 			# o oposto da saída. Ver a nota de assimetria em `fiscal/cfop.py`.
-			montar = cfop_transferencia_entrada if transferencia else cfop_compra
+			montar = _CFOP_DE_COMPRA[operacao]
 			linha.br_cfop_sugerido = montar(mesmo_estado=mesmo_estado, finalidade=finalidade)
 
 

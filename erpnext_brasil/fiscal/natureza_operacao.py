@@ -56,6 +56,7 @@ __all__ = [
 	"TAMANHO_MAXIMO",
 	"TAMANHO_MINIMO",
 	"NaturezaInvalida",
+	"natureza_da_devolucao",
 	"natureza_do_cfop",
 	"validar_natureza",
 ]
@@ -87,6 +88,15 @@ NATUREZAS_PADRAO = {
 	"6201": "Devolucao de compra para industrializacao",
 	"5202": "Devolucao de compra para comercializacao",
 	"6202": "Devolucao de compra para comercializacao",
+	# Devolução de transferência
+	"1208": "Devolucao de producao remetida em transferencia",
+	"2208": "Devolucao de producao remetida em transferencia",
+	"1209": "Devolucao de mercadoria remetida em transferencia",
+	"2209": "Devolucao de mercadoria remetida em transferencia",
+	"5208": "Devolucao de transferencia para industrializacao",
+	"6208": "Devolucao de transferencia para industrializacao",
+	"5209": "Devolucao de transferencia para comercializacao",
+	"6209": "Devolucao de transferencia para comercializacao",
 	# Industrialização por encomenda
 	"5901": "Remessa para industrializacao por encomenda",
 	"6901": "Remessa para industrializacao por encomenda",
@@ -139,3 +149,18 @@ def natureza_do_cfop(cfop: str) -> str:
 	falha.
 	"""
 	return NATUREZAS_PADRAO.get((cfop or "").strip(), "")
+
+
+def natureza_da_devolucao(cfops: set[str]) -> str:
+	"""A descrição da devolução inteira. Itens de CFOP diferentes ficam com a geral; sem CFOP, não há o que dizer.
+
+	Na venda a divergência fica para o usuário escrever. Aqui não: o campo já chega preenchido com a natureza da venda, e
+	deixá-lo assim diria "venda" numa devolução.
+	"""
+	if not cfops:
+		return ""
+
+	if len(cfops) == 1:
+		return natureza_do_cfop(next(iter(cfops)))
+
+	return "Devolucao de venda" if min(cfops)[0] in "12" else "Devolucao de compra"

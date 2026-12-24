@@ -28,6 +28,8 @@ Como rodar
 import frappe
 from frappe.tests.utils import FrappeTestCase
 
+from erpnext_brasil.integracao.cfop_sugestao import sugerir_cfop_compra_venda
+
 MODULOS_COBERTOS = ("cfop_sugestao",)
 """Os módulos de `integracao/` que este arquivo exercita — **declarados**, não inferidos.
 
@@ -251,6 +253,40 @@ class TestSugestaoDeCfop(FrappeTestCase):
 		nota = self._venda(f"Cliente {FILIAL}")
 
 		self.assertEqual("5152", self._cfop_relido(nota))
+
+	def test_a_devolucao_recebe_o_cfop_da_volta(self):
+		"""Saía com o CFOP da venda ou da compra, porque `is_return` era ignorado."""
+		fornecedor = "_Teste CFOP Fornecedor"
+
+		if not frappe.db.exists("Supplier", fornecedor):
+			frappe.get_doc({"doctype": "Supplier", "supplier_name": fornecedor}).insert(
+				ignore_permissions=True
+			)
+
+		_uf_de(fornecedor, "Supplier")
+		frappe.db.set_value("Item", ITEM, "br_finalidade_compra", "Comercialização", update_modified=False)
+		frappe.clear_document_cache("Item", ITEM)
+		self.addCleanup(frappe.clear_document_cache, "Item", ITEM)
+
+		for doctype, parte, esperados in (
+			("Sales Invoice", {"customer": f"Cliente {OUTRO_GRUPO}"}, ("5102", "1202")),
+			("Sales Invoice", {"customer": f"Cliente {FILIAL}"}, ("5152", "1209")),
+			("Purchase Invoice", {"supplier": fornecedor}, ("1102", "5202")),
+		):
+			for devolucao, esperado in enumerate(esperados):
+				with self.subTest(parte, devolucao=devolucao):
+					doc = frappe.get_doc(
+						{
+							"doctype": doctype,
+							"company": MATRIZ,
+							"is_return": devolucao,
+							"items": [{"item_code": ITEM}],
+							**parte,
+						}
+					)
+					sugerir_cfop_compra_venda(doc)
+
+					self.assertEqual(doc.items[0].br_cfop_sugerido, esperado)
 
 	def test_o_campo_da_linha_filha_existe_de_verdade(self):
 		"""Se `br_cfop_sugerido` não existisse na tabela filha, todos os testes acima

@@ -42,14 +42,28 @@ caso em que o julgamento humano é necessário.
 Estado de verificação: exercitada em site real por `tests_bench/test_cadeia_do_documento.py`.
 """
 
-from erpnext_brasil.fiscal.natureza_operacao import natureza_do_cfop
+import frappe
+
+from erpnext_brasil.fiscal.natureza_operacao import natureza_da_devolucao, natureza_do_cfop
 
 __all__ = ["sugerir_natureza_operacao"]
 
 
+def _copiada_da_original(doc, natureza: str) -> bool:
+	"""O ERPNext copia o campo para a devolução. "Venda de mercadoria" ali ninguém escolheu, e diria o contrário do fato."""
+	if not (doc.get("is_return") and doc.get("return_against")):
+		return False
+
+	original = frappe.db.get_value(doc.doctype, doc.return_against, "br_natureza_operacao")
+
+	return natureza == (original or "").strip()
+
+
 def sugerir_natureza_operacao(doc, method=None):
-	"""`doc_event` de `validate`: preenche `br_natureza_operacao` **só quando vazio**."""
-	if (doc.get("br_natureza_operacao") or "").strip():
+	"""`doc_event` de `validate`: preenche `br_natureza_operacao` quando vazio, ou quando a devolução copiou o da venda."""
+	natureza = (doc.get("br_natureza_operacao") or "").strip()
+
+	if natureza and not _copiada_da_original(doc, natureza):
 		# O usuário já escreveu algo. Nada aqui pisa nisso — ver docstring do módulo.
 		return
 
@@ -58,6 +72,10 @@ def sugerir_natureza_operacao(doc, method=None):
 		for linha in doc.get("items", [])
 		if (linha.get("br_cfop_sugerido") or "").strip()
 	}
+
+	if doc.get("is_return"):
+		doc.br_natureza_operacao = natureza_da_devolucao(cfops) or natureza
+		return
 
 	if len(cfops) != 1:
 		# Nenhum CFOP determinado, ou itens de naturezas diferentes na mesma nota: em

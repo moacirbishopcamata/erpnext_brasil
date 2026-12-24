@@ -56,10 +56,10 @@ from frappe import _
 from erpnext_brasil.fiscal.codigos.uf import sigla_da_uf
 from erpnext_brasil.fiscal.codigos_de_erro import (
 	DOCUMENTO_CONSOLIDADO_NAO_EMITE,
-	DOCUMENTO_DEVOLUCAO_NAO_EMITE,
 	formatar,
 )
 from erpnext_brasil.fiscal.documento.chave_acesso import ler_chave
+from erpnext_brasil.fiscal.documento.devolucao import pagamento_da_devolucao
 from erpnext_brasil.fiscal.documento.nfe import MODELO_NFE, assinar_nfe
 from erpnext_brasil.fiscal.documento.transmissao_registro import SITUACAO_AUTORIZADO
 from erpnext_brasil.integracao.assinador_local import AssinadorLocal
@@ -70,6 +70,7 @@ from erpnext_brasil.integracao.certificado_a1 import (
 from erpnext_brasil.integracao.cobranca_documento import montar_cobranca_do_documento
 from erpnext_brasil.integracao.configuracao_fiscal import serie_padrao
 from erpnext_brasil.integracao.consumo_indevido import garantir_liberado, registrar_resposta
+from erpnext_brasil.integracao.devolucao_nfe import em_valores_positivos, nota_devolvida
 from erpnext_brasil.integracao.emissao_unica import Emissao, Transmitida, retomar, transmitir_uma_vez
 from erpnext_brasil.integracao.guarda_de_relogio import garantir_relogio_confiavel
 from erpnext_brasil.integracao.instante_de_emissao import instante_de_emissao
@@ -100,19 +101,6 @@ def recusar_consolidada(doc) -> None:
 				_(
 					"A fatura {0} consolida vendas do ponto de venda. O documento fiscal é o de cada venda, não o dela."
 				).format(doc.name),
-			)
-		)
-
-
-def _recusar_devolucao(doc) -> None:
-	"""A devolução chega com quantidades negativas, e a montagem só conhece `finNFe` 1: sairia como outra venda."""
-	if doc.get("is_return"):
-		frappe.throw(
-			formatar(
-				DOCUMENTO_DEVOLUCAO_NAO_EMITE,
-				_("{0} é uma devolução. A NF-e de devolução ainda não é emitida por este sistema.").format(
-					doc.name
-				),
 			)
 		)
 
@@ -159,8 +147,8 @@ def emitir_nfe(
 	doc.check_permission("submit")
 	recusar_consolidada(doc)
 	recusar_ja_emitido(doc)
-	_recusar_devolucao(doc)
 	_recusar_venda_publica_do_caixa(doc)
+	devolvida = nota_devolvida(doc)
 
 	ambiente = ambiente_sefaz_da_empresa(doc.company)
 	anterior = retomar_nota(doc, MODELO_NFE, ambiente)
@@ -175,6 +163,12 @@ def emitir_nfe(
 	# Fica na mesma transação do request, para que a trava da linha do contador só solte
 	# quando o documento estiver gravado — ver `numeracao_fiscal`.
 	numero_do_documento(doc, MODELO_NFE, serie)
+
+	doc_da_nota = doc
+
+	if devolvida:
+		# Cobrança e pagamento abaixo descrevem uma venda. Na devolução não há parcela a cobrar nem pagamento a declarar.
+		doc_da_nota, pag, cobr = em_valores_positivos(doc), pagamento_da_devolucao(), {}
 
 	# A cobrança é **derivada**, não recebida: as duplicatas saem do `Payment Schedule`,
 	# que já é o parcelamento acordado. Diferente de `transp` e `pag`, aqui não há
@@ -196,13 +190,14 @@ def emitir_nfe(
 		pag = pag_do_documento(doc)
 
 	arvore = montar_nfe_do_documento(
-		doc,
+		doc_da_nota,
 		serie=serie,
 		ambiente=ambiente,
 		transp=transp,
 		pag=pag,
 		cobr=cobr,
 		agora=instante.momento,
+		devolvida=devolvida,
 	)
 
 	return concluir_emissao(doc, arvore, ambiente, instante)

@@ -119,6 +119,17 @@ def _data_sped(valor) -> str:
 	return frappe.utils.getdate(valor).strftime("%d%m%Y")
 
 
+def _operacao(doc, padrao: str) -> str:
+	"""`IND_OPER` pelo CFOP: a devolução de venda é entrada, embora o documento seja uma `Sales Invoice`."""
+	cfops = (str(linha.get("br_cfop_sugerido") or "").strip() for linha in doc.get("items", []))
+	primeiro = next(filter(None, cfops), "")
+
+	if not primeiro:
+		return padrao
+
+	return OPERACAO_ENTRADA if primeiro[0] in "123" else OPERACAO_SAIDA
+
+
 def _documento_fiscal(doc, doctype: str, serie: str) -> DocumentoFiscal:
 	operacao, emissao, campo_parte = _ORIGENS[doctype]
 	chave = str(doc.get("br_chave_acesso") or "").strip()
@@ -134,7 +145,7 @@ def _documento_fiscal(doc, doctype: str, serie: str) -> DocumentoFiscal:
 		participante, federais = "", {}
 
 	return DocumentoFiscal(
-		operacao=operacao,
+		operacao=_operacao(doc, operacao),
 		emissao=emissao,
 		codigo_modelo=modelo,
 		codigo_situacao=SITUACAO_CANCELADO if doc.docstatus == 2 else SITUACAO_REGULAR,
