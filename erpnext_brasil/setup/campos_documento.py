@@ -689,8 +689,8 @@ def get_custom_fields() -> dict[str, list[dict]]:
 				"length": 44,
 				"description": (
 					"NF-e emitida (Sales Invoice/Delivery Note) ou recebida de terceiro "
-					"(Purchase Invoice/Purchase Receipt). Preenchimento manual até a "
-					"transmissão automática existir — ver docs/integracao-cte-mapeamento.md."
+					"(Purchase Invoice/Purchase Receipt). Na emitida, a emissão preenche; na de "
+					"terceiro, informe os 44 dígitos."
 				),
 			},
 			{

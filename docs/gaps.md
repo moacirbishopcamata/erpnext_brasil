@@ -365,6 +365,12 @@ lida em resultado de busca, não no texto integral da nota. **Até isso ser feit
 Os CST que vedam `gIBSCBS` (isenção, imunidade) ou exigem `gRed`, `gDif` ou o monofásico não têm montagem. A nota com eles é
 recusada antes do envio (código 1202), desde que a tabela oficial esteja importada; sem a tabela, sairia e a SEFAZ recusaria.
 
+### 5.12 O mesmo campo declarado duas vezes — 2026-12-24
+
+`setup/custom_fields.py` e `setup/campos_documento.py` declaram os mesmos campos nas linhas e no cabeçalho dos documentos
+(`br_cclasstrib`, `br_aliquota_icms`, `br_chave_acesso`...), com rótulo, posição e ajuda diferentes. Vale a última
+definição, a de `campos_documento.py`, somada ao que só a primeira traz. Falta deixar uma só.
+
 ### 5.6 Achados do estudo do Frappe — 2026-12-23
 
 Detalhe e provas em [`frappe-por-dentro.md`](frappe-por-dentro.md). **Os três foram pagos no mesmo dia:**

@@ -11,7 +11,7 @@ homologado, nem que cobre todos os casos: isso está no documento de cada um e e
 | `contabil/` | 45 | 21 | 24 |
 | `folha/` | 25 | 23 | 2 |
 | `integracao/` | 105 | 103 | 2 |
-| `setup/` | 10 | 9 | 1 |
+| `setup/` | 12 | 11 | 1 |
 
 ## Sem entrada
 
@@ -361,7 +361,9 @@ homologado, nem que cobre todos os casos: isso está no documento de cada um e e
 | `campos_estoque` | Campos que a baixa de estoque precisa para dizer se houve perda — e qual. | ligado |
 | `campos_folha` | Campos que o eSocial exige e o ERPNext/hrms não têm. | ligado |
 | `campos_tributacao_do_item` | Os campos do `Item` com a tributação padrão da venda dentro do estado. Ver `fiscal/tributacao_padrao.py`. | ligado |
+| `comentarios_do_banco` | Grava a descrição de cada campo do app como comentário da coluna, no PostgreSQL. | ligado |
 | `custom_fields` | Campos fiscais brasileiros adicionados aos DocTypes do ERPNext. | ligado |
+| `descricoes` | Descrição dos campos `br_*` que não a trazem na própria definição. | ligado |
 | `install` | Instalação e reaplicação dos campos fiscais. | ligado |
 | `leituras_do_erpnext` | O que este app **lê** do ERPNext sem acrescentar campo nem ligar hook. | **sem entrada** |
 | `modelo_de_endereco` | Modelo de endereço brasileiro (`Address Template`). | ligado |

@@ -15,6 +15,7 @@ from erpnext_brasil.integracao.depreciacao_ativo import instalar_livro_fiscal, i
 from erpnext_brasil.integracao.folha import COMPONENTES_DESTE_MODULO
 from erpnext_brasil.integracao.seed_codigos import carregar_tabelas_oficiais, criar_listas_de_codigos
 from erpnext_brasil.setup.campos import todos_os_campos
+from erpnext_brasil.setup.comentarios_do_banco import comentar_colunas
 from erpnext_brasil.setup.modelo_de_endereco import instalar_modelo_de_endereco
 
 
@@ -26,6 +27,8 @@ def after_install():
 	criar_depreciacao_fiscal()
 	criar_indices()
 	instalar_modelo_de_endereco()
+	# Por último: comenta as colunas que as etapas acima criaram.
+	comentar_colunas()
 
 
 def after_migrate():
@@ -36,6 +39,8 @@ def after_migrate():
 	criar_depreciacao_fiscal()
 	criar_indices()
 	instalar_modelo_de_endereco()
+	# Por último: comenta as colunas que as etapas acima criaram.
+	comentar_colunas()
 
 
 INDICES = {

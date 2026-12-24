@@ -84,7 +84,8 @@
    "options": "tipo_documento",
    "read_only": 1,
    "reqd": 1,
-   "in_list_view": 1
+   "in_list_view": 1,
+   "description": "Venda a que a pendência se refere."
   },
   {
    "fieldname": "company",
@@ -140,21 +141,24 @@
    "fieldname": "ultima_tentativa_em",
    "fieldtype": "Datetime",
    "label": "Última tentativa em",
-   "read_only": 1
+   "read_only": 1,
+   "description": "Data e hora da última tentativa de transmissão."
   },
   {
    "fieldname": "prazo_avisado",
    "fieldtype": "Check",
    "label": "Prazo vencido avisado",
    "read_only": 1,
-   "hidden": 1
+   "hidden": 1,
+   "description": "Marcado depois que o aviso de prazo vencido foi dado."
   },
   {
    "fieldname": "aviso_a_enviar",
    "fieldtype": "Small Text",
    "label": "Aviso a enviar",
    "read_only": 1,
-   "hidden": 1
+   "hidden": 1,
+   "description": "Aviso que ainda falta enviar."
   },
   {
    "fieldname": "secao_resposta",
@@ -172,13 +176,15 @@
    "fieldname": "codigo_status",
    "fieldtype": "Data",
    "label": "cStat",
-   "read_only": 1
+   "read_only": 1,
+   "description": "Último código de retorno da SEFAZ."
   },
   {
    "fieldname": "mensagem",
    "fieldtype": "Small Text",
    "label": "Mensagem da SEFAZ",
-   "read_only": 1
+   "read_only": 1,
+   "description": "Texto que a SEFAZ devolveu com o código."
   },
   {
    "fieldname": "secao_primeira",
@@ -208,7 +214,8 @@
    "fieldname": "protocolo_primeira",
    "fieldtype": "Data",
    "label": "Protocolo da primeira nota",
-   "read_only": 1
+   "read_only": 1,
+   "description": "Protocolo da primeira nota emitida para a mesma venda."
   },
   {
    "fieldname": "secao_nota",
@@ -227,7 +234,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-23 12:00:00.000000",
+ "modified": "2026-12-24 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Registros Fiscais",
  "name": "Pendencia Nfce",

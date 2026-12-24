@@ -41,7 +41,8 @@
    "label": "Série",
    "options": "TRF-.YYYY.-",
    "reqd": 1,
-   "set_only_once": 1
+   "set_only_once": 1,
+   "description": "Numeração do registro."
   },
   {
    "fieldname": "secao_documento",
@@ -54,7 +55,8 @@
    "in_list_view": 1,
    "label": "Tipo do Documento",
    "options": "DocType",
-   "reqd": 1
+   "reqd": 1,
+   "description": "Tipo do documento que originou a transmissão."
   },
   {
    "fieldname": "documento",
@@ -63,7 +65,8 @@
    "in_standard_filter": 1,
    "label": "Documento",
    "options": "documento_tipo",
-   "reqd": 1
+   "reqd": 1,
+   "description": "Documento que originou a transmissão."
   },
   {
    "description": "44 dígitos. Vazia em inutilização de faixa, que não tem documento.",
@@ -83,7 +86,8 @@
    "in_standard_filter": 1,
    "label": "Tipo",
    "options": "Autorização\nCancelamento\nCarta de Correção\nInutilização\nConsulta\nEncerramento\nOutro",
-   "reqd": 1
+   "reqd": 1,
+   "description": "O que foi transmitido."
   },
   {
    "description": "Documento transmitido em homologação não tem valor fiscal.",
@@ -99,7 +103,8 @@
    "fieldtype": "Link",
    "label": "Empresa",
    "options": "Company",
-   "reqd": 1
+   "reqd": 1,
+   "description": "Empresa a que o registro pertence."
   },
   {
    "fieldname": "secao_resultado",
@@ -113,7 +118,8 @@
    "in_standard_filter": 1,
    "label": "Situação",
    "options": "Pendente\nAutorizado\nRejeitado\nDenegado\nCancelado",
-   "reqd": 1
+   "reqd": 1,
+   "description": "Desfecho da transmissão."
   },
   {
    "description": "cStat devolvido pela SEFAZ.",
@@ -125,7 +131,8 @@
   {
    "fieldname": "mensagem",
    "fieldtype": "Small Text",
-   "label": "Mensagem"
+   "label": "Mensagem",
+   "description": "Texto que o órgão autorizador devolveu."
   },
   {
    "fieldname": "coluna_resultado",
@@ -135,12 +142,14 @@
    "fieldname": "protocolo",
    "fieldtype": "Data",
    "label": "Protocolo",
-   "length": 20
+   "length": 20,
+   "description": "Protocolo de autorização ou de registro do evento."
   },
   {
    "fieldname": "recebido_em",
    "fieldtype": "Datetime",
-   "label": "Recebido em"
+   "label": "Recebido em",
+   "description": "Data e hora em que o órgão autorizador recebeu a transmissão."
   },
   {
    "fieldname": "instante_corrigido",
@@ -217,7 +226,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-23 00:00:00.000000",
+ "modified": "2026-12-24 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Registros Fiscais",
  "name": "Transmissao Fiscal",

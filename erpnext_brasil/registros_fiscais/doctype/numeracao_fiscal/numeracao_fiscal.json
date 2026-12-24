@@ -23,7 +23,8 @@
    "label": "Empresa",
    "options": "Company",
    "reqd": 1,
-   "set_only_once": 1
+   "set_only_once": 1,
+   "description": "Empresa a que o registro pertence."
   },
   {
    "description": "55 = NF-e, 65 = NFC-e, 57 = CT-e, 58 = MDF-e.",
@@ -61,12 +62,13 @@
    "fieldname": "alocado_em",
    "fieldtype": "Datetime",
    "label": "Última Alocação",
-   "read_only": 1
+   "read_only": 1,
+   "description": "Data e hora em que o último número foi alocado."
   }
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-09-04 00:00:00.000000",
+ "modified": "2026-12-24 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Registros Fiscais",
  "name": "Numeracao Fiscal",

@@ -87,18 +87,20 @@
    "fieldname": "codigo_status",
    "fieldtype": "Data",
    "label": "cStat",
-   "read_only": 1
+   "read_only": 1,
+   "description": "Código de retorno da SEFAZ que causou o bloqueio."
   },
   {
    "fieldname": "mensagem",
    "fieldtype": "Small Text",
    "label": "Mensagem da SEFAZ",
-   "read_only": 1
+   "read_only": 1,
+   "description": "Texto que a SEFAZ devolveu com o código."
   }
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-22 00:00:00.000000",
+ "modified": "2026-12-24 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Registros Fiscais",
  "name": "Bloqueio Sefaz",

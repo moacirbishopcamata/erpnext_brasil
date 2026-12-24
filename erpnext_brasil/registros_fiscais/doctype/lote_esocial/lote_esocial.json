@@ -35,7 +35,8 @@
    "label": "Série",
    "options": "LOTE-ESOC-.YYYY.-",
    "reqd": 1,
-   "set_only_once": 1
+   "set_only_once": 1,
+   "description": "Numeração do registro."
   },
   {
    "fieldname": "secao_envio",
@@ -49,7 +50,8 @@
    "in_standard_filter": 1,
    "label": "Empresa",
    "options": "Company",
-   "reqd": 1
+   "reqd": 1,
+   "description": "Empresa a que o registro pertence."
   },
   {
    "description": "1 tabelas, 2 não periódicos, 3 periódicos. Um lote só aceita eventos de um grupo.",
@@ -82,7 +84,8 @@
   {
    "fieldname": "enviado_em",
    "fieldtype": "Datetime",
-   "label": "Enviado em"
+   "label": "Enviado em",
+   "description": "Data e hora do envio ao eSocial."
   },
   {
    "fieldname": "secao_resultado",
@@ -96,7 +99,8 @@
    "in_standard_filter": 1,
    "label": "Situação",
    "options": "Montado\nEnviado\nEm processamento\nProcessado\nRejeitado",
-   "reqd": 1
+   "reqd": 1,
+   "description": "Etapa em que o lote está."
   },
   {
    "description": "cdResposta: 201/202 sucesso, 203 em fila, 301/401 erro.",
@@ -107,7 +111,8 @@
   {
    "fieldname": "descricao_resposta",
    "fieldtype": "Small Text",
-   "label": "Descrição da Resposta"
+   "label": "Descrição da Resposta",
+   "description": "Texto que o eSocial devolveu para o lote."
   },
   {
    "fieldname": "coluna_resultado",
@@ -116,7 +121,8 @@
   {
    "fieldname": "processado_em",
    "fieldtype": "Datetime",
-   "label": "Processado em"
+   "label": "Processado em",
+   "description": "Data e hora em que o eSocial processou o lote."
   },
   {
    "description": "Quantas vezes já se consultou este protocolo aguardando decisão.",
@@ -133,7 +139,8 @@
    "fieldname": "eventos",
    "fieldtype": "Table",
    "label": "Eventos do Lote",
-   "options": "Evento do Lote eSocial"
+   "options": "Evento do Lote eSocial",
+   "description": "Eventos enviados neste lote."
   },
   {
    "collapsible": 1,
@@ -145,18 +152,20 @@
    "fieldname": "xml_enviado",
    "fieldtype": "Code",
    "label": "XML Enviado",
-   "options": "XML"
+   "options": "XML",
+   "description": "O XML como foi enviado."
   },
   {
    "fieldname": "xml_retorno",
    "fieldtype": "Code",
    "label": "XML de Retorno",
-   "options": "XML"
+   "options": "XML",
+   "description": "O XML como o eSocial o devolveu."
   }
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-22 00:00:00.000000",
+ "modified": "2026-12-24 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Registros Fiscais",
  "name": "Lote eSocial",

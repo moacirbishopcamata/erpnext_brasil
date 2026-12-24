@@ -222,6 +222,20 @@ exige reaplicar os patches e repetir a suíte.
 Há também diferenças que não dão erro, como a ordem dos nulos e a distinção de maiúsculas: auditadas em 2026-12-23 em
 [auditoria-postgresql-v16.md](auditoria-postgresql-v16.md). Os patches 0008 e 0009 corrigiram todos os casos provados.
 
+## Descrição dos campos no banco
+
+Desde a versão 0.237.0, cada `bench migrate` grava rótulo e descrição como comentário da coluna, nos DocTypes do app e nos
+campos `br_*` dos demais (`setup/comentarios_do_banco.py`). O pgAdmin e as ferramentas de relatório mostram o texto. Por SQL:
+
+```sql
+SELECT a.attname, col_description(a.attrelid, a.attnum)
+FROM pg_attribute a
+WHERE a.attrelid = '"tabSales Invoice Item"'::regclass AND a.attname LIKE 'br\_%';
+```
+
+Os textos ficam em `setup/descricoes.py` ou na definição do campo, e `tests/test_descricoes.py` reprova campo sem descrição.
+No MariaDB a descrição aparece só na tela: comentar ali exige redeclarar a coluna inteira.
+
 ## O que **não** foi feito, declarado
 
 - **Migrar o site MariaDB para Postgres.** Não existe migração de dados entre os dois no

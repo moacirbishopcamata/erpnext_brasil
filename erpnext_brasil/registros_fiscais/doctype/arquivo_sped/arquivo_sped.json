@@ -34,7 +34,8 @@
    "label": "Série",
    "options": "SPED-.YYYY.-",
    "reqd": 1,
-   "set_only_once": 1
+   "set_only_once": 1,
+   "description": "Numeração do registro."
   },
   {
    "fieldname": "secao_escrituracao",
@@ -48,7 +49,8 @@
    "in_standard_filter": 1,
    "label": "Empresa",
    "options": "Company",
-   "reqd": 1
+   "reqd": 1,
+   "description": "Empresa a que o registro pertence."
   },
   {
    "fieldname": "tipo",
@@ -57,7 +59,8 @@
    "in_standard_filter": 1,
    "label": "Tipo",
    "options": "EFD-ICMS/IPI\nEFD-Contribuições\nECD\nECF",
-   "reqd": 1
+   "reqd": 1,
+   "description": "Qual escrituração o arquivo contém."
   },
   {
    "description": "Substituto exige o recibo da entrega anterior.",
@@ -77,13 +80,15 @@
    "fieldtype": "Date",
    "in_list_view": 1,
    "label": "Início do Período",
-   "reqd": 1
+   "reqd": 1,
+   "description": "Primeiro dia do período escriturado."
   },
   {
    "fieldname": "data_final",
    "fieldtype": "Date",
    "label": "Fim do Período",
-   "reqd": 1
+   "reqd": 1,
+   "description": "Último dia do período escriturado."
   },
   {
    "depends_on": "eval:doc.finalidade=='Substituto'",
@@ -105,12 +110,14 @@
    "in_standard_filter": 1,
    "label": "Situação",
    "options": "Gerado\nEntregue",
-   "reqd": 1
+   "reqd": 1,
+   "description": "Etapa em que o arquivo está."
   },
   {
    "fieldname": "gerado_em",
    "fieldtype": "Datetime",
-   "label": "Gerado em"
+   "label": "Gerado em",
+   "description": "Data e hora em que o sistema gerou o arquivo."
   },
   {
    "fieldname": "coluna_entrega",
@@ -119,7 +126,8 @@
   {
    "fieldname": "entregue_em",
    "fieldtype": "Datetime",
-   "label": "Entregue em"
+   "label": "Entregue em",
+   "description": "Data e hora da entrega do arquivo."
   },
   {
    "description": "Recibo devolvido pelo receptor (PVA/Receita) na transmissão.",
@@ -144,17 +152,19 @@
    "fieldname": "quantidade_de_linhas",
    "fieldtype": "Int",
    "label": "Quantidade de Linhas",
-   "read_only": 1
+   "read_only": 1,
+   "description": "Total de linhas do arquivo gerado."
   },
   {
    "fieldname": "arquivo",
    "fieldtype": "Attach",
-   "label": "Arquivo"
+   "label": "Arquivo",
+   "description": "O arquivo de texto gerado."
   }
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-09-03 00:00:00.000000",
+ "modified": "2026-12-24 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Registros Fiscais",
  "name": "Arquivo SPED",

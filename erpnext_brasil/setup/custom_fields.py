@@ -510,9 +510,8 @@ def _campo_chave_de_acesso() -> list[dict]:
 			"length": 44,
 			"description": (
 				"44 dígitos. Validada (inclusive o dígito verificador) e normalizada — a "
-				"máscara é removida na gravação. Preenchida à mão para documento de "
-				"terceiro; o preenchimento automático após autorização depende do "
-				"orquestrador de emissão, ainda não implementado (ver docs/gaps.md)."
+				"máscara é removida na gravação. Preenchida à mão só em documento de "
+				"terceiro; na nota própria, a emissão preenche."
 			),
 		},
 	]
