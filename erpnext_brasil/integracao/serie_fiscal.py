@@ -14,6 +14,7 @@ import frappe
 
 from erpnext_brasil.fiscal.contingencia_nfce import SituacaoDaPrimeiraNota
 from erpnext_brasil.fiscal.documento.chave_acesso import ler_chave
+from erpnext_brasil.fiscal.documento.transmissao_registro import SITUACAO_AUTORIZADO, SITUACAO_PENDENTE
 from erpnext_brasil.fiscal.relatorio_numeracao import DESFECHOS_QUE_FECHAM, EM_CONTINGENCIA
 
 __all__ = ["faixas_inutilizadas", "numeros_fechados", "situacoes_por_numero", "situacoes_por_serie"]
@@ -70,13 +71,22 @@ def _da_contingencia(company: str) -> list:
 
 def faixas_inutilizadas(numeracao: str) -> tuple[tuple[int, int], ...]:
 	"""Faixas que a SEFAZ aceitou inutilizar nesta série (`Numeracao Fiscal`)."""
+	return _faixas(numeracao, SITUACAO_AUTORIZADO)
+
+
+def faixas_pendentes(numeracao: str) -> tuple[tuple[int, int], ...]:
+	"""Faixas cuja inutilização ficou sem resposta: podem ter sido aceitas, e ninguém sabe."""
+	return _faixas(numeracao, SITUACAO_PENDENTE)
+
+
+def _faixas(numeracao: str, situacao: str) -> tuple[tuple[int, int], ...]:
 	registros = frappe.get_all(
 		"Transmissao Fiscal",
 		filters={
 			"documento_tipo": "Numeracao Fiscal",
 			"documento": numeracao,
 			"tipo": "Inutilização",
-			"situacao": "Autorizado",
+			"situacao": situacao,
 		},
 		fields=["numero_inicial", "numero_final"],
 		limit_page_length=0,

@@ -356,9 +356,10 @@ Detalhe e provas em [`frappe-por-dentro.md`](frappe-por-dentro.md). **Os três f
 
 Todo DocType do app guarda histórico de alterações, e nenhum papel tem permissão de escrever ou apagar `Transmissao Fiscal`. Faltam:
 
-- **`Pendencia Nfce` rejeitada ou denegada pode ser apagada** pelo System Manager, e com ela o caso que falta tratar. A
-  pendente não pode mais, desde 2026-12-23 (`on_trash`).
-- **XML dos eventos** (cancelamento, carta de correção, encerramento): só a resposta da SEFAZ é guardada.
+- ~~`Pendencia Nfce` rejeitada ou denegada pode ser apagada~~ — pago em 2026-12-24: só se apaga a autorizada cuja
+  primeira nota não existiu ou está resolvida, nem pelo Administrator (`pode_ser_apagada`).
+- ~~XML dos eventos: só a resposta da SEFAZ é guardada~~ — pago em 2026-12-24: o XML assinado é gravado antes do envio.
+  Os eventos anteriores a essa data continuam sem ele.
 - **Chave, protocolo e contador de numeração** são gravados com `db_set`, que não gera histórico. A emissão autorizada
   tem o seu `Transmissao Fiscal`; o contador não tem trilha própria.
 - **Abertura e fechamento do disjuntor** só aparecem na mensagem das pendências.
@@ -845,7 +846,8 @@ antes do erro. O relatório `Lacunas de Numeracao` desconta as faixas aceitas.
 
 ### O que ficou de fora
 - 🔒 O envio real depende de certificado A1 e homologação: o bench usa transporte falso.
-- Falta o botão "Inutilizar faixa" no relatório/tela; hoje a função é whitelisted, sem interface.
+- ~~Falta o botão "Inutilizar faixa"~~ — pago em 2026-12-24: está na tela da `Numeracao Fiscal` (modelos 55 e 65), e a
+  faixa que ficou sem resposta aparece no relatório como "Inutilização pendente".
 - Os campos novos exigem `bench migrate` nos sites (o teste de bench faz `reload_doc` só no site em que roda).
 
 ## ~~🟡 MDF-e e CT-e sem laço fechado~~ — pago em 2026-10-10 (sem homologação)

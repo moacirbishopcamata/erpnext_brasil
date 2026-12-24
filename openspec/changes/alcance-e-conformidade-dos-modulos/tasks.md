@@ -13,14 +13,14 @@
 
 ## 3. Registros que não podem sumir
 
-- [ ] 3.1 Criar no domínio a regra "pendência só se apaga depois de autorizada" e usá-la no `on_trash` de `Pendencia Nfce` — verificar com teste puro das quatro situações e teste de bench em que o Administrator não apaga a rejeitada nem a denegada e apaga a autorizada
-- [ ] 3.2 Entregar o XML assinado pelos três `enviar_evento*` antes do envio e gravá-lo em `xml_enviado` da tentativa — verificar com bench, por documento (NF-e, CT-e, MDF-e): evento aceito, recusado e sem resposta, relendo o registro do banco
-- [ ] 3.3 Garantir que o XML guardado não traz chave privada nem senha — verificar com teste que procura os dois no registro gravado
+- [x] 3.1 Criar no domínio a regra "pendência só se apaga depois de autorizada" e usá-la no `on_trash` de `Pendencia Nfce` — verificar com teste puro das quatro situações e teste de bench em que o Administrator não apaga a rejeitada nem a denegada e apaga a autorizada
+- [x] 3.2 Entregar o XML assinado pelos três `enviar_evento*` antes do envio e gravá-lo em `xml_enviado` da tentativa — verificar com bench, por documento (NF-e, CT-e, MDF-e): evento aceito, recusado e sem resposta, relendo o registro do banco
+- [x] 3.3 Garantir que o XML guardado não traz chave privada nem senha — verificar com teste que procura os dois no registro gravado
 
 ## 4. Inutilização de numeração
 
 - [x] 4.1 (já entregue na `main` pelo PR 56, 2026-12-23) Gravar registro `Pendente`, com `commit`, quando a SEFAZ não responde, e manter só o erro quando nada foi enviado — verificar com bench: falta de resposta deixa um registro com faixa e justificativa; certificado ausente não deixa nenhum
-- [ ] 4.2 Ler as faixas pendentes em `serie_fiscal.py`, e mostrá-las como pendentes no relatório `Lacunas de Numeracao` — verificar com bench: a faixa sem resposta aparece como pendente, e some quando a repetição é aceita (a repetição igual e a recusa da faixa que cruza já vieram no PR 56)
+- [x] 4.2 Ler as faixas pendentes em `serie_fiscal.py`, e mostrá-las como pendentes no relatório `Lacunas de Numeracao` — verificar com bench: a faixa sem resposta aparece como pendente, e some quando a repetição é aceita (a repetição igual e a recusa da faixa que cruza já vieram no PR 56)
 - [ ] 4.3 Criar o botão na tela de `Numeracao Fiscal`, com faixa, justificativa e limites antes do envio, só para modelos 55 e 65 e para quem pode alterar — verificar no navegador do bench, com transporte falso, e retirar a inutilização da lista de métodos sem tela
 
 ## 5. Alíquota interestadual

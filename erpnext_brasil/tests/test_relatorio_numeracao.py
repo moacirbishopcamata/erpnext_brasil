@@ -56,6 +56,24 @@ class TestFaixasSemDesfecho(unittest.TestCase):
 	def test_numero_acima_do_contador_e_ignorado(self):
 		self.assertEqual(faixas_sem_desfecho(1, {1: {"Autorizado"}, 99: set()}), [])
 
+	def test_inutilizacao_sem_resposta_aparece_como_pendente_e_a_aceita_some(self):
+		pendentes = ((5, 6), (9, 9))
+		faixas = faixas_sem_desfecho(9, {9: {"Rejeitado"}}, inutilizadas=((2, 3),), pendentes=pendentes)
+
+		self.assertEqual(
+			[(f["inicio"], f["fim"], f["motivo"]) for f in faixas],
+			[
+				(1, 1, "Sem registro"),
+				(4, 4, "Sem registro"),
+				(5, 6, "Inutilização pendente"),
+				(7, 8, "Sem registro"),
+				(9, 9, "Inutilização pendente"),
+			],
+		)
+
+	def test_pendente_nao_reabre_numero_que_ja_tem_desfecho(self):
+		self.assertEqual(faixas_sem_desfecho(1, {1: {"Autorizado"}}, pendentes=((1, 1),)), [])
+
 	def test_contador_zero_nao_tem_lacuna(self):
 		self.assertEqual(faixas_sem_desfecho(0, {}), [])
 

@@ -13,7 +13,8 @@ Verificado no código do Frappe em 2026-09-05 (`frappe/core/doctype/report/repor
 | **Bloqueios SEFAZ** | bloqueios por consumo indevido (656) e quanto falta | empresa, ambiente, somente ativos |
 
 Em **Lacunas de Numeracao**, número usado em outro sistema antes do app aparece como "Sem registro". Informe o primeiro
-número emitido pelo app para não o confundir com lacuna.
+número emitido pelo app para não o confundir com lacuna. "Inutilização pendente" é a faixa enviada à SEFAZ que ficou sem
+resposta: repita a mesma faixa, com o botão **Inutilizar faixa** da série, em vez de escolher outra.
 
 Relatório novo precisa do `.js` com os filtros e de `empresa_do_relatorio(filtros)`, que confere a permissão sobre a
 empresa; `tests/test_filtros_dos_relatorios.py` cobra os dois.

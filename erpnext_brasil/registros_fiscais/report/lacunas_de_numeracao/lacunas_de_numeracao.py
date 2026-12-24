@@ -9,7 +9,7 @@ from frappe import _
 
 from erpnext_brasil.fiscal.relatorio_numeracao import faixas_sem_desfecho
 from erpnext_brasil.integracao.filtro_de_relatorio import empresa_do_relatorio
-from erpnext_brasil.integracao.serie_fiscal import faixas_inutilizadas, situacoes_por_serie
+from erpnext_brasil.integracao.serie_fiscal import faixas_inutilizadas, faixas_pendentes, situacoes_por_serie
 
 
 def _colunas() -> list[dict]:
@@ -19,7 +19,7 @@ def _colunas() -> list[dict]:
 		{"fieldname": "inicio", "label": _("De"), "fieldtype": "Int", "width": 100},
 		{"fieldname": "fim", "label": _("Até"), "fieldtype": "Int", "width": 100},
 		{"fieldname": "quantidade", "label": _("Quantidade"), "fieldtype": "Int", "width": 100},
-		{"fieldname": "motivo", "label": _("Motivo"), "fieldtype": "Data", "width": 140},
+		{"fieldname": "motivo", "label": _("Motivo"), "fieldtype": "Data", "width": 170},
 	]
 
 
@@ -47,11 +47,13 @@ def execute(filters=None):
 			situacoes.get((serie.modelo, int(serie.serie)), {}),
 			primeiro,
 			inutilizadas=faixas_inutilizadas(serie.name),
+			pendentes=faixas_pendentes(serie.name),
 		):
 			linhas.append({"modelo": serie.modelo, "serie": serie.serie, **faixa})
 
 	aviso = _(
-		"Candidatas à inutilização: faixas já inutilizadas pelo app não aparecem. Número usado em outro sistema aparece "
+		"Candidatas à inutilização: faixas já inutilizadas pelo app não aparecem. Inutilização pendente "
+		"ficou sem resposta da SEFAZ: repita a mesma faixa na tela da série. Número usado em outro sistema aparece "
 		"como sem registro: use o filtro do primeiro número para deixá-lo de fora."
 	)
 

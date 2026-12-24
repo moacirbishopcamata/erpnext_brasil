@@ -46,6 +46,8 @@ doctype_js = {
 	# Transmitir e reconsultar ficam no **próprio lote**: é ele que tem o protocolo, e é o
 	# protocolo que decide qual das duas ações faz sentido.
 	"Lote eSocial": "public/js/lote_esocial.js",
+	# A inutilização é da série, não de uma nota: o número que se inutiliza nunca virou documento.
+	"Numeracao Fiscal": "public/js/numeracao_fiscal.js",
 	# O endereço é exigido por inteiro (logradouro, número, bairro, IBGE, município, UF e CEP) pela
 	# NF-e, pelo CT-e, pelo MDF-e e pelo SPED. A consulta preenche **só a lacuna** a partir do CEP e
 	# só em endereço do Brasil; ver `docs/consulta-cep.md`.

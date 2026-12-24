@@ -27,6 +27,7 @@ a nota impossível de autorizar.
 SEM_REGISTRO = "Sem registro"
 SO_REJEITADO = "Só rejeitado"
 PENDENTE = "Pendente"
+INUTILIZACAO_PENDENTE = "Inutilização pendente"
 
 
 def _motivo(situacoes: set[str]) -> str | None:
@@ -47,25 +48,33 @@ def faixas_sem_desfecho(
 	situacoes_por_numero: dict[int, set[str]],
 	primeiro: int = 1,
 	inutilizadas: tuple[tuple[int, int], ...] = (),
+	pendentes: tuple[tuple[int, int], ...] = (),
 ) -> list[dict]:
 	"""Faixas consecutivas de números `primeiro..ultimo_numero` que não terminaram em desfecho que feche.
 
 	`situacoes_por_numero`: `{número: {situações das transmissões com esse número}}`. `inutilizadas`: faixas
-	`(inicial, final)` já aceitas pela SEFAZ — números nelas não são lacuna. Números fora do intervalo
+	`(inicial, final)` já aceitas pela SEFAZ — números nelas não são lacuna. `pendentes`: faixas pedidas e sem resposta,
+	que ganham motivo próprio, porque só a repetição da mesma faixa as resolve. Números fora do intervalo
 	consumido são ignorados. Números consecutivos com o **mesmo motivo** viram uma faixa só (é como a inutilização
 	é pedida: `nNFIni`–`nNFFin`).
 	"""
 	faixas: list[dict] = []
 
+	def juntar(de: int, ate: int, motivo: str) -> None:
+		if faixas and faixas[-1]["motivo"] == motivo and faixas[-1]["fim"] == de - 1:
+			faixas[-1]["fim"] = ate
+		else:
+			faixas.append({"inicio": de, "fim": ate, "motivo": motivo})
+
 	def acrescentar(inicio: int, fim: int, motivo: str | None) -> None:
 		if motivo is None:
 			return
 
-		for de, ate in _fora_das_inutilizadas(inicio, fim, inutilizadas):
-			if faixas and faixas[-1]["motivo"] == motivo and faixas[-1]["fim"] == de - 1:
-				faixas[-1]["fim"] = ate
-			else:
-				faixas.append({"inicio": de, "fim": ate, "motivo": motivo})
+		abertas = [(de, ate) for de, ate, coberta in _separar(inicio, fim, inutilizadas) if not coberta]
+
+		for aberta in abertas:
+			for de, ate, pedida in _separar(*aberta, pendentes):
+				juntar(de, ate, INUTILIZACAO_PENDENTE if pedida else motivo)
 
 	# Anda pelos números conhecidos, e não por todos: o contador vai a 999.999.999, e um valor digitado errado
 	# ocuparia o servidor por minutos.
@@ -84,16 +93,17 @@ def faixas_sem_desfecho(
 	return faixas
 
 
-def _fora_das_inutilizadas(inicio: int, fim: int, inutilizadas) -> Iterator[tuple[int, int]]:
-	"""Os pedaços de `inicio..fim` que nenhuma faixa inutilizada cobre. Nada se `fim < inicio`."""
-	for de, ate in sorted(inutilizadas):
+def _separar(inicio: int, fim: int, faixas) -> Iterator[tuple[int, int, bool]]:
+	"""`inicio..fim` em pedaços `(de, até, coberto por uma das faixas?)`. Nada se `fim < inicio`."""
+	for de, ate in sorted(faixas):
 		if ate < inicio or de > fim:
 			continue
 
 		if de > inicio:
-			yield inicio, de - 1
+			yield inicio, de - 1, False
 
+		yield max(de, inicio), min(ate, fim), True
 		inicio = ate + 1
 
 	if inicio <= fim:
-		yield inicio, fim
+		yield inicio, fim, False

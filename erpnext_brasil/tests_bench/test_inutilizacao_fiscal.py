@@ -225,6 +225,11 @@ class TestInutilizacaoFiscalNoBench(FrappeTestCase):
 		self.assertEqual(
 			[(r.situacao, r.numero_inicial, r.numero_final) for r in self._registros()], [("Pendente", 2, 4)]
 		)
+		_, linhas, _ = execute({"company": self.empresa})
+		self.assertEqual(
+			[(r["inicio"], r["fim"], r["motivo"]) for r in linhas if r["serie"] == SERIE],
+			[(2, 4, "Inutilização pendente")],
+		)
 
 		with self._sefaz(self._aceita()):
 			inutilizar_faixa(self.serie.name, 2, 4, JUSTIFICATIVA)
