@@ -14,7 +14,7 @@ não no texto oficial:
 - 782: o MEI só usa 102, 300, 400 e 900 na NF-e, e 102 e 300 na NFC-e;
 - 600 (NF-e) e 383 (NFC-e): a não contribuinte, só 102, 103, 300, 400 e 500. O 101 transfere crédito, que ele não tem.
 
-O CSOSN 900 não é montado por este app, e por isso não aparece nas listas.
+O CSOSN 900 não se escolhe na linha, e por isso não aparece nas listas: só a devolução de compra o usa (`devolucao.py`).
 """
 
 from erpnext_brasil.fiscal.documento.imposto_item import CSOSN_COM_CREDITO, ImpostoInvalido

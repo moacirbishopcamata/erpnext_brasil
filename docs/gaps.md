@@ -362,8 +362,11 @@ rejeições 1194 e 1330).
 
 O que falta:
 
-- devolução de compra **entre regimes diferentes** (fornecedor no regime normal e nós no Simples, ou o inverso): pede
-  CSOSN 900, que não é montado. Recusada, com mensagem;
+- devolução de compra **do regime normal para fornecedor do Simples**: recusada, com mensagem. A SEFAZ-SP diz para não destacar
+  ICMS (Resposta à Consulta 29976/2024), mas não se achou fonte para o CST. O inverso sai desde a 0.241.0, com CSOSN 900 e o
+  ICMS do fornecedor nos campos próprios (Resolução CGSN 140/2018, art. 59, § 9º);
+- **MEI e CST 60**: recusada, porque o MEI não emite CSOSN 500;
+- o código 900 para a compra **isenta ou não tributada** (CST 40 e 41) é escolha deste projeto: nenhuma fonte lida o cita;
 - **IPI na devolução de compra**: a finalidade da compra decide se ele é destacado ou vai em `impostoDevol`. Quem revende e
   é equiparado a industrial (importador, por exemplo) destacaria, e não há campo que o diga;
 - **CST 49 no PIS e na COFINS** da devolução de compra: a pergunta 57 da EFD-Contribuições foi lida em fonte secundária.

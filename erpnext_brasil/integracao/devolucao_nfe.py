@@ -180,7 +180,7 @@ def nota_devolvida(doc) -> NotaDevolvida | None:
 			)
 		)
 
-	return NotaDevolvida(chave, de_compra, percentuais)
+	return NotaDevolvida(chave, de_compra, percentuais, crt_da_empresa(doc.company))
 
 
 def em_valores_positivos(doc):

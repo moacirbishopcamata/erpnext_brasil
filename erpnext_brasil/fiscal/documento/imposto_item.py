@@ -93,7 +93,10 @@ _GRUPO_DO_CSOSN = {
 }
 
 CSOSN_SUPORTADOS = tuple(_GRUPO_DO_CSOSN)
-"""Os CSOSN que `montar_imposto_item` monta. Fora ficam 201 a 203 (ST na própria operação) e 900 (outros)."""
+"""Os CSOSN que `montar_imposto_item` monta. Fora ficam 201 a 203 (ST na própria operação) e 900 (outros).
+
+O 900 da devolução de compra não passa por aqui: `devolucao.py` o monta a partir do grupo do fornecedor.
+"""
 
 ORIGENS_VALIDAS = tuple(ORIGEM_MERCADORIA.codigos)
 

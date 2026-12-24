@@ -24,6 +24,13 @@ Fontes
 - **`impostoDevol`** (NT 2013/005; UA01-10, rejeição 354): o IPI que quem não é contribuinte dele devolve. ⚠️ Quem é, este
   projeto deduz da finalidade da compra: industrialização destaca, comercialização devolve. O importador ou atacadista
   equiparado a industrial destacaria, e não há campo que o diga.
+- **CSOSN 900 com base e ICMS** quando o optante devolve ao fornecedor do regime normal: Resolução CGSN 140/2018, art. 59,
+  § 9º (base e ICMS nos campos próprios da NF-e; lida no Legisweb), e Resposta à Consulta SEFAZ-SP 18616/2018. Em 2027 o
+  § 7º, na redação da Resolução 196/2026, diz o mesmo. As fontes não citam o código: 900 ("Outros") é o único CSOSN cujo
+  grupo tem `vBC` e `vICMS` sem ser de ST. Para o CST 60 vai 500, que tem a mesma descrição.
+- **IBS e CBS são espelho** da nota do fornecedor: NT 2026.005, item 2.4. O MEI não informa o grupo (item 2.3).
+- **O inverso não é montado**: do regime normal para o fornecedor do Simples não se destaca ICMS (Resposta à Consulta
+  SEFAZ-SP 29976/2024, lida em resumo), mas não se achou fonte para o CST a usar.
 - **`tPag` 90** (rejeição 871): fonte secundária, bases de conhecimento de emissores. Não está na NT lida.
 
 Referência no cabeçalho, e não no item: a NT aceita as duas desde a v1.53, e uma devolução do ERPNext aponta uma nota só.
@@ -36,7 +43,7 @@ from decimal import Decimal
 from erpnext_brasil.fiscal.documento.chave_acesso import ler_chave
 from erpnext_brasil.fiscal.documento.nfe import FINALIDADE_DEVOLUCAO
 from erpnext_brasil.fiscal.documento.pagamento import montar_pag
-from erpnext_brasil.fiscal.impostos.simples_nacional import CRT_COM_CSOSN, CRT_DO_MEI
+from erpnext_brasil.fiscal.impostos.simples_nacional import CRT_COM_CSOSN, CRT_COM_FEDERAIS_NO_DAS, CRT_DO_MEI
 
 __all__ = [
 	"CFOP_DE_DEVOLUCAO_DE_COMPRA",
@@ -99,6 +106,8 @@ class NotaDevolvida:
 	de_compra: bool = False
 	percentuais: tuple[Decimal, ...] = ()
 	"""Quanto de cada linha volta, de 0 a 100, na ordem dos itens (`pDevol`). Só a de compra usa."""
+	crt: str = ""
+	"""O regime desta empresa. Decide como a de compra declara os tributos do fornecedor."""
 
 
 def conferir_fornecedor(chave: str, cnpj_cpf: str, cnpj_da_empresa: str) -> None:
@@ -119,16 +128,18 @@ def conferir_fornecedor(chave: str, cnpj_cpf: str, cnpj_da_empresa: str) -> None
 
 
 def conferir_regime(crt: str, tributacao: Mapping[str, object], onde: str) -> None:
-	"""A nota do fornecedor e a nossa precisam falar a mesma língua: CST no regime normal, CSOSN no Simples.
+	"""Recusa o que não tem código conhecido quando o fornecedor é de outro regime. Do CST para o Simples há (`_no_simples`)."""
+	if crt not in CRT_COM_CSOSN:
+		if tributacao.get("CSOSN") and not tributacao.get("CST do ICMS"):
+			raise DevolucaoInvalida(
+				f"{onde} foi comprada de fornecedor do Simples Nacional (CSOSN), e esta empresa emite com CST. "
+				"Essa devolução ainda não é montada"
+			)
 
-	Entre regimes diferentes o ICMS da compra teria de ir com CSOSN 900 (ou o inverso), que este projeto ainda não monta.
-	"""
-	usado, outro = ("CSOSN", "CST do ICMS") if crt in CRT_COM_CSOSN else ("CST do ICMS", "CSOSN")
-
-	if tributacao.get(outro) and not tributacao.get(usado):
+	# Rejeição 782: o 500, equivalente ao CST 60, não está entre os CSOSN do MEI.
+	elif crt == CRT_DO_MEI and tributacao.get("CST do ICMS") == "60":
 		raise DevolucaoInvalida(
-			f"{onde} foi comprada com {outro}, e esta empresa emite com {usado}. "
-			"A devolução entre regimes diferentes ainda não é montada"
+			f"{onde} foi comprada com ICMS retido por ST (CST 60), e o MEI não emite CSOSN 500"
 		)
 
 
@@ -201,8 +212,30 @@ def _contribuicao(tributo: str) -> dict:
 	return {f"{tributo}Outr": {"CST": "49", "vBC": "0.00", f"p{tributo}": "0.0000", f"v{tributo}": "0.00"}}
 
 
-def _item_devolvido(item: dict, percentual: Decimal) -> dict:
+def _no_simples(icms: dict) -> dict:
+	"""O grupo do ICMS como o optante o declara, com a base e o imposto da nota do fornecedor."""
+	((_nome, grupo),) = icms.items()
+
+	if "CST" not in grupo:
+		return icms
+
+	if grupo["CST"] == "60":
+		return {"ICMSSN500": {"orig": grupo["orig"], "CSOSN": "500"}}
+
+	# Ordem do XSD: no `ICMSSN900` a redução vem depois da base, ao contrário do `ICMS20`.
+	destacado = {tag: grupo[tag] for tag in ("modBC", "vBC", "pRedBC", "pICMS", "vICMS") if tag in grupo}
+
+	return {"ICMSSN900": {"orig": grupo["orig"], "CSOSN": "900", **destacado}}
+
+
+def _item_devolvido(item: dict, percentual: Decimal, crt: str) -> dict:
 	imposto = dict(item["imposto"])
+
+	if crt in CRT_COM_CSOSN and "ICMS" in imposto:
+		imposto["ICMS"] = _no_simples(imposto["ICMS"])
+
+	if crt == CRT_DO_MEI:
+		imposto.pop("IBSCBS", None)
 
 	# Sem o grupo, a contribuição já estava extinta na compra: não há o que declarar.
 	for tributo in ("PIS", "COFINS"):
@@ -211,7 +244,10 @@ def _item_devolvido(item: dict, percentual: Decimal) -> dict:
 
 	ipi = imposto.get("IPI", {}).get("IPITrib")
 
-	if not ipi or item["prod"]["CFOP"] not in _DEVOLVE_O_QUE_REVENDERIA:
+	# O optante recolhe o IPI dele no DAS: o do fornecedor ele só devolve, ainda que seja indústria.
+	devolve = item["prod"]["CFOP"] in _DEVOLVE_O_QUE_REVENDERIA or crt in CRT_COM_FEDERAIS_NO_DAS
+
+	if not ipi or not devolve:
 		return {**item, "imposto": imposto}
 
 	del imposto["IPI"]
@@ -224,13 +260,15 @@ def _item_devolvido(item: dict, percentual: Decimal) -> dict:
 
 
 def tributos_da_devolucao_de_compra(
-	itens: Sequence[dict], totais: dict, percentuais: Sequence[Decimal]
+	itens: Sequence[dict], totais: dict, percentuais: Sequence[Decimal], crt: str
 ) -> tuple[list[dict], dict]:
 	"""Os itens e os totais já montados, com o que a saída para o fornecedor declara de outro jeito.
 
+	Eles chegam apurados como a compra foi. `crt` é o desta empresa, que emite.
+
 	O valor da nota não muda: o IPI só troca de campo, e PIS e COFINS estão dentro do preço.
 	"""
-	devolvidos = [_item_devolvido(*par) for par in zip(itens, percentuais, strict=True)]
+	devolvidos = [_item_devolvido(*par, crt) for par in zip(itens, percentuais, strict=True)]
 	ipi_devolvido = sum(
 		(Decimal(item["impostoDevol"]["IPI"]["vIPIDevol"]) for item in devolvidos if "impostoDevol" in item),
 		Decimal("0.00"),
@@ -238,7 +276,11 @@ def tributos_da_devolucao_de_compra(
 	icmstot = totais["ICMSTot"]
 
 	return devolvidos, {
-		**totais,
+		**{
+			grupo: valor
+			for grupo, valor in totais.items()
+			if not (crt == CRT_DO_MEI and grupo == "IBSCBSTot")
+		},
 		"ICMSTot": {
 			**icmstot,
 			"vIPI": str(Decimal(icmstot["vIPI"]) - ipi_devolvido),

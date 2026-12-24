@@ -51,7 +51,7 @@ from erpnext_brasil.fiscal.impostos.apuracao import apurar_documento
 from erpnext_brasil.fiscal.impostos.ibs_cbs_do_simples import atividade_na_nota
 from erpnext_brasil.fiscal.impostos.transicao_reforma import conferir_ano_de_emissao
 from erpnext_brasil.integracao.configuracao_fiscal import agora_da_emissao
-from erpnext_brasil.integracao.documento import crt_da_empresa
+from erpnext_brasil.integracao.documento import DOCTYPES_DE_COMPRA, crt_da_empresa
 from erpnext_brasil.integracao.ente_publico import compra_publica_do_documento, grupos_da_nota
 from erpnext_brasil.integracao.mapeamento import (
 	item_fiscal_de_linha,
@@ -164,8 +164,11 @@ def _unidade(nome: str) -> str:
 def itens_do_documento(doc, emissao: datetime, modelo: str = MODELO_NFE):
 	"""Os itens e as apurações na mesma ordem: `montar_totais` precisa dos dois alinhados."""
 	cabecalho = {campo: doc.get(campo) for campo in _CAMPOS_DO_CABECALHO}
-	cabecalho["crt_empresa"] = crt_da_empresa(doc.company)
-	cabecalho["regime_ibs_cbs"] = tipo_do_regime_ibs_cbs(doc.company)
+	# A devolução ao fornecedor do regime normal repete os tributos dele: com o nosso regime, a apuração do Simples os
+	# zeraria. Vazio é o que a própria compra usa (`documento.py`). O grupo do Simples vem em `devolucao.py`.
+	do_fornecedor = doc.doctype in DOCTYPES_DE_COMPRA and any(linha.get("br_cst_icms") for linha in doc.items)
+	cabecalho["crt_empresa"] = "" if do_fornecedor else crt_da_empresa(doc.company)
+	cabecalho["regime_ibs_cbs"] = "" if do_fornecedor else tipo_do_regime_ibs_cbs(doc.company)
 	cabecalho["compra_publica"] = compra_publica_do_documento(doc)
 	operacao = operacao_de_documento(cabecalho)
 
@@ -251,7 +254,9 @@ def montar_nfe_do_documento(
 		identificacao = replace(identificacao, **identificacao_da_devolucao(devolvida))
 
 		if devolvida.de_compra:
-			itens, totais = tributos_da_devolucao_de_compra(itens, totais, devolvida.percentuais)
+			itens, totais = tributos_da_devolucao_de_compra(
+				itens, totais, devolvida.percentuais, devolvida.crt
+			)
 
 	return montar_nfe(
 		montar_infnfe(

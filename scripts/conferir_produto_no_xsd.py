@@ -28,6 +28,7 @@ from erpnext_brasil.fiscal.documento.devolucao import (
 	pagamento_da_devolucao,
 	tributos_da_devolucao_de_compra,
 )
+from erpnext_brasil.fiscal.documento.imposto_item import CST_ICMS_SUPORTADOS, montar_imposto_item
 from erpnext_brasil.fiscal.documento.nfe import (
 	Destinatario,
 	Emitente,
@@ -39,6 +40,7 @@ from erpnext_brasil.fiscal.documento.nfe import (
 from erpnext_brasil.fiscal.documento.produto import montar_prod, montar_rastro
 from erpnext_brasil.fiscal.documento.serializacao import para_xml
 from erpnext_brasil.fiscal.documento.transporte import montar_transp
+from erpnext_brasil.fiscal.impostos.apuracao import ItemFiscal, Operacao, apurar
 from scripts.conferir_compra_publica_no_xsd import CNPJ, ENDERECO, _esquema
 from scripts.conferir_simples_no_xsd import _nota
 
@@ -125,7 +127,29 @@ def _como_devolucao(inf: dict, de_compra: bool = False) -> None:
 	_com_produto(cfop="5202" if de_compra else "1202")(inf)
 
 
-def _como_devolucao_de_compra(inf: dict) -> None:
+def _como_devolucao_do_simples(cst: str, crt: str = "1") -> Callable[[dict], None]:
+	"""O optante devolve ao fornecedor do regime normal, que tributou com `cst`."""
+
+	def aplicar(inf: dict) -> None:
+		(item,) = inf["det"]
+		icms = apurar(
+			ItemFiscal(
+				Decimal(100),
+				aliquota_icms=Decimal("0.18") if cst in ("00", "20") else Decimal(0),
+				reducao_icms=Decimal("0.3") if cst == "20" else Decimal(0),
+				cst_ibs_cbs="000",
+				classificacao_tributaria="000001",
+			),
+			Operacao(ano=2026),
+		)
+		item["imposto"]["ICMS"] = montar_imposto_item(icms, cst_icms=cst)["imposto"]["ICMS"]
+		_como_devolucao_de_compra(inf, crt)
+		inf["emit"]["CRT"] = crt
+
+	return aplicar
+
+
+def _como_devolucao_de_compra(inf: dict, crt: str = "3") -> None:
 	"""Com PIS, COFINS e IPI, que é onde ela difere: a nota de exemplo é de 2027 e já não traz os dois primeiros."""
 	_como_devolucao(inf, de_compra=True)
 	(item,) = inf["det"]
@@ -139,12 +163,19 @@ def _como_devolucao_de_compra(inf: dict) -> None:
 		**{grupo: valor for grupo, valor in imposto.items() if grupo not in ("ICMS", "IPI")},
 	}
 	inf["total"]["ICMSTot"]["vIPI"] = "5.00"
-	inf["det"], inf["total"] = tributos_da_devolucao_de_compra(inf["det"], inf["total"], [Decimal("33.3333")])
+	inf["det"], inf["total"] = tributos_da_devolucao_de_compra(
+		inf["det"], inf["total"], [Decimal("33.3333")], crt
+	)
 
 
 CASOS = {
 	"devolução de venda": _como_devolucao,
 	"devolução de compra": _como_devolucao_de_compra,
+	**{
+		f"devolução de compra no Simples, CST {cst}": _como_devolucao_do_simples(cst)
+		for cst in CST_ICMS_SUPORTADOS
+	},
+	"devolução de compra no MEI": _como_devolucao_do_simples("00", "4"),
 	"lote e atividade": _com_produto(
 		lotes=[montar_rastro("L1", 1, "2026-01-01", "2027-01-01")], atividade_sn="01"
 	),

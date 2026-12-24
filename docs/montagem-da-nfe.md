@@ -225,7 +225,7 @@ estruturalmente correto quando alguém decide entrar em contingência.
 
 ## Ainda não montados
 
-- CSOSN 900, que a devolução de compra entre regimes diferentes pede (as demais devoluções saem: `gaps.md`, 5.9);
+- CSOSN 900 fora da devolução de compra, e a devolução do regime normal para o fornecedor do Simples (`gaps.md`, 5.9);
 - `xCpl` do endereço, `cEAN` do cadastro do item e frete lançado na tabela de impostos (só `br_frete` da linha chega).
 
 ## O dado do cadastro no formato do leiaute — 2026-12-24

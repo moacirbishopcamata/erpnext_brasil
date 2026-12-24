@@ -129,17 +129,25 @@ class TestFornecedor(unittest.TestCase):
 
 
 class TestRegime(unittest.TestCase):
-	def test_mesmo_regime(self):
+	def test_o_simples_devolve_a_qualquer_regime(self):
 		conferir_regime("3", {"CST do ICMS": "00"}, "linha 1")
-		conferir_regime("1", {"CSOSN": "102"}, "linha 1")
 
-	def test_regimes_diferentes_sao_recusados(self):
+		for crt in ("1", "4"):
+			conferir_regime(crt, {"CSOSN": "102"}, "linha 1")
+			conferir_regime(crt, {"CST do ICMS": "00"}, "linha 1")
+
+		conferir_regime("1", {"CST do ICMS": "60"}, "linha 1")
+
+	def test_o_mei_nao_tem_codigo_para_a_st(self):
+		with self.assertRaisesRegex(DevolucaoInvalida, "CSOSN 500"):
+			conferir_regime("4", {"CST do ICMS": "60"}, "linha 1")
+
+	def test_do_regime_normal_para_o_simples_e_recusado(self):
 		for crt, tributacao in (
 			("3", {"CSOSN": "102"}),
-			("1", {"CST do ICMS": "00"}),
-			("4", {"CST do ICMS": "00"}),
+			("2", {"CSOSN": "101"}),
 		):
-			with self.subTest(crt), self.assertRaisesRegex(DevolucaoInvalida, "regimes diferentes"):
+			with self.subTest(crt), self.assertRaisesRegex(DevolucaoInvalida, "fornecedor do Simples"):
 				conferir_regime(crt, tributacao, "linha 1")
 
 
@@ -149,7 +157,7 @@ class TestTributosDaCompra(unittest.TestCase):
 		"IBSCBSTot": {"vBCIBSCBS": "100.00"},
 	}
 
-	def _devolver(self, cfop: str, **impostos):
+	def _devolver(self, cfop: str, crt: str = "3", **impostos):
 		item = {
 			"prod": {"CFOP": cfop},
 			"imposto": {
@@ -160,7 +168,7 @@ class TestTributosDaCompra(unittest.TestCase):
 				**impostos,
 			},
 		}
-		(devolvido,), totais = tributos_da_devolucao_de_compra([item], self.TOTAIS, [Decimal(100) / 3])
+		(devolvido,), totais = tributos_da_devolucao_de_compra([item], self.TOTAIS, [Decimal(100) / 3], crt)
 
 		return devolvido, totais
 
@@ -197,10 +205,64 @@ class TestTributosDaCompra(unittest.TestCase):
 
 	def test_o_item_recebido_nao_muda(self):
 		original = {"prod": {"CFOP": "5202"}, "imposto": {"IPI": {"IPITrib": {"vIPI": "5.00"}}}}
-		tributos_da_devolucao_de_compra([original], self.TOTAIS, [Decimal(100)])
+		tributos_da_devolucao_de_compra([original], self.TOTAIS, [Decimal(100)], "3")
 
 		self.assertIn("IPI", original["imposto"])
 		self.assertEqual(self.TOTAIS["ICMSTot"]["vPIS"], "1.65")
+
+	def _icms(self, crt: str, **grupo) -> dict:
+		item, _totais = self._devolver("5202", crt, ICMS={"ICMSxx": grupo})
+
+		return item["imposto"]["ICMS"]
+
+	def test_o_simples_destaca_o_icms_com_csosn_900(self):
+		"""Resolução CGSN 140/2018, art. 59, § 9º. Sem base e imposto nos campos próprios, o fornecedor perde o crédito."""
+		integral = {
+			"orig": "0",
+			"CST": "00",
+			"modBC": "3",
+			"vBC": "100.00",
+			"pICMS": "18.0000",
+			"vICMS": "18.00",
+		}
+
+		for crt in ("1", "4"):
+			(grupo,) = self._icms(crt, **integral).values()
+			self.assertEqual(grupo, {**{k: v for k, v in integral.items() if k != "CST"}, "CSOSN": "900"})
+
+		self.assertEqual(self._icms("3", **integral), {"ICMSxx": integral})
+
+	def test_a_reducao_vem_depois_da_base(self):
+		grupo = {"orig": "0", "CST": "20", "modBC": "3", "pRedBC": "30.0000", "vBC": "70.00"}
+
+		self.assertEqual(
+			list(self._icms("1", **grupo, pICMS="18.0000", vICMS="12.60")["ICMSSN900"]),
+			["orig", "CSOSN", "modBC", "vBC", "pRedBC", "pICMS", "vICMS"],
+		)
+
+	def test_sem_icms_na_compra_nao_se_inventa_base(self):
+		self.assertEqual(self._icms("1", orig="0", CST="40"), {"ICMSSN900": {"orig": "0", "CSOSN": "900"}})
+		self.assertEqual(self._icms("1", orig="0", CST="60"), {"ICMSSN500": {"orig": "0", "CSOSN": "500"}})
+
+	def test_de_simples_para_simples_o_csosn_e_o_mesmo(self):
+		grupo = {"orig": "0", "CSOSN": "102"}
+
+		self.assertEqual(self._icms("1", **grupo), {"ICMSxx": grupo})
+
+	def test_a_industria_do_simples_so_devolve_o_ipi(self):
+		item, totais = self._devolver("5201", "1")
+
+		self.assertEqual(item["impostoDevol"]["IPI"], {"vIPIDevol": "5.00"})
+		self.assertEqual(totais["ICMSTot"]["vIPIDevol"], "5.00")
+
+	def test_o_ibs_e_a_cbs_sao_espelho_menos_no_mei(self):
+		"""NT 2026.005, itens 2.3 e 2.4."""
+		for crt, leva in (("1", True), ("4", False)):
+			item, totais = self._devolver("5202", crt, IBSCBS={"CST": "000"})
+
+			with self.subTest(crt):
+				self.assertEqual("IBSCBS" in item["imposto"], leva)
+				self.assertEqual("IBSCBSTot" in totais, leva)
 
 
 class TestCfop(unittest.TestCase):

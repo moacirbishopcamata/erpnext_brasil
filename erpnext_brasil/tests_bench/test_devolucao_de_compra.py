@@ -155,6 +155,64 @@ class TestDevolucaoDeCompra(venda.TestEmissaoNfe):
 		self.assertEqual(chaves, [resultado["chave_acesso"], CHAVE_DO_FORNECEDOR])
 		self.assertEqual(frappe.db.get_value("Purchase Invoice Item", {"parent": doc.name}, "qty"), -2)
 
+	def _regime(self, regime: str) -> None:
+		"""Muda o regime da empresa e devolve o anterior ao fim do teste."""
+		self.addCleanup(self._gravar_regime, frappe.db.get_value("Company", MATRIZ, "br_regime_tributario"))
+		self._gravar_regime(regime)
+
+	@staticmethod
+	def _gravar_regime(regime: str) -> None:
+		frappe.db.set_value("Company", MATRIZ, "br_regime_tributario", regime, update_modified=False)
+		frappe.clear_document_cache("Company", MATRIZ)
+		frappe.db.commit()
+
+	def _emitida(self, regime: str) -> tuple:
+		self._regime(regime)
+		emitir_nfe("Purchase Invoice", self._devolucao(2).name)
+		inf = venda.TransporteFalso.enviados[0]["NFe"]["infNFe"]
+
+		return inf, inf["det"][0]
+
+	def test_o_optante_do_simples_destaca_o_icms_do_fornecedor(self):
+		"""Resolução CGSN 140/2018, art. 59, § 9º. A apuração do Simples zeraria estes valores."""
+		inf, det = self._emitida("Simples Nacional")
+		totais = inf["total"]["ICMSTot"]
+
+		self.assertEqual(inf["emit"]["CRT"], "1")
+		self.assertEqual(
+			det["imposto"]["ICMS"],
+			{
+				"ICMSSN900": {
+					"orig": "1",
+					"CSOSN": "900",
+					"modBC": "3",
+					"vBC": "200.00",
+					"pICMS": "19.5000",
+					"vICMS": "39.00",
+				}
+			},
+		)
+		self.assertEqual(det["impostoDevol"]["IPI"], {"vIPIDevol": "10.00"})
+		# O total soma os itens, ou a SEFAZ recusa (531 e 532).
+		self.assertEqual([totais[t] for t in ("vBC", "vICMS", "vNF")], ["200.00", "39.00", "210.00"])
+		# NT 2026.005, item 2.4: espelho da nota do fornecedor.
+		self.assertEqual(det["imposto"]["IBSCBS"]["cClassTrib"], "000001")
+
+	def test_no_excesso_de_sublimite_o_ipi_do_fornecedor_volta(self):
+		"""O regime usa CST, mas tem o IPI no DAS: a apuração dele zerava o IPI, e a nota saía a menor sem aviso."""
+		inf, det = self._emitida("Simples Nacional - excesso de sublimite de receita bruta")
+
+		self.assertEqual(det["imposto"]["ICMS"]["ICMS00"]["vICMS"], "39.00")
+		self.assertEqual(det["impostoDevol"]["IPI"], {"vIPIDevol": "10.00"})
+		self.assertEqual(inf["total"]["ICMSTot"]["vNF"], "210.00")
+
+	def test_o_mei_nao_leva_ibs_nem_cbs(self):
+		inf, det = self._emitida("Simples Nacional - MEI")
+
+		self.assertEqual(det["imposto"]["ICMS"]["ICMSSN900"]["vICMS"], "39.00")
+		self.assertNotIn("IBSCBS", det["imposto"])
+		self.assertNotIn("IBSCBSTot", inf["total"])
+
 	def test_a_devolucao_total_e_o_limite_aceito(self):
 		emitir_nfe("Purchase Invoice", self._devolucao(5).name)
 		(det,) = venda.TransporteFalso.enviados[0]["NFe"]["infNFe"]["det"]
