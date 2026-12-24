@@ -7,11 +7,11 @@ homologado, nem que cobre todos os casos: isso está no documento de cada um e e
 
 | Pacote | Módulos | Ligados | Sem entrada |
 |---|---|---|---|
-| `fiscal/` | 105 | 99 | 6 |
+| `fiscal/` | 106 | 101 | 5 |
 | `contabil/` | 45 | 21 | 24 |
 | `folha/` | 25 | 23 | 2 |
-| `integracao/` | 107 | 105 | 2 |
-| `setup/` | 12 | 11 | 1 |
+| `integracao/` | 108 | 106 | 2 |
+| `setup/` | 13 | 12 | 1 |
 
 ## Sem entrada
 
@@ -44,7 +44,6 @@ homologado, nem que cobre todos os casos: isso está no documento de cada um e e
 | `fiscal.cfop_transporte` | falta o perfil do tomador no cadastro | `docs/cfop-transporte.md` |
 | `fiscal.codigos.tabelas_nfse` | a emissão da NFS-e ainda não existe | `openspec/changes/nfse-e-modais-de-transporte` |
 | `fiscal.documento.informacoes_adicionais` | recurso pronto sem tela; a change liga | `openspec/changes/alcance-e-conformidade-dos-modulos` |
-| `fiscal.impostos.aliquota_interestadual` | recurso pronto sem tela; a change liga | `openspec/changes/alcance-e-conformidade-dos-modulos` |
 | `fiscal.impostos.retencoes` | não há envio da EFD-Reinf nem retenção entre empresas | `docs/relatorios-obrigatorios.md` |
 | `fiscal.precificacao` | não há relatório de margem nem de custo | `docs/precificacao-custos-rastreabilidade.md` |
 | `folha.esocial_s2299` | não há tela de desligamento nem de FGTS rescisório | `docs/rh-estado-esocial.md` |
@@ -129,9 +128,10 @@ homologado, nem que cobre todos os casos: isso está no documento de cada um e e
 | `endereco_cep` | Consulta de CEP e de logradouro no ViaCEP — a parte que não depende de rede nem de Frappe. | ligado |
 | `ente_publico` | Quem é ente público, a partir do código de natureza jurídica do CNPJ. | ligado |
 | `gs1` | Leitura de etiqueta GS1 — o código que carrega GTIN, lote, validade e série num só bipe. | ligado |
-| `impostos.aliquota_interestadual` | Alíquota do ICMS nas operações interestaduais — a regra do Senado, não do estado. | **sem entrada** |
+| `impostos.aliquota_interestadual` | Alíquota do ICMS nas operações interestaduais — a regra do Senado, não do estado. | ligado |
 | `impostos.apuracao` | Apuração de um item: a ordem em que as bases se compõem. | ligado |
 | `impostos.compra_publica` | IBS e CBS na venda a ente público: redutor e destinação ao ente que compra. | ligado |
+| `impostos.difal` | DIFAL da venda interestadual a consumidor final não contribuinte: quando é devido e com que alíquota. | ligado |
 | `impostos.ibs_cbs` | IBS e CBS — os tributos da reforma (EC 132/2023), e o cronograma de transição. | ligado |
 | `impostos.ibs_cbs_do_simples` | IBS e CBS na nota do Simples Nacional a partir da cobrança (NT 2026.005). | ligado |
 | `impostos.icms` | Cálculo de ICMS: imposto por dentro, redução de base, substituição tributária e DIFAL. | ligado |
@@ -274,6 +274,7 @@ homologado, nem que cobre todos os casos: isso está no documento de cada um e e
 | `cupom_nfce` | Leva ao modelo de impressão "Cupom NFC-e" a nota desta venda. O conteúdo é de `fiscal/documento/danfe_nfce.py`. | ligado |
 | `depreciacao_ativo` | Liga a depreciação fiscal brasileira ao `Asset` do ERPNext — sem inventar campo nenhum. | ligado |
 | `devolucao_nfe` | Devolução do ERPNext (`is_return`), de venda ou de compra → o que a emissão da NF-e precisa para montá-la. | ligado |
+| `difal` | Leva a alíquota interna do destino à linha da venda, para a apuração calcular o DIFAL. | ligado |
 | `disjuntor_sefaz` | Guarda entre requisições o disjuntor da NFC-e. A regra é de `fiscal/disjuntor.py`. | ligado |
 | `documento` | Aplicação da apuração fiscal aos documentos do ERPNext. | ligado |
 | `ecf_dados_empresa` | Monta `IdentificacaoEcf`/`DadosCadastrais` (`contabil/ecf_bloco_0.py`) a partir de `Company`/`Address` — mesmo espírito de `integracao/certificado_a1.py`: dado que já existe cadastrado no ERPNext não deveria ser digitado de novo por quem chama uma função de montagem de arquivo fiscal. | ligado |
@@ -369,5 +370,6 @@ homologado, nem que cobre todos os casos: isso está no documento de cada um e e
 | `custom_fields` | Campos fiscais brasileiros adicionados aos DocTypes do ERPNext. | ligado |
 | `descricoes` | Descrição dos campos `br_*` que não a trazem na própria definição. | ligado |
 | `install` | Instalação e reaplicação dos campos fiscais. | ligado |
+| `larguras` | Largura real dos campos curtos da `Company`, para a linha caber no MariaDB. | ligado |
 | `leituras_do_erpnext` | O que este app **lê** do ERPNext sem acrescentar campo nem ligar hook. | **sem entrada** |
 | `modelo_de_endereco` | Modelo de endereço brasileiro (`Address Template`). | ligado |

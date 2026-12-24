@@ -402,6 +402,11 @@ def _campos_de_apuracao_da_linha() -> list[dict]:
 	saidas = [
 		("br_base_icms", "Base do ICMS", "Currency"),
 		("br_valor_icms", "Valor do ICMS", "Currency"),
+		("br_regra_difal", "Alíquota interna aplicada", "Link"),
+		("br_aliquota_interna_destino", "Alíquota interna do destino (%)", "Percent"),
+		("br_aliquota_fcp_destino", "FCP do destino (%)", "Percent"),
+		("br_valor_difal", "Valor do DIFAL", "Currency"),
+		("br_valor_fcp_destino", "Valor do FCP do destino", "Currency"),
 		("br_valor_ipi", "Valor do IPI", "Currency"),
 		("br_ipi_na_base_icms", "IPI na base do ICMS", "Check"),
 		("br_base_pis_cofins", "Base de PIS/COFINS", "Currency"),
@@ -486,6 +491,7 @@ def _campos_de_apuracao_da_linha() -> list[dict]:
 				"fieldtype": tipo,
 				"insert_after": anterior,
 				"read_only": 1,
+				**({"options": "Aliquota Interna ICMS"} if tipo == "Link" else {}),
 			}
 		)
 		anterior = nome

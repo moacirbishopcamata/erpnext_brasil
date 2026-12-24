@@ -344,11 +344,11 @@ verdade: a homologação exige certificado e CSC.
   ([`idempotencia-das-emissoes.md`](idempotencia-das-emissoes.md)). Seguem abertos: a inutilização que já constava (563)
   fica sem protocolo; códigos de fonte secundária a conferir; e o lote do eSocial cuja resposta se perde antes do protocolo.
 
-### 5.8 A NF-e interestadual a não contribuinte sai sem o DIFAL — 2026-12-24
+### 5.8 A NF-e interestadual a não contribuinte saía sem o DIFAL — resolvido na 0.242.0, em 2026-12-24
 
-`calcular_difal` e `montar_icms_uf_dest` existem e passam no XSD (`scripts/conferir_impostos_no_xsd.py`), mas
-`integracao/nfe_documento.py` não os chama: a venda do regime normal a consumidor final não contribuinte de outra UF sai
-sem `ICMSUFDest` e sem os totais dele. Faltam a alíquota interna e o FCP de cada UF de destino, com fonte e vigência.
+[`difal.md`](difal.md) tem a regra, as fontes e o uso. **Continuam abertos:** os registros C101, E300 e E310 da EFD (a
+geração avisa), a GNRE, o CST 60, as remessas e os CFOP que a NT dispensa, a entrega em UF diferente da do endereço e o
+`ICMSUFFim` do CT-e.
 
 ### 5.9 A devolução não tinha NF-e — resolvido em 2026-12-24 (venda na 0.239.0, compra na 0.240.0)
 

@@ -28,7 +28,11 @@ from erpnext_brasil.fiscal.documento.devolucao import (
 	pagamento_da_devolucao,
 	tributos_da_devolucao_de_compra,
 )
-from erpnext_brasil.fiscal.documento.imposto_item import CST_ICMS_SUPORTADOS, montar_imposto_item
+from erpnext_brasil.fiscal.documento.imposto_item import (
+	CST_ICMS_SUPORTADOS,
+	grupo_do_difal,
+	montar_imposto_item,
+)
 from erpnext_brasil.fiscal.documento.nfe import (
 	Destinatario,
 	Emitente,
@@ -37,7 +41,7 @@ from erpnext_brasil.fiscal.documento.nfe import (
 	montar_emit,
 	montar_ide,
 )
-from erpnext_brasil.fiscal.documento.produto import montar_prod, montar_rastro
+from erpnext_brasil.fiscal.documento.produto import montar_prod, montar_rastro, montar_totais
 from erpnext_brasil.fiscal.documento.serializacao import para_xml
 from erpnext_brasil.fiscal.documento.transporte import montar_transp
 from erpnext_brasil.fiscal.impostos.apuracao import ItemFiscal, Operacao, apurar
@@ -127,6 +131,25 @@ def _como_devolucao(inf: dict, de_compra: bool = False) -> None:
 	_com_produto(cfop="5202" if de_compra else "1202")(inf)
 
 
+def _com_difal(inf: dict) -> None:
+	"""A venda interestadual a não contribuinte: `ICMSUFDest` no item e os três totais dele."""
+	(item,) = inf["det"]
+	apuracao = apurar(
+		ItemFiscal(
+			Decimal(1000),
+			aliquota_icms=Decimal("0.12"),
+			aliquota_interna_destino=Decimal("0.205"),
+			aliquota_fcp_destino=Decimal("0.02"),
+			cst_ibs_cbs="000",
+			classificacao_tributaria="000001",
+		),
+		Operacao(destinatario_contribuinte=False, ano=2026),
+	)
+	montado = montar_imposto_item(apuracao, cst_icms="00", icms_uf_dest=grupo_do_difal(apuracao))
+	item["imposto"] = montado["imposto"]
+	inf["total"] = montar_totais([apuracao], [item["prod"]])
+
+
 def _como_devolucao_do_simples(cst: str, crt: str = "1") -> Callable[[dict], None]:
 	"""O optante devolve ao fornecedor do regime normal, que tributou com `cst`."""
 
@@ -170,6 +193,7 @@ def _como_devolucao_de_compra(inf: dict, crt: str = "3") -> None:
 
 CASOS = {
 	"devolução de venda": _como_devolucao,
+	"venda com DIFAL e FCP": _com_difal,
 	"devolução de compra": _como_devolucao_de_compra,
 	**{
 		f"devolução de compra no Simples, CST {cst}": _como_devolucao_do_simples(cst)

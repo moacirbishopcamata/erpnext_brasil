@@ -10,7 +10,7 @@ sabe **qual** base — e é aí que mora o erro, porque as bases dependem umas d
 
 1. o **IPI** entra na base do ICMS ou não, conforme a natureza da operação;
 2. o **ICMS** é calculado sobre essa base composta;
-3. o **ICMS destacado sai** da base de PIS/COFINS (RE 574.706);
+3. o **ICMS destacado sai** da base de PIS/COFINS (RE 574.706), e o **DIFAL** também (STJ, Tema 1372);
 4. **IBS e CBS** são por fora e não integram base nenhuma; o Imposto Seletivo integra a
    deles, e ICMS, PIS e COFINS saem dela de 2026 a 2032 (LC 214/2025, art. 12, § 2º, V;
    o ISS também sai, mas não é apurado aqui).
@@ -36,7 +36,7 @@ from erpnext_brasil.fiscal.impostos.ibs_cbs_do_simples import (
 	incluir_simples,
 	sem_grupo_regular,
 )
-from erpnext_brasil.fiscal.impostos.icms import ResultadoICMS, arredondar, calcular_icms
+from erpnext_brasil.fiscal.impostos.icms import ResultadoICMS, arredondar, calcular_difal, calcular_icms
 from erpnext_brasil.fiscal.impostos.ipi import ResultadoIPI, calcular_ipi
 from erpnext_brasil.fiscal.impostos.pis_cofins import (
 	ResultadoContribuicao,
@@ -89,6 +89,9 @@ class ItemFiscal:
 
 	aliquota_icms: Decimal = ZERO
 	reducao_icms: Decimal = ZERO
+	aliquota_interna_destino: Decimal | None = None
+	"""Alíquota do ICMS na UF do comprador. `None` quando a venda não deve DIFAL (`difal.py`); zero é alíquota."""
+	aliquota_fcp_destino: Decimal = ZERO
 	aliquota_ipi: Decimal = ZERO
 	aliquota_credito_sn: Decimal = ZERO
 	"""Crédito de ICMS que o optante do Simples transfere no CSOSN 101 (LC 123/2006, art. 23)."""
@@ -125,13 +128,23 @@ class ApuracaoItem:
 	ibs_cbs: ResultadoIBSCBS
 	base_icms: Decimal
 	ipi_na_base_do_icms: bool
+	difal: dict[str, Decimal] | None = None
+	"""O que `calcular_difal` devolve, ou `None` quando não é devido."""
+
+	@property
+	def valor_difal(self) -> Decimal:
+		return self.difal["difal"] if self.difal else ZERO
+
+	@property
+	def valor_fcp_destino(self) -> Decimal:
+		return self.difal["fcp"] if self.difal else ZERO
 
 	@property
 	def total_item(self) -> Decimal:
 		"""Total do item com os tributos que se somam ao preço.
 
 		Somam-se por fora: IPI, IBS, CBS e Imposto Seletivo. **Não** se soma o ICMS, que
-		já está dentro do preço, nem PIS/COFINS, que também são por dentro. Somar o ICMS
+		já está dentro do preço (o DIFAL também: LC 87/1996, art. 13, § 1º, I), nem PIS/COFINS, que também são por dentro. Somar o ICMS
 		aqui dobraria o imposto — é o erro que a distinção por dentro/por fora existe
 		para evitar.
 		"""
@@ -175,6 +188,8 @@ def apurar(item: ItemFiscal, operacao: Operacao | None = None) -> ApuracaoItem:
 	#    isento não a informa, e o total da nota tem de bater com a soma dos itens (rejeição 531).
 	base_icms = item.valor_liquido + (ipi.valor if ipi.compoe_base_icms else ZERO) if aliquota_icms else ZERO
 	icms = calcular_icms(base_icms, aliquota_icms, item.reducao_icms)
+	difal = _apurar_difal(item, base_icms, aliquota_icms)
+	icms_do_destino = difal["difal"] + difal["fcp"] if difal else ZERO
 
 	# 3. PIS/COFINS sobre a receita, com o ICMS destacado fora da base.
 	#    A partir de 2027 as duas não existem, qualquer que seja o regime cadastrado.
@@ -184,14 +199,19 @@ def apurar(item: ItemFiscal, operacao: Operacao | None = None) -> ApuracaoItem:
 		or calcular_pis_cofins(
 			item.valor_liquido,
 			operacao.regime_pis_cofins,
-			icms_destacado=icms.valor,
+			icms_destacado=icms.valor + icms_do_destino,
 			excluir_icms=operacao.excluir_icms_de_pis_cofins,
 		)
 	)
 
 	# 4. IBS e CBS por fora, sobre o valor da operação sem os tributos que eles substituem,
 	#    acrescido do Imposto Seletivo.
-	excluidos = icms.valor + pis_cofins.total if operacao.ano <= ULTIMO_ANO_DE_EXCLUSAO_DA_BASE else ZERO
+	#    O DIFAL é ICMS, e sai junto; a NT 2025.002 o desconta com o FCP na base do Imposto Seletivo (`vBCIS`).
+	excluidos = (
+		icms.valor + icms_do_destino + pis_cofins.total
+		if operacao.ano <= ULTIMO_ANO_DE_EXCLUSAO_DA_BASE
+		else ZERO
+	)
 	ibs_cbs = ibs_cbs_fora_da_nota(operacao.crt, operacao.ano) or _apurar_ibs_cbs(
 		item, operacao, item.valor_liquido - excluidos
 	)
@@ -204,7 +224,19 @@ def apurar(item: ItemFiscal, operacao: Operacao | None = None) -> ApuracaoItem:
 		ibs_cbs=ibs_cbs,
 		base_icms=arredondar(base_icms),
 		ipi_na_base_do_icms=ipi.compoe_base_icms,
+		difal=difal,
 	)
+
+
+def _apurar_difal(item: ItemFiscal, base: Decimal, interestadual: Decimal) -> dict[str, Decimal] | None:
+	"""Sobre a base cheia: a redução dada pela origem não diminui o do destino (Convênio ICMS 153/2015, cl. 1ª, § 2º)."""
+	if item.aliquota_interna_destino is None or not interestadual:
+		return None
+
+	# Carga interna abaixo da interestadual não gera crédito para o vendedor: o diferencial é zero, e o FCP continua.
+	interna = max(item.aliquota_interna_destino, interestadual)
+
+	return calcular_difal(base, interestadual, interna, aliquota_fcp=item.aliquota_fcp_destino)
 
 
 def _apurar_ibs_cbs(item: ItemFiscal, operacao: Operacao, base: Decimal) -> ResultadoIBSCBS:
@@ -268,6 +300,7 @@ def _estornar(apuracao: ApuracaoItem) -> ApuracaoItem:
 		pis_cofins=_negar(apuracao.pis_cofins, "base", "pis", "cofins"),
 		ibs_cbs=ibs_cbs,
 		base_icms=-apuracao.base_icms,
+		difal=apuracao.difal and {nome: -valor for nome, valor in apuracao.difal.items()},
 	)
 
 

@@ -58,6 +58,8 @@ CEM = Decimal("100")
 CAMPOS_RESULTADO = (
 	"br_base_icms",
 	"br_valor_icms",
+	"br_valor_difal",
+	"br_valor_fcp_destino",
 	"br_valor_ipi",
 	"br_ipi_na_base_icms",
 	"br_base_pis_cofins",
@@ -130,6 +132,11 @@ def item_fiscal_de_linha(linha: dict) -> ItemFiscal:
 		descontos=_decimal(linha.get("br_desconto_incondicional")),
 		aliquota_icms=fracao(linha.get("br_aliquota_icms")),
 		reducao_icms=fracao(linha.get("br_reducao_icms")),
+		# Quem diz que o DIFAL é devido é a regra gravada: alíquota zero é uma alíquota, e não a falta dela.
+		aliquota_interna_destino=fracao(linha.get("br_aliquota_interna_destino"))
+		if linha.get("br_regra_difal")
+		else None,
+		aliquota_fcp_destino=fracao(linha.get("br_aliquota_fcp_destino")),
 		aliquota_ipi=fracao(linha.get("br_aliquota_ipi")),
 		aliquota_credito_sn=fracao(linha.get("br_aliquota_credito_sn")),
 		aliquota_ibs_sn=fracao(linha.get("br_aliquota_ibs_sn")),
@@ -204,6 +211,8 @@ def resultado_para_campos(apuracao: ApuracaoItem) -> dict:
 	return {
 		"br_base_icms": apuracao.base_icms,
 		"br_valor_icms": apuracao.icms.valor,
+		"br_valor_difal": apuracao.valor_difal,
+		"br_valor_fcp_destino": apuracao.valor_fcp_destino,
 		"br_valor_ipi": apuracao.ipi.valor,
 		"br_ipi_na_base_icms": 1 if apuracao.ipi_na_base_do_icms else 0,
 		"br_base_pis_cofins": apuracao.pis_cofins.base,
@@ -226,7 +235,7 @@ def linhas_de_imposto(
 	Tributo sem conta configurada é **omitido**, não gravado numa conta genérica — lançar
 	imposto em conta errada é pior que não lançar, porque some na conciliação.
 
-	ICMS, PIS e COFINS já estão no preço: saem em par, o tributo a recolher e a dedução da receita pelo mesmo valor,
+	ICMS, DIFAL, FCP, PIS e COFINS já estão no preço: saem em par, o tributo a recolher e a dedução da receita pelo mesmo valor,
 	que se anulam no total (`docs/lancamentos-contabeis.md`). `included_in_print_rate` não serve: o ERPNext recusa a
 	marca em linha de valor fixo, e a venda não passava da segunda gravação. Sem `conta_de_deducao` o par é omitido;
 	é o caso da compra, em que o direito ao crédito não é decidido aqui.
@@ -244,6 +253,8 @@ def linhas_de_imposto(
 
 	candidatos = [
 		("ICMS", soma(lambda a: a.icms.valor), True),
+		("DIFAL", soma(lambda a: a.valor_difal), True),
+		("FCP do destino", soma(lambda a: a.valor_fcp_destino), True),
 		("IPI", soma(lambda a: a.ipi.valor), False),
 		("PIS", soma(lambda a: a.pis_cofins.pis), True),
 		("COFINS", soma(lambda a: a.pis_cofins.cofins), True),

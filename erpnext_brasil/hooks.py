@@ -219,6 +219,14 @@ for _doctype in ("Sales Invoice", "POS Invoice", "Delivery Note"):
 		0, "erpnext_brasil.integracao.tributacao_sugestao.sugerir_tributacao"
 	)
 
+# O cupom fica fora: a NFC-e só existe em operação interna.
+for _doctype in ("Sales Invoice", "Delivery Note"):
+	_validacoes = doc_events[_doctype]["validate"]
+	_validacoes.insert(
+		_validacoes.index("erpnext_brasil.integracao.documento.apurar_impostos"),
+		"erpnext_brasil.integracao.difal.preencher_aliquota_interna",
+	)
+
 # Depois da apuração: a retenção do ente público incide sobre o valor a ser pago, com os tributos.
 for _doctype in ("Sales Invoice", "Purchase Invoice"):
 	doc_events[_doctype]["validate"].append("erpnext_brasil.integracao.ente_publico.apurar_retencao")

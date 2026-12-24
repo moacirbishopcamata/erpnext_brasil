@@ -275,6 +275,20 @@ def montar_prod(
 	return grupo
 
 
+def _totais_do_destino(apuracoes: list) -> dict[str, Decimal]:
+	"""Os totais do DIFAL, que só existem na nota que leva o `ICMSUFDest` em algum item."""
+	devidas = [a for a in apuracoes if a.difal]
+
+	if not devidas:
+		return {}
+
+	return {
+		"vFCPUFDest": sum((a.valor_fcp_destino for a in devidas), ZERO),
+		"vICMSUFDest": sum((a.valor_difal for a in devidas), ZERO),
+		"vICMSUFRemet": ZERO,
+	}
+
+
 def montar_icmstot(apuracoes: list, produtos: list[dict] | None = None) -> dict:
 	"""Monta `ICMSTot` a partir das apurações dos itens.
 
@@ -313,6 +327,7 @@ def montar_icmstot(apuracoes: list, produtos: list[dict] | None = None) -> dict:
 		"vBC": base_icms,
 		"vICMS": icms,
 		"vICMSDeson": ZERO,
+		**_totais_do_destino(apuracoes),
 		"vFCP": ZERO,
 		"vBCST": ZERO,
 		"vST": ZERO,

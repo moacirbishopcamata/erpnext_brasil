@@ -75,6 +75,7 @@ precisa de tabela, cronograma ou comparação de alternativas.
 | [lancamentos-contabeis.md](lancamentos-contabeis.md) | Partidas dobradas de uma venda: por que IPI não passa pela receita (DL 1.598/77), tratamento provisório de IBS/CBS e sua fase de teste sem recolhimento real |
 | [apuracao-periodica.md](apuracao-periodica.md) | Fechamento periódico de ICMS/IPI: não cumulatividade (Art. 155/153 CF), saldo a recolher × saldo credor a transportar |
 | [sped-fiscal.md](sped-fiscal.md) | EFD-ICMS/IPI: por que o livro em papel foi dispensado (Ajuste SINIEF 02/09), layout dos registros E110 (ICMS) e E520 (IPI), escopo sem ajuste de apuração |
+| [difal.md](difal.md) | DIFAL e FCP na venda a não contribuinte de outra UF: cadastro da alíquota interna, cálculo com as fontes, recusas e o que falta |
 | [sped-fiscal.md#e200e210e220](sped-fiscal.md) | ICMS-ST (E200/E210/E220), DIFAL/FCP (E300/E310/E311), Blocos 0/C/9 e o arquivo EFD completo montado de ponta a ponta; achados do `COD_AJ_APUR` de 8 caracteres, dos três tratamentos de estorno, do `IND_MOV` invertido, do `IND_FRT` que trocou de significado em 2012, e da contagem auto-referente do 9900 |
 | [efd-contribuicoes.md](efd-contribuicoes.md) | EFD-Contribuições: registros M200/M210 (PIS) e M600/M610 (Cofins) — mesmo layout confirmado entre os dois, fórmulas citadas literalmente |
 | [reinf-r2099.md](reinf-r2099.md) | R-2099 (Fechamento do EFD-Reinf): segundo gatilho da DCTFWeb, achado real de que não tem `transDCTFWeb` (diferente do S-1299), `ideEvento` genuinamente diferente do R-4020 |

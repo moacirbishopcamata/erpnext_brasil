@@ -31,6 +31,7 @@ from erpnext_brasil.setup.campos_folha import get_custom_fields as _campos_folha
 from erpnext_brasil.setup.campos_tributacao_do_item import get_custom_fields as _campos_tributacao
 from erpnext_brasil.setup.custom_fields import get_custom_fields as _campos_cadastro
 from erpnext_brasil.setup.descricoes import completar_descricoes
+from erpnext_brasil.setup.larguras import limitar_larguras
 
 __all__ = ["MAPAS", "todos_os_campos"]
 
@@ -57,4 +58,4 @@ def todos_os_campos() -> dict[str, list[dict]]:
 		for doctype, definicoes in mapa().items():
 			campos.setdefault(doctype, []).extend(definicoes)
 
-	return completar_descricoes(campos)
+	return limitar_larguras(completar_descricoes(campos))

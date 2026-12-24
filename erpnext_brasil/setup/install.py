@@ -9,7 +9,9 @@ ou ficar desatualizados quando o ERPNext altera o DocType base, e `create_custom
 """
 
 import frappe
+from frappe import _
 from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
+from frappe.model import no_value_fields
 
 from erpnext_brasil.integracao.depreciacao_ativo import instalar_livro_fiscal, instalar_turnos
 from erpnext_brasil.integracao.folha import COMPONENTES_DESTE_MODULO
@@ -150,6 +152,36 @@ def criar_campos_fiscais(update: bool = True):
 	create_custom_fields(
 		campos, ignore_validate=frappe.flags.in_patch or revalidacao_quebra_neste_banco(), update=update
 	)
+	garantir_colunas(campos)
+
+
+def garantir_colunas(campos: dict[str, list[dict]]) -> None:
+	"""Todo campo declarado tem coluna no banco, ou a instalação para.
+
+	`create_custom_fields` só altera a tabela quando algum Custom Field muda. Se um `migrate` anterior parou no meio, o
+	campo ficou gravado sem a coluna; o seguinte não vê mudança, termina com sucesso, e a primeira fatura falha com
+	"Unknown column". Visto no MariaDB em 2026-12-24.
+	"""
+	for doctype in campos:
+		if not _sem_coluna(doctype, campos[doctype]):
+			continue
+
+		frappe.clear_cache(doctype=doctype)
+		frappe.db.updatedb(doctype)
+
+		if faltam := _sem_coluna(doctype, campos[doctype]):
+			frappe.throw(_("{0}: o banco ficou sem as colunas {1}.").format(doctype, ", ".join(faltam)))
+
+
+def _sem_coluna(doctype: str, definicoes: list[dict]) -> list[str]:
+	if frappe.get_meta(doctype).issingle:
+		return []
+
+	# Lido do banco, e não de `get_table_columns`, cujo cache pode ser de antes da alteração.
+	colunas = {coluna.name for coluna in frappe.db.get_table_columns_description(f"tab{doctype}")}
+	com_valor = {c["fieldname"] for c in definicoes if c["fieldtype"] not in no_value_fields}
+
+	return sorted(com_valor - colunas)
 
 
 def revalidacao_quebra_neste_banco() -> bool:

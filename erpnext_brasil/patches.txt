@@ -1,1 +1,2 @@
 erpnext_brasil.patches.v0_177_renomear_campos_com_prefixo_br
+erpnext_brasil.patches.v0_242_encurtar_campos_da_empresa

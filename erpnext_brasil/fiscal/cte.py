@@ -409,7 +409,7 @@ def montar_icms_uf_fim(
 	aliquota_interestadual: Decimal,
 	aliquota_interna_destino: Decimal,
 	aliquota_fcp: Decimal = Decimal(0),
-	base_dupla: bool = True,
+	base_dupla: bool = False,
 ) -> dict:
 	"""Monta o grupo `ICMSUFFim` (`imp/ICMSUFFim` do XSD do CT-e).
 

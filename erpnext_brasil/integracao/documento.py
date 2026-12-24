@@ -72,6 +72,8 @@ def _contas_configuradas(empresa: str) -> dict[str, str]:
 	"""
 	nomes = {
 		"ICMS": "br_conta_icms",
+		"DIFAL": "br_conta_difal",
+		"FCP do destino": "br_conta_fcp_destino",
 		"IPI": "br_conta_ipi",
 		"PIS": "br_conta_pis",
 		"COFINS": "br_conta_cofins",

@@ -211,6 +211,8 @@ def _resultados_do_item() -> list[dict]:
 	rotulos = {
 		"br_base_icms": ("Base do ICMS", "Currency"),
 		"br_valor_icms": ("Valor do ICMS", "Currency"),
+		"br_valor_difal": ("Valor do DIFAL", "Currency"),
+		"br_valor_fcp_destino": ("Valor do FCP do destino", "Currency"),
 		"br_valor_ipi": ("Valor do IPI", "Currency"),
 		"br_ipi_na_base_icms": ("IPI compõe a base do ICMS", "Check"),
 		"br_base_pis_cofins": ("Base de PIS/COFINS", "Currency"),
@@ -722,6 +724,8 @@ def get_custom_fields() -> dict[str, list[dict]]:
 
 	contas = [
 		("br_conta_icms", "Conta do ICMS"),
+		("br_conta_difal", "Conta do DIFAL"),
+		("br_conta_fcp_destino", "Conta do FCP do destino"),
 		("br_conta_ipi", "Conta do IPI"),
 		("br_conta_pis", "Conta do PIS"),
 		("br_conta_cofins", "Conta da COFINS"),

@@ -52,6 +52,11 @@ def _endereco_vinculado(doctype: str, nome: str) -> dict:
 	return frappe.get_cached_doc("Address", ligacao[0].parent).as_dict()
 
 
+def uf_da_parte(doctype: str, nome: str) -> str:
+	"""A UF do endereço que vai na nota, ou vazio: na gravação do rascunho a falta dele ainda não é erro."""
+	return str(_endereco_vinculado(doctype, nome).get("state") or "").strip().upper()
+
+
 def _grupo_endereco(endereco: dict, onde: str) -> dict:
 	"""O endereço do cadastro no sub-grupo `enderEmit`/`enderDest`, dizendo onde falta o dado."""
 	return montar_endereco(

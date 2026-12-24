@@ -42,6 +42,8 @@ _TRIBUTACAO = {
 	"CSOSN": "br_csosn",
 	"alíquota do ICMS": "br_aliquota_icms",
 	"redução da base do ICMS": "br_reducao_icms",
+	"alíquota interna do destino": "br_aliquota_interna_destino",
+	"FCP do destino": "br_aliquota_fcp_destino",
 	"alíquota do IPI": "br_aliquota_ipi",
 	"CST do IBS e da CBS": "br_cst_ibs_cbs",
 	"cClassTrib": "br_cclasstrib",

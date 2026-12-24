@@ -200,18 +200,18 @@ def calcular_difal(
 	valor_operacao: Decimal,
 	aliquota_interestadual: Decimal,
 	aliquota_interna_destino: Decimal,
-	base_dupla: bool = True,
+	base_dupla: bool = False,
 	aliquota_fcp: Decimal = Decimal(0),
 ) -> dict[str, Decimal]:
 	"""Diferencial de alíquotas da EC 87/2015, para consumidor final.
 
-	Duas metodologias convivem, e os estados divergem — por isso `base_dupla` é
-	parâmetro, não constante:
+	Quem compra decide a base (LC 87/1996, art. 13, na redação da LC 190/2022):
 
-	- **base dupla** (padrão, adotada pela maioria após a LC 190/2022): retira-se o ICMS
-	  de origem do valor e reembute-se o ICMS interno do destino, porque o imposto do
-	  destino também é calculado por dentro;
-	- **base única**: aplica-se direto a diferença entre as alíquotas sobre o valor.
+	- **base única** (padrão): comprador **não contribuinte** (inciso X). A diferença entre as alíquotas incide direto
+	  sobre o valor da operação. O Convênio ICMS 236/2021, cláusula segunda, § 1º, diz o mesmo.
+	- **base dupla**: comprador **contribuinte** (inciso IX). Sai o ICMS de origem e entra o interno do destino. Quem
+	  recolhe é ele, e por isso nenhum documento emitido por este app a usa. Até a 0.241.1 era o padrão, e daria
+	  imposto a maior ao não contribuinte.
 
 	O FCP, quando o destino o institui, incide sobre a mesma base do destino e é
 	recolhido em separado — por isso vem discriminado no retorno.

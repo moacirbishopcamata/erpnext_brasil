@@ -34,7 +34,7 @@ from erpnext_brasil.fiscal.documento.devolucao import (
 	identificacao_da_devolucao,
 	tributos_da_devolucao_de_compra,
 )
-from erpnext_brasil.fiscal.documento.imposto_item import montar_imposto_item
+from erpnext_brasil.fiscal.documento.imposto_item import grupo_do_difal, montar_imposto_item
 from erpnext_brasil.fiscal.documento.nfe import (
 	DESTINO_INTERESTADUAL,
 	DESTINO_INTERNA,
@@ -51,6 +51,7 @@ from erpnext_brasil.fiscal.impostos.apuracao import apurar_documento
 from erpnext_brasil.fiscal.impostos.ibs_cbs_do_simples import atividade_na_nota
 from erpnext_brasil.fiscal.impostos.transicao_reforma import conferir_ano_de_emissao
 from erpnext_brasil.integracao.configuracao_fiscal import agora_da_emissao
+from erpnext_brasil.integracao.difal import pendencias_do_difal
 from erpnext_brasil.integracao.documento import DOCTYPES_DE_COMPRA, crt_da_empresa
 from erpnext_brasil.integracao.ente_publico import compra_publica_do_documento, grupos_da_nota
 from erpnext_brasil.integracao.mapeamento import (
@@ -209,6 +210,7 @@ def itens_do_documento(doc, emissao: datetime, modelo: str = MODELO_NFE):
 				"prod": prod,
 				**montar_imposto_item(
 					resultado,
+					icms_uf_dest=grupo_do_difal(resultado),
 					origem=_exigir(origem_da_mercadoria(linha, item), "origem da mercadoria", onde),
 					**situacao_do_icms(
 						linha, cabecalho["crt_empresa"], nao_contribuinte, modelo, f"linha do {onde}"
@@ -216,6 +218,14 @@ def itens_do_documento(doc, emissao: datetime, modelo: str = MODELO_NFE):
 				),
 			}
 		)
+
+	# O envio da fatura já recusa; aqui alcança a que foi enviada antes de o app calcular o DIFAL.
+	if (
+		modelo == MODELO_NFE
+		and doc.doctype not in DOCTYPES_DE_COMPRA
+		and (faltas := pendencias_do_difal(doc))
+	):
+		raise DadosInsuficientes("; ".join(faltas))
 
 	conferir_grupos_montados(itens)
 

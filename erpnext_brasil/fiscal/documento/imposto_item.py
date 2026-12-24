@@ -65,6 +65,7 @@ __all__ = [
 	"CST_COM_ICMS_DESONERADO",
 	"CST_ICMS_SUPORTADOS",
 	"ImpostoInvalido",
+	"grupo_do_difal",
 	"montar_icms_uf_dest",
 	"montar_imposto_item",
 ]
@@ -347,6 +348,20 @@ def montar_icms_uf_dest(
 	grupo["vICMSUFRemet"] = _valor(v_icms_uf_remet)
 
 	return grupo
+
+
+def grupo_do_difal(apuracao: ApuracaoItem) -> dict | None:
+	"""O `ICMSUFDest` do item apurado, ou `None`. O destino fica com 100% desde 2019 (ADCT, art. 99, V)."""
+	if not apuracao.difal:
+		return None
+
+	return montar_icms_uf_dest(
+		apuracao.difal,
+		aliquota_interestadual=apuracao.item.aliquota_icms,
+		aliquota_interna_destino=apuracao.item.aliquota_interna_destino,
+		percentual_partilha_destino=Decimal(1),
+		aliquota_fcp=apuracao.item.aliquota_fcp_destino,
+	)
 
 
 def montar_imposto_item(

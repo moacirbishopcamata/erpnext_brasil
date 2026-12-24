@@ -51,7 +51,6 @@ PENDENTES = {
 		"openspec/changes/alcance-e-conformidade-dos-modulos",
 		"contabil.pix",
 		"fiscal.documento.informacoes_adicionais",
-		"fiscal.impostos.aliquota_interestadual",
 		"integracao.pix",
 	),
 	**_familia(

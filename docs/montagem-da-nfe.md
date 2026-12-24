@@ -130,7 +130,7 @@ e o XML: nove campos confirmados contra a NT 2015.003 e, de forma independente, 
 o manifesto oficial de elementos (`fiscal/documento/elementos_nfe.json`). O grupo é
 irmão de `ICMS`, depois da `COFINS` e antes do `IBSCBS`, e `pICMSInter` só aceita `4.00`, `7.00` ou `12.00`
 (`leiauteNFe_v4.00.xsd`, validado em 2026-12-24; até então este documento e o código o punham dentro de `ICMS`, e o
-esquema recusa). A emissão ainda **não** calcula o DIFAL: ver `gaps.md`. O CST 41 vai no grupo `ICMS40`, porque não existe
+esquema recusa). A emissão o preenche desde a 0.242.0: ver [difal.md](difal.md). O CST 41 vai no grupo `ICMS40`, porque não existe
 `ICMS41`, e o ISSQN exige `indISS` e `indIncentivo`. `vICMSUFRemet` continua existindo no leiaute mesmo
 sendo estruturalmente zero desde 2019 (100% da partilha vai para o destino) —
 `percentual_partilha_destino` é sempre parâmetro explícito, nunca hardcodado como 1.

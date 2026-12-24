@@ -151,7 +151,7 @@ class TestDIFAL(unittest.TestCase):
 		origem = 120; base destino = (1000-120)/0,82 = 1073,17;
 		destino = 193,17; DIFAL = 73,17
 		"""
-		resultado = calcular_difal(d("1000.00"), d("0.12"), d("0.18"))
+		resultado = calcular_difal(d("1000.00"), d("0.12"), d("0.18"), base_dupla=True)
 
 		self.assertEqual(resultado["icms_origem"], d("120.00"))
 		self.assertEqual(resultado["base_destino"], d("1073.17"))
