@@ -1,0 +1,288 @@
+diff --git a/erpnext/accounts/doctype/account/account.py b/erpnext/accounts/doctype/account/account.py
+index e8899d8855..f0ca5ba616 100644
+--- a/erpnext/accounts/doctype/account/account.py
++++ b/erpnext/accounts/doctype/account/account.py
+@@ -9,6 +9,7 @@ from frappe.utils.nestedset import NestedSet, get_ancestors_of, get_descendants_
+ 
+ import erpnext
+ from erpnext.deprecation_dumpster import deprecation_warning
++from erpnext.utilities.query import get_value_by_text, matches_text, refuse_same_text
+ 
+ INCOMPLETE_CLOSING_STATUSES = ("In Progress", "Failed")
+ 
+@@ -110,7 +111,15 @@ class Account(NestedSet):
+ 
+ 		self.name = get_autoname_with_number(self.account_number, self.account_name, self.company)
+ 
++	def before_rename(self, olddn, newdn, merge=False):
++		super().before_rename(olddn, newdn, merge)
++		if not merge:
++			refuse_same_text("Account", "name", newdn, ignore=(olddn, newdn))
++
+ 	def validate(self):
++		if self.is_new():
++			refuse_same_text("Account", "name", self.name, ignore=(self.name,))
++
+ 		if frappe.local.flags.allow_unverified_charts:
+ 			return
+ 		self.validate_parent()
+@@ -421,14 +430,19 @@ class Account(NestedSet):
+ 			account_number = self.account_number
+ 
+ 		if account_number:
+-			account_with_same_number = frappe.db.get_value(
+-				"Account",
+-				{"account_number": account_number, "company": self.company, "name": ["!=", self.name]},
++			table = frappe.qb.DocType("Account")
++			account_with_same_number = (
++				frappe.qb.from_(table)
++				.select(table.name)
++				.where(matches_text(table.account_number, account_number))
++				.where((table.company == self.company) & (table.name != self.name))
++				.limit(1)
++				.run(pluck=True)
+ 			)
+ 			if account_with_same_number:
+ 				frappe.throw(
+ 					_("Account Number {0} already used in account {1}").format(
+-						account_number, account_with_same_number
++						account_number, account_with_same_number[0]
+ 					)
+ 				)
+ 
+@@ -457,12 +471,12 @@ class Account(NestedSet):
+ 				)
+ 				frappe.throw(msg, title=_("Invalid Parent Account"))
+ 
+-			filters = {"account_name": self.account_name, "company": company}
++			filters = {"company": company}
+ 
+ 			if self.account_number:
+ 				filters["account_number"] = self.account_number
+ 
+-			child_account = frappe.db.get_value("Account", filters, "name")
++			child_account = get_value_by_text("Account", "account_name", self.account_name, filters=filters)
+ 			if not child_account:
+ 				doc = frappe.copy_doc(self)
+ 				doc.flags.ignore_root_company_validation = True
+diff --git a/erpnext/accounts/utils.py b/erpnext/accounts/utils.py
+index 2c7a070d92..deeeb28d10 100644
+--- a/erpnext/accounts/utils.py
++++ b/erpnext/accounts/utils.py
+@@ -43,6 +43,7 @@ from erpnext.accounts.doctype.accounting_dimension.accounting_dimension import g
+ from erpnext.accounts.doctype.ledger_health.ledger_health import update_ledger_health
+ from erpnext.stock import get_warehouse_account_map
+ from erpnext.stock.utils import get_combine_datetime, get_stock_value_on
++from erpnext.utilities.query import get_value_by_text
+ 
+ if TYPE_CHECKING:
+ 	from frappe.model.document import Document
+@@ -1628,20 +1629,24 @@ def create_payment_gateway_account(gateway, payment_channel="Email", company=Non
+ 			return
+ 
+ 	# NOTE: we translate Payment Gateway account name because that is going to be used by the end user
+-	bank_account = frappe.db.get_value(
++	bank_account = get_value_by_text(
+ 		"Account",
+-		{"account_name": _(gateway), "company": company},
++		"account_name",
++		_(gateway),
+ 		["name", "account_currency"],
+ 		as_dict=1,
++		filters={"company": company},
+ 	)
+ 
+ 	if not bank_account:
+ 		# check for untranslated one
+-		bank_account = frappe.db.get_value(
++		bank_account = get_value_by_text(
+ 			"Account",
+-			{"account_name": gateway, "company": company},
++			"account_name",
++			gateway,
+ 			["name", "account_currency"],
+ 			as_dict=1,
++			filters={"company": company},
+ 		)
+ 
+ 	if not bank_account:
+diff --git a/erpnext/buying/doctype/supplier/supplier.py b/erpnext/buying/doctype/supplier/supplier.py
+index 89ece0cdf7..85ff9dcc63 100644
+--- a/erpnext/buying/doctype/supplier/supplier.py
++++ b/erpnext/buying/doctype/supplier/supplier.py
+@@ -23,6 +23,7 @@ from erpnext.controllers.website_list_for_contact import (
+ 	link_portal_users_to_contacts,
+ )
+ from erpnext.stock.doctype.price_list.price_list import validate_default_price_list_side
++from erpnext.utilities.query import refuse_same_text
+ from erpnext.utilities.transaction_base import TransactionBase
+ 
+ 
+@@ -154,6 +155,8 @@ class Supplier(TransactionBase):
+ 
+ 	def validate(self):
+ 		self.flags.is_new_doc = self.is_new()
++		if self.is_new():
++			refuse_same_text("Supplier", "name", self.name, ignore=(self.name,))
+ 
+ 		# validation for Naming Series mandatory field...
+ 		if frappe.defaults.get_global_default("supp_master_name") == "Naming Series":
+@@ -284,6 +287,8 @@ class Supplier(TransactionBase):
+ 	def before_rename(self, olddn, newdn, merge=False):
+ 		if merge:
+ 			validate_party_currency_before_merging("Supplier", olddn, newdn)
++		else:
++			refuse_same_text("Supplier", "name", newdn, ignore=(olddn, newdn))
+ 
+ 	def after_rename(self, olddn, newdn, merge=False):
+ 		if frappe.defaults.get_global_default("supp_master_name") == "Supplier Name":
+diff --git a/erpnext/regional/doctype/import_supplier_invoice/import_supplier_invoice.py b/erpnext/regional/doctype/import_supplier_invoice/import_supplier_invoice.py
+index d3d604180c..91a74d7492 100644
+--- a/erpnext/regional/doctype/import_supplier_invoice/import_supplier_invoice.py
++++ b/erpnext/regional/doctype/import_supplier_invoice/import_supplier_invoice.py
+@@ -16,6 +16,7 @@ from frappe.utils.data import format_datetime
+ 
+ import erpnext
+ from erpnext.regional.italy import mode_of_payment_codes
++from erpnext.utilities.query import names_with_text
+ 
+ # TD04 credit note, TD08 simplified credit note
+ RETURN_DOCUMENT_TYPES = ("TD04", "TD08")
+@@ -356,8 +357,15 @@ def create_supplier(supplier_group, args):
+ 
+ 
+ def get_unique_supplier_name(supplier_name: str) -> str | None:
+-	if frappe.db.exists("Supplier", supplier_name):
+-		return append_number_if_name_exists("Supplier", supplier_name)
++	if not names_with_text("Supplier", "name", supplier_name):
++		return
++
++	unique_name, count = append_number_if_name_exists("Supplier", supplier_name), 0
++	# on postgres the numbered name may still differ from another one only by case or accents
++	while names_with_text("Supplier", "name", unique_name):
++		count += 1
++		unique_name = f"{supplier_name}-{count}"
++	return unique_name
+ 
+ 
+ def create_address(supplier_name, args):
+diff --git a/erpnext/setup/setup_wizard/operations/taxes_setup.py b/erpnext/setup/setup_wizard/operations/taxes_setup.py
+index 0a0b6aa6dd..e98582225c 100644
+--- a/erpnext/setup/setup_wizard/operations/taxes_setup.py
++++ b/erpnext/setup/setup_wizard/operations/taxes_setup.py
+@@ -8,6 +8,8 @@ import os
+ import frappe
+ from frappe import _
+ 
++from erpnext.utilities.query import get_value_by_text
++
+ 
+ def setup_taxes_and_charges(company_name: str, country: str):
+ 	if not frappe.db.exists("Company", company_name):
+@@ -226,6 +228,15 @@ def get_or_create_account(company_name, account):
+ 	if existing_accounts:
+ 		return frappe.get_doc("Account", existing_accounts[0].name)
+ 
++	same_name = get_value_by_text(
++		"Account",
++		"account_name",
++		account.get("account_name"),
++		filters={"company": company_name, "root_type": root_type},
++	)
++	if same_name:
++		return frappe.get_doc("Account", same_name)
++
+ 	tax_group = get_or_create_tax_group(company_name, root_type)
+ 
+ 	account["doctype"] = "Account"
+@@ -255,9 +266,11 @@ def get_or_create_tax_group(company_name, root_type):
+ 
+ 	# Look for a group account named 'Duties and Taxes' or 'Tax Assets'
+ 	account_name = _("Duties and Taxes") if root_type == "Liability" else _("Tax Assets")
+-	tax_group_name = frappe.db.get_value(
++	tax_group_name = get_value_by_text(
+ 		"Account",
+-		{"is_group": 1, "root_type": root_type, "account_name": account_name, "company": company_name},
++		"account_name",
++		account_name,
++		filters={"is_group": 1, "root_type": root_type, "company": company_name},
+ 	)
+ 
+ 	if tax_group_name:
+diff --git a/erpnext/stock/doctype/warehouse/warehouse.py b/erpnext/stock/doctype/warehouse/warehouse.py
+index da2cf9caa9..31e6ba47d8 100644
+--- a/erpnext/stock/doctype/warehouse/warehouse.py
++++ b/erpnext/stock/doctype/warehouse/warehouse.py
+@@ -15,6 +15,7 @@ from frappe.utils.nestedset import NestedSet
+ from pypika.terms import ExistsCriterion
+ 
+ from erpnext.stock import get_warehouse_account, get_warehouse_account_map
++from erpnext.utilities.query import refuse_same_text
+ 
+ 
+ class Warehouse(NestedSet):
+@@ -69,7 +70,15 @@ class Warehouse(NestedSet):
+ 		load_address_and_contact(self)
+ 		self.set_onload("stock_exists", self.check_if_sle_exists(non_cancelled_only=True))
+ 
++	def before_rename(self, olddn, newdn, merge=False):
++		super().before_rename(olddn, newdn, merge)
++		if not merge:
++			refuse_same_text("Warehouse", "name", newdn, ignore=(olddn, newdn))
++
+ 	def validate(self):
++		if self.is_new():
++			refuse_same_text("Warehouse", "name", self.name, ignore=(self.name,))
++
+ 		self.validate_warehouse_account()
+ 		self.validate_inventory_account()
+ 		self.validate_group_conversion()
+diff --git a/erpnext/utilities/query.py b/erpnext/utilities/query.py
+index 727ac97287..f0e3f3bc65 100644
+--- a/erpnext/utilities/query.py
++++ b/erpnext/utilities/query.py
+@@ -2,6 +2,7 @@ import frappe
+ from frappe import _
+ from frappe.query_builder import Case, CustomFunction
+ from frappe.query_builder.functions import Cast, Lower
++from frappe.utils import cstr
+ from pypika.enums import Comparator
+ from pypika.terms import AggregateFunction, BasicCriterion, LiteralValue, ValueWrapper
+ 
+@@ -108,7 +109,9 @@ def matches_text(term, *values):
+ 	"""
+ 	if frappe.db.db_type != "postgres":
+ 		return term.isin(values)
+-	return _fold(term).isin([_fold(ValueWrapper(value)) for value in values])
++	# a number typed as such, e.g. a barcode sent by the API, has no text functions on postgres
++	texts = [value if value is None else cstr(value) for value in values]
++	return _fold(term).isin([_fold(ValueWrapper(text)) for text in texts])
+ 
+ 
+ def text_like(term, pattern):
+@@ -125,16 +128,21 @@ def names_with_text(doctype, fieldname, value):
+ 	return query.orderby(table.name).run(pluck=True)
+ 
+ 
+-def get_value_by_text(doctype, fieldname, value, fields="name", as_dict=False):
+-	"""frappe.db.get_value() for a text somebody typed or scanned.
++def get_value_by_text(doctype, fieldname, value, fields="name", as_dict=False, filters=None):
++	"""frappe.db.get_value() for a text somebody typed or scanned, with optional exact filters.
+ 
+ 	An exact match always wins, and is the only query MariaDB needs.
+ 	"""
+-	found = frappe.db.get_value(doctype, {fieldname: value}, fields, as_dict=as_dict)
++	filters = filters or {}
++	found = frappe.db.get_value(doctype, {**filters, fieldname: value}, fields, as_dict=as_dict)
+ 	if found or not value or frappe.db.db_type != "postgres":
+ 		return found
+ 	names = names_with_text(doctype, fieldname, value)
+-	return frappe.db.get_value(doctype, names[0], fields, as_dict=as_dict) if names else None
++	if not names:
++		return None
++	return frappe.db.get_value(
++		doctype, {**filters, "name": ("in", names)}, fields, as_dict=as_dict, order_by="name"
++	)
+ 
+ 
+ def refuse_same_text(doctype, fieldname, value, ignore=()):

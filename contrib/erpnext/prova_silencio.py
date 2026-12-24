@@ -101,6 +101,37 @@ def aceita(*criar):
 	return aceitos
 
 
+def importando(criar):
+	"""A mesma criação, como na importação de dados."""
+
+	def funcao():
+		frappe.flags.in_import = True
+
+		try:
+			criar()
+		finally:
+			frappe.flags.in_import = False
+
+	return funcao
+
+
+def repeticao(doctype, criar, nome):
+	"""O que o cadastro aceita quando o nome só muda na caixa ou no acento. `nome` monta o identificador."""
+
+	def renomear(de, para):
+		return lambda: frappe.rename_doc(doctype, nome(de), nome(para), force=True)
+
+	return {
+		"mesmo texto": aceita(lambda: criar("silpg a"), lambda: criar("silpg a")),
+		"outra caixa": aceita(lambda: criar("silpg b"), lambda: criar("SILPG B")),
+		"outro acento": aceita(lambda: criar("Silpg São"), lambda: criar("silpg sao")),
+		"importado": aceita(importando(lambda: criar("Silpg B"))),
+		"diferentes": aceita(lambda: criar("silpg c"), lambda: criar("silpg d")),
+		"renomeado para existente": aceita(renomear("silpg c", "SILPG D")),
+		"renomeado so na caixa": aceita(renomear("silpg c", "SILPG C")),
+	}
+
+
 def folha(doctype):
 	return frappe.get_all(doctype, {"is_group": 0}, pluck="name", order_by="name", limit=1)[0]
 
@@ -210,6 +241,7 @@ def provar_igualdade():
 			"mesmo texto": aceita(com(P + "-6", "zz-9"), com(P + "-7", "zz-9")),
 			"outra caixa": aceita(com(P + "-8", "silpg-abc"), com(P + "-9", "SILPG-ABC")),
 			"diferentes": aceita(com(P + "-20", "silpg-abd"), com(P + "-21", "silpg-abe")),
+			"numero, e nao texto": aceita(com(P + "-22", 98761234), com(P + "-23", 98761234)),
 		}
 
 	@caso("leitura de codigo de barras em outra caixa")
@@ -225,21 +257,14 @@ def provar_igualdade():
 			"detalhes do item": aceita(lambda: get_item_code(barcode=lido)),
 			"saldo rapido": aceita(lambda: get_stock_item_details(DEPOSITO, today(), barcode=lido)),
 			"inexistente": bool(scan_barcode("SILPG-LEITURA-2")),
+			"numero inexistente": bool(scan_barcode(98769876)),
 		}
 
 	@caso("item repetido (silpg-x / SILPG-X)")
 	def _():
-		def importar():
-			frappe.flags.in_import = True
-
-			try:
-				item("Silpg-X")
-			finally:
-				frappe.flags.in_import = False
-
 		return {
 			"outra caixa": aceita(lambda: item("silpg-x"), lambda: item("SILPG-X")),
-			"importado": aceita(importar),
+			"importado": aceita(importando(lambda: item("Silpg-X"))),
 			"diferentes": aceita(lambda: item("silpg-y"), lambda: item("silpg-z")),
 			"renomeado para existente": aceita(lambda: frappe.rename_doc("Item", "silpg-y", "SILPG-Z")),
 			"renomeado so na caixa": aceita(lambda: frappe.rename_doc("Item", "silpg-y", "SILPG-Y")),
@@ -343,6 +368,95 @@ def provar_igualdade():
 			"nome em outra caixa": aceita(cupom("silpg e", "silpg30"), cupom("SILPG E", "silpg31")),
 			"diferentes": aceita(cupom("silpg f", "silpg40"), cupom("silpg g", "silpg41")),
 		}
+
+
+def provar_cadastros():
+	sigla = frappe.db.get_value("Company", EMPRESA, "abbr")
+	grupo = frappe.get_all(
+		"Account",
+		{"company": EMPRESA, "is_group": 1, "root_type": "Liability", "parent_account": ["is", "set"]},
+		pluck="name",
+		order_by="name",
+		limit=1,
+	)[0]
+
+	def com_sigla(nome):
+		return f"{nome} - {sigla}"
+
+	def conta(nome, **campos):
+		return novo("Account", account_name=nome, company=EMPRESA, parent_account=grupo, **campos)
+
+	def fornecedor(nome):
+		return novo(
+			"Supplier", supplier_name=nome, supplier_type="Company", supplier_group=folha("Supplier Group")
+		)
+
+	def contas(nome):
+		"""Contas da empresa com esse nome, sem olhar a caixa."""
+		todas = frappe.get_all("Account", {"company": EMPRESA}, pluck="account_name")
+		return sorted(n for n in todas if n.lower() == nome.lower())
+
+	@caso("fornecedor repetido (caixa e acento)")
+	def _():
+		return repeticao("Supplier", fornecedor, str)
+
+	@caso("conta repetida (caixa e acento)")
+	def _():
+		return repeticao("Account", conta, com_sigla)
+
+	@caso("deposito repetido (caixa e acento)")
+	def _():
+		return repeticao(
+			"Warehouse", lambda nome: novo("Warehouse", warehouse_name=nome, company=EMPRESA), com_sigla
+		)
+
+	@caso("numero de conta repetido (caixa)")
+	def _():
+		def numerada(nome, numero):
+			return lambda: conta(nome, account_number=numero)
+
+		return {
+			"mesmo texto": aceita(numerada("silpg n1", "9z.1"), numerada("silpg n2", "9z.1")),
+			"outra caixa": aceita(numerada("silpg n3", "9z.a"), numerada("silpg n4", "9Z.A")),
+			"diferentes": aceita(numerada("silpg n5", "9z.b"), numerada("silpg n6", "9z.c")),
+			"numero, e nao texto": aceita(numerada("silpg n7", 98761), numerada("silpg n8", 98761)),
+		}
+
+	@caso("conta da filial achada em outra caixa")
+	def _():
+		conta("Silpg Filial")
+		matriz = frappe.get_doc({"doctype": "Account", "account_name": "SILPG FILIAL", "parent_account": grupo})
+		matriz.create_account_for_child_company({EMPRESA: grupo}, [EMPRESA], "grupo")
+		return contas("silpg filial")
+
+	@caso("conta de imposto achada em outra caixa")
+	def _():
+		from erpnext.setup.setup_wizard.operations.taxes_setup import get_or_create_account
+
+		existente = conta("Silpg Imposto").name
+		return get_or_create_account(EMPRESA, {"account_name": "SILPG IMPOSTO"}).name == existente
+
+	@caso("conta do meio de pagamento em outra caixa")
+	def _():
+		from erpnext.accounts.utils import create_payment_gateway_account
+
+		conta("Silpg Gateway")
+
+		try:
+			create_payment_gateway_account("SILPG GATEWAY", company=EMPRESA)
+		except frappe.DoesNotExistError:
+			pass  # sem o app payments, para depois de achar ou criar a conta, que é o que se mede
+
+		return contas("silpg gateway")
+
+	@caso("fornecedor da nota importada em outra caixa")
+	def _():
+		from erpnext.regional.doctype.import_supplier_invoice.import_supplier_invoice import create_supplier
+
+		return [
+			create_supplier(folha("Supplier Group"), {"supplier": nome, "tax_id": f"{P}{n}"})
+			for n, nome in enumerate(("Silpg Itália", "SILPG ITALIA", "silpg itália", "Silpg Italiana"))
+		]
 
 
 def provar_estoque():
@@ -496,7 +610,19 @@ frappe.connect()
 frappe.set_user("Administrator")
 frappe.db.commit = lambda *a, **k: None
 frappe.flags.in_test = True
-CONTADOS = ("Item", "Customer", "Lead", "Item Price", "Purchase Invoice", "Batch", "Pricing Rule", "Bin")
+CONTADOS = (
+	"Item",
+	"Customer",
+	"Supplier",
+	"Account",
+	"Warehouse",
+	"Lead",
+	"Item Price",
+	"Purchase Invoice",
+	"Batch",
+	"Pricing Rule",
+	"Bin",
+)
 antes = {d: frappe.db.count(d) for d in CONTADOS}
 
 try:
@@ -514,6 +640,7 @@ try:
 	CLIENTE = frappe.get_all("Customer", pluck="name", limit=1)[0]
 	provar_precos()
 	provar_igualdade()
+	provar_cadastros()
 	provar_estoque()
 finally:
 	frappe.db.rollback()

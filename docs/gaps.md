@@ -819,9 +819,9 @@ abertos**. Detalhe em [postgresql.md](postgresql.md).
 **Desde 2026-12-23 o PostgreSQL é o banco de trabalho.** 🟡 Faturar nele depende dos patches de `contrib/erpnext`,
 reaplicados a cada atualização do ERPNext; nada no CI cobra isso.
 
-🟡 **Cadastro repetido no PostgreSQL é barrado só em parte.** Os 19 casos provados coincidem com o MariaDB depois dos patches 0008 e
-0009, mas a recusa é uma consulta antes de gravar, não um índice: gravações simultâneas ainda passam. Fornecedor, conta, depósito e
-outros cadastros aceitam nomes que só diferem na caixa. Detalhe em [auditoria-postgresql-v16.md](auditoria-postgresql-v16.md).
+🟡 **Cadastro repetido no PostgreSQL é barrado só em parte.** Os 27 casos provados coincidem com o MariaDB depois dos patches 0008 a
+0010, mas a recusa é uma consulta antes de gravar, não um índice: gravações simultâneas ainda passam. Centro de custo, grupo de
+item, unidade e outros cadastros aceitam nomes que só diferem na caixa. Detalhe em [auditoria-postgresql-v16.md](auditoria-postgresql-v16.md).
 
 ## Método
 

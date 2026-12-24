@@ -220,7 +220,7 @@ A busca por SQL incompatível foi por leitura automática do código: consulta m
 não tem suporte oficial a PostgreSQL na `version-16`: outras telas ainda podem falhar, e cada atualização do ERPNext
 exige reaplicar os patches e repetir a suíte.
 Há também diferenças que não dão erro, como a ordem dos nulos e a distinção de maiúsculas: auditadas em 2026-12-23 em
-[auditoria-postgresql-v16.md](auditoria-postgresql-v16.md). Os patches 0008 e 0009 corrigiram todos os casos provados.
+[auditoria-postgresql-v16.md](auditoria-postgresql-v16.md). Os patches 0008 a 0010 corrigiram todos os casos provados.
 
 ## O que **não** foi feito, declarado
 
