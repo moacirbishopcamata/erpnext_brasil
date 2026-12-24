@@ -45,10 +45,14 @@ montar() {
 	if [ "$banco" = postgres ]; then
 		aplicar_patches frappe
 		aplicar_patches erpnext
+		aplicar_patches hrms
 	fi
 
 	bench get-app --skip-assets erpnext_brasil "$APP"
 	bench setup requirements --dev
+
+	# O cliente do MariaDB passou a exigir TLS, e o contêiner do CI não o oferece.
+	[ "$banco" = postgres ] || printf '[client-mariadb]\nskip-ssl\n' > "$HOME/.my.cnf"
 
 	redis-server config/redis_cache.conf --daemonize yes
 	redis-server config/redis_queue.conf --daemonize yes
