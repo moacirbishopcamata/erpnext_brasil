@@ -1,8 +1,8 @@
 ## 1. Verificador de alcance
 
-- [ ] 1.1 Criar `scripts/alcance_dos_modulos.py` (biblioteca padrão, `ast`): grafo de importações, raízes do Frappe (hooks, DocTypes, relatórios, páginas, textos em JS e JSON) e a lista de módulos sem entrada — verificar com testes sobre um pacote de exemplo criado em pasta temporária: módulo solto, par que só se usa entre si, cadeia a partir de tela, método exposto sem tela e uso só por teste
-- [ ] 1.2 Declarar os pendentes de hoje com motivo e destino, seguindo a decisão 10 do `design.md`, e criar `tests/test_alcance_dos_modulos.py` — verificar que a suíte passa, e que falha ao retirar uma declaração, ao declarar módulo já ligado e ao citar destino inexistente
-- [ ] 1.3 Gerar `docs/matriz-dos-modulos.md` pelo script e cobrar na suíte que esteja em dia — verificar que alterar uma linha do documento faz o teste falhar com o comando de atualização na mensagem
+- [x] 1.1 Criar `scripts/alcance_dos_modulos.py` (biblioteca padrão, `ast`): grafo de importações, raízes do Frappe (hooks, DocTypes, relatórios, páginas, textos em JS e JSON) e a lista de módulos sem entrada — verificar com testes sobre um pacote de exemplo criado em pasta temporária: módulo solto, par que só se usa entre si, cadeia a partir de tela, método exposto sem tela e uso só por teste
+- [x] 1.2 Declarar os pendentes de hoje com motivo e destino, seguindo a decisão 10 do `design.md`, e criar `tests/test_alcance_dos_modulos.py` — verificar que a suíte passa, e que falha ao retirar uma declaração, ao declarar módulo já ligado e ao citar destino inexistente
+- [x] 1.3 Gerar `docs/matriz-dos-modulos.md` pelo script e cobrar na suíte que esteja em dia — verificar que alterar uma linha do documento faz o teste falhar com o comando de atualização na mensagem
 
 ## 2. Remoção do que foi superado
 
