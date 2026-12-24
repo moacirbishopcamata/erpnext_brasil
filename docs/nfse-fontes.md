@@ -95,6 +95,29 @@ Os anexos A, B e C e o Anexo I v1.01 foram baixados de novo no mesmo dia, com ou
 
 Notas Técnicas do CGNFS-e **ainda não lidas**: nº 008 (DANFSe), nº 010 (NFS-e Via) e nº 011 (NFS-e Digi, 19/12/2026).
 
+## Tabelas embarcadas no app (tarefa 3.1, 2026-12-24)
+
+Os anexos A, B, C e VII viraram CSV em `erpnext_brasil/fiscal/codigos/dados/nfse_*.csv`, lidos por `fiscal/codigos/tabelas_nfse.py`, que recusa código fora da tabela e nunca sugere um parecido. O módulo guarda o hash do XLSX oficial e o do CSV; a suíte confere o do CSV.
+
+| Tabela | Origem | Linhas |
+|---|---|---|
+| Municípios | Anexo A v1.00 | 5.570 |
+| Países (ISO 2) | Anexo A v1.00 | 250 |
+| Serviços (6 dígitos) | Anexo B v1.01 | 338 |
+| NBS 2.0 (9 dígitos) | Anexo B v1.01 | 917 |
+| Indicador de operação | Anexo C v1.01 | 26 |
+| Indicador de operação | Anexo VII v1.03.00 | 40 |
+
+Para gerar de novo, com os quatro XLSX numa pasta (reconhecidos pelo hash, não pelo nome): `python scripts/gerar_tabelas_nfse.py <pasta>`. Para conferir a conversão na suíte, aponte `ANEXOS_NFSE_DIR` para essa pasta; sem ela, esse teste é pulado, e o CI não o roda.
+
+O que os anexos têm de estranho:
+
+- **O indicador de operação tem duas edições**, e o Anexo I v1.02 deixa em branco a data da troca. O `030102` é "endereço do adquirente" no Anexo C e "local da prestação" no Anexo VII. As duas ficam embarcadas, e quem chama diz qual usa.
+- **Os anexos discordam em dois códigos.** O `050201` fica inválido após a troca no Anexo I v1.02, mas o Anexo VII o mantém como válido para NFS-e. O `080101` é válido no Anexo I, mas no Anexo VII serve só para a NFS-e Via. O leitor segue o Anexo VII; não há fonte que resolva a diferença.
+- **Falta um município.** O Anexo A tem 5.570, contra 5.571 do IBGE: não traz Boa Esperança do Norte/MT (`5101837`), que é recusado, porque a tabela do emissor também não o tem.
+- **`9.9999.99.99` da NBS**, sem descrição no anexo, ficou de fora por escolha nossa.
+- O país `ZZ` consta da tabela oficial e foi mantido.
+
 ## Serviços de saúde na lista nacional (fonte primária: Anexo B)
 
 Aba `LISTA.SERV.NAC.` do Anexo B v1.01 (2026-01-22), lida do disco. O código de tributação nacional tem **6 dígitos** (2 de item, 2 de subitem, 2 de desdobro). O XLSX guarda o código como número, então **perdeu o zero à esquerda** (`40302` em vez de `040302`): o leitor precisa completar para 6 dígitos e recusar o que não tiver forma de código. Item 4 ("Serviços de saúde, assistência médica e congêneres"):

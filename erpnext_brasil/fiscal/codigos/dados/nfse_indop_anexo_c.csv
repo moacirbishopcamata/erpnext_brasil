@@ -1,0 +1,27 @@
+CODIGO;TITULO;LOCAL;NFSE
+020101;Operação com bem imóvel, bem imaterial, inclusive direito, relacionada a bem imóvel;Localidade do imóvel (1);S
+020201;Serviço prestado fisicamente sobre bem imóvel;Localidade do imóvel (1);S
+020301;Serviço de administração e intermediação de bem imóvel;Localidade do imóvel (1);S
+030101;Serviço prestado fisicamente sobre a pessoa ou fruído presencialmente por pessoa física;Estabelecimento do fornecedor;S
+030102;Serviço prestado fisicamente sobre a pessoa ou fruído presencialmente por pessoa física;Endereço do adquirente;S
+030103;Serviço prestado fisicamente sobre a pessoa ou fruído presencialmente por pessoa física;Endereço do destinatário;S
+030104;Serviço prestado fisicamente sobre a pessoa ou fruído presencialmente por pessoa física;Endereço diverso do fornecedor, adquirente ou destinatário;S
+040101;Serviço de planejamento, organização e administração de feiras, exposições, congressos, espetáculos, exibições e congêneres;Local do Evento;S
+050101;Serviço prestado fisicamente sobre bem móvel material;Estabelecimento do fornecedor;S
+050102;Serviço prestado fisicamente sobre bem móvel material;Endereço do adquirente;S
+050103;Serviço prestado fisicamente sobre bem móvel material;Endereço do destinatário;S
+050104;Serviço prestado fisicamente sobre bem móvel material;Endereço diverso do fornecedor, adquirente ou destinatário;S
+050201;Serviços portuários;Local da prestação;S
+060101;Serviço de transporte de passageiros;Local de início do transporte;S
+070101;Serviço de transporte de carga;Endereço fornecido para entrega;S
+070102;Serviço de transporte de carga;Local da retirada;S
+080101;Serviço de exploração de via;Local da prestação, correspondente à extensão da via explorada e proporcional ao território dos entes tributantes;S
+100101;Cessão de espaço para prestação de serviços publicitários, em operações onerosas (4);Local do domicílio principal do adquirente (3);S
+100102;Cessão de espaço para prestação de serviços publicitários, em operações onerosas (4);Local do domicílio do destinatário, nos casos de adquirente residente ou domiciliado no exterior (5)(6);S
+100201;Cessão de espaço para prestação de serviços publicitários, em operações não onerosas (4);Local do domicílio principal do destinatário (6);S
+100301;Demais serviços, em operações onerosas;Local do domicílio principal do adquirente (3);S
+100302;Demais serviços, em operações onerosas;Local do domicílio do destinatário, nos casos de adquirente residente ou domiciliado no exterior (5)(6);S
+100401;Demais serviços, em operações não onerosas;Local do domicílio principal do destinatário (6);S
+100501;Demais bens móveis imateriais, inclusive direitos, em operações onerosas;Local do domicílio principal do adquirente (3);S
+100502;Demais bens móveis imateriais, inclusive direitos, em operações onerosas;Local do domicílio do destinatário, nos casos de adquirente residente ou domiciliado no exterior (5)(6);S
+100601;Demais bens móveis imateriais, inclusive direitos, em operações não onerosas;Local do domicílio principal do destinatário (6);S

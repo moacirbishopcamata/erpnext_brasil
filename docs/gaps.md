@@ -980,6 +980,11 @@ Ver [`nfse-estado.md`](nfse-estado.md) e [`nfse-fontes.md`](nfse-fontes.md).
   "desconhecido".
 - 🟡 **O dígito verificador da chave da NFS-e não é conferido:** a documentação diz "módulo 11", sem os pesos.
 - 🟡 **Tabela de INDOP em transição:** o código `030102`, usado em serviço de saúde, muda de "endereço do adquirente"
-  (Anexo C) para "local da prestação" (Anexo VII), e o Anexo I v1.02 deixa a data da troca em branco.
+  (Anexo C) para "local da prestação" (Anexo VII), e o Anexo I v1.02 deixa a data da troca em branco. As duas edições
+  estão embarcadas, e falta fonte para decidir qual vale em cada data. Os anexos I e VII também discordam em `050201` e
+  `080101`.
+- 🟡 **As tabelas oficiais da NFS-e ainda não têm quem as use:** `tabelas_nfse.py` espera a montagem da DPS (tarefa 4.3).
+- 🟡 **Boa Esperança do Norte/MT (`5101837`) é recusado:** o Anexo A v1.00 não traz o município.
+- 🟡 **A conversão dos anexos da NFS-e não roda no CI:** depende de `ANEXOS_NFSE_DIR`. O CI confere só o hash dos CSV.
 - 🟡 **A Resolução CGSN nº 191/2026 foi lida em cópia não oficial**, confirmada por notícia da Receita Federal.
 - 🟡 **A conformidade ao XSD não roda no CI:** depende de `XSD_NFSE_DIR`.

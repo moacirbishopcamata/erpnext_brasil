@@ -1,0 +1,41 @@
+CODIGO;TITULO;LOCAL;NFSE
+010101;Bem Móvel Material;Estabelecimento do fornecedor como o local da entrega ou disponibilização do bem ao destinatário;S
+010102;Bem Móvel Material;Local da realização da operação e sua retirada;S
+010103;Bem Móvel Material;Endereço do destinatário fornecido para entrega ou disponibilização (assim considerado o destino final indicado pelo adquirente);S
+010104;Bem Móvel Material;Local onde se encontra o bem móvel material;
+010105;Bem Móvel Material;Local onde se encontra o bem móvel material (Local da retirada);
+010106;Bem Móvel Material;Local do domicílio principal do adquirente (estabelecimento matriz);S
+010201;Aquisição de veículo automotor terrestre, aquático ou aéreo;Domicílio principal do destinatário;
+010202;Aquisição de veículo automotor em licitação promovida pelo poder público de bem apreendido ou abandonado ou leilão judicial;Domicílio principal do destinatário;
+020101;Operação com bem imóvel, bem móvel imaterial, inclusive direito, relacionada a bem imóvel;Localidade do imóvel;S
+020102;Operação com bem imóvel, bem móvel imaterial, inclusive direito, relacionada a Bem Imóvel de Características Especiais (BICE);Localidade do imóvel (BICE);S
+020201;Serviço prestado fisicamente sobre bem imóvel;Localidade do imóvel;S
+020202;Serviço prestado fisicamente sobre bem imóvel;Localidade do imóvel (BICE);S
+020301;Serviço de administração e intermediação de bem imóvel;Localidade do imóvel;S
+020401;Serviços de locação, sublocação, arrendamento, direito de passagem ou permissão de uso, compartilhado ou não, de ferrovia, rodovia, postes, cabos, dutos e condutos de qualquer natureza (quando caracterize operação tributável pelo ISSQN);Localidade do imóvel (BICE);S
+030101;Serviço prestado fisicamente sobre a pessoa ou fruído presencialmente por pessoa física;Estabelecimento do fornecedor como local da prestação;S
+030102;Serviço prestado fisicamente sobre a pessoa ou fruído presencialmente por pessoa física;Local da prestação do serviço diverso do estabelecimento do fornecedor;S
+040101;Serviço de planejamento, organização e administração de feiras, exposições, congressos, espetáculos, exibições e congêneres;Local do evento a que se refere o serviço;S
+050101;Serviço prestado fisicamente sobre bem móvel material;Estabelecimento do fornecedor como local da prestação;S
+050102;Serviço prestado fisicamente sobre bem móvel material;Local da prestação do serviço diverso do estabelecimento do fornecedor;S
+050201;Serviços portuários;Local do porto como local da prestação;S
+060101;Serviço de transporte de passageiros;Local de início do transporte;S
+070101;Serviço de transporte de carga;Endereço fornecido para entrega do bem;S
+070102;Serviço de transporte de carga;Local da retirada do bem;S
+080101;Serviço de exploração de via;Local da prestação correspondente à extensão da via explorada, proporcionalmente ao território dos entes tributantes;
+090101;Serviço de telefonia fixa e demais serviços de comunicação prestados por meio de cabos, fios, fibras e meios similares;Local de instalação do terminal;
+090102;Serviço de telefonia fixa e demais serviços de comunicação prestados por meio de cabos, fios, fibras e meios similares;Local do domicílio principal do adquirente (assim considerada a matriz), nas aquisições realizadas de forma centralizada por contribuinte sujeito ao regime regular do IBS e da CBS que possui mais de um estabelecimento e que não estejam sujeitas a vedação à apropriação de créditos;
+100101;Cessão de espaço para prestação de serviços publicitários, em operações onerosas;Local do domicílio principal do adquirente residente ou domiciliado no País. Nas aquisições indicadas no art. 11, §4º, II, considera-se domicílio principal do adquirente o estabelecimento matriz;S
+100102;Cessão de espaço para prestação de serviços publicitários, em operações onerosas;Local do domicílio principal do destinatário residente ou domiciliado no País, caso o adquirente não seja residente ou domiciliado no País;S
+100201;Cessão de espaço para prestação de serviços publicitários, em operações não onerosas;local do domicílio principal do destinatário residente ou domiciliado no País;S
+100301;Demais serviços, em operações onerosas;Local do domicílio principal do adquirente residente ou domiciliado no País. Nas aquisições indicadas no art. 11, §4º, II, considera-se domicílio principal do adquirente o estabelecimento matriz;S
+100302;Demais serviços, em operações onerosas;Local do domicílio principal do destinatário residente ou domiciliado no País, caso o adquirente não seja residente ou domiciliado no País;S
+100401;Demais serviços, em operações não onerosas;local do domicílio principal do destinatário residente ou domiciliado no País;S
+100501;Demais bens, em operações onerosas;Local do domicílio principal do adquirente residente ou domiciliado no País. Nas aquisições indicadas no art. 11, §4º, II, considera-se domicílio principal do adquirente o estabelecimento matriz;S
+100502;Demais bens, em operações onerosas;Local do domicílio principal do destinatário residente ou domiciliado no País, caso o adquirente não seja residente ou domiciliado no País;S
+100601;Demais bens, em operações não onerosas;local do domicílio principal do destinatário residente ou domiciliado no País;S
+110101;Operações com abastecimento de água, gás canalizado e energia elétrica;Local da entrega ou disponibilização;
+110201;Operações com abastecimento de água, gás canalizado e energia elétrica;Local do estabelecimento principal do adquirente (assim considerada a matriz), conforme §4º do art. 11;
+120101;Nas aquisições de energia elétrica realizadas de forma multilateral;Local do estabelecimento do agente ou de seus representados que figurem na posição devedora da liquidação financeira apurada pela Câmara de Comercialização de Energia Elétrica;
+130101;Operações de transporte dutoviário de gás natural;Local do estabelecimento principal do fornecedor;
+130201;Operações de transporte dutoviário de gás natural;Local do estabelecimento principal do adquirente;

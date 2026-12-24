@@ -10,6 +10,9 @@ Levantado em 2026-09-06.
 > Porto Velho. Estão prontos o leiaute como parâmetro (`fiscal/leiaute_nfse.py`, alvo `1.02`), a decisão de
 > caminho (`fiscal/documento/caminho_nfse.py`) e os identificadores dos dois leiautes. **Nada emite ainda**:
 > faltam a DPS, a assinatura, o transporte e a tela. Fontes em [nfse-fontes.md](nfse-fontes.md).
+>
+> **2026-12-24.** As tabelas oficiais (anexos A, B, C e VII) também estão no app, em
+> `fiscal/codigos/tabelas_nfse.py`. O item 7 de "O que falta" e o fim de "Fontes", abaixo, são anteriores a isso.
 
 ## ⚠️ O achado que muda o desenho
 

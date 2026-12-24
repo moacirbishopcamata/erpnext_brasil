@@ -16,7 +16,7 @@
 
 ## 3. NFS-e: dados de apoio e caminho
 
-- [ ] 3.1 Incorporar os anexos A, B e C como dado versionado com fonte e hash, e o leitor que recusa código fora da tabela — verificar com testes de código inexistente, de município inexistente e de recálculo do hash dos arquivos de dados.
+- [x] 3.1 (feito em 2026-12-24: `fiscal/codigos/tabelas_nfse.py`, com o Anexo VII além de A, B e C, porque o indicador de operação tem duas edições; fontes e divergências em `docs/nfse-fontes.md`) Incorporar os anexos A, B e C como dado versionado com fonte e hash, e o leitor que recusa código fora da tabela — verificar com testes de código inexistente, de município inexistente e de recálculo do hash dos arquivos de dados.
 - [x] 3.2 (feito em 2026-12-23: `fiscal/documento/caminho_nfse.py`; o corte é pela data de **competência**; município sem fonte dá desconhecido) Implementar a função pura que decide o caminho (nacional, municipal ou desconhecido) a partir de município, regime e data, com a fonte da regra na docstring — verificar com teste por regime, um para data anterior e outra posterior a 1º/11/2026, e um para caminho desconhecido.
 - [ ] 3.3 Declarar em `setup/` o campo de caminho de emissão e o de série da DPS na empresa (a faixa do aplicativo próprio é de 1 a 49999, regra `E0010`) — verificar com bench: o campo existe após `migrate` e é lido pela integração.
 

@@ -11,5 +11,8 @@
 # linha entre eles produz diff ruidoso onde nada mudou de verdade.
 *.js text eol=lf
 
+# Tabelas oficiais embarcadas: `tests/test_tabelas_nfse.py` confere o hash do arquivo, que muda com CRLF.
+*.csv text eol=lf
+
 # Patches de contrib/ vão para `git am`: CRLF no checkout do Windows os invalida.
 *.patch text eol=lf
