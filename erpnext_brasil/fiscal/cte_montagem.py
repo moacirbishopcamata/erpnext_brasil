@@ -44,7 +44,7 @@ Escolhas que não vêm do XSD, e por isso ficam declaradas
 """
 
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 
@@ -71,6 +71,7 @@ from erpnext_brasil.fiscal.cte import (
 )
 from erpnext_brasil.fiscal.cte_aquaviario import AquaviarioCte
 from erpnext_brasil.fiscal.cte_aquaviario import montar_aquav as montar_aquaviario
+from erpnext_brasil.fiscal.cte_ibs_cbs import IbsCbsCte, grupos_de_ibs_cbs, regime_no_emitente
 from erpnext_brasil.fiscal.cte_rodoviario import RntrcInvalido, montar_rodo
 from erpnext_brasil.fiscal.documento.chave_acesso import montar_chave
 from erpnext_brasil.fiscal.documento.nfe import sortear_codigo_numerico
@@ -185,6 +186,8 @@ class DadosCte:
 	municipio_fim: tuple[str, str, str]
 	valor_prestacao: Decimal
 	icms: IcmsCte
+	ibs_cbs: IbsCbsCte
+	"""Sem valor-padrão: esquecê-lo faria o CT-e sair sem o grupo, para a SEFAZ recusar (rejeição 310)."""
 	carga: CargaCte
 	rntrc: str = ""
 	"""Dado do modal rodoviário; vazio nos demais modais."""
@@ -545,6 +548,16 @@ def montar_cte_de_dados(
 	tomador = _tomador(dados)
 	v_prest = _vprest(dados.valor_prestacao)
 	imp = {"ICMS": _icms(dados.icms, dados.valor_prestacao)}
+	imp.update(
+		grupos_de_ibs_cbs(
+			dados.ibs_cbs,
+			emit["CRT"],
+			_decimal(dados.valor_prestacao, "valor_prestacao"),
+			(_decimal(dados.icms.aliquota, "icms"), _decimal(dados.icms.reducao_base, "icms")),
+			dados.emissao,
+		)
+	)
+	emit.update(regime_no_emitente(replace(dados.ibs_cbs.operacao, crt=emit["CRT"])))
 	info_carga = _info_carga(dados.carga)
 
 	modal = _grupo_do_modal(dados)
@@ -584,7 +597,10 @@ NUMERO_DE_PROVA = "1"
 
 
 def montar_cte_alocando_numero(
-	dados: DadosCte, alocar: Callable[[], str], sortear: Callable[[str], str] = sortear_codigo_numerico
+	dados: DadosCte,
+	alocar: Callable[[], str],
+	sortear: Callable[[str], str] = sortear_codigo_numerico,
+	conferir: Callable[[dict], None] = lambda _imposto: None,
 ) -> tuple[dict, str]:
 	"""Como `montar_cte_de_dados`, mas o número só é consumido **depois** de tudo validar.
 
@@ -594,7 +610,11 @@ def montar_cte_alocando_numero(
 	primeira, com `NUMERO_DE_PROVA`, existe só para recusar antes de tocar na série; a segunda usa
 	o número de verdade. Se `alocar` falhar (sem série, sem número livre), a exceção sobe daqui e
 	nenhuma árvore é devolvida — falha alto antes de qualquer transmissão.
+
+	`conferir` recebe o grupo `imp` da montagem de prova. É a vez de quem tem as tabelas oficiais no banco recusar, também
+	antes de gastar o número.
 	"""
-	montar_cte_de_dados(dados, NUMERO_DE_PROVA, sortear)
+	prova, _chave = montar_cte_de_dados(dados, NUMERO_DE_PROVA, sortear)
+	conferir(prova["CTe"]["infCte"]["imp"])
 
 	return montar_cte_de_dados(dados, alocar(), sortear)

@@ -20,6 +20,7 @@ from decimal import Decimal
 from erpnext_brasil.fiscal import codigos_de_erro as codigos
 from erpnext_brasil.fiscal.cte import CteInvalido, IdentificacaoCte, TomadorOutros
 from erpnext_brasil.fiscal.cte_aquaviario import AquaviarioCte, ContainerCte
+from erpnext_brasil.fiscal.cte_ibs_cbs import IbsCbsCte
 from erpnext_brasil.fiscal.cte_montagem import (
 	CargaCte,
 	DadosCte,
@@ -32,6 +33,7 @@ from erpnext_brasil.fiscal.cte_montagem import (
 )
 from erpnext_brasil.fiscal.documento.chave_acesso import ler_chave
 from erpnext_brasil.fiscal.documento.serializacao import para_xml
+from erpnext_brasil.fiscal.impostos.apuracao import ItemFiscal, Operacao
 
 ENDERECO = {
 	"xLgr": "Rua A",
@@ -68,6 +70,15 @@ def _carga(**mudancas) -> CargaCte:
 	return CargaCte(**{**base, **mudancas})
 
 
+def ibs_cbs(cobrado="0", linha=None, **operacao) -> IbsCbsCte:
+	"""Tributação integral. O valor da linha não importa: a base é o valor da prestação."""
+	tributacao = {"cst_ibs_cbs": "000", "classificacao_tributaria": "000001", **(linha or {})}
+
+	return IbsCbsCte(
+		(ItemFiscal(valor_produtos=Decimal(1), **tributacao),), Operacao(**operacao), Decimal(cobrado)
+	)
+
+
 def _dados(**mudancas) -> DadosCte:
 	base = dict(
 		emitente=_emitente(),
@@ -87,6 +98,7 @@ def _dados(**mudancas) -> DadosCte:
 		municipio_fim=("1100122", "Ji-Paraná", "RO"),
 		valor_prestacao=Decimal("1500.00"),
 		icms=IcmsCte(cst="00", aliquota=Decimal("17")),
+		ibs_cbs=ibs_cbs(),
 		carga=_carga(),
 		rntrc="12345678",
 	)

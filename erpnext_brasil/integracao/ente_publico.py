@@ -89,7 +89,7 @@ def compra_publica_do_documento(doc) -> CompraPublica | None:
 
 def grupos_da_nota(doc, cnpj_emitente: str) -> dict:
 	"""Os grupos da NF-e que só a venda a ente público tem, prontos para `montar_infnfe`."""
-	_exigir_operacao(doc)
+	exigir_operacao(doc)
 
 	try:
 		# A nota do MEI não leva IBS e CBS, e sem eles não há o que destinar.
@@ -121,7 +121,7 @@ def _redutor(doc) -> Decimal:
 	return redutor_do_ano(_ano(doc)) if composicao.regular else Decimal(0)
 
 
-def _exigir_operacao(doc) -> None:
+def exigir_operacao(doc) -> None:
 	"""A partir da cobrança de 2027, só quem vende sabe se a compra foi presencial e dispensada."""
 	ente = _ente("Customer", doc.get("customer"))
 
@@ -130,7 +130,7 @@ def _exigir_operacao(doc) -> None:
 
 	if _ano(doc) >= INICIO and _crt(doc.company) != CRT_DO_MEI:
 		frappe.throw(
-			_("O cliente é ente público: escolha a Operação com ente público antes de emitir a NF-e."),
+			_("O cliente é ente público: escolha a Operação com ente público antes de emitir a nota."),
 			title=_("Venda a ente público"),
 		)
 

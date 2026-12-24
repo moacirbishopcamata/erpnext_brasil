@@ -71,7 +71,8 @@ class TestCamposLidosEstaoDeclarados(unittest.TestCase):
 
 	def test_todo_campo_lido_esta_declarado_em_algum_doctype_do_cte(self):
 		lidos = _campos_lidos()
-		declarados = _declarados("Sales Invoice") | _declarados("Company") | _declarados("Customer")
+		doctypes = ("Sales Invoice", "Sales Invoice Item", "Company", "Customer")
+		declarados = set().union(*map(_declarados, doctypes))
 		faltando = sorted(lidos - declarados)
 
 		self.assertEqual(faltando, [], f"campos lidos pelo mapeador e nunca criados: {faltando}")

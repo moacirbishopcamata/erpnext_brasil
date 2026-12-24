@@ -7,7 +7,7 @@ homologado, nem que cobre todos os casos: isso está no documento de cada um e e
 
 | Pacote | Módulos | Ligados | Sem entrada |
 |---|---|---|---|
-| `fiscal/` | 103 | 97 | 6 |
+| `fiscal/` | 104 | 98 | 6 |
 | `contabil/` | 45 | 21 | 24 |
 | `folha/` | 25 | 23 | 2 |
 | `integracao/` | 105 | 103 | 2 |
@@ -76,6 +76,7 @@ homologado, nem que cobre todos os casos: isso está no documento de cada um e e
 | `contrato` | Pós-condição e invariante conferidas em execução (Design by Contract). | ligado |
 | `cte` | CT-e (Conhecimento de Transporte Eletrônico, modelo 57): montagem de grupos do XML. | ligado |
 | `cte_aquaviario` | CT-e: modal aquaviário (`infModal/aquav`) — navio, balsas, AFRMM e contêineres. | ligado |
+| `cte_ibs_cbs` | IBS e CBS no CT-e: o grupo `imp/IBSCBS`, o total `imp/vTotDFe` e o `emit/tpRegimeIBSCBS`. | ligado |
 | `cte_montagem` | CT-e: a árvore `CTe` completa a partir de dados já extraídos — sem `frappe`. | ligado |
 | `cte_rodoviario` | CT-e: modal rodoviário (`infModal/rodo`) — RNTRC e ordens de coleta. | ligado |
 | `disjuntor` | Disjuntor (*circuit breaker*) da SEFAZ: depois de falhas seguidas, para de esperar por quem não está respondendo. | ligado |

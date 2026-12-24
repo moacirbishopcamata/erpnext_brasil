@@ -355,10 +355,20 @@ sem `ICMSUFDest` e sem os totais dele. Faltam a alíquota interna e o FCP de cad
 O sistema monta só `finNFe` 1. A emissão a partir de uma devolução é recusada (código 1208) antes de consumir número. Faltam
 `finNFe` 4, `NFref` com a chave da nota original, os CFOP de devolução e as quantidades positivas.
 
-### 5.10 O CT-e sai sem o grupo do IBS e da CBS — 2026-12-24
+### 5.10 O CT-e sai sem o grupo do IBS e da CBS — resolvido em 2026-12-24 (0.238.0)
 
-`fiscal/cte.py` não monta esse grupo. A NT 2026.002 do CT-e (v1.00) prevê a recusa em produção desde 03/08/2026; a regra foi
-lida em resultado de busca, não no texto integral da nota. **Até isso ser feito, conte com a recusa do CT-e em produção.**
+`fiscal/cte_ibs_cbs.py` monta `imp/IBSCBS`, `imp/vTotDFe` e `emit/tpRegimeIBSCBS`. A tributação vem das linhas da fatura.
+
+**Correção:** esta seção dizia que a recusa valia em produção desde 03/08/2026, a partir de resultado de busca. O texto da
+NT 2026.002 v1.01, no portal nacional do CT-e, diz outra coisa: a rejeição 310 vale em **homologação** desde 01/07/2026, e
+em produção é "implementação futura", sem data.
+
+O que falta:
+
+- frete a ente público a partir da cobrança (`ide/gCompraGov`): recusado, com mensagem;
+- fatura com linhas de tributações diferentes: recusada, porque o CT-e leva um grupo só;
+- a tabela oficial é lida sem a coluna que diz se o cClassTrib vale para CT-e (rejeição 388);
+- a composição da base não está nas notas técnicas do CT-e; segue a LC 214/2025, art. 12, como na NF-e.
 
 ### 5.11 Só a tributação integral do IBS/CBS é montada — 2026-12-24
 

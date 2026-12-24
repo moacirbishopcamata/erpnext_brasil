@@ -22,6 +22,7 @@ from lxml import etree
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from erpnext_brasil.fiscal.cte import TomadorOutros
+from erpnext_brasil.fiscal.cte_ibs_cbs import IbsCbsCte
 from erpnext_brasil.fiscal.cte_montagem import (
 	CargaCte,
 	DadosCte,
@@ -33,6 +34,7 @@ from erpnext_brasil.fiscal.cte_montagem import (
 )
 from erpnext_brasil.fiscal.documento.chave_acesso import montar_chave
 from erpnext_brasil.fiscal.documento.serializacao import para_xml
+from erpnext_brasil.fiscal.impostos.apuracao import ItemFiscal, Operacao
 from erpnext_brasil.fiscal.mdfe import Emitente, MunicipioCarrega, MunicipioDescarga
 from erpnext_brasil.fiscal.mdfe_montagem import DadosMdfe, montar_mdfe_de_dados
 from erpnext_brasil.fiscal.mdfe_rodoviario import RODADO_CAVALO_MECANICO, Condutor, Veiculo
@@ -49,6 +51,28 @@ TRACAO = Veiculo(
 	"ABC1D23", "8500", tipo_carroceria="00", tipo_rodado=RODADO_CAVALO_MECANICO, condutores=[CONDUTOR]
 )
 NOME_LONGO = "Comércio – Indústria e Transportes " * 3
+
+
+def _ibs_cbs(cobrado: str = "0", **operacao) -> IbsCbsCte:
+	linha = ItemFiscal(
+		valor_produtos=Decimal(1),
+		cst_ibs_cbs="000",
+		classificacao_tributaria="000001",
+		aliquota_ibs_sn=Decimal("0.0001"),
+		aliquota_cbs_sn=Decimal("0.0123"),
+	)
+
+	return IbsCbsCte((linha,), Operacao(**operacao), Decimal(cobrado))
+
+
+def _na_cobranca(crt: str, tipo_regime: str, cobrado: str) -> dict:
+	"""Frete de R$ 1.500,00 emitido depois do início da cobrança, sem ICMS para a conta ser visível."""
+	return {
+		"emissao": EMISSAO.replace(year=2027),
+		"emitente": EmitenteCte(CNPJ, "Transportadora Ltda", "123456789", crt, ENDERECO),
+		"icms": IcmsCte("40" if crt == "3" else "SN"),
+		"ibs_cbs": _ibs_cbs(cobrado, ano=2027, regime_ibs_cbs=tipo_regime),
+	}
 
 
 def _cte(**ajustes) -> DadosCte:
@@ -71,6 +95,7 @@ def _cte(**ajustes) -> DadosCte:
 		municipio_fim=("3509502", "Campinas", "SP"),
 		valor_prestacao=Decimal("1500.0"),
 		icms=IcmsCte("00", Decimal("12")),
+		ibs_cbs=_ibs_cbs(),
 		carga=CargaCte("Grãos", (QuantidadeCarga("01", "PESO BRUTO", Decimal("1000")),), Decimal("5000.0")),
 		rntrc="12345678",
 	)
@@ -110,7 +135,14 @@ CASOS = {
 	),
 	"CT-e, base reduzida": _cte(icms=IcmsCte("20", Decimal("12"), Decimal("33.33"))),
 	"CT-e, isento": _cte(icms=IcmsCte("40")),
-	"CT-e, Simples Nacional": _cte(icms=IcmsCte("SN")),
+	"CT-e, Simples Nacional sem o grupo": _cte(
+		icms=IcmsCte("SN"), emitente=EmitenteCte(CNPJ, "Transportadora Ltda", "123456789", "1", ENDERECO)
+	),
+	"CT-e com cobrança": _cte(**_na_cobranca("3", "", "157.50")),
+	"CT-e com cobrança, Simples": _cte(**_na_cobranca("1", "", "0")),
+	"CT-e com cobrança, Simples no regime regular": _cte(**_na_cobranca("1", "1", "157.50")),
+	"CT-e com cobrança, excesso de sublimite": _cte(**_na_cobranca("2", "", "1.50")),
+	"CT-e com cobrança, opção pendente": _cte(**_na_cobranca("3", "2", "157.50")),
 	"MDF-e simples": _mdfe(),
 	"MDF-e, IE pontuada e nome longo": _mdfe(emitente=Emitente(CNPJ, NOME_LONGO, ENDERECO, IE_COM_PONTOS)),
 	"MDF-e, valor e peso com as casas do banco": _mdfe(

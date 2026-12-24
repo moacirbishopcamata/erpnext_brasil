@@ -20,6 +20,8 @@ Como rodar
         --module erpnext_brasil.tests_bench.test_cte_documento
 """
 
+from datetime import datetime, timedelta, timezone
+
 import frappe
 from frappe.tests.utils import FrappeTestCase
 
@@ -123,7 +125,17 @@ class TestCteDocumento(FrappeTestCase):
 			"selling_price_list": LISTA,
 			"price_list_currency": "BRL",
 			"plc_conversion_rate": 1,
-			"items": [{"item_code": ITEM, "qty": 1, "rate": 100, "uom": "Unidade"}],
+			"items": [
+				{
+					"item_code": ITEM,
+					"qty": 1,
+					"rate": 100,
+					"uom": "Unidade",
+					"br_cst_ibs_cbs": "000",
+					"br_cclasstrib": "000001",
+					"br_aliquota_icms": 17,
+				}
+			],
 			"br_natureza_transporte": "Prestação de serviço de transporte",
 			"br_cfop_transporte": "5353",
 			"br_modal_cte": "Rodoviário",
@@ -200,6 +212,55 @@ class TestCteDocumento(FrappeTestCase):
 		self.assertEqual(info["imp"]["ICMS"]["ICMS00"]["vICMS"], "17.00")
 		self.assertEqual(info["infCTeNorm"]["infModal"]["rodo"]["RNTRC"], "12345678")
 		self.assertTrue(info["ide"]["dhEmi"][-6] in "+-", "dhEmi sem fuso horário")
+
+	# ---------------------------------------------------------------- IBS e CBS
+
+	def test_o_grupo_sai_da_linha_e_confere_com_o_que_a_fatura_gravou(self):
+		"""A linha é relida do banco: a apuração da fatura e a do CT-e são contas separadas."""
+		fatura = self._fatura()
+		imposto = montar_cte_do_documento(fatura, "homologacao")[0]["CTe"]["infCte"]["imp"]
+		grupo = imposto["IBSCBS"]
+		linha = frappe.db.get_value(
+			"Sales Invoice Item",
+			{"parent": fatura.name},
+			["br_base_ibs_cbs", "br_valor_ibs", "br_valor_cbs"],
+			as_dict=True,
+		)
+
+		self.assertEqual((grupo["CST"], grupo["cClassTrib"]), ("000", "000001"))
+		self.assertEqual(float(grupo["gIBSCBS"]["vBC"]), float(linha.br_base_ibs_cbs))
+		self.assertEqual(float(grupo["gIBSCBS"]["vIBS"]), float(linha.br_valor_ibs))
+		self.assertEqual(float(grupo["gIBSCBS"]["gCBS"]["vCBS"]), float(linha.br_valor_cbs))
+		self.assertEqual(imposto["vTotDFe"], "100.00")
+
+	def test_na_cobranca_o_imposto_da_fatura_nao_entra_no_valor_da_prestacao(self):
+		"""IBS e CBS lançados na fatura aumentam `grand_total`; `vTPrest` continua o preço do frete."""
+		conta = frappe.db.get_value("Account", {"company": MATRIZ, "is_group": 0, "account_type": "Tax"})
+		conta = conta or frappe.db.get_value(
+			"Account", {"company": MATRIZ, "is_group": 0, "root_type": "Liability"}
+		)
+		self.assertTrue(conta, "a empresa de teste não tem conta para o imposto")
+		frappe.db.set_value("Company", MATRIZ, {"br_conta_ibs": conta, "br_conta_cbs": conta})
+		self.addCleanup(frappe.db.set_value, "Company", MATRIZ, {"br_conta_ibs": None, "br_conta_cbs": None})
+
+		fatura = self._fatura(set_posting_time=1, posting_date="2027-03-02", due_date="2027-03-02")
+		emissao = datetime(2027, 3, 2, 9, 0, tzinfo=timezone(timedelta(hours=-3)))
+		info = montar_cte_do_documento(fatura, "homologacao", emissao)[0]["CTe"]["infCte"]
+
+		self.assertGreater(fatura.grand_total, 100, "a fatura não cobrou IBS e CBS")
+		self.assertEqual(info["vPrest"]["vTPrest"], "100.00")
+		self.assertEqual(float(info["imp"]["vTotDFe"]), float(fatura.grand_total))
+
+	def test_linha_sem_classificacao_recusa_sem_consumir_numero(self):
+		fatura = self._fatura()
+		frappe.db.set_value("Sales Invoice Item", {"parent": fatura.name}, "br_cst_ibs_cbs", "")
+		antes = self._ultimo_numero()
+
+		with self.assertRaises(CteInvalido) as erro:
+			montar_cte_do_documento(frappe.get_doc("Sales Invoice", fatura.name), "homologacao")
+
+		self.assertEqual(erro.exception.codigo, DOCUMENTO_CTE_DADO_OBRIGATORIO_AUSENTE)
+		self.assertEqual(self._ultimo_numero(), antes)
 
 	# ---------------------------------------------------------------- numeração (2.3)
 

@@ -42,6 +42,7 @@ from erpnext_brasil.fiscal.codigos_de_erro import (
 	DOCUMENTO_CTE_DADO_OBRIGATORIO_AUSENTE,
 )
 from erpnext_brasil.fiscal.cte import CteInvalido, TomadorOutros
+from erpnext_brasil.fiscal.cte_ibs_cbs import IbsCbsCte
 from erpnext_brasil.fiscal.cte_montagem import (
 	CargaCte,
 	DadosCte,
@@ -51,7 +52,14 @@ from erpnext_brasil.fiscal.cte_montagem import (
 	QuantidadeCarga,
 	montar_cte_alocando_numero,
 )
+from erpnext_brasil.fiscal.impostos.ibs_cbs import ANO_TESTE
 from erpnext_brasil.integracao.configuracao_fiscal import agora_da_emissao, serie_padrao
+from erpnext_brasil.integracao.ente_publico import compra_publica_do_documento, exigir_operacao
+from erpnext_brasil.integracao.mapeamento import (
+	MARCA_AUTOMATICA,
+	item_fiscal_de_linha,
+	operacao_de_documento,
+)
 from erpnext_brasil.integracao.nfe_documento import (
 	DadosInsuficientes,
 	_endereco_vinculado,
@@ -60,6 +68,8 @@ from erpnext_brasil.integracao.nfe_documento import (
 	_regime_tributario,
 )
 from erpnext_brasil.integracao.numeracao_fiscal import numero_do_documento
+from erpnext_brasil.integracao.regime_ibs_cbs import tipo_do_regime_ibs_cbs
+from erpnext_brasil.integracao.validacao_fiscal import conferir_grupos_montados
 from erpnext_brasil.setup.campos_documento import (
 	MODAL_CTE_POR_ROTULO,
 	TIPO_SERVICO_CTE_POR_ROTULO,
@@ -178,6 +188,48 @@ def _icms(doc) -> IcmsCte:
 	)
 
 
+def _valor_da_prestacao(doc) -> Decimal:
+	"""O total da fatura sem o IBS e a CBS, que são por fora e não entram em `vTPrest` (NT 2026.004)."""
+	por_fora = sum(
+		Decimal(str(linha.tax_amount or 0))
+		for linha in doc.get("taxes") or []
+		if linha.get(MARCA_AUTOMATICA) and linha.description in ("IBS", "CBS")
+	)
+
+	return (
+		_decimal(doc.get("grand_total"), "valor total da prestação", f"{doc.doctype} {doc.name}") - por_fora
+	)
+
+
+def _ibs_cbs(doc) -> IbsCbsCte:
+	"""A tributação de IBS e CBS vem das linhas da fatura, os mesmos campos que a NF-e lê.
+
+	O regime é lido do cadastro na hora. O CRT vai pelo emitente, em `cte_montagem.py`, para não haver dois.
+	"""
+	exigir_operacao(doc)
+	linhas = doc.get("items") or []
+	operacao = operacao_de_documento(
+		{
+			"br_regime_pis_cofins": doc.get("br_regime_pis_cofins"),
+			"br_excluir_icms_pis_cofins": doc.get("br_excluir_icms_pis_cofins", True),
+			"br_ano_competencia": doc.get("br_ano_competencia"),
+			"posting_date": doc.get("posting_date"),
+			"regime_ibs_cbs": tipo_do_regime_ibs_cbs(doc.company),
+			"compra_publica": compra_publica_do_documento(doc),
+		}
+	)
+	apurado = sum(
+		Decimal(str(linha.get(c) or 0)) for linha in linhas for c in ("br_valor_ibs", "br_valor_cbs")
+	)
+
+	return IbsCbsCte(
+		linhas=tuple(item_fiscal_de_linha(linha.as_dict()) for linha in linhas),
+		operacao=operacao,
+		# Antes da cobrança a linha guarda o valor de teste, que não é cobrado de ninguém.
+		cobrado=apurado if operacao.ano > ANO_TESTE else Decimal(0),
+	)
+
+
 def _municipio(doc, prefixo: str, rotulo: str) -> tuple[str, str, str]:
 	onde = f"{doc.doctype} {doc.name}"
 
@@ -226,14 +278,17 @@ def _montar(doc, ambiente: str, agora: datetime | None) -> tuple[dict, str]:
 		),
 		municipio_inicio=_municipio(doc, "inicio", "início"),
 		municipio_fim=_municipio(doc, "fim", "fim"),
-		valor_prestacao=_decimal(doc.get("grand_total"), "valor total da prestação", onde),
+		valor_prestacao=_valor_da_prestacao(doc),
 		icms=_icms(doc),
+		ibs_cbs=_ibs_cbs(doc),
 		carga=_carga(doc),
 		rntrc=_exigir(empresa.get("br_rntrc"), "RNTRC", f"Company {company}"),
 	)
 
 	return montar_cte_alocando_numero(
-		dados, lambda: numero_do_documento(doc, MODELO_CTE, serie, CAMPO_NUMERO)
+		dados,
+		lambda: numero_do_documento(doc, MODELO_CTE, serie, CAMPO_NUMERO),
+		conferir=lambda imposto: conferir_grupos_montados([{"imposto": imposto}]),
 	)
 
 
