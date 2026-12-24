@@ -1,0 +1,82 @@
+# Testes de bench: Frappe, ERPNext, HRMS e este app num site criado do zero, em PostgreSQL e em MariaDB.
+#
+# Fica fora do `ci.yml` porque leva muito mais tempo e roda também nas branches de trabalho: um Custom Field ou um hook
+# quebrado precisa aparecer antes do merge. A lógica está em `scripts/ci_bench.sh`.
+#
+# Os dois bancos, e não só o de trabalho: em 2026-12-24 o `migrate` passou no PostgreSQL e parou no MariaDB.
+
+name: Bench
+
+on:
+  push:
+    paths-ignore: ['**.md']
+  pull_request:
+    paths-ignore: ['**.md']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# O push novo substitui o anterior da mesma branch: o resultado que interessa é o do último commit.
+concurrency:
+  group: bench-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  bench:
+    name: Bench (${{ matrix.banco }})
+    # Num PR deste mesmo repositório, o `push` já rodou.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - banco: postgres
+            imagem: postgres:16
+            porta: 5432
+            saude: pg_isready
+          - banco: mariadb
+            imagem: mariadb:10.11
+            porta: 3306
+            saude: healthcheck.sh --connect --innodb_initialized
+
+    services:
+      banco:
+        image: ${{ matrix.imagem }}
+        # Senha de contêiner descartável, sem acesso de fora.
+        env:
+          POSTGRES_PASSWORD: ci
+          MARIADB_ROOT_PASSWORD: ci
+        ports:
+          - ${{ matrix.porta }}:${{ matrix.porta }}
+        options: >-
+          --health-cmd "${{ matrix.saude }}"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.14'
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+
+      - name: Dependências do sistema
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y redis-server libmariadb-dev mariadb-client libcups2-dev
+          pip install frappe-bench
+
+      - name: Montar o bench e o site
+        run: bash scripts/ci_bench.sh montar ${{ matrix.banco }}
+
+      - name: Rodar tests_bench
+        run: bash scripts/ci_bench.sh testar
