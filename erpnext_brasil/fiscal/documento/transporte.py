@@ -16,6 +16,7 @@ veículo, relevante para transporte próprio e regimes especiais de ICMS por UF)
 Funções puras: nenhuma dependência do Frappe.
 """
 
+from erpnext_brasil.fiscal.documento.texto import texto_do_leiaute
 from erpnext_brasil.fiscal.validators import limpar, validar_cpf_cnpj
 
 __all__ = ["MODALIDADES_FRETE", "TransporteInvalido", "montar_transp"]
@@ -48,17 +49,15 @@ def _transportador(cnpj_cpf: str, nome: str, ie: str, endereco: dict) -> dict:
 
 	grupo = {"CNPJ" if len(documento) == 14 else "CPF": documento}
 
-	if nome:
-		grupo["xNome"] = nome
-
-	if ie:
-		grupo["IE"] = ie
-
 	# O XSD usa xEnder/xMun/UF soltos, não um sub-grupo — diferente de enderEmit/enderDest.
-	if endereco:
-		grupo["xEnder"] = endereco.get("xEnder", "")
-		grupo["xMun"] = endereco.get("xMun", "")
-		grupo["UF"] = endereco.get("UF", "")
+	opcionais = {
+		"xNome": texto_do_leiaute(nome, 60),
+		"IE": limpar(ie),
+		"xEnder": texto_do_leiaute(endereco.get("xEnder"), 60),
+		"xMun": texto_do_leiaute(endereco.get("xMun"), 60),
+		"UF": endereco.get("UF"),
+	}
+	grupo.update({tag: valor for tag, valor in opcionais.items() if valor})
 
 	return grupo
 

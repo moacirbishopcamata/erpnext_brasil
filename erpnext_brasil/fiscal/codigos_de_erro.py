@@ -53,6 +53,7 @@ __all__ = [
 	"DOCUMENTO_CONTINGENCIA_INDISPONIVEL_PARA_PESSOA_FISICA",
 	"DOCUMENTO_CTE_DADO_INVALIDO",
 	"DOCUMENTO_CTE_DADO_OBRIGATORIO_AUSENTE",
+	"DOCUMENTO_DEVOLUCAO_NAO_EMITE",
 	"ESTOQUE_PERDA_EM_FINALIDADE_INCOMPATIVEL",
 	"ESTOQUE_PERDA_SEM_VALOR",
 	"ESTOQUE_SOBRA_CLASSIFICADA_COMO_PERDA",
@@ -136,6 +137,12 @@ DOCUMENTO_CTE_DADO_INVALIDO = 1207
 dígito errado, unidade de carga fora do domínio, data de emissão sem fuso, RNTRC malformado.
 """
 
+DOCUMENTO_DEVOLUCAO_NAO_EMITE = 1208
+"""NF-e pedida a partir de uma devolução, que exige `finNFe` 4 e a nota referenciada, ainda não montados.
+
+Sem a recusa, ela sairia como venda comum, com quantidade negativa, e queimaria um número da série.
+"""
+
 # --------------------------------------------------------------------------------- estoque
 ESTOQUE_PERDA_EM_FINALIDADE_INCOMPATIVEL = 1001
 """Tipo de perda num `Stock Entry` cuja finalidade não é baixa."""
@@ -169,6 +176,7 @@ TODOS = {
 	DOCUMENTO_CONTINGENCIA_INDISPONIVEL_PARA_PESSOA_FISICA,
 	DOCUMENTO_CTE_DADO_OBRIGATORIO_AUSENTE,
 	DOCUMENTO_CTE_DADO_INVALIDO,
+	DOCUMENTO_DEVOLUCAO_NAO_EMITE,
 	ESTOQUE_PERDA_EM_FINALIDADE_INCOMPATIVEL,
 	ESTOQUE_SOBRA_CLASSIFICADA_COMO_PERDA,
 	ESTOQUE_PERDA_SEM_VALOR,

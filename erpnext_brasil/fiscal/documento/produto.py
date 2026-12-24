@@ -50,10 +50,13 @@ total é rejeição, não economia.
 Funções puras: nenhuma dependência do Frappe.
 """
 
+import re
 from decimal import Decimal
 
 from erpnext_brasil.fiscal.documento.ibs_cbs_xml import grupo_totais_ibscbs
+from erpnext_brasil.fiscal.documento.texto import texto_do_leiaute
 from erpnext_brasil.fiscal.impostos.icms import arredondar
+from erpnext_brasil.fiscal.validators import limpar
 
 __all__ = ["SEM_GTIN", "ProdutoInvalido", "montar_icmstot", "montar_prod", "montar_rastro", "montar_totais"]
 
@@ -61,6 +64,12 @@ MAXIMO_LOTES_POR_ITEM = 500
 
 SEM_GTIN = "SEM GTIN"
 ZERO = Decimal("0.00")
+
+# Limites do `leiauteNFe_v4.00.xsd` (PL_010i).
+MAXIMO_DO_CODIGO = 60
+MAXIMO_DA_DESCRICAO = 120
+MAXIMO_DA_UNIDADE = 6
+_GTIN = re.compile(r"[0-9]{8}|[0-9]{12,14}")
 
 
 class ProdutoInvalido(ValueError):
@@ -92,6 +101,23 @@ def _quantidade_lote(quantia) -> str:
 def _quantidade(quantia) -> str:
 	"""Quantidade admite quatro casas — o layout é mais preciso aqui que em valor."""
 	return str(Decimal(str(quantia or 0)).quantize(Decimal("0.0001")))
+
+
+def _preco_unitario(quantia) -> str:
+	"""`TDec_1110v`: até dez casas. Duas bastariam para reais, mas não para `qCom` x `vUnCom` fechar com `vProd` (629)."""
+	inteiro, casas = f"{Decimal(str(quantia or 0)):.10f}".split(".")
+
+	return f"{inteiro}.{casas.rstrip('0').ljust(2, '0')}"
+
+
+def _codigo_de_barras(ean: str) -> str:
+	"""O GTIN, ou o literal que o leiaute exige quando o produto não tem um."""
+	gtin = (ean or "").strip()
+
+	if gtin and gtin != SEM_GTIN and not _GTIN.fullmatch(gtin):
+		raise ProdutoInvalido(f"Código de barras deve ter 8, 12, 13 ou 14 dígitos, recebido {ean!r}", "ean")
+
+	return gtin or SEM_GTIN
 
 
 def _exigir(valor, campo: str) -> str:
@@ -180,41 +206,50 @@ def montar_prod(
 	if not cfop_limpo.isdigit() or len(cfop_limpo) != 4:
 		raise ProdutoInvalido(f"CFOP deve ter 4 dígitos, recebido {cfop!r}", "cfop")
 
+	codigo_limpo = _exigir(codigo, "código do produto")
+
+	# Cortar o código poderia dar o mesmo a dois produtos; a descrição e a unidade, não.
+	if len(codigo_limpo) > MAXIMO_DO_CODIGO:
+		raise ProdutoInvalido(
+			f"O código do produto tem no máximo {MAXIMO_DO_CODIGO} caracteres, recebidos {len(codigo_limpo)}",
+			"codigo",
+		)
+
+	cest_limpo = limpar(cest)
+
+	if cest_limpo and not (cest_limpo.isdigit() and len(cest_limpo) == 7):
+		raise ProdutoInvalido(f"CEST deve ter 7 dígitos, recebido {cest!r}", "cest")
+
+	if lotes and len(lotes) > MAXIMO_LOTES_POR_ITEM:
+		raise ProdutoInvalido(
+			f"Um item admite no máximo {MAXIMO_LOTES_POR_ITEM} lotes, recebidos {len(lotes)}", "lotes"
+		)
+
 	grupo = {
-		"cProd": _exigir(codigo, "código do produto"),
-		# Produto sem código de barras informa o literal, nunca vazio.
-		"cEAN": (ean or "").strip() or SEM_GTIN,
-		"xProd": _exigir(descricao, "descrição do produto"),
+		"cProd": codigo_limpo,
+		"cEAN": _codigo_de_barras(ean),
+		"xProd": _exigir(texto_do_leiaute(descricao, MAXIMO_DA_DESCRICAO), "descrição do produto"),
 		"NCM": ncm_limpo,
 	}
 
-	if cest:
-		grupo["CEST"] = cest.strip()
-
-	if lotes:
-		if len(lotes) > MAXIMO_LOTES_POR_ITEM:
-			raise ProdutoInvalido(
-				f"Um item admite no máximo {MAXIMO_LOTES_POR_ITEM} lotes, recebidos {len(lotes)}",
-				"lotes",
-			)
-
-		# Cada dicionário já vem pronto de `montar_rastro`; monta_prod não decide o
-		# conteúdo de cada lote, só a posição do grupo dentro de `prod`.
-		grupo["rastro"] = list(lotes)
+	if cest_limpo:
+		grupo["CEST"] = cest_limpo
 
 	grupo["CFOP"] = cfop_limpo
-	grupo["uCom"] = _exigir(unidade, "unidade comercial")
+	grupo["uCom"] = _exigir(texto_do_leiaute(unidade, MAXIMO_DA_UNIDADE), "unidade comercial")
 	grupo["qCom"] = _quantidade(quantidade)
-	grupo["vUnCom"] = _valor(valor_unitario)
+	grupo["vUnCom"] = _preco_unitario(valor_unitario)
 	grupo["vProd"] = _valor(valor_total)
 
 	grupo["cEANTrib"] = grupo["cEAN"]
-	grupo["uTrib"] = (unidade_tributavel or "").strip() or grupo["uCom"]
+	grupo["uTrib"] = texto_do_leiaute(unidade_tributavel, MAXIMO_DA_UNIDADE) or grupo["uCom"]
 	grupo["qTrib"] = (
 		_quantidade(quantidade_tributavel) if quantidade_tributavel is not None else grupo["qCom"]
 	)
 	grupo["vUnTrib"] = (
-		_valor(valor_unitario_tributavel) if valor_unitario_tributavel is not None else grupo["vUnCom"]
+		_preco_unitario(valor_unitario_tributavel)
+		if valor_unitario_tributavel is not None
+		else grupo["vUnCom"]
 	)
 
 	# Acessórios entram apenas quando houver valor: campo zerado aqui é ruído, e o layout
@@ -233,13 +268,17 @@ def montar_prod(
 	if atividade_sn:
 		grupo["cAtivSN"] = atividade_sn
 
+	# Último dos grupos montados aqui: o `xs:sequence` o põe depois de todos os valores.
+	if lotes:
+		grupo["rastro"] = list(lotes)
+
 	return grupo
 
 
 def montar_icmstot(apuracoes: list, produtos: list[dict] | None = None) -> dict:
 	"""Monta `ICMSTot` a partir das apurações dos itens.
 
-	`produtos` permite somar frete, seguro, desconto e outras despesas tal como foram
+	`produtos` permite somar valor, frete, seguro, desconto e outras despesas tal como foram
 	informados no item — se recalculados aqui, divergiriam do que consta em cada `prod`.
 	"""
 	if not apuracoes:
@@ -259,7 +298,7 @@ def montar_icmstot(apuracoes: list, produtos: list[dict] | None = None) -> dict:
 	ipi = somar(lambda a: a.ipi.valor)
 	pis = somar(lambda a: a.pis_cofins.pis)
 	cofins = somar(lambda a: a.pis_cofins.cofins)
-	produtos_total = somar(lambda a: a.item.valor_liquido)
+	produtos_total = somar_produto("vProd") if produtos else somar(lambda a: a.item.valor_liquido)
 
 	frete = somar_produto("vFrete")
 	seguro = somar_produto("vSeg")

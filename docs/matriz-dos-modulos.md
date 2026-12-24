@@ -7,7 +7,7 @@ homologado, nem que cobre todos os casos: isso está no documento de cada um e e
 
 | Pacote | Módulos | Ligados | Sem entrada |
 |---|---|---|---|
-| `fiscal/` | 102 | 96 | 6 |
+| `fiscal/` | 103 | 97 | 6 |
 | `contabil/` | 45 | 21 | 24 |
 | `folha/` | 25 | 23 | 2 |
 | `integracao/` | 105 | 103 | 2 |
@@ -119,6 +119,7 @@ homologado, nem que cobre todos os casos: isso está no documento de cada um e e
 | `documento.soap` | Envelope SOAP 1.2 dos webservices da NF-e. | ligado |
 | `documento.soap_cte` | Envelope SOAP 1.2 da autorização **síncrona** do CT-e (`CTeRecepcaoSincV4`). | ligado |
 | `documento.soap_mdfe` | Envelope SOAP 1.2 do MDF-e: autorização por **lote e recibo**, consulta do recibo e evento. | ligado |
+| `documento.texto` | Texto livre no formato que o tipo `TString` da NF-e aceita. | ligado |
 | `documento.transmissao_registro` | Regras do registro de uma transmissão fiscal — puras, sem DocType nem Frappe. | ligado |
 | `documento.transporte` | Grupo `transp` — modalidade de frete, transportador e volumes. | ligado |
 | `documento.validade_certificado` | Decide **quando** avisar que o certificado A1 está para vencer. | ligado |

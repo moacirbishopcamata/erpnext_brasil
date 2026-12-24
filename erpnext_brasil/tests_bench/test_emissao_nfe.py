@@ -190,6 +190,34 @@ class TestEmissaoNfe(FrappeTestCase):
 
 		self.assertEqual(TransporteFalso.enviados, [])
 
+	def test_devolucao_nao_sai_como_venda(self):
+		frappe.db.set_value("Sales Invoice", self.fatura, "is_return", 1)
+
+		with self.assertRaises(frappe.ValidationError) as contexto:
+			emitir_nfe("Sales Invoice", self.fatura)
+
+		self.assertIn("[1208]", str(contexto.exception))
+		self.assertEqual((TransporteFalso.enviados, self._registros()), ([], []))
+		self.assertFalse(self._gravado("br_numero_nfe"), "consumiu número")
+
+	def test_frete_e_desconto_da_linha_chegam_ao_item_e_ao_total(self):
+		"""Entravam na base do imposto e no total, mas não no item: a SEFAZ confere a soma e recusaria."""
+		frappe.db.set_value(
+			"Sales Invoice Item", {"parent": self.fatura}, {"br_frete": 10, "amount": 100, "net_amount": 90}
+		)
+		emitir_nfe("Sales Invoice", self.fatura)
+		(enviada,) = TransporteFalso.enviados
+		(item,) = enviada["NFe"]["infNFe"]["det"]
+		total = enviada["NFe"]["infNFe"]["total"]["ICMSTot"]
+
+		self.assertEqual(
+			[item["prod"][tag] for tag in ("vProd", "vFrete", "vDesc")], ["100.00", "10.00", "10.00"]
+		)
+		self.assertEqual([total[tag] for tag in ("vProd", "vFrete", "vDesc")], ["100.00", "10.00", "10.00"])
+		self.assertEqual(float(total["vNF"]), 100 + float(total["vIPI"]))
+		# O bench cadastra "Unidade", com sete letras; o leiaute aceita seis.
+		self.assertLessEqual(len(item["prod"]["uCom"]), 6)
+
 	def test_fatura_consolidada_do_caixa_nao_emite(self):
 		frappe.db.set_value("Sales Invoice", self.fatura, "is_consolidated", 1)
 

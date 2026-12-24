@@ -137,14 +137,13 @@ class TestMontarProdComRastro(unittest.TestCase):
 
 		self.assertEqual(len(grupo["rastro"]), MAXIMO_LOTES_POR_ITEM)
 
-	def test_rastro_vem_depois_de_cest_antes_de_cfop(self):
+	def test_rastro_e_o_ultimo_grupo(self):
 		"""A posição no dicionário decide a ordem de serialização — precisa bater
 		com a sequência confirmada no XSD."""
 		grupo = montar_prod(**self.base, cest="1234567", lotes=[lote()])
 		chaves = list(grupo)
 
-		self.assertLess(chaves.index("CEST"), chaves.index("rastro"))
-		self.assertLess(chaves.index("rastro"), chaves.index("CFOP"))
+		self.assertEqual(chaves[-1], "rastro")
 
 
 class TestConformidadeDeTags(unittest.TestCase):

@@ -163,11 +163,16 @@ function montar_area_fiscal(frm, situacao) {
 	// o número foi consumido, e reemitir com ele é impossível — oferecer o botão ali
 	// convidaria a uma rejeição garantida.
 	if (!situacao.emitido) {
+		// O servidor recusa a nota de devolução (código 1208): o botão só levaria ao erro.
+		if (frm.doc.is_return) {
+			return;
+		}
+
 		frm.add_custom_button(__("Emitir NF-e"), () => confirmar_e_emitir(frm), __("Brasil"));
 
 		// A venda do caixa pode sair em NFC-e ou, se o cliente for contribuinte, em NF-e. O servidor
 		// recusa a segunda depois da primeira; aqui só se oferece a escolha.
-		if (frm.doc.is_pos && !frm.doc.is_return) {
+		if (frm.doc.is_pos) {
 			frm.add_custom_button(
 				__("Emitir NFC-e"),
 				() => confirmar_e_emitir_nfce(frm),

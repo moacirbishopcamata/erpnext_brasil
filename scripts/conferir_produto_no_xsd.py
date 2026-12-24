@@ -1,0 +1,138 @@
+# Copyright (c) 2026, ERPNext Brasil contributors
+# License: MIT. See license.txt
+
+"""Valida contra o XSD da NF-e o produto, as partes, o transporte e a cobrança com dados como o ERPNext os guarda.
+
+    python -X utf8 scripts/conferir_produto_no_xsd.py
+
+Os exemplos são de propósito "sujos" (HTML, travessão, inscrição com pontos, valor com uma casa): é assim que chegam do
+cadastro. Com dado já limpo a conferência passava, e a nota real era recusada.
+
+Precisa de rede, como `conferir_compra_publica_no_xsd.py`, de quem reusa o esquema. Mesmos códigos de saída.
+"""
+
+import sys
+from collections.abc import Callable
+from datetime import date
+from decimal import Decimal
+from pathlib import Path
+
+from lxml import etree
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+from erpnext_brasil.fiscal.documento.cobranca import Duplicata, Fatura, montar_cobr
+from erpnext_brasil.fiscal.documento.nfe import Destinatario, Emitente, montar_dest, montar_emit
+from erpnext_brasil.fiscal.documento.produto import montar_prod, montar_rastro
+from erpnext_brasil.fiscal.documento.serializacao import para_xml
+from erpnext_brasil.fiscal.documento.transporte import montar_transp
+from scripts.conferir_compra_publica_no_xsd import CNPJ, ENDERECO, _esquema
+from scripts.conferir_simples_no_xsd import _nota
+
+IE_COM_PONTOS = "110.042.490.114"
+
+PRODUTO = {
+	"codigo": "1",
+	"descricao": "Item",
+	"ncm": "84713012",
+	"cfop": "5102",
+	"unidade": "UN",
+	"quantidade": 1,
+	"valor_unitario": 1000,
+	"valor_total": 1000,
+}
+
+
+def _com_produto(**ajustes) -> Callable[[dict], None]:
+	def aplicar(inf: dict) -> None:
+		inf["det"][0]["prod"] = montar_prod(**{**PRODUTO, **ajustes})
+
+	return aplicar
+
+
+def _com_emitente(inf: dict) -> None:
+	inf["emit"] = montar_emit(
+		Emitente(
+			cnpj=CNPJ,
+			nome="Comércio e Indústria de Produtos Diversos do Estado de São Paulo Limitada",
+			inscricao_estadual=IE_COM_PONTOS,
+			regime_tributario="3",
+			endereco=ENDERECO,
+			nome_fantasia="Fantasia",
+			inscricao_municipal="123",
+			cnae="6201501",
+		)
+	)
+
+
+def _com_destinatario(inf: dict) -> None:
+	inf["dest"] = montar_dest(
+		Destinatario(
+			nome="Fulano – Comércio",
+			indicador_ie="1",
+			cnpj_cpf=CNPJ,
+			inscricao_estadual=IE_COM_PONTOS,
+			endereco=ENDERECO,
+		)
+	)
+
+
+def _com_transportador(inf: dict) -> None:
+	inf["transp"] = montar_transp(
+		"0",
+		transportador_cnpj_cpf=CNPJ,
+		transportador_nome="Transportes " * 8,
+		transportador_ie=IE_COM_PONTOS,
+	)["transp"]
+
+
+def _com_cobranca(inf: dict) -> None:
+	valor = Decimal("1000.0")
+	cobranca = montar_cobr(Fatura(valor, numero="F1"), [Duplicata(date(2027, 1, 10), valor, "001")])
+	# `cobr` fica entre `transp` e `pag`: tirar e recolocar `pag` mantém a ordem do esquema.
+	pagamento = inf.pop("pag")
+	inf.update(cobr=cobranca["cobr"], pag=pagamento)
+
+
+CASOS = {
+	"lote e atividade": _com_produto(
+		lotes=[montar_rastro("L1", 1, "2026-01-01", "2027-01-01")], atividade_sn="01"
+	),
+	"descrição em HTML, com travessão": _com_produto(descricao="<div><p>Cabo – 3 m</p><p>azul</p></div>"),
+	"descrição com quebra de linha": _com_produto(descricao="linha um\nlinha dois"),
+	"descrição de 200 posições": _com_produto(descricao="x" * 200),
+	"unidade por extenso": _com_produto(unidade="Unidade"),
+	"CEST com pontos": _com_produto(cest="01.001.00"),
+	"preço com quatro casas": _com_produto(quantidade=1000, valor_unitario=0.0125, valor_total=12.5),
+	"acessórios e desconto": _com_produto(frete=1, seguro=2, desconto=3, outras_despesas=4),
+	"emitente completo": _com_emitente,
+	"destinatário": _com_destinatario,
+	"transportador": _com_transportador,
+	"cobrança": _com_cobranca,
+}
+
+
+def main() -> int:
+	esquema = _esquema()
+	invalidos = 0
+
+	for caso, aplicar in CASOS.items():
+		nota = _nota("3", "", "55")
+		aplicar(nota["NFe"]["infNFe"])
+		esquema.validate(etree.fromstring(para_xml(nota).encode("utf-8")))
+		erros = [erro.message for erro in esquema.error_log if "Signature" not in erro.message]
+		invalidos += bool(erros)
+		print(f"{'INVÁLIDO' if erros else 'ok      '} {caso}")
+
+		for erro in erros:
+			print(f"         {erro[:200]}")
+
+	return 1 if invalidos else 0
+
+
+if __name__ == "__main__":
+	try:
+		sys.exit(main())
+	except OSError as erro:
+		print(f"Não foi possível baixar o XSD, nada foi conferido: {erro}", file=sys.stderr)
+		sys.exit(2)

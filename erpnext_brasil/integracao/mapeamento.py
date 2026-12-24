@@ -44,6 +44,7 @@ __all__ = [
 	"percentual",
 	"reconciliar_tabela_de_impostos",
 	"resultado_para_campos",
+	"valores_do_produto",
 ]
 
 # Marca as linhas criadas por este app, para distingui-las das lançadas à mão.
@@ -90,6 +91,30 @@ def _decimal(valor) -> Decimal:
 	return Decimal(str(valor))
 
 
+def _valor_liquido(linha: dict) -> Decimal:
+	"""`net_amount`, com o desconto do documento já rateado. Zero é valor: o item com 100% de desconto não vale o cheio."""
+	liquido = linha.get("net_amount")
+
+	return _decimal(linha.get("amount") if liquido in (None, "") else liquido)
+
+
+def valores_do_produto(linha: dict) -> dict[str, Decimal]:
+	"""Os valores do grupo `prod`, dos mesmos campos que `item_fiscal_de_linha` lê.
+
+	`vProd` é o valor cheio, e o desconto rateado do documento vai em `vDesc`: assim `vProd` fecha com quantidade x preço
+	(rejeição 629), e a nota fecha com a base do imposto.
+	"""
+	total, liquido = _decimal(linha.get("amount")), _valor_liquido(linha)
+
+	return {
+		"valor_total": max(total, liquido),
+		"frete": _decimal(linha.get("br_frete")),
+		"seguro": _decimal(linha.get("br_seguro")),
+		"outras_despesas": _decimal(linha.get("br_outras_despesas")),
+		"desconto": _decimal(linha.get("br_desconto_incondicional")) + max(total - liquido, ZERO),
+	}
+
+
 def item_fiscal_de_linha(linha: dict) -> ItemFiscal:
 	"""Monta um `ItemFiscal` a partir de uma linha de item do ERPNext.
 
@@ -98,7 +123,7 @@ def item_fiscal_de_linha(linha: dict) -> ItemFiscal:
 	IPI não deve exigir que o usuário preencha alíquota zero em toda linha.
 	"""
 	return ItemFiscal(
-		valor_produtos=_decimal(linha.get("net_amount") or linha.get("amount")),
+		valor_produtos=_valor_liquido(linha),
 		frete=_decimal(linha.get("br_frete")),
 		seguro=_decimal(linha.get("br_seguro")),
 		outras_despesas=_decimal(linha.get("br_outras_despesas")),

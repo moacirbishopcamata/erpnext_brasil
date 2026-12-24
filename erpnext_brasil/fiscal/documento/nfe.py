@@ -40,6 +40,8 @@ from erpnext_brasil.fiscal.documento.assinatura import Assinador, montar_signatu
 from erpnext_brasil.fiscal.documento.autorizadores_sefaz import UF_CONTINGENCIA_SVC
 from erpnext_brasil.fiscal.documento.chave_acesso import calcular_dv, montar_chave
 from erpnext_brasil.fiscal.documento.serializacao import para_xml
+from erpnext_brasil.fiscal.documento.texto import texto_do_leiaute
+from erpnext_brasil.fiscal.ufs import resolver_uf
 from erpnext_brasil.fiscal.validators import limpar, validar_cnpj, validar_cpf_cnpj
 
 __all__ = [
@@ -58,6 +60,7 @@ __all__ = [
 	"ativar_contingencia_svc",
 	"montar_dest",
 	"montar_emit",
+	"montar_endereco",
 	"montar_ide",
 	"montar_infnfe",
 	"montar_nfe",
@@ -75,6 +78,9 @@ DESTINATARIO_EM_HOMOLOGACAO = "NF-E EMITIDA EM AMBIENTE DE HOMOLOGACAO - SEM VAL
 PRODUTO_EM_HOMOLOGACAO = "NOTA FISCAL EMITIDA EM AMBIENTE DE HOMOLOGACAO - SEM VALOR FISCAL"
 
 AMBIENTE_HOMOLOGACAO = "2"
+
+MAXIMO_DO_TEXTO = 60
+"""Nome, logradouro, bairro e município: o mesmo `maxLength` no XSD."""
 
 # `tpImp`: 1 = DANFE retrato; 4 = DANFE NFC-e, o único formato impresso que o modelo 65 aceita (rejeição 709).
 IMPRESSAO_POR_MODELO = {MODELO_NFE: "1", MODELO_NFCE: "4"}
@@ -368,6 +374,36 @@ def montar_ide(identificacao: Identificacao, chave: str) -> dict:
 	return grupo
 
 
+def montar_endereco(
+	logradouro: str, numero: str, bairro: str, codigo_municipio: str, municipio: str, uf: str, cep: str
+) -> dict:
+	"""O conteúdo de `enderEmit` e `enderDest` no Brasil. O estado pode vir por extenso, como o ERPNext o guarda."""
+	sigla = resolver_uf(uf)
+	cep_limpo, municipio_limpo = limpar(cep), limpar(codigo_municipio)
+
+	if not sigla:
+		raise NFeInvalida(f"UF do endereço não reconhecida: {uf!r}", "uf")
+
+	if not (cep_limpo.isdigit() and len(cep_limpo) == 8):
+		raise NFeInvalida(f"CEP deve ter 8 dígitos, recebido {cep!r}", "cep")
+
+	if not (municipio_limpo.isdigit() and len(municipio_limpo) == 7):
+		raise NFeInvalida(
+			f"Código do município no IBGE deve ter 7 dígitos, recebido {codigo_municipio!r}",
+			"codigo_municipio",
+		)
+
+	return {
+		"xLgr": _obrigatorio(texto_do_leiaute(logradouro, MAXIMO_DO_TEXTO), "logradouro"),
+		"nro": _obrigatorio(texto_do_leiaute(numero, MAXIMO_DO_TEXTO), "número do endereço"),
+		"xBairro": _obrigatorio(texto_do_leiaute(bairro, MAXIMO_DO_TEXTO), "bairro"),
+		"cMun": municipio_limpo,
+		"xMun": _obrigatorio(texto_do_leiaute(municipio, MAXIMO_DO_TEXTO), "município"),
+		"UF": sigla,
+		"CEP": cep_limpo,
+	}
+
+
 def montar_emit(emitente: Emitente) -> dict:
 	"""Monta o grupo `emit`. O CNPJ é validado aqui — inclusive alfanumérico."""
 	try:
@@ -375,28 +411,21 @@ def montar_emit(emitente: Emitente) -> dict:
 	except ValueError as e:
 		raise NFeInvalida(f"CNPJ do emitente inválido: {e}", "cnpj") from e
 
+	# Na ordem do `xs:sequence`, inclusive os opcionais.
 	grupo = {
 		"CNPJ": cnpj,
-		"xNome": _obrigatorio(emitente.nome, "razão social do emitente"),
+		"xNome": _obrigatorio(texto_do_leiaute(emitente.nome, MAXIMO_DO_TEXTO), "razão social do emitente"),
+		"xFant": texto_do_leiaute(emitente.nome_fantasia, MAXIMO_DO_TEXTO),
 		"enderEmit": dict(emitente.endereco),
-		"IE": _obrigatorio(emitente.inscricao_estadual, "Inscrição Estadual do emitente"),
+		"IE": _obrigatorio(limpar(emitente.inscricao_estadual), "Inscrição Estadual do emitente"),
+		"IM": emitente.inscricao_municipal,
+		"CNAE": emitente.cnae,
 		"CRT": _obrigatorio(emitente.regime_tributario, "regime tributário (CRT)"),
+		"tpRegimeIBSCBS": emitente.regime_ibs_cbs,
 	}
 
 	# Campos opcionais entram só quando preenchidos: tag vazia é rejeição, não omissão.
-	if emitente.regime_ibs_cbs:
-		grupo["tpRegimeIBSCBS"] = emitente.regime_ibs_cbs
-
-	if emitente.nome_fantasia:
-		grupo["xFant"] = emitente.nome_fantasia
-
-	if emitente.inscricao_municipal:
-		grupo["IM"] = emitente.inscricao_municipal
-
-	if emitente.cnae:
-		grupo["CNAE"] = emitente.cnae
-
-	return grupo
+	return {tag: valor for tag, valor in grupo.items() if valor or tag == "enderEmit"}
 
 
 def montar_dest(destinatario: Destinatario) -> dict:
@@ -431,7 +460,9 @@ def montar_dest(destinatario: Destinatario) -> dict:
 	else:
 		grupo["idEstrangeiro"] = destinatario.identificacao_estrangeiro.strip()
 
-	grupo["xNome"] = _obrigatorio(destinatario.nome, "nome do destinatário")
+	grupo["xNome"] = _obrigatorio(
+		texto_do_leiaute(destinatario.nome, MAXIMO_DO_TEXTO), "nome do destinatário"
+	)
 
 	if destinatario.endereco:
 		grupo["enderDest"] = dict(destinatario.endereco)
@@ -441,7 +472,9 @@ def montar_dest(destinatario: Destinatario) -> dict:
 	# A IE só é informada quando o destinatário é contribuinte; informá-la para isento
 	# ou não contribuinte é rejeição.
 	if destinatario.indicador_ie == "1":
-		grupo["IE"] = _obrigatorio(destinatario.inscricao_estadual, "Inscrição Estadual do destinatário")
+		grupo["IE"] = _obrigatorio(
+			limpar(destinatario.inscricao_estadual), "Inscrição Estadual do destinatário"
+		)
 
 	if destinatario.suframa:
 		grupo["ISUF"] = destinatario.suframa

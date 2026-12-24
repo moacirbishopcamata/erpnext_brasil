@@ -49,6 +49,8 @@ from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
 
+from erpnext_brasil.fiscal.impostos.icms import arredondar
+
 __all__ = [
 	"LIMITE_DE_DUPLICATAS",
 	"CobrancaInvalida",
@@ -173,12 +175,12 @@ def _montar_fat(fatura: Fatura) -> dict:
 	if fatura.numero:
 		campos["nFat"] = fatura.numero
 
-	campos["vOrig"] = fatura.original
+	campos["vOrig"] = arredondar(fatura.original)
 
 	if fatura.desconto:
-		campos["vDesc"] = fatura.desconto
+		campos["vDesc"] = arredondar(fatura.desconto)
 
-	campos["vLiq"] = fatura.liquido
+	campos["vLiq"] = arredondar(fatura.liquido)
 
 	return campos
 
@@ -191,6 +193,6 @@ def _montar_dup(duplicata: Duplicata) -> dict:
 
 	# `TData` no XSD: AAAA-MM-DD, que é o `isoformat()` de `date`.
 	campos["dVenc"] = duplicata.vencimento.isoformat()
-	campos["vDup"] = duplicata.valor
+	campos["vDup"] = arredondar(duplicata.valor)
 
 	return campos

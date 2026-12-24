@@ -3,22 +3,16 @@
 
 """Mapeia um documento do ERPNext para a árvore da NF-e.
 
-Fecha metade do gap 1.3 de `docs/gaps.md`: a cadeia de emissão inteira existia — montagem,
-certificado, assinatura, transporte, DocType de persistência — e **nada ligava um
-documento a ela**. Faltava exatamente esta camada: ler um `Sales Invoice` e produzir o que
-`fiscal/documento/nfe.montar_nfe` espera.
+Lê um `Sales Invoice` e produz o que `fiscal/documento/nfe.montar_nfe` espera. Limite de tamanho, casas decimais e
+caracteres são do lado puro, que recebe o dado como o cadastro o guarda.
 
 Não calcula imposto: reaproveita a mesma apuração
 ---------------------------------------------------------
 `documento.apurar_impostos` já roda no `validate` e grava os valores nos campos `br_*`.
 Aqui a apuração é **recalculada** pelas mesmas funções (`mapeamento.item_fiscal_de_linha`
-e `operacao_de_documento`), não lida dos campos gravados. Parece desperdício e não é:
-
-- `montar_imposto_item` precisa do objeto `ApuracaoItem` inteiro, não dos dez números
-  soltos — reconstruí-lo a partir dos campos seria uma segunda tradução, com sua própria
-  chance de divergir;
-- recalcular da mesma fonte garante que o XML transmitido e os valores exibidos na tela
-  descrevem a mesma operação. Divergirem seria pior que qualquer custo de CPU.
+e `operacao_de_documento`), não lida dos campos gravados: `montar_imposto_item` precisa do
+`ApuracaoItem` inteiro, e refazê-lo a partir dos campos soltos seria uma segunda tradução,
+com sua própria chance de divergir do que a tela mostra.
 
 O que este módulo **se recusa** a inventar
 --------------------------------------------------
@@ -61,11 +55,12 @@ from erpnext_brasil.fiscal.documento.nfe import (
 	Destinatario,
 	Emitente,
 	Identificacao,
+	montar_endereco,
 	montar_infnfe,
 	montar_nfe,
 	sortear_codigo_numerico,
 )
-from erpnext_brasil.fiscal.documento.produto import montar_prod, montar_totais
+from erpnext_brasil.fiscal.documento.produto import MAXIMO_DA_UNIDADE, montar_prod, montar_totais
 from erpnext_brasil.fiscal.documento.situacao_icms import origem_da_mercadoria, situacao_do_icms
 from erpnext_brasil.fiscal.impostos.apuracao import apurar_documento
 from erpnext_brasil.fiscal.impostos.ibs_cbs_do_simples import atividade_na_nota
@@ -73,7 +68,11 @@ from erpnext_brasil.fiscal.impostos.transicao_reforma import conferir_ano_de_emi
 from erpnext_brasil.integracao.configuracao_fiscal import agora_da_emissao
 from erpnext_brasil.integracao.documento import crt_da_empresa
 from erpnext_brasil.integracao.ente_publico import compra_publica_do_documento, grupos_da_nota
-from erpnext_brasil.integracao.mapeamento import item_fiscal_de_linha, operacao_de_documento
+from erpnext_brasil.integracao.mapeamento import (
+	item_fiscal_de_linha,
+	operacao_de_documento,
+	valores_do_produto,
+)
 from erpnext_brasil.integracao.rastreabilidade import montar_rastro_da_linha
 from erpnext_brasil.integracao.regime_ibs_cbs import (
 	composicao_da_empresa,
@@ -127,25 +126,20 @@ def _endereco_vinculado(doctype: str, nome: str) -> dict:
 
 
 def _grupo_endereco(endereco: dict, onde: str) -> dict:
-	"""O sub-grupo `enderEmit`/`enderDest`, com as tags do leiaute.
-
-	`Emitente.endereco` e `Destinatario.endereco` são `dict` repassados direto ao XML —
-	montá-los é responsabilidade de quem conhece o cadastro, que é esta camada.
-	"""
-	return {
-		"xLgr": _exigir(endereco.get("address_line1"), "logradouro", onde),
-		"nro": _exigir(endereco.get("br_numero_endereco"), "número do endereço", onde),
-		"xBairro": _exigir(endereco.get("br_bairro"), "br_bairro", onde),
-		"cMun": _exigir(endereco.get("br_codigo_municipio_ibge"), "código IBGE do município", onde),
-		"xMun": _exigir(endereco.get("city"), "município", onde),
-		"UF": _exigir(endereco.get("state"), "UF", onde),
-		"CEP": _exigir(endereco.get("pincode"), "CEP", onde).replace("-", ""),
-	}
+	"""O endereço do cadastro no sub-grupo `enderEmit`/`enderDest`, dizendo onde falta o dado."""
+	return montar_endereco(
+		logradouro=_exigir(endereco.get("address_line1"), "logradouro", onde),
+		numero=_exigir(endereco.get("br_numero_endereco"), "número do endereço", onde),
+		bairro=_exigir(endereco.get("br_bairro"), "br_bairro", onde),
+		codigo_municipio=_exigir(endereco.get("br_codigo_municipio_ibge"), "código IBGE do município", onde),
+		municipio=_exigir(endereco.get("city"), "município", onde),
+		uf=_exigir(endereco.get("state"), "UF", onde),
+		cep=_exigir(endereco.get("pincode"), "CEP", onde),
+	)
 
 
 def _emitente(company: str) -> tuple[Emitente, dict]:
-	"""O emitente e seu endereço já montado — o endereço volta junto porque o `cUF` e o
-	`cMunFG` do `ide` saem dele, e relê-lo seria abrir espaço para divergir."""
+	"""O emitente e o endereço dele, de onde também saem o `cUF` e o `cMunFG` do `ide`."""
 	empresa = frappe.get_cached_doc("Company", company)
 	onde = f"endereço da Company {company}"
 	endereco = _grupo_endereco(_endereco_vinculado("Company", company), onde)
@@ -206,8 +200,7 @@ def _destinatario(doc) -> Destinatario:
 def _identificacao(
 	doc, endereco_emitente: dict, serie: str, ambiente: str, agora: datetime | None = None
 ) -> Identificacao:
-	"""O grupo `ide`. `cUF` e `cMunFG` saem do endereço do **emitente** — é onde o fato
-	gerador ocorre, não onde o destinatário está."""
+	"""O grupo `ide`. `cUF` e `cMunFG` são os do **emitente**, onde o fato gerador ocorre."""
 	uf_emitente = endereco_emitente["UF"]
 	uf_destino = _grupo_endereco(
 		_endereco_vinculado("Customer", doc.get("customer")), "endereço do destinatário"
@@ -233,9 +226,16 @@ def _identificacao(
 	)
 
 
+def _unidade(nome: str) -> str:
+	"""`uCom` tem 6 posições: o símbolo cadastrado na unidade serve quando o nome não cabe."""
+	if len(nome) <= MAXIMO_DA_UNIDADE:
+		return nome
+
+	return frappe.get_cached_value("UOM", nome, "symbol") or nome
+
+
 def itens_do_documento(doc, emissao: datetime, modelo: str = MODELO_NFE):
-	"""Os itens e as apurações, na mesma ordem — devolvidos juntos porque `montar_totais`
-	precisa dos dois e emparelhá-los de novo lá fora abriria espaço para desalinhar."""
+	"""Os itens e as apurações na mesma ordem: `montar_totais` precisa dos dois alinhados."""
 	cabecalho = {campo: doc.get(campo) for campo in _CAMPOS_DO_CABECALHO}
 	cabecalho["crt_empresa"] = crt_da_empresa(doc.company)
 	cabecalho["regime_ibs_cbs"] = tipo_do_regime_ibs_cbs(doc.company)
@@ -258,10 +258,10 @@ def itens_do_documento(doc, emissao: datetime, modelo: str = MODELO_NFE):
 			descricao=_exigir(linha.get("description") or item.get("item_name"), "descrição", onde),
 			ncm=_exigir(item.get("br_ncm"), "NCM", onde),
 			cfop=_exigir(linha.get("br_cfop_sugerido"), "CFOP", f"linha do {onde}"),
-			unidade=_exigir(linha.get("uom") or item.get("stock_uom"), "unidade", onde),
+			unidade=_unidade(_exigir(linha.get("uom") or item.get("stock_uom"), "unidade", onde)),
 			quantidade=linha.get("qty"),
 			valor_unitario=linha.get("rate"),
-			valor_total=linha.get("amount"),
+			**valores_do_produto(linha),
 			cest=str(item.get("br_cest") or "").strip(),
 			# Vazio na maioria dos produtos: linha sem lote não leva o grupo.
 			lotes=montar_rastro_da_linha(linha),
@@ -269,9 +269,7 @@ def itens_do_documento(doc, emissao: datetime, modelo: str = MODELO_NFE):
 		)
 
 		produtos.append(prod)
-		# Sem `@nItem`: `montar_infnfe` numera os itens na ordem em que os recebe. Numerar
-		# aqui também criaria duas fontes para o mesmo dado — e a de lá venceria em
-		# silêncio, escondendo qualquer divergência.
+		# Sem `@nItem`: quem numera é `montar_infnfe`. Numerar aqui também daria duas fontes ao mesmo dado.
 		itens.append(
 			{
 				"prod": prod,

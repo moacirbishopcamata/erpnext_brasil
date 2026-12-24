@@ -54,7 +54,11 @@ import frappe
 from frappe import _
 
 from erpnext_brasil.fiscal.codigos.uf import sigla_da_uf
-from erpnext_brasil.fiscal.codigos_de_erro import DOCUMENTO_CONSOLIDADO_NAO_EMITE, formatar
+from erpnext_brasil.fiscal.codigos_de_erro import (
+	DOCUMENTO_CONSOLIDADO_NAO_EMITE,
+	DOCUMENTO_DEVOLUCAO_NAO_EMITE,
+	formatar,
+)
 from erpnext_brasil.fiscal.documento.chave_acesso import ler_chave
 from erpnext_brasil.fiscal.documento.nfe import MODELO_NFE, assinar_nfe
 from erpnext_brasil.fiscal.documento.transmissao_registro import SITUACAO_AUTORIZADO
@@ -96,6 +100,19 @@ def recusar_consolidada(doc) -> None:
 				_(
 					"A fatura {0} consolida vendas do ponto de venda. O documento fiscal é o de cada venda, não o dela."
 				).format(doc.name),
+			)
+		)
+
+
+def _recusar_devolucao(doc) -> None:
+	"""A devolução chega com quantidades negativas, e a montagem só conhece `finNFe` 1: sairia como outra venda."""
+	if doc.get("is_return"):
+		frappe.throw(
+			formatar(
+				DOCUMENTO_DEVOLUCAO_NAO_EMITE,
+				_("{0} é uma devolução. A NF-e de devolução ainda não é emitida por este sistema.").format(
+					doc.name
+				),
 			)
 		)
 
@@ -142,6 +159,7 @@ def emitir_nfe(
 	doc.check_permission("submit")
 	recusar_consolidada(doc)
 	recusar_ja_emitido(doc)
+	_recusar_devolucao(doc)
 	_recusar_venda_publica_do_caixa(doc)
 
 	ambiente = ambiente_sefaz_da_empresa(doc.company)

@@ -90,6 +90,8 @@ LEITURAS: dict[str, tuple[str, ...]] = {
 		"warehouse",
 	),
 	# Bloco H da EFD — o inventário declarado ao Fisco. Mesma gravidade do `Work Order`.
+	# O nome da unidade pode ter mais que as 6 posições de `uCom`; o símbolo é o que cabe.
+	"UOM": ("symbol",),
 	"Warehouse": ("is_group", "lft", "name", "rgt", "warehouse_name", "warehouse_type"),
 	# `lft`/`rgt` são o *nested set*: se o ERPNext trocar a implementação da árvore, o
 	# total por endereço do Navegador para de somar os descendentes.
