@@ -62,6 +62,6 @@ espera uma árvore no formato `{"eSocial": {"@xmlns": ..., "<elementoDoEvento>":
 
 ## Fontes
 
-- Nenhuma fonte externa nova — combina `esocial_serializacao.py`,
+- Nenhuma fonte externa nova — combina `esocial_s1200.py`,
   `esocial_assinatura.py` e `integracao/assinador_esocial.py`, já verificados nos
   incrementos anteriores.

@@ -21,7 +21,7 @@ Versão `0.227.0`, 2026-10-11. Cobre a tarefa 3.2 do change `revisao-total-erpne
 A convenção do projeto (`CLAUDE.md`) é que a docstring registre de onde veio cada regra fiscal e o nível de confiança. Varredura por palavras-chave (fonte, MOC, NT, Ajuste SINIEF, Convênio, Lei, Decreto, Portaria, leiaute, URL) no docstring de cada módulo. Sem nenhuma:
 
 - **Tributos:** `fiscal/impostos/icms.py`, `ipi.py`, `pis_cofins.py`, `apuracao.py`, `fiscal/inscricao_estadual.py`, `fiscal/precificacao.py`, `contabil/custo_aquisicao.py`. São os que calculam dinheiro e alíquota; `icms.py`, `ipi.py` e `apuracao.py` têm **zero** ocorrência de "fonte" no arquivo inteiro, `pis_cofins.py` tem uma.
-- **Documento:** `fiscal/documento/assinatura.py`, `estado.py`, `leitura_codigo.py`, `resposta_sefaz.py`, `situacao_fiscal.py`, `traducao_json.py`, `transmissao_registro.py`, `transporte.py`, `validade_certificado.py`.
+- **Documento:** `fiscal/documento/assinatura.py`, `estado.py`, `leitura_codigo.py`, `resposta_sefaz.py`, `situacao_fiscal.py`, `traducao_json.py` (removido em 2026-12-24), `transmissao_registro.py`, `transporte.py`, `validade_certificado.py`.
 - **Códigos e relatórios:** `fiscal/codigos/compatibilidade.py`, `repositorio.py`, `xlsx.py`, `fiscal/relatorio_bloqueios.py`, `relatorio_notas.py`, `relatorio_numeracao.py`, `contabil/prontidao_fiscal.py`.
 
 Parte deles é infraestrutura sem regra fiscal (relatórios, transporte, XLSX), então a ausência é inofensiva ali. Os 7 de tributos são o que importa: uma alíquota, um arredondamento ou uma base errada não aparece em teste que usa o mesmo número que o código.

@@ -7,9 +7,9 @@ homologado, nem que cobre todos os casos: isso está no documento de cada um e e
 
 | Pacote | Módulos | Ligados | Sem entrada |
 |---|---|---|---|
-| `fiscal/` | 104 | 96 | 8 |
+| `fiscal/` | 102 | 96 | 6 |
 | `contabil/` | 45 | 21 | 24 |
-| `folha/` | 26 | 23 | 3 |
+| `folha/` | 25 | 23 | 2 |
 | `integracao/` | 105 | 103 | 2 |
 | `setup/` | 10 | 9 | 1 |
 
@@ -43,14 +43,11 @@ homologado, nem que cobre todos os casos: isso está no documento de cada um e e
 | `contabil.reinf_r4020` | não há envio da EFD-Reinf nem retenção entre empresas | `docs/relatorios-obrigatorios.md` |
 | `fiscal.cfop_transporte` | falta o perfil do tomador no cadastro | `docs/cfop-transporte.md` |
 | `fiscal.codigos.tabelas_nfse` | a emissão da NFS-e ainda não existe | `openspec/changes/nfse-e-modais-de-transporte` |
-| `fiscal.cte_prestacao` | cópia superada por outro módulo; a change remove | `openspec/changes/alcance-e-conformidade-dos-modulos` |
 | `fiscal.documento.informacoes_adicionais` | recurso pronto sem tela; a change liga | `openspec/changes/alcance-e-conformidade-dos-modulos` |
-| `fiscal.documento.traducao_json` | cópia superada por outro módulo; a change remove | `openspec/changes/alcance-e-conformidade-dos-modulos` |
 | `fiscal.impostos.aliquota_interestadual` | recurso pronto sem tela; a change liga | `openspec/changes/alcance-e-conformidade-dos-modulos` |
 | `fiscal.impostos.retencoes` | não há envio da EFD-Reinf nem retenção entre empresas | `docs/relatorios-obrigatorios.md` |
 | `fiscal.precificacao` | não há relatório de margem nem de custo | `docs/precificacao-custos-rastreabilidade.md` |
 | `folha.esocial_s2299` | não há tela de desligamento nem de FGTS rescisório | `docs/rh-estado-esocial.md` |
-| `folha.esocial_serializacao` | cópia superada por outro módulo; a change remove | `openspec/changes/alcance-e-conformidade-dos-modulos` |
 | `folha.fgts` | não há tela de desligamento nem de FGTS rescisório | `docs/rh-estado-esocial.md` |
 | `integracao.conta_bancaria` | falta o manual de um banco para o campo livre e o arquivo | `docs/boleto.md` |
 | `integracao.pix` | recurso pronto sem tela; a change liga | `openspec/changes/alcance-e-conformidade-dos-modulos` |
@@ -80,7 +77,6 @@ homologado, nem que cobre todos os casos: isso está no documento de cada um e e
 | `cte` | CT-e (Conhecimento de Transporte Eletrônico, modelo 57): montagem de grupos do XML. | ligado |
 | `cte_aquaviario` | CT-e: modal aquaviário (`infModal/aquav`) — navio, balsas, AFRMM e contêineres. | ligado |
 | `cte_montagem` | CT-e: a árvore `CTe` completa a partir de dados já extraídos — sem `frappe`. | ligado |
-| `cte_prestacao` | A prestação de serviço de transporte: os grupos de conteúdo de `infCte` e o orquestrador. | **sem entrada** |
 | `cte_rodoviario` | CT-e: modal rodoviário (`infModal/rodo`) — RNTRC e ordens de coleta. | ligado |
 | `disjuntor` | Disjuntor (*circuit breaker*) da SEFAZ: depois de falhas seguidas, para de esperar por quem não está respondendo. | ligado |
 | `documento.assinatura` | Assinatura digital do XML da NF-e — o perfil XMLDSig que a SEFAZ exige. | ligado |
@@ -123,7 +119,6 @@ homologado, nem que cobre todos os casos: isso está no documento de cada um e e
 | `documento.soap` | Envelope SOAP 1.2 dos webservices da NF-e. | ligado |
 | `documento.soap_cte` | Envelope SOAP 1.2 da autorização **síncrona** do CT-e (`CTeRecepcaoSincV4`). | ligado |
 | `documento.soap_mdfe` | Envelope SOAP 1.2 do MDF-e: autorização por **lote e recibo**, consulta do recibo e evento. | ligado |
-| `documento.traducao_json` | Converte a árvore de dicionários do formato orientado a XML para JSON. | **sem entrada** |
 | `documento.transmissao_registro` | Regras do registro de uma transmissão fiscal — puras, sem DocType nem Frappe. | ligado |
 | `documento.transporte` | Grupo `transp` — modalidade de frete, transportador e volumes. | ligado |
 | `documento.validade_certificado` | Decide **quando** avisar que o certificado A1 está para vencer. | ligado |
@@ -226,7 +221,7 @@ homologado, nem que cobre todos os casos: isso está no documento de cada um e e
 | `esocial_id` | eSocial: geração do `Id` de 36 caracteres de um evento. | ligado |
 | `esocial_lote` | eSocial: envelope de lote de eventos e endpoints de transmissão/consulta. | ligado |
 | `esocial_lote_registro` | Regras do registro de um lote do eSocial — puras, sem DocType nem Frappe. | ligado |
-| `esocial_montagem` | Monta o evento eSocial assinado — a orquestração que `esocial_serializacao.py` deixou de propósito para outro módulo. | ligado |
+| `esocial_montagem` | Monta o evento eSocial assinado — a orquestração que `esocial_s1200.py` deixou de propósito para outro módulo. | ligado |
 | `esocial_retorno` | eSocial: leitura da resposta de envio e de processamento de lote. | ligado |
 | `esocial_retorno_leitura` | eSocial: leitura de XML → os tipos puros de `esocial_retorno.py`. | ligado |
 | `esocial_s1000` | eSocial S-1000 (evtInfoEmpregador): Informações do Empregador/Contribuinte/Órgão Público. | ligado |
@@ -238,7 +233,6 @@ homologado, nem que cobre todos os casos: isso está no documento de cada um e e
 | `esocial_s1299` | eSocial S-1299 (evtFechaEvPer): Fechamento dos Eventos Periódicos. | ligado |
 | `esocial_s2200` | eSocial S-2200 (evtAdmissao): Admissão de Trabalhador. | ligado |
 | `esocial_s2299` | eSocial S-2299 (evtDeslig): Desligamento de Trabalhador. | **sem entrada** |
-| `esocial_serializacao` | Nome antigo da montagem do S-1200, mantido para quem já o importa. | **sem entrada** |
 | `esocial_soap` | Envelope SOAP dos webservices do eSocial — SOAP 1.1, não 1.2 como a NF-e. | ligado |
 | `fgts` | FGTS: Fundo de Garantia do Tempo de Serviço. | **sem entrada** |
 | `inss` | Contribuição previdenciária do empregado (INSS) — tabela progressiva. | ligado |

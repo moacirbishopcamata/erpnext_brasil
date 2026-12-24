@@ -35,6 +35,23 @@ Sales Invoice de transporte (br_natureza_transporte preenchida)
 - **Quem monta o evento é a camada Frappe.** O transporte só assina e envia (`transmitir_evento_cte`).
 - **O 656 vale igual** e a guarda recusa antes da SEFAZ (teste com zero chamadas).
 
+## Uma montagem só
+
+Havia duas montagens do CT-e: `fiscal/cte_montagem.py`, que a emissão usa, e `fiscal/cte_prestacao.py`, que só os testes
+usavam. A segunda foi removida em 2026-12-24, depois desta comparação:
+
+| Grupo | Só a montagem removida fazia | Decisão |
+|---|---|---|
+| `emit` | emitente com CPF; `xFant` | descartar: a emitente é a `Company`, com CNPJ; `xFant` é opcional |
+| `rem`, `dest` | aceitar CT-e sem eles; `email` | descartar: o tomador `toma3` aponta para um dos dois; `email` é opcional |
+| `vPrest` | `vRec` menor que o total, entre 0 e o total; `Comp` | descartar: a fatura não informa nenhum dos dois |
+| `imp` | receber `ICMSUFFim` pronto | descartar: ninguém o calculava; a falta está em `docs/cte-estado.md` |
+| `infCTeNorm` | receber `infDoc` pronto | descartar: `cte.montar_infnfe` continua; **o CT-e emitido não leva as NF-e transportadas** |
+| `ide`, chave, `infCarga`, `ICMS00`, `ICMSSN`, `infModal` | nada | a montagem em uso faz as mesmas recusas |
+
+Nenhuma validação precisou migrar. A que ficou é a mais estrita: exige inscrição estadual, endereço completo, tamanho
+dos textos e fuso na data, e cobre mais situações de ICMS e o modal aquaviário.
+
 ## Estado de verificação
 
 | O quê | Situação |

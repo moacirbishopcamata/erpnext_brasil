@@ -1,7 +1,7 @@
 # Copyright (c) 2026, ERPNext Brasil contributors
 # License: MIT. See license.txt
 
-"""Monta o evento eSocial assinado — a orquestração que `esocial_serializacao.py`
+"""Monta o evento eSocial assinado — a orquestração que `esocial_s1200.py`
 deixou de propósito para outro módulo.
 
 A ordem, e por que não dá para assinar antes de serializar
@@ -31,7 +31,7 @@ mesma separação de portas/adaptadores já usada para a NF-e
 
 Genérico, não específico do S-1200
 ------------------------------------------
-Recebe a árvore já pronta (de `esocial_serializacao.montar_evt_remun` ou de qualquer
+Recebe a árvore já pronta (de `esocial_s1200.montar_evento_s1200` ou de qualquer
 outro evento futuro) — não sabe nada sobre `evtRemun`/`ideEvento`/etc. Serve para
 qualquer evento do eSocial cuja árvore siga o padrão `{"eSocial": {"@xmlns": ...,
 "<elementoDoEvento>": {"@Id": ..., ...}}}`.
@@ -50,7 +50,7 @@ def montar_evento_assinado(arvore: dict, id_evento: str, assinador: Assinador) -
 	"""Serializa `arvore`, assina e devolve o XML final já com `Signature`.
 
 	`arvore` é o dicionário de `eSocial > <elementoDoEvento>` sem assinatura —
-	produzido por algo como `esocial_serializacao.montar_evt_remun`. `id_evento` é o
+	produzido por algo como `esocial_s1200.montar_evento_s1200`. `id_evento` é o
 	mesmo `Id` usado como atributo do elemento do evento dentro dessa árvore; se os
 	dois não baterem, o `assinador` não encontra o elemento e levanta
 	`AssinaturaInvalida` (comportamento de `AssinadorLocalEsocial`, não deste

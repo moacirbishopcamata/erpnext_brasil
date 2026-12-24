@@ -6,10 +6,10 @@
 
 ## 2. Remoção do que foi superado
 
-- [ ] 2.1 Remover `folha/esocial_serializacao.py`, levando os testes para `esocial_s1200` — verificar que os casos do teste antigo continuam existindo e passam pelo caminho que a tela usa
-- [ ] 2.2 Remover `fiscal/documento/traducao_json.py` e o seu teste — verificar por busca que nenhum código, change aberta ou documento depende dele
-- [ ] 2.3 Comparar `fiscal/cte_prestacao.py` com `fiscal/cte_montagem.py`, grupo a grupo, e registrar a tabela em `docs/cte-operacional.md` — verificar que cada validação que só existe no primeiro está listada, com a decisão de migrar ou descartar
-- [ ] 2.4 Migrar para `cte_montagem.py` o que a 2.3 mandou migrar e remover `cte_prestacao.py` — verificar com os testes migrados, que têm de falhar sem a migração, e com o CT-e rodoviário e o aquaviário iguais aos de antes
+- [x] 2.1 Remover `folha/esocial_serializacao.py`, levando os testes para `esocial_s1200` — verificar que os casos do teste antigo continuam existindo e passam pelo caminho que a tela usa
+- [x] 2.2 Remover `fiscal/documento/traducao_json.py` e o seu teste — verificar por busca que nenhum código, change aberta ou documento depende dele
+- [x] 2.3 Comparar `fiscal/cte_prestacao.py` com `fiscal/cte_montagem.py`, grupo a grupo, e registrar a tabela em `docs/cte-operacional.md` — verificar que cada validação que só existe no primeiro está listada, com a decisão de migrar ou descartar
+- [x] 2.4 Migrar para `cte_montagem.py` o que a 2.3 mandou migrar e remover `cte_prestacao.py` — verificar com os testes migrados, que têm de falhar sem a migração, e com o CT-e rodoviário e o aquaviário iguais aos de antes
 
 ## 3. Registros que não podem sumir
 

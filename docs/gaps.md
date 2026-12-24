@@ -967,6 +967,8 @@ Ver [`tributacao-do-item.md`](tributacao-do-item.md).
   na empresa. O app não avisa quando ela é do mês anterior.
 - 🟡 **Simples com CST 620 (monofásico)** e **excesso de sublimite vendendo a ente público** são recusados com mensagem.
 - 🟡 **Venda do Simples a ente público** leva `pRedutor` zero, leitura do art. 472 da LC 214/2025 não confirmada na NT.
+- 🟡 **O CT-e emitido não leva as NF-e transportadas (`infDoc`) nem a partilha do ICMS (`ICMSUFFim`).** Os dois grupos
+  têm montador (`cte.montar_infnfe`, `cte.montar_icms_uf_fim`), mas a tela não pede os dados. Visto em 2026-12-24.
 - 🔴 **NT 2026.005 em CT-e, BP-e e NFCom:** os campos equivalentes não são montados.
 - 🟡 **O DAS** não é calculado nem provisionado.
 - 🟡 **Origem da nota de entrada importada** vem do cadastro do item, não do XML do fornecedor.

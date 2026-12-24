@@ -23,7 +23,7 @@ Achado real, não suposto: o XSD declara `vlrBruto`/`vlrBaseIR`/`vlrIR`/etc. com
 `docs/README.md`: "dinheiro é Decimal") — a conversão para o formato string com
 vírgula que o XSD exige fica para quando a serialização XML deste evento for
 implementada (ainda não está, mesmo estágio em que `esocial_s1200.py` começou antes
-de ganhar `esocial_serializacao.py`).
+de ganhar `montar_evento_s1200`).
 
 `ideEvento` é parecido com o do eSocial, mas não é o mesmo tipo
 ------------------------------------------------------------------------------

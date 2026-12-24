@@ -26,8 +26,8 @@ from erpnext_brasil.folha.esocial_s1200 import (
 	InfoPerApur,
 	ItemRemuneracao,
 	RemunPerApur,
+	montar_evento_s1200,
 )
-from erpnext_brasil.folha.esocial_serializacao import montar_evt_remun
 
 try:
 	import cryptography  # noqa: F401
@@ -69,7 +69,7 @@ def _arvore_minima(id_evento: str = "ID1234567890") -> dict:
 	estab_lot = IdeEstabLot(tp_insc=1, nr_insc="12345678000199", cod_lotacao="1", remun_per_apur=(remun,))
 	dm_dev = DmDev(ide_dm_dev="1", cod_categ=101, info_per_apur=InfoPerApur(ide_estab_lot=(estab_lot,)))
 
-	return montar_evt_remun(id_evento, ide_evento, ide_empregador, ide_trabalhador, (dm_dev,))
+	return montar_evento_s1200(id_evento, ide_evento, ide_empregador, ide_trabalhador, (dm_dev,))
 
 
 class TestMontarEventoAssinadoComAssinadorFalso(unittest.TestCase):

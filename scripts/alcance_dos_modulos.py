@@ -55,13 +55,6 @@ PENDENTES = {
 		"integracao.pix",
 	),
 	**_familia(
-		"cópia superada por outro módulo; a change remove",
-		"openspec/changes/alcance-e-conformidade-dos-modulos",
-		"fiscal.cte_prestacao",
-		"fiscal.documento.traducao_json",
-		"folha.esocial_serializacao",
-	),
-	**_familia(
 		"a emissão da NFS-e ainda não existe",
 		"openspec/changes/nfse-e-modais-de-transporte",
 		"fiscal.codigos.tabelas_nfse",

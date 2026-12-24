@@ -4,7 +4,7 @@
 """eSocial: geração do `Id` de 36 caracteres de um evento.
 
 Resolve o último gap de formato deixado pendente desde `docs/rh-esocial-s1200.md`
-("o formato exato não foi verificado o bastante para implementar `montar_evt_remun`
+("o formato exato não foi verificado o bastante para implementar `montar_evento_s1200`
 gerando-o sozinho").
 
 Composição, confirmada por duas fontes concordantes e por um exemplo literal

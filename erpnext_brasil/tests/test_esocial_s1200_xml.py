@@ -1,8 +1,8 @@
 # Copyright (c) 2026, ERPNext Brasil contributors
 # License: MIT. See license.txt
 
-"""Testes de `folha/esocial_serializacao.py` — a árvore de dicionário do S-1200
-serializada de verdade via `fiscal/documento/serializacao.para_xml`, não só
+"""O S-1200 que a tela monta (`esocial_s1200.montar_evento_s1200`),
+serializado de verdade via `fiscal/documento/serializacao.para_xml`, não só
 verificada como dict solto (mesma disciplina de `test_sped_texto.py` testar contra
 saída real de `montar_e110`/`montar_i050`, não contra dicionário sintético)."""
 
@@ -11,6 +11,7 @@ from datetime import date
 from decimal import Decimal
 
 from erpnext_brasil.fiscal.documento.serializacao import para_xml
+from erpnext_brasil.folha.esocial_evento import namespace_do_evento
 from erpnext_brasil.folha.esocial_s1200 import (
 	AMBIENTE_PRODUCAO,
 	INDICADOR_APURACAO_MENSAL,
@@ -23,8 +24,8 @@ from erpnext_brasil.folha.esocial_s1200 import (
 	InfoPerApur,
 	ItemRemuneracao,
 	RemunPerApur,
+	montar_evento_s1200,
 )
-from erpnext_brasil.folha.esocial_serializacao import NAMESPACE_EVT_REMUN, montar_evt_remun
 
 
 def _arvore_minima() -> dict:
@@ -43,17 +44,17 @@ def _arvore_minima() -> dict:
 	estab_lot = IdeEstabLot(tp_insc=1, nr_insc="12345678000199", cod_lotacao="1", remun_per_apur=(remun,))
 	dm_dev = DmDev(ide_dm_dev="1", cod_categ=101, info_per_apur=InfoPerApur(ide_estab_lot=(estab_lot,)))
 
-	return montar_evt_remun(
+	return montar_evento_s1200(
 		"ID1234567890123456789012345678901234", ide_evento, ide_empregador, ide_trabalhador, (dm_dev,)
 	)
 
 
-class TestMontarEvtRemun(unittest.TestCase):
+class TestS1200EmXml(unittest.TestCase):
 	def test_serializa_para_xml_bem_formado(self):
 		xml = para_xml(_arvore_minima())
 
 		self.assertTrue(xml.startswith("<eSocial"))
-		self.assertIn(f'xmlns="{NAMESPACE_EVT_REMUN}"', xml)
+		self.assertIn(f'xmlns="{namespace_do_evento("evtRemun")}"', xml)
 		self.assertIn('Id="ID1234567890123456789012345678901234"', xml)
 
 	def test_lxml_analisa_sem_erro(self):
@@ -113,7 +114,7 @@ class TestMontarEvtRemun(unittest.TestCase):
 		estab_lot = IdeEstabLot(tp_insc=1, nr_insc="12345678000199", cod_lotacao="1", remun_per_apur=(remun,))
 		dm_dev = DmDev(ide_dm_dev="1", cod_categ=101, info_per_apur=InfoPerApur(ide_estab_lot=(estab_lot,)))
 
-		arvore = montar_evt_remun("ID1", ide_evento, ide_empregador, ide_trabalhador, (dm_dev,))
+		arvore = montar_evento_s1200("ID1", ide_evento, ide_empregador, ide_trabalhador, (dm_dev,))
 		xml = para_xml(arvore)
 
 		self.assertIn("<nmTrab>Maria Silva</nmTrab>", xml)
@@ -137,7 +138,7 @@ class TestMontarEvtRemun(unittest.TestCase):
 		dm_dev_1 = DmDev(ide_dm_dev="1", cod_categ=101, info_per_apur=info_per_apur)
 		dm_dev_2 = DmDev(ide_dm_dev="2", cod_categ=101, info_per_apur=info_per_apur)
 
-		arvore = montar_evt_remun("ID1", ide_evento, ide_empregador, ide_trabalhador, (dm_dev_1, dm_dev_2))
+		arvore = montar_evento_s1200("ID1", ide_evento, ide_empregador, ide_trabalhador, (dm_dev_1, dm_dev_2))
 		xml = para_xml(arvore)
 
 		self.assertEqual(xml.count("<ideDmDev>"), 2)
