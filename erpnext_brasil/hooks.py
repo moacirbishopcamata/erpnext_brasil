@@ -42,7 +42,8 @@ doctype_js = {
 	# A entrada fica no `Purchase Invoice` porque é ali que a nota do fornecedor vira
 	# escrituração. O botão só aparece em rascunho: depois do submit o documento já foi
 	# escriturado com o que tem.
-	"Purchase Invoice": "public/js/entrada_nfe.js",
+	# A devolução ao fornecedor é nota nossa, e usa os mesmos botões da venda.
+	"Purchase Invoice": ["public/js/entrada_nfe.js", "public/js/emissao_nfe.js"],
 	# Transmitir e reconsultar ficam no **próprio lote**: é ele que tem o protocolo, e é o
 	# protocolo que decide qual das duas ações faz sentido.
 	"Lote eSocial": "public/js/lote_esocial.js",

@@ -118,10 +118,15 @@ def importar_nfe(doctype: str, name: str, xml: str) -> dict:
 	`divergencias` é uma lista de frases para mostrar ao usuário — o módulo não corrige
 	nada por conta própria.
 
-	Falha alto quando o destinatário não é a empresa do documento.
+	Falha alto quando o destinatário não é a empresa do documento, e na devolução, cuja chave é a da nossa nota.
 	"""
 	doc = frappe.get_doc(doctype, name)
 	doc.check_permission("write")
+
+	if doc.get("is_return"):
+		frappe.throw(
+			_("Na devolução a nota é emitida por esta empresa: não há XML do fornecedor a importar.")
+		)
 
 	nota = ler_nfe(xml)
 

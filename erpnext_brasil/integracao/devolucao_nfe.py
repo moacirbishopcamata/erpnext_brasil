@@ -1,14 +1,15 @@
 # Copyright (c) 2026, ERPNext Brasil contributors
 # License: MIT. See license.txt
 
-"""Devolução de venda do ERPNext (`is_return`) → o que a emissão da NF-e precisa para montá-la.
+"""Devolução do ERPNext (`is_return`), de venda ou de compra → o que a emissão da NF-e precisa para montá-la.
 
 As regras estão em `fiscal/documento/devolucao.py`. Aqui se lê a fatura original e se prepara a cópia em valores positivos.
 
-Só a devolução de **venda**. A de compra é nota de saída do comprador, e a `Purchase Invoice` não tem número nem emissão
-própria neste app (`docs/gaps.md`, 5.9).
+Na de compra, `br_chave_acesso` da fatura original é a chave do **fornecedor**; na devolução, a da nota que esta empresa emite.
+Só a `Purchase Invoice` emite: o `Purchase Receipt` da mesma devolução documentaria a mercadoria duas vezes.
 
-Estado de verificação: exercitada em site real por `tests_bench/test_devolucao_nfe.py`, sem transmitir à SEFAZ.
+Estado de verificação: exercitada em site real por `tests_bench/test_devolucao_nfe.py` e `test_devolucao_de_compra.py`,
+sem transmitir à SEFAZ.
 """
 
 from decimal import Decimal
@@ -21,12 +22,15 @@ from erpnext_brasil.fiscal.documento.chave_acesso import validar_chave
 from erpnext_brasil.fiscal.documento.devolucao import (
 	DevolucaoInvalida,
 	LinhaDaNota,
+	NotaDevolvida,
 	conferir_cfop,
 	conferir_espelho,
+	conferir_fornecedor,
 	conferir_quem_emite,
+	conferir_regime,
 )
 from erpnext_brasil.fiscal.documento.situacao_icms import origem_da_mercadoria
-from erpnext_brasil.integracao.documento import crt_da_empresa
+from erpnext_brasil.integracao.documento import DOCTYPES_DE_COMPRA, crt_da_empresa
 from erpnext_brasil.integracao.situacao_fiscal import ler_situacao
 from erpnext_brasil.setup.custom_fields import INDICADOR_IE_POR_ROTULO
 
@@ -60,6 +64,10 @@ _COM_SINAL = (
 )
 
 
+# O que o comprador público retém do fornecedor. Copiado da compra, viraria retenção sofrida por nós na nota de devolução.
+_RETENCAO_DA_COMPRA = ("br_base_retencao", "br_ir_retido", "br_csll_retida")
+
+
 def _positivo(valor) -> Decimal:
 	return abs(Decimal(str(valor or 0)))
 
@@ -77,7 +85,9 @@ def _linha(linha, item) -> LinhaDaNota:
 	)
 
 
-def _conferir_linhas(doc, original) -> None:
+def _conferir_linhas(doc, original, de_compra: bool) -> tuple[Decimal, ...]:
+	"""Confere cada linha com a que ela devolve, e diz quanto por cento dela volta."""
+	percentuais = []
 	vendidas = {linha.name: linha for linha in original.items}
 	ligacao = f"{frappe.scrub(doc.doctype)}_item"
 	crt = crt_da_empresa(doc.company)
@@ -93,8 +103,34 @@ def _conferir_linhas(doc, original) -> None:
 
 		item = frappe.get_cached_doc("Item", linha.item_code)
 		devolvida = _linha(linha, item)
-		conferir_cfop(str(linha.get("br_cfop_sugerido") or "").strip(), crt, devolvida.onde)
-		conferir_espelho(devolvida, _linha(vendida, item))
+		origem = _linha(vendida, item)
+		conferir_cfop(str(linha.get("br_cfop_sugerido") or "").strip(), crt, devolvida.onde, de_compra)
+		conferir_espelho(devolvida, origem)
+
+		if de_compra:
+			conferir_regime(crt, origem.tributacao, devolvida.onde)
+
+		percentuais.append(devolvida.quantidade * 100 / origem.quantidade)
+
+	return tuple(percentuais)
+
+
+def _digitos(valor) -> str:
+	return "".join(c for c in str(valor or "") if c.isalnum())
+
+
+def _conferir_parte(doc, chave: str, de_compra: bool) -> None:
+	if not de_compra:
+		conferir_quem_emite(INDICADOR_IE_POR_ROTULO.get(doc.get("br_indicador_ie"), ""))
+		return
+
+	fornecedor = frappe.get_cached_doc("Supplier", doc.supplier)
+
+	if not fornecedor.get("br_indicador_ie"):
+		raise DevolucaoInvalida(f"falta o Indicador de Inscrição Estadual no cadastro de {doc.supplier}")
+
+	empresa = frappe.get_cached_value("Company", doc.company, "tax_id")
+	conferir_fornecedor(chave, _digitos(fornecedor.get("tax_id")), _digitos(empresa))
 
 
 def _chave_da_original(doc) -> str:
@@ -116,21 +152,26 @@ def _chave_da_original(doc) -> str:
 	return validar_chave(chave)
 
 
-def nota_devolvida(doc) -> str:
-	"""A chave da nota que `doc` devolve; vazio quando `doc` é venda. Recusa **antes** de consumir número da série."""
-	if not doc.get("is_return"):
-		return ""
+def nota_devolvida(doc) -> NotaDevolvida | None:
+	"""A nota que `doc` devolve; `None` quando `doc` é venda. Recusa **antes** de consumir número da série."""
+	de_compra = doc.doctype in DOCTYPES_DE_COMPRA
+
+	if not doc.get("is_return") and not de_compra:
+		return None
 
 	try:
+		if de_compra and not (doc.doctype == "Purchase Invoice" and doc.get("is_return")):
+			raise DevolucaoInvalida("na compra, só a devolução feita pela Fatura de Compra emite nota")
+
 		if not doc.get("return_against"):
 			raise DevolucaoInvalida("falta a fatura original (Devolução contra)")
 
 		if doc.get("br_ente_publico"):
 			raise DevolucaoInvalida("a devolução de venda a ente público ainda não é montada")
 
-		conferir_quem_emite(INDICADOR_IE_POR_ROTULO.get(doc.get("br_indicador_ie"), ""))
 		chave = _chave_da_original(doc)
-		_conferir_linhas(doc, frappe.get_doc(doc.doctype, doc.return_against))
+		_conferir_parte(doc, chave, de_compra)
+		percentuais = _conferir_linhas(doc, frappe.get_doc(doc.doctype, doc.return_against), de_compra)
 	except ValueError as erro:
 		frappe.throw(
 			formatar(
@@ -139,7 +180,7 @@ def nota_devolvida(doc) -> str:
 			)
 		)
 
-	return chave
+	return NotaDevolvida(chave, de_compra, percentuais)
 
 
 def em_valores_positivos(doc):
@@ -149,6 +190,11 @@ def em_valores_positivos(doc):
 	"""
 	copia = frappe.get_doc(doc.as_dict())
 	copia.posting_date = frappe.db.get_value(doc.doctype, doc.return_against, "posting_date")
+
+	if doc.doctype in DOCTYPES_DE_COMPRA:
+		# O da compra fala de nós, que éramos o destinatário. Nesta nota o destinatário é o fornecedor.
+		copia.br_indicador_ie = frappe.get_cached_value("Supplier", doc.supplier, "br_indicador_ie")
+		copia.update(dict.fromkeys(_RETENCAO_DA_COMPRA, 0))
 
 	for linha in copia.items:
 		for campo in _COM_SINAL:

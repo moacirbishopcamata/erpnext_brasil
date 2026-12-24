@@ -1,7 +1,10 @@
 # Copyright (c) 2026, ERPNext Brasil contributors
 # License: MIT. See license.txt
 
-"""A NF-e de devolução de venda que o próprio vendedor emite: o que ela tem de diferente e o que a impede.
+"""A NF-e de devolução que esta empresa emite: o que ela tem de diferente e o que a impede.
+
+Duas notas. A de **venda** é entrada (a mercadoria volta a quem vendeu), e só sai daqui se o cliente não emite a dele. A de
+**compra** é saída, para o fornecedor.
 
 Fontes
 ------
@@ -13,37 +16,59 @@ Fontes
 - **Convênio SINIEF s/nº de 1970, art. 54**: a nota de entrada é de quem recebe mercadoria de pessoa não obrigada a
   emitir documento. O contribuinte que devolve emite a nota dele. ⚠️ Lido em fonte secundária (Consulta Tributária
   16684/2017 da SEFAZ-SP e regulamentos estaduais que o citam): confiança média, e a UF pode dispensar ou detalhar.
+- **NT 2025.002-RTC v1.62**, VC02-70 (rejeição 1194) e VC02-72 (1330): na saída de devolução, o destinatário é o emitente
+  da nota devolvida ou, se ela foi uma nota de entrada nossa, o emitente é o mesmo. As regras são da referência por item;
+  aqui valem também para a do cabeçalho, por escolha deste projeto.
+- **CST 49 no PIS e na COFINS** da devolução de compra: pergunta 57 da EFD-Contribuições (Receita). ⚠️ Lida em fonte
+  secundária (reprodução em fórum): confiança média. O crédito se estorna na escrituração, então o grupo vai zerado.
+- **`impostoDevol`** (NT 2013/005; UA01-10, rejeição 354): o IPI que quem não é contribuinte dele devolve. ⚠️ Quem é, este
+  projeto deduz da finalidade da compra: industrialização destaca, comercialização devolve. O importador ou atacadista
+  equiparado a industrial destacaria, e não há campo que o diga.
 - **`tPag` 90** (rejeição 871): fonte secundária, bases de conhecimento de emissores. Não está na NT lida.
 
 Referência no cabeçalho, e não no item: a NT aceita as duas desde a v1.53, e uma devolução do ERPNext aponta uma nota só.
 """
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from decimal import Decimal
 
+from erpnext_brasil.fiscal.documento.chave_acesso import ler_chave
 from erpnext_brasil.fiscal.documento.nfe import FINALIDADE_DEVOLUCAO
 from erpnext_brasil.fiscal.documento.pagamento import montar_pag
-from erpnext_brasil.fiscal.impostos.simples_nacional import CRT_DO_MEI
+from erpnext_brasil.fiscal.impostos.simples_nacional import CRT_COM_CSOSN, CRT_DO_MEI
 
 __all__ = [
+	"CFOP_DE_DEVOLUCAO_DE_COMPRA",
 	"CFOP_DE_DEVOLUCAO_DE_VENDA",
 	"DevolucaoInvalida",
 	"LinhaDaNota",
+	"NotaDevolvida",
 	"conferir_cfop",
 	"conferir_espelho",
+	"conferir_fornecedor",
 	"conferir_quem_emite",
+	"conferir_regime",
 	"identificacao_da_devolucao",
 	"pagamento_da_devolucao",
+	"tributos_da_devolucao_de_compra",
 ]
 
 ENTRADA = "0"
+SAIDA = "1"
 SEM_PAGAMENTO = "90"
 CONTRIBUINTE = "1"
 """`indIEDest` de quem tem inscrição estadual e emite nota própria."""
 
 CFOP_DE_DEVOLUCAO_DE_VENDA = frozenset({"1201", "2201", "1202", "2202", "1208", "2208", "1209", "2209"})
 """Os que `fiscal/cfop.py` determina para a mercadoria que volta. A tabela oficial (indDevol=1) tem outros."""
+
+_DEVOLVE_O_QUE_REVENDERIA = frozenset({"5202", "6202", "5209", "6209"})
+CFOP_DE_DEVOLUCAO_DE_COMPRA = _DEVOLVE_O_QUE_REVENDERIA | {"5201", "6201", "5208", "6208"}
+"""Os que `fiscal/cfop.py` determina para o que volta ao fornecedor."""
+
+SERIES_DE_NOTA_AVULSA = range(890, 920)
+"""Na nota avulsa a chave pode trazer o CNPJ da SEFAZ, e não o de quem vendeu (NT 2025.002, C22-20 e VC02-70)."""
 
 CFOP_DO_MEI = frozenset({"1202", "1553", "2202", "2553", "5202", "6202"})
 
@@ -66,6 +91,47 @@ class LinhaDaNota:
 	"""Rótulo legível -> valor. Em número, vazio e zero são iguais: o formulário grava ora um, ora outro."""
 
 
+@dataclass(frozen=True)
+class NotaDevolvida:
+	"""A nota que a devolução desfaz."""
+
+	chave: str
+	de_compra: bool = False
+	percentuais: tuple[Decimal, ...] = ()
+	"""Quanto de cada linha volta, de 0 a 100, na ordem dos itens (`pDevol`). Só a de compra usa."""
+
+
+def conferir_fornecedor(chave: str, cnpj_cpf: str, cnpj_da_empresa: str) -> None:
+	"""A mercadoria volta para quem emitiu a nota dela. A nossa nota de entrada (compra de produtor rural) também serve."""
+	lida = ler_chave(chave)
+
+	if int(lida.serie) in SERIES_DE_NOTA_AVULSA:
+		return
+
+	emitente = lida.cnpj
+	# A chave de pessoa física traz o CPF com zeros à esquerda; no CNPJ, basta a raiz (a matriz recebe a volta da filial).
+	mesmo = emitente == cnpj_cpf.zfill(14) if len(cnpj_cpf) == 11 else emitente[:8] == cnpj_cpf[:8]
+
+	if not mesmo and emitente[:8] != cnpj_da_empresa[:8]:
+		raise DevolucaoInvalida(
+			f"a nota original foi emitida por {emitente}, que não é o fornecedor ({cnpj_cpf or 'sem CNPJ'})"
+		)
+
+
+def conferir_regime(crt: str, tributacao: Mapping[str, object], onde: str) -> None:
+	"""A nota do fornecedor e a nossa precisam falar a mesma língua: CST no regime normal, CSOSN no Simples.
+
+	Entre regimes diferentes o ICMS da compra teria de ir com CSOSN 900 (ou o inverso), que este projeto ainda não monta.
+	"""
+	usado, outro = ("CSOSN", "CST do ICMS") if crt in CRT_COM_CSOSN else ("CST do ICMS", "CSOSN")
+
+	if tributacao.get(outro) and not tributacao.get(usado):
+		raise DevolucaoInvalida(
+			f"{onde} foi comprada com {outro}, e esta empresa emite com {usado}. "
+			"A devolução entre regimes diferentes ainda não é montada"
+		)
+
+
 def conferir_quem_emite(indicador_ie: str) -> None:
 	"""Do contribuinte, a nota de devolução é a dele: emitir outra aqui documentaria a mesma mercadoria duas vezes."""
 	if indicador_ie == CONTRIBUINTE:
@@ -74,10 +140,14 @@ def conferir_quem_emite(indicador_ie: str) -> None:
 		)
 
 
-def conferir_cfop(cfop: str, crt: str, onde: str) -> None:
-	if cfop not in CFOP_DE_DEVOLUCAO_DE_VENDA:
+def conferir_cfop(cfop: str, crt: str, onde: str, de_compra: bool = False) -> None:
+	aceitos, operacao = (
+		(CFOP_DE_DEVOLUCAO_DE_COMPRA, "compra") if de_compra else (CFOP_DE_DEVOLUCAO_DE_VENDA, "venda")
+	)
+
+	if cfop not in aceitos:
 		raise DevolucaoInvalida(
-			f"{onde} está com CFOP {cfop or 'vazio'}, que não é de devolução de venda. "
+			f"{onde} está com CFOP {cfop or 'vazio'}, que não é de devolução de {operacao}. "
 			"Refaça a devolução a partir da fatura original"
 		)
 
@@ -115,15 +185,67 @@ def conferir_espelho(devolvida: LinhaDaNota, original: LinhaDaNota) -> None:
 		)
 
 	if devolvida.quantidade > original.quantidade or devolvida.valor > original.valor + TOLERANCIA:
-		raise DevolucaoInvalida(f"{devolvida.onde} devolve mais do que a nota original vendeu")
+		raise DevolucaoInvalida(f"{devolvida.onde} devolve mais do que a nota original")
 
 
-def identificacao_da_devolucao(chave_original: str) -> dict[str, str]:
-	"""Os campos de `Identificacao` que mudam. Mercadoria que volta é entrada, embora saia da tela de vendas."""
+def identificacao_da_devolucao(nota: NotaDevolvida) -> dict[str, str]:
+	"""Os campos de `Identificacao` que mudam. O que o cliente devolve entra, embora seja documento de venda; o nosso sai."""
 	return {
-		"tipo_operacao": ENTRADA,
+		"tipo_operacao": SAIDA if nota.de_compra else ENTRADA,
 		"finalidade": FINALIDADE_DEVOLUCAO,
-		"nota_devolvida": chave_original,
+		"nota_devolvida": nota.chave,
+	}
+
+
+def _contribuicao(tributo: str) -> dict:
+	return {f"{tributo}Outr": {"CST": "49", "vBC": "0.00", f"p{tributo}": "0.0000", f"v{tributo}": "0.00"}}
+
+
+def _item_devolvido(item: dict, percentual: Decimal) -> dict:
+	imposto = dict(item["imposto"])
+
+	# Sem o grupo, a contribuição já estava extinta na compra: não há o que declarar.
+	for tributo in ("PIS", "COFINS"):
+		if tributo in imposto:
+			imposto[tributo] = _contribuicao(tributo)
+
+	ipi = imposto.get("IPI", {}).get("IPITrib")
+
+	if not ipi or item["prod"]["CFOP"] not in _DEVOLVE_O_QUE_REVENDERIA:
+		return {**item, "imposto": imposto}
+
+	del imposto["IPI"]
+
+	return {
+		**item,
+		"imposto": imposto,
+		"impostoDevol": {"pDevol": f"{percentual:.2f}", "IPI": {"vIPIDevol": ipi["vIPI"]}},
+	}
+
+
+def tributos_da_devolucao_de_compra(
+	itens: Sequence[dict], totais: dict, percentuais: Sequence[Decimal]
+) -> tuple[list[dict], dict]:
+	"""Os itens e os totais já montados, com o que a saída para o fornecedor declara de outro jeito.
+
+	O valor da nota não muda: o IPI só troca de campo, e PIS e COFINS estão dentro do preço.
+	"""
+	devolvidos = [_item_devolvido(*par) for par in zip(itens, percentuais, strict=True)]
+	ipi_devolvido = sum(
+		(Decimal(item["impostoDevol"]["IPI"]["vIPIDevol"]) for item in devolvidos if "impostoDevol" in item),
+		Decimal("0.00"),
+	)
+	icmstot = totais["ICMSTot"]
+
+	return devolvidos, {
+		**totais,
+		"ICMSTot": {
+			**icmstot,
+			"vIPI": str(Decimal(icmstot["vIPI"]) - ipi_devolvido),
+			"vIPIDevol": str(ipi_devolvido),
+			"vPIS": "0.00",
+			"vCOFINS": "0.00",
+		},
 	}
 
 

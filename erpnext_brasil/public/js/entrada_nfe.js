@@ -27,7 +27,8 @@ frappe.ui.form.on("Purchase Invoice", {
 	refresh(frm) {
 		// Rascunho, não efetivado: a importação grava a chave de acesso, e depois do
 		// submit o documento já foi escriturado com o que tem.
-		if (frm.doc.docstatus !== 0) {
+		// Na devolução a nota é nossa: importar gravaria a chave do fornecedor no lugar dela.
+		if (frm.doc.docstatus !== 0 || frm.doc.is_return) {
 			return;
 		}
 

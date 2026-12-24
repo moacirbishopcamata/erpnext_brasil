@@ -10,7 +10,7 @@ homologado, nem que cobre todos os casos: isso está no documento de cada um e e
 | `fiscal/` | 105 | 99 | 6 |
 | `contabil/` | 45 | 21 | 24 |
 | `folha/` | 25 | 23 | 2 |
-| `integracao/` | 106 | 104 | 2 |
+| `integracao/` | 107 | 105 | 2 |
 | `setup/` | 12 | 11 | 1 |
 
 ## Sem entrada
@@ -91,7 +91,7 @@ homologado, nem que cobre todos os casos: isso está no documento de cada um e e
 | `documento.consulta` | Requisições de consulta: situação de uma NF-e e recibo de lote assíncrono. | ligado |
 | `documento.consulta_nfce` | URL de consulta do QR Code da NFC-e, por UF. | ligado |
 | `documento.danfe_nfce` | O que vai impresso no cupom da NFC-e (DANFE NFC-e), lido do XML da própria nota. | ligado |
-| `documento.devolucao` | A NF-e de devolução de venda que o próprio vendedor emite: o que ela tem de diferente e o que a impede. | ligado |
+| `documento.devolucao` | A NF-e de devolução que esta empresa emite: o que ela tem de diferente e o que a impede. | ligado |
 | `documento.estado` | Ciclo de vida do documento fiscal — o agregado e suas transições guardadas. | ligado |
 | `documento.evento` | Eventos da NF-e: cancelamento (tpEvento 110111) e carta de correção (tpEvento 110110). | ligado |
 | `documento.evento_cte` | Eventos do CT-e: cancelamento (`tpEvento` 110111, `evCancCTe`), carta de correção (`tpEvento` 110110, `evCCeCTe`), comprovante de entrega (`tpEvento` 110180, `evCECTe`), EPEC (`tpEvento` 110113, `evEPECCTe`), cancelamento do comprovante de entrega (`tpEvento` 110181, `evCancCECTe`), insucesso na entrega (`tpEvento` 110190, `evIECTe`), cancelamento do insucesso na entrega (`tpEvento` 110191, `evCancIECTe`), informações da GTV (`tpEvento` 110170, `evGTV`), prestação do serviço em desacordo (`tpEvento` 610110, `evPrestDesacordo`), seu cancelamento (`tpEvento` 610111, `evCancPrestDesacordo`) e registro multimodal (`tpEvento` 110160, `evRegMultimodal`) — o último dos onze eventos do CT-e v4.00. | ligado |
@@ -273,7 +273,7 @@ homologado, nem que cobre todos os casos: isso está no documento de cada um e e
 | `cte_extracao` | Extração de referências fiscais a partir de `Shipment`, para `mapeamento_cte.py`. | ligado |
 | `cupom_nfce` | Leva ao modelo de impressão "Cupom NFC-e" a nota desta venda. O conteúdo é de `fiscal/documento/danfe_nfce.py`. | ligado |
 | `depreciacao_ativo` | Liga a depreciação fiscal brasileira ao `Asset` do ERPNext — sem inventar campo nenhum. | ligado |
-| `devolucao_nfe` | Devolução de venda do ERPNext (`is_return`) → o que a emissão da NF-e precisa para montá-la. | ligado |
+| `devolucao_nfe` | Devolução do ERPNext (`is_return`), de venda ou de compra → o que a emissão da NF-e precisa para montá-la. | ligado |
 | `disjuntor_sefaz` | Guarda entre requisições o disjuntor da NFC-e. A regra é de `fiscal/disjuntor.py`. | ligado |
 | `documento` | Aplicação da apuração fiscal aos documentos do ERPNext. | ligado |
 | `ecf_dados_empresa` | Monta `IdentificacaoEcf`/`DadosCadastrais` (`contabil/ecf_bloco_0.py`) a partir de `Company`/`Address` — mesmo espírito de `integracao/certificado_a1.py`: dado que já existe cadastrado no ERPNext não deveria ser digitado de novo por quem chama uma função de montagem de arquivo fiscal. | ligado |
@@ -329,6 +329,7 @@ homologado, nem que cobre todos os casos: isso está no documento de cada um e e
 | `nfe_documento` | Mapeia um documento do ERPNext para a árvore da NF-e. | ligado |
 | `notificacao` | Envio de aviso aos responsáveis fiscais — o mecanismo, sem nenhuma regra de negócio. | ligado |
 | `numeracao_fiscal` | Aloca o próximo número de documento fiscal com segurança sob concorrência. | ligado |
+| `partes_da_nota` | Quem está na nota: leitura do cadastro da outra parte e do endereço, dizendo onde falta o dado. | ligado |
 | `party` | Aplicação das regras fiscais brasileiras aos DocTypes de parte. | ligado |
 | `perda_estoque` | Liga `contabil/perdas.py` às telas de estoque do ERPNext. | ligado |
 | `pix` | Ponte entre `contabil/pix.py` (payload puro) e o Frappe: de onde vêm chave, nome e cidade do recebedor. | **sem entrada** |

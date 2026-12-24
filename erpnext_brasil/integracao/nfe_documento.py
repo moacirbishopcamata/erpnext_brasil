@@ -29,16 +29,18 @@ from datetime import datetime
 import frappe
 
 from erpnext_brasil.fiscal.codigos.uf import codigo_da_uf
-from erpnext_brasil.fiscal.documento.devolucao import identificacao_da_devolucao
+from erpnext_brasil.fiscal.documento.devolucao import (
+	NotaDevolvida,
+	identificacao_da_devolucao,
+	tributos_da_devolucao_de_compra,
+)
 from erpnext_brasil.fiscal.documento.imposto_item import montar_imposto_item
 from erpnext_brasil.fiscal.documento.nfe import (
 	DESTINO_INTERESTADUAL,
 	DESTINO_INTERNA,
 	MODELO_NFE,
-	Destinatario,
 	Emitente,
 	Identificacao,
-	montar_endereco,
 	montar_infnfe,
 	montar_nfe,
 	sortear_codigo_numerico,
@@ -55,6 +57,14 @@ from erpnext_brasil.integracao.mapeamento import (
 	item_fiscal_de_linha,
 	operacao_de_documento,
 	valores_do_produto,
+)
+from erpnext_brasil.integracao.partes_da_nota import (
+	DadosInsuficientes,
+	_endereco_vinculado,
+	_exigir,
+	_grupo_endereco,
+	destinatario_do_documento,
+	endereco_do_destinatario,
 )
 from erpnext_brasil.integracao.rastreabilidade import montar_rastro_da_linha
 from erpnext_brasil.integracao.regime_ibs_cbs import (
@@ -78,48 +88,6 @@ _CAMPOS_DO_CABECALHO = (
 	"posting_date",
 	"transaction_date",
 )
-
-
-class DadosInsuficientes(ValueError):
-	"""O documento não tem o que a NF-e exige — nunca preenchido por suposição."""
-
-
-def _exigir(valor, campo: str, onde: str) -> str:
-	texto = str(valor or "").strip()
-
-	if not texto:
-		raise DadosInsuficientes(f"{campo} é obrigatório na NF-e e está vazio em {onde}")
-
-	return texto
-
-
-def _endereco_vinculado(doctype: str, nome: str) -> dict:
-	"""O `Address` ligado à parte, como `dict`. Vazio quando não há."""
-	ligacao = frappe.get_all(
-		"Dynamic Link",
-		filters={"link_doctype": doctype, "link_name": nome},
-		fields=["parent"],
-		limit=1,
-		parent_doctype="Address",
-	)
-
-	if not ligacao:
-		return {}
-
-	return frappe.get_cached_doc("Address", ligacao[0].parent).as_dict()
-
-
-def _grupo_endereco(endereco: dict, onde: str) -> dict:
-	"""O endereço do cadastro no sub-grupo `enderEmit`/`enderDest`, dizendo onde falta o dado."""
-	return montar_endereco(
-		logradouro=_exigir(endereco.get("address_line1"), "logradouro", onde),
-		numero=_exigir(endereco.get("br_numero_endereco"), "número do endereço", onde),
-		bairro=_exigir(endereco.get("br_bairro"), "br_bairro", onde),
-		codigo_municipio=_exigir(endereco.get("br_codigo_municipio_ibge"), "código IBGE do município", onde),
-		municipio=_exigir(endereco.get("city"), "município", onde),
-		uf=_exigir(endereco.get("state"), "UF", onde),
-		cep=_exigir(endereco.get("pincode"), "CEP", onde),
-	)
 
 
 def _emitente(company: str) -> tuple[Emitente, dict]:
@@ -158,37 +126,12 @@ def _regime_tributario(empresa, company: str) -> str:
 	return crt
 
 
-def _destinatario(doc) -> Destinatario:
-	cliente = _exigir(doc.get("customer"), "cliente", f"{doc.doctype} {doc.name}")
-	parte = frappe.get_cached_doc("Customer", cliente)
-	rotulo = _exigir(doc.get("br_indicador_ie"), "indicador de IE", f"{doc.doctype} {doc.name}")
-	indicador = INDICADOR_IE_POR_ROTULO.get(rotulo)
-
-	if not indicador:
-		raise DadosInsuficientes(
-			f"indicador de IE {rotulo!r} não tem indIEDest correspondente; "
-			f"esperado um de {sorted(INDICADOR_IE_POR_ROTULO)}"
-		)
-
-	documento = "".join(c for c in str(parte.get("tax_id") or "") if c.isalnum())
-
-	return Destinatario(
-		nome=_exigir(parte.get("customer_name"), "nome do destinatário", f"Customer {cliente}"),
-		indicador_ie=indicador,
-		cnpj_cpf=_exigir(documento, "CNPJ/CPF do destinatário", f"Customer {cliente}"),
-		inscricao_estadual=str(parte.get("br_inscricao_estadual") or "").strip(),
-		endereco=_grupo_endereco(_endereco_vinculado("Customer", cliente), f"endereço do Customer {cliente}"),
-	)
-
-
 def _identificacao(
 	doc, endereco_emitente: dict, serie: str, ambiente: str, agora: datetime | None = None
 ) -> Identificacao:
 	"""O grupo `ide`. `cUF` e `cMunFG` são os do **emitente**, onde o fato gerador ocorre."""
 	uf_emitente = endereco_emitente["UF"]
-	uf_destino = _grupo_endereco(
-		_endereco_vinculado("Customer", doc.get("customer")), "endereço do destinatário"
-	)["UF"]
+	uf_destino = endereco_do_destinatario(doc)["UF"]
 
 	numero = _exigir(doc.get("br_numero_nfe"), "número da NF-e", f"{doc.doctype} {doc.name}")
 
@@ -284,12 +227,12 @@ def montar_nfe_do_documento(
 	pag: dict,
 	cobr=None,
 	agora: datetime | None = None,
-	devolvida: str = "",
+	devolvida: NotaDevolvida | None = None,
 ) -> dict:
 	"""A árvore `NFe` completa e **ainda não assinada**, a partir de um documento.
 
 	`transp` e `pag` vêm de quem chama porque descrevem fatos da operação que este módulo
-	não tem como saber — ver docstring do módulo. `devolvida` é a chave da nota que uma devolução desfaz; nesse caso
+	não tem como saber — ver docstring do módulo. `devolvida` é a nota que uma devolução desfaz; nesse caso
 	`doc` já vem em valores positivos (`devolucao_nfe.em_valores_positivos`).
 	"""
 	if not doc.get("items"):
@@ -302,16 +245,21 @@ def montar_nfe_do_documento(
 	publicos = grupos_da_nota(doc, emitente.cnpj)
 	identificacao = _identificacao(doc, endereco_emitente, serie, ambiente, emissao)
 
+	totais = montar_totais(apuracao.itens, produtos, publicos.pop("retencao"))
+
 	if devolvida:
 		identificacao = replace(identificacao, **identificacao_da_devolucao(devolvida))
+
+		if devolvida.de_compra:
+			itens, totais = tributos_da_devolucao_de_compra(itens, totais, devolvida.percentuais)
 
 	return montar_nfe(
 		montar_infnfe(
 			identificacao=identificacao,
 			emitente=emitente,
-			destinatario=_destinatario(doc),
+			destinatario=destinatario_do_documento(doc),
 			itens=itens,
-			totais=montar_totais(apuracao.itens, produtos, publicos.pop("retencao")),
+			totais=totais,
 			transp=transp,
 			pag=pag,
 			cobr=cobr,

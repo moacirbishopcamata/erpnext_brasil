@@ -2,7 +2,8 @@
 // License: MIT. See license.txt
 
 /**
- * Botões fiscais do Sales Invoice e do POS Invoice: emitir NF-e, cancelar e enviar carta de correção.
+ * Botões fiscais do Sales Invoice, do POS Invoice e da devolução no Purchase Invoice: emitir NF-e, cancelar e enviar
+ * carta de correção.
  *
  * Fecha o maior gap de uso que restava (docs/gaps.md): `integracao.emissao_nfe.emitir_nfe`
  * existia, exposto por `@frappe.whitelist()` e chamável só com `(doctype, name)` — e
@@ -83,6 +84,15 @@ const ao_abrir_a_venda = {
 
 frappe.ui.form.on("Sales Invoice", ao_abrir_a_venda);
 frappe.ui.form.on("POS Invoice", ao_abrir_a_venda);
+
+// A compra comum tem a nota do fornecedor. Só a devolução a ele é emitida aqui.
+frappe.ui.form.on("Purchase Invoice", {
+	refresh(frm) {
+		if (frm.doc.is_return) {
+			ao_abrir_a_venda.refresh(frm);
+		}
+	},
+});
 
 // Abre a impressão do navegador, como o caixa faz com o modelo do POS Profile.
 function oferecer_cupom(frm) {
@@ -165,7 +175,7 @@ function montar_area_fiscal(frm, situacao) {
 	if (!situacao.emitido) {
 		// Do contribuinte, a nota de devolução é a dele: o servidor recusaria (1208), e o botão só levaria ao erro.
 		if (frm.doc.is_return) {
-			if (frm.doc.br_indicador_ie !== "Contribuinte ICMS") {
+			if (frm.doctype === "Purchase Invoice" || frm.doc.br_indicador_ie !== "Contribuinte ICMS") {
 				frm.add_custom_button(
 					__("Emitir NF-e de devolução"),
 					() => confirmar_e_emitir(frm),

@@ -80,6 +80,8 @@ _ORIGENS = {
 
 # O que este módulo lê do documento e da linha. Campo novo entra aqui também, ou chega vazio ao registro.
 CAMPOS_DO_DOCUMENTO = (
+	"company",
+	"is_return",
 	"posting_date",
 	"customer",
 	"supplier",
@@ -130,6 +132,18 @@ def _operacao(doc, padrao: str) -> str:
 	return OPERACAO_ENTRADA if primeiro[0] in "123" else OPERACAO_SAIDA
 
 
+def _emissao_da_devolucao(doc, chave: str, padrao: str) -> str:
+	"""`IND_EMIT` pela chave: a devolução ao fornecedor é nota nossa, e a que o contribuinte nos devolve é dele."""
+	empresa = "".join(
+		c for c in str(frappe.get_cached_value("Company", doc.company, "tax_id") or "") if c.isalnum()
+	)
+
+	if not (doc.get("is_return") and chave and empresa):
+		return padrao
+
+	return EMISSAO_PROPRIA if ler_chave(chave).cnpj == empresa else EMISSAO_TERCEIROS
+
+
 def _documento_fiscal(doc, doctype: str, serie: str) -> DocumentoFiscal:
 	operacao, emissao, campo_parte = _ORIGENS[doctype]
 	chave = str(doc.get("br_chave_acesso") or "").strip()
@@ -138,6 +152,13 @@ def _documento_fiscal(doc, doctype: str, serie: str) -> DocumentoFiscal:
 	# A Exceção 9 do guia proíbe participante, IPI, PIS e COFINS no `C100` da NFC-e.
 	campos_federais = ("valor_ipi", "valor_pis", "valor_cofins")
 	federais = {campo: _somar_linhas(doc, f"br_{campo}") for campo in campos_federais}
+
+	emissao_real = _emissao_da_devolucao(doc, chave, emissao)
+
+	if emissao_real != emissao:
+		# A série da empresa não serve à nota do outro, nem a do outro à nossa: as duas estão na chave.
+		lida = ler_chave(chave)
+		emissao, serie, numero = emissao_real, lida.serie, lida.numero
 
 	if chave[20:22] == MODELO_NFCE:
 		lida = ler_chave(chave)

@@ -23,8 +23,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from erpnext_brasil.fiscal.documento.cobranca import Duplicata, Fatura, montar_cobr
 from erpnext_brasil.fiscal.documento.devolucao import (
+	NotaDevolvida,
 	identificacao_da_devolucao,
 	pagamento_da_devolucao,
+	tributos_da_devolucao_de_compra,
 )
 from erpnext_brasil.fiscal.documento.nfe import (
 	Destinatario,
@@ -105,8 +107,9 @@ def _com_cobranca(inf: dict) -> None:
 	inf.update(cobr=cobranca["cobr"], pag=pagamento)
 
 
-def _como_devolucao(inf: dict) -> None:
+def _como_devolucao(inf: dict, de_compra: bool = False) -> None:
 	"""A chave de origem é a da própria nota de exemplo: é válida, e o XSD não compara as duas."""
+	devolvida = NotaDevolvida(inf["@Id"].removeprefix("NFe"), de_compra)
 	dados = Identificacao(
 		uf="35",
 		municipio_fato_gerador="3550308",
@@ -115,15 +118,33 @@ def _como_devolucao(inf: dict) -> None:
 		numero="43",
 		codigo_numerico="87654321",
 		emissao=datetime(2027, 3, 10, 14, 30, tzinfo=timezone(timedelta(hours=-3))),
-		**identificacao_da_devolucao(inf["@Id"].removeprefix("NFe")),
+		**identificacao_da_devolucao(devolvida),
 	)
 	inf["ide"] = montar_ide(dados, inf["@Id"])
 	inf["pag"] = pagamento_da_devolucao()["pag"]
-	_com_produto(cfop="1202")(inf)
+	_com_produto(cfop="5202" if de_compra else "1202")(inf)
+
+
+def _como_devolucao_de_compra(inf: dict) -> None:
+	"""Com PIS, COFINS e IPI, que é onde ela difere: a nota de exemplo é de 2027 e já não traz os dois primeiros."""
+	_como_devolucao(inf, de_compra=True)
+	(item,) = inf["det"]
+	imposto = item["imposto"]
+	ipi = {"cEnq": "999", "IPITrib": {"CST": "50", "vBC": "100.00", "pIPI": "5.0000", "vIPI": "5.00"}}
+	item["imposto"] = {
+		"ICMS": imposto["ICMS"],
+		"IPI": ipi,
+		"PIS": {},
+		"COFINS": {},
+		**{grupo: valor for grupo, valor in imposto.items() if grupo not in ("ICMS", "IPI")},
+	}
+	inf["total"]["ICMSTot"]["vIPI"] = "5.00"
+	inf["det"], inf["total"] = tributos_da_devolucao_de_compra(inf["det"], inf["total"], [Decimal("33.3333")])
 
 
 CASOS = {
 	"devolução de venda": _como_devolucao,
+	"devolução de compra": _como_devolucao_de_compra,
 	"lote e atividade": _com_produto(
 		lotes=[montar_rastro("L1", 1, "2026-01-01", "2027-01-01")], atividade_sn="01"
 	),

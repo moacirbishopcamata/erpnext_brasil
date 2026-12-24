@@ -138,7 +138,7 @@ dígito errado, unidade de carga fora do domínio, data de emissão sem fuso, RN
 """
 
 DOCUMENTO_DEVOLUCAO_NAO_EMITE = 1208
-"""A devolução não pode virar NF-e: falta a nota original, ela não vale, a tributação difere ou quem emite é o cliente.
+"""A devolução não pode virar NF-e: falta a nota original, ela não vale, a tributação difere ou quem emite é outro.
 
 Um código só, porque a ação é a mesma: corrigir a devolução. O motivo vai na mensagem. Recusa antes de consumir número.
 """

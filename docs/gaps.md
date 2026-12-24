@@ -350,16 +350,24 @@ verdade: a homologação exige certificado e CSC.
 `integracao/nfe_documento.py` não os chama: a venda do regime normal a consumidor final não contribuinte de outra UF sai
 sem `ICMSUFDest` e sem os totais dele. Faltam a alíquota interna e o FCP de cada UF de destino, com fonte e vigência.
 
-### 5.9 A devolução de venda não tinha NF-e — resolvido em 2026-12-24 (0.239.0)
+### 5.9 A devolução não tinha NF-e — resolvido em 2026-12-24 (venda na 0.239.0, compra na 0.240.0)
 
 `fiscal/documento/devolucao.py` tem as regras, com as fontes; `integracao/devolucao_nfe.py` lê a fatura original. A nota sai
 com `tpNF` 0, `finNFe` 4, `NFref` com a chave da venda, CFOP de devolução, valores positivos e `tPag` 90. A linha que não
 repete a tributação da venda é recusada (código 1208) antes de consumir número. Na EFD, o `C100` dela passou a ser entrada.
 
+A de **compra** sai da `Purchase Invoice` de devolução: `tpNF` 1, destinatário fornecedor, `NFref` com a chave da nota dele,
+CFOP 5201/5202/6201/6202 ou de transferência, e `C100` de emissão própria. A chave precisa ser do fornecedor (NT 2025.002,
+rejeições 1194 e 1330).
+
 O que falta:
 
-- **devolução de compra**: é nota de saída do comprador, e a `Purchase Invoice` não tem número nem emissão própria. Só o
-  CFOP (`5201`/`5202` e os de transferência) já é sugerido;
+- devolução de compra **entre regimes diferentes** (fornecedor no regime normal e nós no Simples, ou o inverso): pede
+  CSOSN 900, que não é montado. Recusada, com mensagem;
+- **IPI na devolução de compra**: a finalidade da compra decide se ele é destacado ou vai em `impostoDevol`. Quem revende e
+  é equiparado a industrial (importador, por exemplo) destacaria, e não há campo que o diga;
+- **CST 49 no PIS e na COFINS** da devolução de compra: a pergunta 57 da EFD-Contribuições foi lida em fonte secundária.
+  O estorno do crédito na EFD-Contribuições não é gerado por este app;
 - devolução recebida do **contribuinte**, que emite a nota dele: não há onde guardar a chave dela, e o `C100` a exige;
 - devolução de venda a ente público: recusada, com mensagem;
 - venda e devolução em regimes diferentes (a empresa mudou de CST para CSOSN no meio): recusada pela conferência do ICMS;

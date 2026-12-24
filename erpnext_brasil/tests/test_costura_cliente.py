@@ -405,6 +405,42 @@ class TestBotaoDeEntradaDeNfe(unittest.TestCase):
 		self.assertIn("msgprint", anuncio)
 
 
+class TestScriptsDaMesmaTela(unittest.TestCase):
+	def test_nenhum_nome_se_repete_entre_os_arquivos(self):
+		"""O Frappe junta os arquivos de `doctype_js` num script só: a segunda função apagaria a primeira, sem erro."""
+		from erpnext_brasil import hooks
+
+		declaracao = re.compile(r"^(?:async )?(?:function|const|let|class) +(\w+)", re.MULTILINE)
+
+		for doctype, arquivos in hooks.doctype_js.items():
+			arquivos = [arquivos] if isinstance(arquivos, str) else arquivos
+			nomes = [
+				nome
+				for arquivo in arquivos
+				for nome in declaracao.findall((RAIZ / arquivo).read_text(encoding="utf-8"))
+			]
+
+			with self.subTest(doctype):
+				self.assertEqual({nome for nome in nomes if nomes.count(nome) > 1}, set())
+
+
+class TestDevolucaoDeCompraNaTela(unittest.TestCase):
+	def _script(self, arquivo: str) -> str:
+		return sem_comentarios_js((RAIZ / "public" / "js" / arquivo).read_text(encoding="utf-8"))
+
+	def test_so_a_devolucao_oferece_a_emissao(self):
+		from erpnext_brasil import hooks
+
+		self.assertIn("public/js/emissao_nfe.js", hooks.doctype_js["Purchase Invoice"])
+		ligacao = self._script("emissao_nfe.js").split('frappe.ui.form.on("Purchase Invoice"')[1]
+		self.assertLess(ligacao.index("frm.doc.is_return"), ligacao.index("ao_abrir_a_venda.refresh(frm)"))
+
+	def test_a_devolucao_nao_oferece_importar_o_xml(self):
+		codigo = self._script("entrada_nfe.js")
+
+		self.assertLess(codigo.index("frm.doc.is_return"), codigo.index("Importar XML da NF-e"))
+
+
 class TestTelaDeGeracaoDoEfd(unittest.TestCase):
 	"""O botão que faltava para `gerar_efd` — mesma lacuna que a NF-e tinha."""
 
