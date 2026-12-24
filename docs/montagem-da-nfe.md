@@ -225,8 +225,20 @@ estruturalmente correto quando alguém decide entrar em contingência.
 
 ## Ainda não montados
 
-- `enderEmit` e `enderDest` são repassados como vieram, sem validação de conteúdo;
-- `NFref` (documento referenciado), necessário em nota de devolução e complementar.
+- `NFref` (documento referenciado) e `finNFe` 4: por isso a emissão a partir de uma devolução é recusada (código 1208);
+- `xCpl` do endereço, `cEAN` do cadastro do item e frete lançado na tabela de impostos (só `br_frete` da linha chega).
+
+## O dado do cadastro no formato do leiaute — 2026-12-24
+
+O cadastro guarda HTML na descrição, inscrição com pontos, estado por extenso e nome de unidade longo. O XSD recusa tudo
+isso, e a nota só era conferida com exemplos já limpos. Agora:
+
+- texto descritivo perde a marcação, os caracteres fora do Latin-1 e o que passa do limite (`documento/texto.py`);
+- código do produto, CEST, CEP e código do IBGE inválidos são **recusados**, nunca cortados;
+- o preço unitário sai com até 10 casas: com 2, quantidade x preço não fechava com o total (rejeição 629);
+- frete, seguro, outras despesas e desconto da linha vão ao item. Antes entravam só na base do imposto.
+
+`scripts/conferir_produto_no_xsd.py` valida 12 casos assim: no código anterior 10 eram recusados; hoje, nenhum.
 
 ## Fontes
 

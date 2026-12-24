@@ -12,7 +12,9 @@ Serve para texto descritivo, que se pode encurtar. Código e documento não pass
 import re
 from html import unescape
 
-__all__ = ["texto_do_leiaute"]
+__all__ = ["endereco_do_transporte", "texto_do_leiaute", "texto_livre"]
+
+_ORDEM_NO_TRANSPORTE = ("xLgr", "nro", "xCpl", "xBairro", "cMun", "xMun", "CEP", "UF")
 
 # Só marcação de verdade: "<10mm" é medida, não tag.
 _TAG_HTML = re.compile(r"</?[A-Za-z][^<>]*>")
@@ -22,9 +24,25 @@ _TIPOGRAFICOS = str.maketrans(
 )
 
 
+def texto_livre(valor) -> str:
+	"""`valor` em uma linha, só com caracteres aceitos e **sem corte**.
+
+	Para justificativa e correção, que o usuário digita em várias linhas: quem chama confere o tamanho depois, porque
+	encurtar mudaria o que ele declarou.
+	"""
+	texto = unescape(_TAG_HTML.sub(" ", str(valor or ""))).translate(_TIPOGRAFICOS)
+
+	return " ".join(_FORA_DO_LATIN_1.sub("", " ".join(texto.split())).split())
+
+
 def texto_do_leiaute(valor, maximo: int) -> str:
 	"""`valor` em uma linha, só com caracteres aceitos e no máximo `maximo` posições. Vazio continua vazio."""
-	texto = unescape(_TAG_HTML.sub(" ", str(valor or ""))).translate(_TIPOGRAFICOS)
-	limpo = _FORA_DO_LATIN_1.sub("", " ".join(texto.split()))
+	return texto_livre(valor)[:maximo].strip()
 
-	return " ".join(limpo.split())[:maximo].strip()
+
+def endereco_do_transporte(endereco: dict) -> dict:
+	"""O endereço na ordem do CT-e e do MDF-e, em que o CEP vem **antes** da UF.
+
+	Na NF-e é o contrário, e o cadastro é lido uma vez só, na ordem dela. O XSD é uma sequência: a ordem trocada é recusada.
+	"""
+	return {campo: endereco[campo] for campo in _ORDEM_NO_TRANSPORTE if endereco.get(campo)}

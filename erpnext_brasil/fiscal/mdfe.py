@@ -88,7 +88,9 @@ from decimal import Decimal
 from erpnext_brasil.fiscal.documento.assinatura import Assinador, montar_signature
 from erpnext_brasil.fiscal.documento.chave_acesso import ChaveInvalida, ler_chave
 from erpnext_brasil.fiscal.documento.serializacao import para_xml
-from erpnext_brasil.fiscal.validators import validar_cnpj, validar_cpf_cnpj
+from erpnext_brasil.fiscal.documento.texto import endereco_do_transporte, texto_do_leiaute
+from erpnext_brasil.fiscal.impostos.icms import arredondar
+from erpnext_brasil.fiscal.validators import limpar, validar_cnpj, validar_cpf_cnpj
 
 _PADRAO_VERSAO_MODAL = re.compile(r"^3\.(0[0-9]|[1-9][0-9])$")
 
@@ -142,6 +144,8 @@ __all__ = [
 	"montar_seg",
 	"montar_tot",
 ]
+
+_QUATRO_CASAS = Decimal("0.0001")
 
 NAMESPACE_MDFE = "http://www.portalfiscal.inf.br/mdfe"
 
@@ -443,17 +447,20 @@ def montar_ide(identificacao: IdentificacaoMdfe, chave: str) -> dict:
 	return grupo
 
 
-def montar_mdfe(infmdfe: dict, chave: str) -> dict:
+def montar_mdfe(infmdfe: dict, chave: str, versao: str = "3.00") -> dict:
 	"""Envolve `infMDFe` na raiz `MDFe`, com o namespace do leiaute e o `Id` derivado.
 
 	Mesma disciplina de `fiscal.cte.montar_cte`/`fiscal.documento.nfe.montar_nfe`: o `Id`
 	é `"MDFe" + chave`, nunca informado em paralelo — não há como divergir do que a
 	chave realmente é.
+
+	`versao` é atributo obrigatório de `infMDFe` (`mdfeTiposBasico_v3.00.xsd`, `use="required"`): sem ele o esquema recusa
+	o manifesto inteiro. Faltou até a árvore ser validada contra o XSD, em 2026-12-24.
 	"""
 	return {
 		"MDFe": {
 			"@xmlns": NAMESPACE_MDFE,
-			"infMDFe": {**infmdfe, "@Id": f"MDFe{chave}"},
+			"infMDFe": {**infmdfe, "@versao": versao, "@Id": f"MDFe{chave}"},
 		}
 	}
 
@@ -489,9 +496,10 @@ def montar_tot(
 	if quantidade_mdfe is not None:
 		grupo["qMDFe"] = str(quantidade_mdfe)
 
-	grupo["vCarga"] = str(valor_carga)
+	# `TDec_1302` e `TDec_1104`: o número de casas é fixo, e o banco devolve quantas quiser.
+	grupo["vCarga"] = str(arredondar(valor_carga))
 	grupo["cUnid"] = unidade_peso
-	grupo["qCarga"] = str(peso_carga)
+	grupo["qCarga"] = str(arredondar(peso_carga, _QUATRO_CASAS))
 
 	return {"tot": grupo}
 
@@ -556,15 +564,15 @@ def montar_emit(emitente: Emitente) -> dict:
 	grupo: dict = {}
 	grupo["CNPJ" if len(documento) == 14 else "CPF"] = documento
 
-	if emitente.inscricao_estadual.strip():
-		grupo["IE"] = emitente.inscricao_estadual.strip()
+	if limpar(emitente.inscricao_estadual):
+		grupo["IE"] = limpar(emitente.inscricao_estadual)
 
-	grupo["xNome"] = emitente.nome.strip()
+	grupo["xNome"] = texto_do_leiaute(emitente.nome, 60)
 
 	if emitente.nome_fantasia.strip():
-		grupo["xFant"] = emitente.nome_fantasia.strip()
+		grupo["xFant"] = texto_do_leiaute(emitente.nome_fantasia, 60)
 
-	grupo["enderEmit"] = dict(emitente.endereco)
+	grupo["enderEmit"] = endereco_do_transporte(emitente.endereco)
 
 	return {"emit": grupo}
 

@@ -75,9 +75,10 @@ from erpnext_brasil.fiscal.cte_rodoviario import RntrcInvalido, montar_rodo
 from erpnext_brasil.fiscal.documento.chave_acesso import montar_chave
 from erpnext_brasil.fiscal.documento.nfe import sortear_codigo_numerico
 from erpnext_brasil.fiscal.documento.numeracao import NumeracaoInvalida, validar_numero
+from erpnext_brasil.fiscal.documento.texto import texto_do_leiaute
 from erpnext_brasil.fiscal.modal_comum import ModalInvalido
 from erpnext_brasil.fiscal.natureza_operacao import NaturezaInvalida, validar_natureza
-from erpnext_brasil.fiscal.validators import validar_cpf_cnpj
+from erpnext_brasil.fiscal.validators import limpar, validar_cpf_cnpj
 
 __all__ = [
 	"CargaCte",
@@ -89,6 +90,12 @@ __all__ = [
 	"montar_cte_alocando_numero",
 	"montar_cte_de_dados",
 ]
+
+PARTE_EM_HOMOLOGACAO = "CTE EMITIDO EM AMBIENTE DE HOMOLOGACAO - SEM VALOR FISCAL"
+"""Nome exigido do remetente (rejeição 646) e do destinatário (649) em homologação.
+
+Regras lidas em 2026-12-24 nas bases da Oobj e do Buscador NCM; o MOC do CT-e não foi lido.
+"""
 
 VERSAO_MODAL = "4.00"
 """`versaoModal` do `infModal` do CT-e 4.00."""
@@ -211,7 +218,7 @@ def _ausente_se_vazio(valor) -> int:
 
 
 def _texto(valor, campo: str, rotulo: str, minimo: int = 1, maximo: int = 60) -> str:
-	texto = str(valor or "").strip()
+	texto = texto_do_leiaute(valor, maximo)
 
 	if not minimo <= len(texto) <= maximo:
 		raise CteInvalido(
@@ -263,14 +270,14 @@ def _emit(emitente: EmitenteCte) -> dict:
 
 	return {
 		"CNPJ": documento,
-		"IE": str(emitente.inscricao_estadual).strip(),
+		"IE": limpar(emitente.inscricao_estadual),
 		"xNome": _texto(emitente.nome, "emitente", "razão social do emitente", 2),
 		"enderEmit": _endereco(emitente.endereco, "emitente", "emitente"),
 		"CRT": emitente.regime_tributario,
 	}
 
 
-def _parte(parte: ParteCte | None, campo: str, tag_endereco: str) -> dict:
+def _parte(parte: ParteCte | None, campo: str, tag_endereco: str, ambiente: str) -> dict:
 	if parte is None:
 		raise CteInvalido(
 			f"o CT-e exige {campo} da carga e ele não foi informado",
@@ -281,10 +288,12 @@ def _parte(parte: ParteCte | None, campo: str, tag_endereco: str) -> dict:
 	documento = _documento(parte.documento, campo, campo)
 	grupo: dict = {"CNPJ" if len(documento) == 14 else "CPF": documento}
 
-	if str(parte.inscricao_estadual or "").strip():
-		grupo["IE"] = str(parte.inscricao_estadual).strip()
+	if limpar(parte.inscricao_estadual):
+		grupo["IE"] = limpar(parte.inscricao_estadual)
 
-	grupo["xNome"] = _texto(parte.nome, campo, f"nome do {campo}", 2)
+	# O nome do cadastro é conferido também em homologação: o erro aparece no teste, e não na estreia em produção.
+	nome = _texto(parte.nome, campo, f"nome do {campo}", 2)
+	grupo["xNome"] = nome if ambiente == "1" else PARTE_EM_HOMOLOGACAO
 	grupo[tag_endereco] = _endereco(parte.endereco, campo, campo)
 
 	return grupo
@@ -531,8 +540,8 @@ def montar_cte_de_dados(
 	_exigir_modal_implementado(dados)
 
 	emit = _emit(dados.emitente)
-	rem = _parte(dados.remetente, "remetente", "enderReme")
-	dest = _parte(dados.destinatario, "destinatario", "enderDest")
+	rem = _parte(dados.remetente, "remetente", "enderReme", dados.ambiente)
+	dest = _parte(dados.destinatario, "destinatario", "enderDest", dados.ambiente)
 	tomador = _tomador(dados)
 	v_prest = _vprest(dados.valor_prestacao)
 	imp = {"ICMS": _icms(dados.icms, dados.valor_prestacao)}

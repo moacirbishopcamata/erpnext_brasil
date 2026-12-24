@@ -39,10 +39,13 @@ CAMPOS_DO_MDFE = (
 	"br_placa_mdfe",
 	"br_tara_mdfe",
 	"br_rodado_mdfe",
+	"br_carroceria_mdfe",
 	"br_condutor_nome_mdfe",
 	"br_condutor_cpf_mdfe",
 	"br_placa_reboque_mdfe",
 	"br_tara_reboque_mdfe",
+	"br_carroceria_reboque_mdfe",
+	"br_capacidade_reboque_mdfe",
 )
 
 DESTINATARIO = f"Cliente {FILIAL}"
@@ -129,6 +132,7 @@ class TestMdfeDocumento(FrappeTestCase):
 			"br_placa_mdfe": "ABC1D23",
 			"br_tara_mdfe": "8500",
 			"br_rodado_mdfe": "Cavalo mecânico",
+			"br_carroceria_mdfe": "Não aplicável",
 			"br_condutor_nome_mdfe": "João da Silva",
 			"br_condutor_cpf_mdfe": "11144477735",
 			"shipment_delivery_note": [{"delivery_note": nota or self._nota(), "grand_total": 250}],
@@ -189,7 +193,21 @@ class TestMdfeDocumento(FrappeTestCase):
 
 		self.assertEqual(Decimal(tot["vCarga"]), Decimal("250"), "a nota sem chave entrou no valor")
 		self.assertEqual(tot["qNFe"], "1")
-		self.assertEqual(tot["qCarga"], "1200.5")
+		self.assertEqual(tot["qCarga"], "1200.5000")
+
+	def test_carroceria_e_reboque_do_shipment_chegam_ao_xml(self):
+		"""Os três campos novos, lidos do banco: sem eles o XSD do modal recusa o manifesto."""
+		shipment = self._shipment(
+			br_placa_reboque_mdfe="XYZ9876",
+			br_tara_reboque_mdfe="2000",
+			br_carroceria_reboque_mdfe="Fechada/Baú",
+			br_capacidade_reboque_mdfe="20000",
+		)
+		rodo = montar_mdfe_do_documento(shipment, "homologacao")[0]["MDFe"]["infMDFe"]["infModal"]["rodo"]
+		(reboque,) = rodo["veicReboque"]
+
+		self.assertEqual(rodo["veicTracao"]["tpCar"], "00")
+		self.assertEqual((reboque["placa"], reboque["tpCar"], reboque["capKG"]), ("XYZ9876", "02", "20000"))
 
 	def test_o_numero_alocado_persiste_e_a_reemissao_o_reaproveita(self):
 		shipment = self._shipment()

@@ -58,21 +58,25 @@ ENDERECO = {
 
 
 @cache
-def _baixar(nome: str) -> bytes:
-	with urlopen(BASE + nome, timeout=60) as resposta:
+def _baixar(nome: str, base: str = BASE) -> bytes:
+	with urlopen(base + nome, timeout=60) as resposta:
 		return resposta.read()
 
 
 class _EmMemoria(etree.Resolver):
+	def __init__(self, base: str):
+		super().__init__()
+		self.base = base
+
 	def resolve(self, url, _id, contexto):
-		return self.resolve_string(_baixar(url.rsplit("/", 1)[-1]), contexto, base_url=url)
+		return self.resolve_string(_baixar(url.rsplit("/", 1)[-1], self.base), contexto, base_url=url)
 
 
-def _esquema(arquivo: str = "nfe_v4.00.xsd") -> etree.XMLSchema:
+def _esquema(arquivo: str = "nfe_v4.00.xsd", base: str = BASE) -> etree.XMLSchema:
 	leitor = etree.XMLParser(no_network=True)
-	leitor.resolvers.add(_EmMemoria())
+	leitor.resolvers.add(_EmMemoria(base))
 
-	return etree.XMLSchema(etree.fromstring(_baixar(arquivo), leitor, base_url=f"mem:///{arquivo}"))
+	return etree.XMLSchema(etree.fromstring(_baixar(arquivo, base), leitor, base_url=f"mem:///{arquivo}"))
 
 
 def _nota(natureza: str) -> dict:

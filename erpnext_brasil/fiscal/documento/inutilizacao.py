@@ -60,6 +60,7 @@ from erpnext_brasil.fiscal.documento.assinatura import Assinador, montar_signatu
 from erpnext_brasil.fiscal.documento.nfe import NAMESPACE_NFE
 from erpnext_brasil.fiscal.documento.resposta_sefaz import RespostaSefazInvalida
 from erpnext_brasil.fiscal.documento.serializacao import para_xml
+from erpnext_brasil.fiscal.documento.texto import texto_livre
 from erpnext_brasil.fiscal.documento.xml_seguro import ler_xml
 from erpnext_brasil.fiscal.validators import validar_cnpj
 
@@ -209,7 +210,7 @@ def montar_inutilizacao(
 			"numero_final",
 		)
 
-	texto_justificativa = (justificativa or "").strip()
+	texto_justificativa = texto_livre(justificativa)
 
 	if not (JUSTIFICATIVA_MINIMA <= len(texto_justificativa) <= JUSTIFICATIVA_MAXIMA):
 		raise InutilizacaoInvalida(

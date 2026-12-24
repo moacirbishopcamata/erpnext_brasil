@@ -40,7 +40,7 @@ from erpnext_brasil.fiscal.documento.assinatura import Assinador, montar_signatu
 from erpnext_brasil.fiscal.documento.autorizadores_sefaz import UF_CONTINGENCIA_SVC
 from erpnext_brasil.fiscal.documento.chave_acesso import calcular_dv, montar_chave
 from erpnext_brasil.fiscal.documento.serializacao import para_xml
-from erpnext_brasil.fiscal.documento.texto import texto_do_leiaute
+from erpnext_brasil.fiscal.documento.texto import texto_do_leiaute, texto_livre
 from erpnext_brasil.fiscal.ufs import resolver_uf
 from erpnext_brasil.fiscal.validators import limpar, validar_cnpj, validar_cpf_cnpj
 
@@ -245,7 +245,7 @@ class Identificacao:
 					"contingencia_desde",
 				)
 
-			texto = (self.justificativa_contingencia or "").strip()
+			texto = texto_livre(self.justificativa_contingencia)
 
 			if not (JUSTIFICATIVA_CONTINGENCIA_MINIMA <= len(texto) <= JUSTIFICATIVA_CONTINGENCIA_MAXIMA):
 				raise NFeInvalida(
@@ -369,7 +369,7 @@ def montar_ide(identificacao: Identificacao, chave: str) -> dict:
 
 	if identificacao.tipo_emissao != TIPO_EMISSAO_NORMAL:
 		grupo["dhCont"] = identificacao.contingencia_desde.isoformat(timespec="seconds")
-		grupo["xJust"] = identificacao.justificativa_contingencia.strip()
+		grupo["xJust"] = texto_livre(identificacao.justificativa_contingencia)
 
 	return grupo
 

@@ -121,7 +121,7 @@ vez), `montar_tot`/`montar_lacres` (ver `docs/mdfe-tot-lacres.md`) e `montar_emi
 (orquestrador de nível mais alto, ver `docs/mdfe-infmdfe.md`). Todos os grupos de conteúdo de
 `infMDFe` mapeados neste levantamento estão implementados e compostos num `infMDFe` completo,
 com prova de ponta a ponta (`montar_infmdfe` → `montar_mdfe` → `assinar_mdfe`). Ainda falta:
-`infLotacao` (dentro de `prodPred`), modais aéreo/aquaviário/ferroviário (só o rodoviário
+`prodPred` e `infPercurso` na emissão pelo Shipment (só existem as funções), `infLotacao` (dentro de `prodPred`), modais aéreo/aquaviário/ferroviário (só o rodoviário
 está implementado). ~~Autorizador por UF~~ — **fechado**, ver
 `docs/cte-mdfe-autorizadores.md`: achado real, o MDF-e tem um único autorizador nacional
 (diferente do CT-e, que tem 4 grupos, e da NF-e, que tem 12) — todas as 27 UFs mapeiam
@@ -297,3 +297,10 @@ não pela conferência de leitura.
 - `G:\PROJECTS\erpnext\erpnext\stock\doctype\shipment\shipment.json` e
   `G:\PROJECTS\erpnext\erpnext\stock\doctype\shipment_delivery_note\shipment_delivery_note.json`
   (campos lidos acima) — consultados em 2026-09-15.
+
+## Conferência com o XSD — 2026-12-24
+
+O manifesto inteiro nunca tinha sido validado contra o `PL_MDFe_300b`. Faltavam a versão em `infMDFe`, a carroceria (`tpCar`,
+obrigatória na tração e no reboque) e a capacidade do reboque. O endereço saía com a UF antes do CEP, que é a ordem da NF-e.
+O `Shipment` ganhou três campos: carroceria do veículo, carroceria e capacidade do reboque. Quem já emitia precisa preenchê-los.
+`scripts/conferir_transporte_no_xsd.py` valida 12 casos de CT-e e MDF-e.

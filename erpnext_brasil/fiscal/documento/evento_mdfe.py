@@ -162,6 +162,7 @@ from erpnext_brasil.fiscal.documento.assinatura import montar_signature
 from erpnext_brasil.fiscal.documento.chave_acesso import ler_chave, validar_chave
 from erpnext_brasil.fiscal.documento.evento import EventoInvalido, assinar_evento
 from erpnext_brasil.fiscal.documento.serializacao import para_xml
+from erpnext_brasil.fiscal.documento.texto import texto_livre
 from erpnext_brasil.fiscal.mdfe import NAMESPACE_MDFE
 from erpnext_brasil.fiscal.mdfe_rodoviario import Condutor, MdfeRodoviarioInvalido, montar_condutor
 from erpnext_brasil.fiscal.validators import validar_cnpj, validar_cpf
@@ -347,7 +348,7 @@ def montar_evento_cancelamento_mdfe(
 	chave = validar_chave(chave_acesso)
 	lida = ler_chave(chave)
 
-	texto_justificativa = (justificativa or "").strip()
+	texto_justificativa = texto_livre(justificativa)
 
 	if not (JUSTIFICATIVA_MINIMA_MDFE <= len(texto_justificativa) <= JUSTIFICATIVA_MAXIMA_MDFE):
 		raise EventoInvalido(

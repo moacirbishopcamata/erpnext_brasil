@@ -89,6 +89,7 @@ from erpnext_brasil.fiscal.codigos_de_erro import (
 from erpnext_brasil.fiscal.documento.assinatura import Assinador, montar_signature
 from erpnext_brasil.fiscal.documento.chave_acesso import ChaveInvalida, ler_chave
 from erpnext_brasil.fiscal.documento.serializacao import para_xml
+from erpnext_brasil.fiscal.documento.texto import endereco_do_transporte, texto_do_leiaute
 from erpnext_brasil.fiscal.impostos.icms import calcular_difal
 from erpnext_brasil.fiscal.validators import limpar, validar_cpf_cnpj
 
@@ -512,13 +513,13 @@ def montar_toma4(tomador: TomadorOutros) -> dict:
 	grupo: dict = {"toma": TOMADOR_OUTROS}
 	grupo["CNPJ" if len(documento) == 14 else "CPF"] = documento
 
-	if tomador.inscricao_estadual.strip():
-		grupo["IE"] = tomador.inscricao_estadual.strip()
+	if limpar(tomador.inscricao_estadual):
+		grupo["IE"] = limpar(tomador.inscricao_estadual)
 
-	grupo["xNome"] = tomador.nome.strip()
+	grupo["xNome"] = texto_do_leiaute(tomador.nome, 60)
 
 	if tomador.nome_fantasia.strip():
-		grupo["xFant"] = tomador.nome_fantasia.strip()
+		grupo["xFant"] = texto_do_leiaute(tomador.nome_fantasia, 60)
 
 	if tomador.fone.strip():
 		grupo["fone"] = tomador.fone.strip()
@@ -530,7 +531,7 @@ def montar_toma4(tomador: TomadorOutros) -> dict:
 			DOCUMENTO_CTE_DADO_OBRIGATORIO_AUSENTE,
 		)
 
-	grupo["enderToma"] = dict(tomador.endereco)
+	grupo["enderToma"] = endereco_do_transporte(tomador.endereco)
 
 	if tomador.email.strip():
 		grupo["email"] = tomador.email.strip()

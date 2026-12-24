@@ -33,7 +33,8 @@ real.
 from dataclasses import dataclass, field
 
 from erpnext_brasil.fiscal.cte_rodoviario import RntrcInvalido, validar_rntrc
-from erpnext_brasil.fiscal.validators import validar_cpf
+from erpnext_brasil.fiscal.documento.texto import texto_do_leiaute
+from erpnext_brasil.fiscal.validators import limpar, validar_cpf
 
 __all__ = [
 	"CARROCERIA_ABERTA",
@@ -141,7 +142,7 @@ def montar_condutor(condutor: Condutor) -> dict:
 	except ValueError as e:
 		raise MdfeRodoviarioInvalido(f"CPF do condutor inválido: {e}") from e
 
-	return {"xNome": condutor.nome.strip(), "CPF": cpf}
+	return {"xNome": texto_do_leiaute(condutor.nome, 60), "CPF": cpf}
 
 
 def montar_veiculo_tracao(veiculo: Veiculo) -> dict:
@@ -159,14 +160,7 @@ def montar_veiculo_tracao(veiculo: Veiculo) -> dict:
 	grupo["condutor"] = [montar_condutor(c) for c in veiculo.condutores]
 	grupo["tpRod"] = veiculo.tipo_rodado
 
-	if veiculo.tipo_carroceria:
-		if veiculo.tipo_carroceria not in _CARROCERIAS_VALIDAS:
-			raise MdfeRodoviarioInvalido(
-				f"tipo_carroceria deve ser um de {sorted(_CARROCERIAS_VALIDAS)}, "
-				f"recebido {veiculo.tipo_carroceria!r}"
-			)
-
-		grupo["tpCar"] = veiculo.tipo_carroceria
+	grupo["tpCar"] = _carroceria(veiculo)
 
 	if veiculo.uf_licenciamento:
 		grupo["UF"] = veiculo.uf_licenciamento
@@ -174,18 +168,27 @@ def montar_veiculo_tracao(veiculo: Veiculo) -> dict:
 	return grupo
 
 
+def _carroceria(veiculo: Veiculo) -> str:
+	"""`tpCar`, obrigatório na tração e no reboque (`mdfeModalRodoviario_v3.00.xsd`). Cavalo mecânico usa `00`."""
+	if veiculo.tipo_carroceria not in _CARROCERIAS_VALIDAS:
+		raise MdfeRodoviarioInvalido(
+			f"tipo de carroceria deve ser um de {sorted(_CARROCERIAS_VALIDAS)}, "
+			f"recebido {veiculo.tipo_carroceria!r} (placa {veiculo.placa})"
+		)
+
+	return veiculo.tipo_carroceria
+
+
 def montar_veiculo_reboque(veiculo: Veiculo) -> dict:
 	"""Monta um item de `veicReboque` — sem `tpRod`/`condutor`, que só existem em `veicTracao`."""
+	# Só no reboque: na tração, `capKG` é opcional.
+	if not veiculo.capacidade_kg.strip().isdigit():
+		raise MdfeRodoviarioInvalido(
+			f"capacidade do reboque em kg é obrigatória, só com dígitos; recebido {veiculo.capacidade_kg!r}"
+		)
+
 	grupo = _montar_campos_comuns(veiculo)
-
-	if veiculo.tipo_carroceria:
-		if veiculo.tipo_carroceria not in _CARROCERIAS_VALIDAS:
-			raise MdfeRodoviarioInvalido(
-				f"tipo_carroceria deve ser um de {sorted(_CARROCERIAS_VALIDAS)}, "
-				f"recebido {veiculo.tipo_carroceria!r}"
-			)
-
-		grupo["tpCar"] = veiculo.tipo_carroceria
+	grupo["tpCar"] = _carroceria(veiculo)
 
 	if veiculo.uf_licenciamento:
 		grupo["UF"] = veiculo.uf_licenciamento
@@ -199,10 +202,13 @@ def _montar_campos_comuns(veiculo: Veiculo) -> dict:
 	if veiculo.codigo_interno:
 		grupo["cInt"] = veiculo.codigo_interno
 
-	if not veiculo.placa.strip():
+	# O hífen da placa antiga (`ABC-1234`) não passa no padrão do XSD.
+	placa = limpar(veiculo.placa)
+
+	if not placa:
 		raise MdfeRodoviarioInvalido("Veículo precisa de placa")
 
-	grupo["placa"] = veiculo.placa.strip().upper()
+	grupo["placa"] = placa
 
 	if veiculo.renavam:
 		grupo["RENAVAM"] = veiculo.renavam

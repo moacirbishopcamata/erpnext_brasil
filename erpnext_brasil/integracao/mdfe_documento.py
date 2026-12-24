@@ -59,7 +59,7 @@ from erpnext_brasil.integracao.nfe_documento import (
 	_grupo_endereco,
 )
 from erpnext_brasil.integracao.numeracao_fiscal import numero_do_documento
-from erpnext_brasil.setup.campos_documento import RODADO_MDFE_POR_ROTULO
+from erpnext_brasil.setup.campos_documento import CARROCERIA_MDFE_POR_ROTULO, RODADO_MDFE_POR_ROTULO
 
 __all__ = ["empresa_do_shipment", "montar_mdfe_do_documento", "municipio_de_descarga"]
 
@@ -159,28 +159,48 @@ def _peso(shipment) -> Decimal:
 		raise MdfeInvalido(f"peso total inválido em Shipment {shipment.name}", "peso_carga") from erro
 
 
+def _opcao(valor, tabela: dict, rotulo: str, onde: str) -> str:
+	"""O código do leiaute para o texto escolhido no `Select`."""
+	texto = _exigir(valor, rotulo, onde, "veiculo_tracao")
+
+	if texto not in tabela:
+		raise MdfeInvalido(
+			f"{rotulo} {texto!r} em {onde} não é um dos valores {sorted(tabela)}", "veiculo_tracao"
+		)
+
+	return tabela[texto]
+
+
 def _veiculo(shipment, prefixo: str, onde: str, tracao: bool) -> Veiculo:
 	rotulo = "veículo de tração" if tracao else "reboque"
 	placa = _exigir(shipment.get(f"br_placa{prefixo}_mdfe"), f"placa do {rotulo}", onde, "veiculo_tracao")
 	tara = _exigir(shipment.get(f"br_tara{prefixo}_mdfe"), f"tara do {rotulo}", onde, "veiculo_tracao")
 
+	carroceria = _opcao(
+		shipment.get(f"br_carroceria{prefixo}_mdfe"),
+		CARROCERIA_MDFE_POR_ROTULO,
+		f"tipo de carroceria do {rotulo}",
+		onde,
+	)
+
 	if not tracao:
-		return Veiculo(placa=placa, tara=tara)
-
-	rodado = _exigir(shipment.get("br_rodado_mdfe"), "tipo de rodado", onde, "veiculo_tracao")
-
-	if rodado not in RODADO_MDFE_POR_ROTULO:
-		raise MdfeInvalido(
-			f"tipo de rodado {rodado!r} em {onde} não é um dos valores {sorted(RODADO_MDFE_POR_ROTULO)}",
-			"veiculo_tracao",
+		capacidade = _exigir(
+			shipment.get("br_capacidade_reboque_mdfe"), "capacidade do reboque", onde, "veiculo_tracao"
 		)
+		return Veiculo(placa=placa, tara=tara, tipo_carroceria=carroceria, capacidade_kg=capacidade)
 
 	condutor = Condutor(
 		nome=_exigir(shipment.get("br_condutor_nome_mdfe"), "nome do motorista", onde, "veiculo_tracao"),
 		cpf=_exigir(shipment.get("br_condutor_cpf_mdfe"), "CPF do motorista", onde, "veiculo_tracao"),
 	)
 
-	return Veiculo(placa=placa, tara=tara, tipo_rodado=RODADO_MDFE_POR_ROTULO[rodado], condutores=[condutor])
+	return Veiculo(
+		placa=placa,
+		tara=tara,
+		tipo_rodado=_opcao(shipment.get("br_rodado_mdfe"), RODADO_MDFE_POR_ROTULO, "tipo de rodado", onde),
+		tipo_carroceria=carroceria,
+		condutores=[condutor],
+	)
 
 
 def _dados(shipment, ambiente: str, agora: datetime | None) -> DadosMdfe:

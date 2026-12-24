@@ -56,6 +56,7 @@ def _veiculo(**mudancas) -> Veiculo:
 	base = {
 		"placa": "ABC1234",
 		"tara": "8500",
+		"tipo_carroceria": "00",
 		"tipo_rodado": RODADO_CAVALO_MECANICO,
 		"condutores": [Condutor(nome="João da Silva", cpf=CPF_VALIDO)],
 	}
@@ -139,7 +140,7 @@ class TestMontagemValida(unittest.TestCase):
 
 		self.assertEqual(tot["qNFe"], "3")
 		self.assertNotIn("qCTe", tot)
-		self.assertEqual((tot["vCarga"], tot["cUnid"], tot["qCarga"]), ("5000.00", "01", "1200.5"))
+		self.assertEqual((tot["vCarga"], tot["cUnid"], tot["qCarga"]), ("5000.00", "01", "1200.5000"))
 
 	def test_rntrc_veiculo_e_condutor_vao_no_modal(self):
 		modal = _info()["infModal"]

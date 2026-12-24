@@ -87,6 +87,7 @@ from erpnext_brasil.fiscal.documento.estado import JUSTIFICATIVA_MAXIMA, JUSTIFI
 from erpnext_brasil.fiscal.documento.nfe import MODELO_NFCE, NAMESPACE_NFE
 from erpnext_brasil.fiscal.documento.resposta_sefaz import RespostaSefazInvalida
 from erpnext_brasil.fiscal.documento.serializacao import para_xml
+from erpnext_brasil.fiscal.documento.texto import texto_livre
 from erpnext_brasil.fiscal.documento.xml_seguro import ler_xml
 from erpnext_brasil.fiscal.validators import validar_cnpj
 
@@ -160,7 +161,7 @@ def _formatar_id(chave: str, tipo_evento: str, numero_sequencia: int) -> str:
 
 
 def _conferir_justificativa(justificativa: str) -> str:
-	texto = (justificativa or "").strip()
+	texto = texto_livre(justificativa)
 
 	if not (JUSTIFICATIVA_MINIMA <= len(texto) <= JUSTIFICATIVA_MAXIMA):
 		raise EventoInvalido(
@@ -307,7 +308,7 @@ def montar_evento_correcao(
 	`xCondUso` é sempre o texto fixo `XCONDUSO_CCE`, não um parâmetro — o XSD não permite
 	outro valor.
 	"""
-	texto_limpo = (texto_correcao or "").strip()
+	texto_limpo = texto_livre(texto_correcao)
 
 	if not (CORRECAO_MINIMA <= len(texto_limpo) <= CORRECAO_MAXIMA):
 		raise EventoInvalido(

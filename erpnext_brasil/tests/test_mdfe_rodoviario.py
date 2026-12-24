@@ -27,10 +27,22 @@ def _condutor(**kwargs) -> Condutor:
 	return Condutor(**base)
 
 
+def _reboque(**kwargs) -> Veiculo:
+	base = {
+		"placa": "XYZ9876",
+		"tara": "2000",
+		"tipo_carroceria": CARROCERIA_FECHADA_BAU,
+		"capacidade_kg": "20000",
+	}
+
+	return Veiculo(**{**base, **kwargs})
+
+
 def _veiculo_tracao(**kwargs) -> Veiculo:
 	base = {
 		"placa": "ABC1234",
 		"tara": "8500",
+		"tipo_carroceria": "00",
 		"tipo_rodado": RODADO_CAVALO_MECANICO,
 		"condutores": [_condutor()],
 	}
@@ -85,12 +97,30 @@ class TestMontarVeiculoTracao(unittest.TestCase):
 
 		self.assertEqual(grupo["tara"], "0")
 
-	def test_tipo_carroceria_opcional(self):
-		sem_carroceria = montar_veiculo_tracao(_veiculo_tracao())
-		com_carroceria = montar_veiculo_tracao(_veiculo_tracao(tipo_carroceria=CARROCERIA_FECHADA_BAU))
+	def test_carroceria_e_obrigatoria_na_tracao_e_no_reboque(self):
+		"""`tpCar` não tem `minOccurs="0"` no XSD do modal: sem ele o manifesto era recusado."""
+		grupo = montar_veiculo_tracao(_veiculo_tracao(tipo_carroceria=CARROCERIA_FECHADA_BAU))
+		self.assertEqual(grupo["tpCar"], CARROCERIA_FECHADA_BAU)
 
-		self.assertNotIn("tpCar", sem_carroceria)
-		self.assertEqual(com_carroceria["tpCar"], CARROCERIA_FECHADA_BAU)
+		for montar, veiculo in (
+			(montar_veiculo_tracao, _veiculo_tracao(tipo_carroceria="")),
+			(montar_veiculo_reboque, _reboque(tipo_carroceria="")),
+		):
+			with (
+				self.subTest(montar=montar.__name__),
+				self.assertRaisesRegex(MdfeRodoviarioInvalido, "carroceria"),
+			):
+				montar(veiculo)
+
+	def test_capacidade_e_obrigatoria_so_no_reboque(self):
+		self.assertNotIn("capKG", montar_veiculo_tracao(_veiculo_tracao()))
+		self.assertEqual(montar_veiculo_reboque(_reboque())["capKG"], "20000")
+
+		with self.assertRaisesRegex(MdfeRodoviarioInvalido, "capacidade"):
+			montar_veiculo_reboque(_reboque(capacidade_kg=""))
+
+	def test_placa_com_hifen_sai_no_padrao_do_leiaute(self):
+		self.assertEqual(montar_veiculo_tracao(_veiculo_tracao(placa="abc-1234"))["placa"], "ABC1234")
 
 	def test_varios_condutores(self):
 		grupo = montar_veiculo_tracao(_veiculo_tracao(condutores=[_condutor(nome="A"), _condutor(nome="B")]))
@@ -101,7 +131,7 @@ class TestMontarVeiculoTracao(unittest.TestCase):
 class TestMontarVeiculoReboque(unittest.TestCase):
 	def test_sem_tprod_nem_condutor(self):
 		"""veicReboque não tem tpRod nem condutor no XSD — diferente de veicTracao."""
-		reboque = Veiculo(placa="XYZ9876", tara="2000")
+		reboque = _reboque()
 
 		grupo = montar_veiculo_reboque(reboque)
 
@@ -119,7 +149,7 @@ class TestMontarRodo(unittest.TestCase):
 		self.assertNotIn("veicReboque", grupo)
 
 	def test_com_reboque(self):
-		reboque = Veiculo(placa="XYZ9876", tara="2000")
+		reboque = _reboque()
 
 		grupo = montar_rodo("12345678", _veiculo_tracao(), veiculos_reboque=[reboque])
 

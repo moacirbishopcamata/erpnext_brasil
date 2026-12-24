@@ -244,7 +244,8 @@ from erpnext_brasil.fiscal.documento.assinatura import montar_signature
 from erpnext_brasil.fiscal.documento.chave_acesso import ler_chave, validar_chave
 from erpnext_brasil.fiscal.documento.evento import EventoInvalido, assinar_evento
 from erpnext_brasil.fiscal.documento.serializacao import para_xml
-from erpnext_brasil.fiscal.validators import validar_cnpj, validar_cpf_cnpj
+from erpnext_brasil.fiscal.documento.texto import texto_livre
+from erpnext_brasil.fiscal.validators import limpar, validar_cnpj, validar_cpf_cnpj
 
 __all__ = [
 	"DESC_EVENTO_GTV",
@@ -527,7 +528,7 @@ def montar_evento_cancelamento_cte(
 	chave = validar_chave(chave_acesso)
 	lida = ler_chave(chave)
 
-	texto_justificativa = (justificativa or "").strip()
+	texto_justificativa = texto_livre(justificativa)
 
 	if not (JUSTIFICATIVA_MINIMA_CTE <= len(texto_justificativa) <= JUSTIFICATIVA_MAXIMA_CTE):
 		raise EventoInvalido(
@@ -799,8 +800,8 @@ def montar_tomador_epec(tomador: TomadorEpec) -> dict:
 	grupo: dict = {"toma": tomador.papel, "UF": tomador.uf}
 	grupo["CNPJ" if len(documento) == 14 else "CPF"] = documento
 
-	if tomador.inscricao_estadual.strip():
-		grupo["IE"] = tomador.inscricao_estadual.strip()
+	if limpar(tomador.inscricao_estadual):
+		grupo["IE"] = limpar(tomador.inscricao_estadual)
 
 	return {"toma4": grupo}
 
@@ -832,7 +833,7 @@ def montar_evento_epec_cte(
 	chave = validar_chave(chave_acesso)
 	lida = ler_chave(chave)
 
-	texto_justificativa = (justificativa or "").strip()
+	texto_justificativa = texto_livre(justificativa)
 
 	if not (JUSTIFICATIVA_MINIMA_CTE <= len(texto_justificativa) <= JUSTIFICATIVA_MAXIMA_CTE):
 		raise EventoInvalido(
@@ -1061,7 +1062,7 @@ def montar_evento_insucesso_entrega_cte(
 			"tipo_motivo",
 		)
 
-	texto_justificativa = (justificativa_motivo or "").strip()
+	texto_justificativa = texto_livre(justificativa_motivo)
 
 	if tipo_motivo == MOTIVO_INSUCESSO_OUTROS:
 		if not (XJUSTMOTIVO_MINIMO_IE_CTE <= len(texto_justificativa) <= XJUSTMOTIVO_MAXIMO_IE_CTE):
@@ -1227,8 +1228,8 @@ def montar_parte_gtv(parte: ParteGtv) -> dict:
 	grupo: dict = {}
 	grupo["CNPJ" if len(documento) == 14 else "CPF"] = documento
 
-	if parte.inscricao_estadual.strip():
-		grupo["IE"] = parte.inscricao_estadual.strip()
+	if limpar(parte.inscricao_estadual):
+		grupo["IE"] = limpar(parte.inscricao_estadual)
 
 	grupo["UF"] = parte.uf
 	grupo["xNome"] = parte.nome
@@ -1350,7 +1351,7 @@ def montar_evento_prestacao_desacordo_cte(
 	chave = validar_chave(chave_acesso)
 	lida = ler_chave(chave)
 
-	texto_observacao = (observacao or "").strip()
+	texto_observacao = texto_livre(observacao)
 
 	if not (XOBS_MINIMO_DESACORDO_CTE <= len(texto_observacao) <= XOBS_MAXIMO_DESACORDO_CTE):
 		raise EventoInvalido(
@@ -1467,7 +1468,7 @@ def montar_evento_registro_multimodal_cte(
 	chave = validar_chave(chave_acesso)
 	lida = ler_chave(chave)
 
-	texto_registro = (registro or "").strip()
+	texto_registro = texto_livre(registro)
 
 	if not (XREGISTRO_MINIMO_MULTIMODAL_CTE <= len(texto_registro) <= XREGISTRO_MAXIMO_MULTIMODAL_CTE):
 		raise EventoInvalido(

@@ -94,6 +94,17 @@ RODADO_MDFE_POR_ROTULO = {
 """`veicTracao/tpRod` — os seis tipos de rodado da anotação do XSD do MDF-e."""
 OPCOES_RODADO_MDFE = "\n".join(["", *RODADO_MDFE_POR_ROTULO])
 
+CARROCERIA_MDFE_POR_ROTULO = {
+	"Não aplicável": "00",
+	"Aberta": "01",
+	"Fechada/Baú": "02",
+	"Graneleira": "03",
+	"Porta contêiner": "04",
+	"Sider": "05",
+}
+"""`tpCar` da tração e do reboque, obrigatório nos dois (`mdfeModalRodoviario_v3.00.xsd`)."""
+OPCOES_CARROCERIA_MDFE = "\n".join(["", *CARROCERIA_MDFE_POR_ROTULO])
+
 CST_ICMS_CTE = ("00", "20", "40", "41", "51", "90", "SN")
 OPCOES_CST_ICMS_CTE = "\n".join(["", *CST_ICMS_CTE])
 
@@ -523,9 +534,17 @@ def _campos_de_mdfe() -> list[dict]:
 			"insert_after": "br_tara_mdfe",
 		},
 		{
+			"fieldname": "br_carroceria_mdfe",
+			"label": "Tipo de carroceria",
+			"fieldtype": "Select",
+			"options": OPCOES_CARROCERIA_MDFE,
+			"insert_after": "br_rodado_mdfe",
+			"description": "Cavalo mecânico: Não aplicável.",
+		},
+		{
 			"fieldname": "br_coluna_mdfe",
 			"fieldtype": "Column Break",
-			"insert_after": "br_rodado_mdfe",
+			"insert_after": "br_carroceria_mdfe",
 		},
 		{
 			"fieldname": "br_condutor_nome_mdfe",
@@ -555,10 +574,24 @@ def _campos_de_mdfe() -> list[dict]:
 			"insert_after": "br_placa_reboque_mdfe",
 		},
 		{
+			"fieldname": "br_carroceria_reboque_mdfe",
+			"label": "Tipo de carroceria do reboque",
+			"fieldtype": "Select",
+			"options": OPCOES_CARROCERIA_MDFE,
+			"insert_after": "br_tara_reboque_mdfe",
+		},
+		{
+			"fieldname": "br_capacidade_reboque_mdfe",
+			"label": "Capacidade do reboque (kg)",
+			"fieldtype": "Data",
+			"insert_after": "br_carroceria_reboque_mdfe",
+			"description": "Obrigatória no MDF-e quando há reboque. Só dígitos.",
+		},
+		{
 			"fieldname": "br_chave_acesso",
 			"label": "Chave de acesso do MDF-e",
 			"fieldtype": "Data",
-			"insert_after": "br_tara_reboque_mdfe",
+			"insert_after": "br_capacidade_reboque_mdfe",
 			"read_only": 1,
 			"no_copy": 1,
 			"length": 44,

@@ -93,6 +93,9 @@ class TestCamposLidosEstaoDeclarados(unittest.TestCase):
 			"br_placa_mdfe",
 			"br_tara_mdfe",
 			"br_rodado_mdfe",
+			"br_carroceria_mdfe",
+			"br_carroceria_reboque_mdfe",
+			"br_capacidade_reboque_mdfe",
 			"br_condutor_nome_mdfe",
 			"br_condutor_cpf_mdfe",
 			"br_placa_reboque_mdfe",
@@ -124,6 +127,15 @@ class TestCamposLidosEstaoDeclarados(unittest.TestCase):
 					campo["insert_after"] in nomes or campo["insert_after"] == ancora_do_core,
 					f"{campo['fieldname']} insere depois de {campo['insert_after']!r}, que não existe",
 				)
+
+
+class TestSelectDaCarroceria(unittest.TestCase):
+	def test_os_codigos_sao_os_do_modulo_rodoviario(self):
+		from erpnext_brasil.fiscal import mdfe_rodoviario
+
+		self.assertEqual(
+			set(campos_documento.CARROCERIA_MDFE_POR_ROTULO.values()), mdfe_rodoviario._CARROCERIAS_VALIDAS
+		)
 
 
 class TestSelectDoRodado(unittest.TestCase):
