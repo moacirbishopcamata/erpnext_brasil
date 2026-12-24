@@ -23,6 +23,12 @@ PASTA="$HOME/frappe-bench"
 SITE=teste.localhost
 SENHA_DO_BANCO=ci
 
+# Fora do CI, `montar` sobrescreveria o `~/.my.cnf` e mexeria no `~/frappe-bench` de quem o rodasse por engano.
+if [ "${CI:-}" != true ]; then
+	echo "ci_bench.sh só roda no CI (variável CI=true). Na sua máquina: docs/como-rodar.md" >&2
+	exit 2
+fi
+
 aplicar_patches() {
 	# O PostgreSQL não tem suporte oficial na v16 do ERPNext: sem estas correções, falharia por defeito que não é do app.
 	# O 0003 do Frappe só troca versões de bibliotecas, e fica de fora.
@@ -66,6 +72,8 @@ montar() {
 
 	# A instalação e a atualização percorrem caminhos diferentes: o erro 1118 do MariaDB só apareceu no `migrate`.
 	bench --site "$SITE" migrate
+
+	bench --site "$SITE" execute erpnext_brasil.tests_bench._cadastros.preparar_site_novo
 }
 
 testar() {

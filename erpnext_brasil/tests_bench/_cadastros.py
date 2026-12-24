@@ -32,3 +32,21 @@ def garantir_ano_fiscal(ano: str) -> None:
 			"year_end_date": f"{ano}-12-31",
 		}
 	).insert(ignore_permissions=True)
+
+
+def preparar_site_novo() -> None:
+	"""O que o assistente de configuração cria, para o site que o CI monta do zero (`scripts/ci_bench.sh`).
+
+	Todo cliente passa pelo assistente. Os sites de desenvolvimento tinham estes cadastros, e 17 módulos de teste dependiam
+	deles sem declarar: forma de pagamento, tipo de parte, gênero e ano fiscal. O CI mostrou, em 2026-12-24.
+	"""
+	from erpnext.setup.setup_wizard.operations.install_fixtures import install as cadastros_do_erpnext
+	from frappe.desk.page.setup_wizard.install_fixtures import install as cadastros_do_frappe
+
+	cadastros_do_frappe()
+	cadastros_do_erpnext("Brazil")
+
+	for ano in ("2025", "2026", "2027"):
+		garantir_ano_fiscal(ano)
+
+	frappe.db.commit()
