@@ -237,7 +237,8 @@ class TestJson(_EmArquivo, ContratoDeRepositorio, unittest.TestCase):
 		return ja.RepositorioJson(self.pasta / "dados.json")
 
 	def reabrir(self):
-		return ja.RepositorioJson(self.pasta / "dados.json")
+		# Espera folgada pelo mesmo motivo do SQLite, abaixo.
+		return ja.RepositorioJson(self.pasta / "dados.json", espera_da_trava=40)
 
 
 class TestSqlite(_EmArquivo, ContratoDeRepositorio, unittest.TestCase):
