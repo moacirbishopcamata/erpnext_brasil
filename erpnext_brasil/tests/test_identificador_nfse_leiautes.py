@@ -23,6 +23,7 @@ from erpnext_brasil.fiscal.documento.identificador_nfse import (
 	ler_identificador_nfse,
 	montar_identificador_dps,
 	montar_identificador_nfse,
+	serie_do_aplicativo,
 )
 from erpnext_brasil.fiscal.leiaute_nfse import LeiauteNfse
 
@@ -250,6 +251,17 @@ class TestConformidadeAoXsd(unittest.TestCase):
 					.split("</xs:simpleType>")[0]
 				)
 				self.assertEqual(re.search(r'pattern value="([^"]*)"', trecho).group(1), padrao)
+
+
+class TestSerieDoAplicativo(unittest.TestCase):
+	def test_a_mesma_serie_escrita_de_dois_jeitos_e_uma_so(self):
+		self.assertEqual({serie_do_aplicativo(s) for s in ("1", "00001", " 01 ")}, {"1"})
+		self.assertEqual(serie_do_aplicativo("49999"), "49999")
+
+	def test_fora_da_faixa_do_aplicativo_e_recusada(self):
+		for serie in ("", None, "0", "00000", "50000", "70000", "A1", "-1", "1.5", "000001", "\u0661"):
+			with self.subTest(repr(serie)), self.assertRaisesRegex(IdentificadorInvalido, "1 a 49999"):
+				serie_do_aplicativo(serie)
 
 
 if __name__ == "__main__":

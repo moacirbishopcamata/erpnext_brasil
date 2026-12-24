@@ -14,6 +14,7 @@ definições sem duplicar, o que torna seguro rodar a cada `bench migrate`.
 
 from erpnext_brasil.contabil.efd_bloco_0 import TIPOS_ITEM
 from erpnext_brasil.fiscal.codigos.tabelas import ORIGEM_MERCADORIA, opcoes_select
+from erpnext_brasil.fiscal.documento.caminho_nfse import ESCOLHAS as ESCOLHAS_DE_CAMINHO_NFSE
 from erpnext_brasil.fiscal.documento.imposto_item import CSOSN_SUPORTADOS, CST_ICMS_SUPORTADOS
 from erpnext_brasil.fiscal.impostos.ibs_cbs_do_simples import ATIVIDADES
 from erpnext_brasil.fiscal.impostos.pis_cofins import REGIMES_VALIDOS
@@ -979,10 +980,44 @@ def get_custom_fields() -> dict[str, list[dict]]:
 				"description": "Série padrão deste estabelecimento para o modelo 58.",
 			},
 			{
+				"fieldname": "br_secao_nfse",
+				"label": "NFS-e",
+				"fieldtype": "Section Break",
+				"insert_after": "br_serie_mdfe",
+				"collapsible": 1,
+			},
+			{
+				"fieldname": "br_caminho_nfse",
+				"label": "Emissor da NFS-e",
+				"fieldtype": "Select",
+				"options": "\n".join(["", *ESCOLHAS_DE_CAMINHO_NFSE]),
+				"insert_after": "br_secao_nfse",
+				"description": (
+					"Deixe em branco na maioria dos casos: ME, EPP e MEI do Simples emitem pelo emissor nacional. "
+					"Preencha só se a prefeitura informou qual emissor usar e o sistema disser que não sabe."
+				),
+			},
+			{
+				"fieldname": "br_coluna_nfse",
+				"fieldtype": "Column Break",
+				"insert_after": "br_caminho_nfse",
+			},
+			{
+				"fieldname": "br_serie_nfse",
+				"label": "Série da DPS",
+				"fieldtype": "Data",
+				"length": 5,
+				"insert_after": "br_coluna_nfse",
+				"description": (
+					"Número de 1 a 49999, a faixa do aplicativo próprio no emissor nacional. A DPS é a declaração "
+					"que gera a NFS-e."
+				),
+			},
+			{
 				"fieldname": "br_secao_esocial",
 				"label": "eSocial / EFD-Reinf",
 				"fieldtype": "Section Break",
-				"insert_after": "br_serie_mdfe",
+				"insert_after": "br_serie_nfse",
 				"collapsible": 1,
 			},
 			{

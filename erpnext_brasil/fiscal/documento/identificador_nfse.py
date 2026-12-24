@@ -60,9 +60,9 @@ O que este módulo **não** faz
   no módulo 11", com as letras pela representação numérica, mas nem ele nem o Anexo I dão os
   pesos ou o tratamento do resto. `montar_identificador_nfse` **exige** o DV de quem chama,
   que o obtém da própria NFS-e devolvida pela Sefin.
-- **Não confere a faixa da série por tipo de emissor** (regra `E0010`: 1 a 49999 para
-  aplicativo próprio). Um identificador lido pode vir do emissor web; a faixa é regra de quem
-  emite.
+- **Não confere a faixa da série ao montar ou ler** (regra `E0010`: 1 a 49999 para aplicativo
+  próprio). Um identificador lido pode vir do emissor web; a faixa é regra de quem emite, e
+  está em `serie_do_aplicativo`, que o cadastro da empresa usa.
 - **Não valida o código do município** contra a tabela oficial, nem o DV do CNPJ ou do CPF —
   para isso já existe `fiscal/validators.py`.
 
@@ -78,6 +78,7 @@ from erpnext_brasil.fiscal.validators import limpar
 __all__ = [
 	"PREFIXO_DPS",
 	"PREFIXO_NFSE",
+	"SERIE_MAXIMA_DO_APLICATIVO",
 	"TAMANHO_DPS",
 	"TAMANHO_NFSE",
 	"TIPOS_INSCRICAO",
@@ -88,6 +89,7 @@ __all__ = [
 	"ler_identificador_nfse",
 	"montar_identificador_dps",
 	"montar_identificador_nfse",
+	"serie_do_aplicativo",
 ]
 
 PREFIXO_DPS = "DPS"
@@ -104,6 +106,9 @@ TIPO_INSCRICAO_CNPJ = "2"
 
 TIPOS_INSCRICAO = (TIPO_INSCRICAO_CPF, TIPO_INSCRICAO_CNPJ)
 """Domínio do campo de 1 posição: 1 = CPF, 2 = CNPJ (Anexo I, regra `E0004`)."""
+
+SERIE_MAXIMA_DO_APLICATIVO = 49999
+"""De 50000 em diante a série é dos emissores do governo (Anexo I, regra `E0010`)."""
 
 _MUNICIPIO = re.compile(r"[0-9]{7}")
 """`TSCodMunIBGE`."""
@@ -264,6 +269,22 @@ def _serie_em_5(serie: str, leiaute: LeiauteNfse, campo: str) -> str:
 	)
 
 	return limpa.rjust(5, "0")
+
+
+def serie_do_aplicativo(serie: str) -> str:
+	"""A série da DPS emitida por este app, sem zeros à esquerda; recusa a que está fora da faixa.
+
+	Tirar os zeros não é estética: a numeração é controlada por série, e `1` e `00001` são a mesma
+	série para a Sefin. Guardadas como duas, repetiriam o número da DPS.
+	"""
+	limpa = (serie or "").strip()
+	_exigir(
+		bool(re.fullmatch(r"[0-9]{1,5}", limpa)) and 1 <= int(limpa) <= SERIE_MAXIMA_DO_APLICATIVO,
+		f"a série da DPS deve ser um número de 1 a {SERIE_MAXIMA_DO_APLICATIVO}, recebido {serie!r}",
+		"serie",
+	)
+
+	return str(int(limpa))
 
 
 def _numero_sem_enchimento(numero: str, largura: int, padrao: re.Pattern, rotulo: str) -> str:

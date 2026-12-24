@@ -13,8 +13,8 @@ Declarados em `erpnext_brasil/setup/custom_fields.py`, DocType `Company`, seçã
 | Natureza jurídica, CNAE | `br_natureza_juridica`, `br_cnae_principal` | reaproveitar |
 | Certificado A1, senha, ambiente | `br_certificado_a1`, `br_senha_certificado_a1`, `br_ambiente_sefaz` | reaproveitar; o ambiente `1`/`2` da SEFAZ vira o `tpAmb` da DPS (a mesma convenção do XSD) |
 | Município do prestador (código IBGE) | `br_codigo_municipio_ibge` está em `Address`, não em `Company` | reaproveitar via endereço da empresa |
-| **Série da DPS** | não existe (há `br_serie_nfe`, `br_serie_nfce`, `br_serie_cte`, `br_serie_mdfe`) | **declarar** `br_serie_nfse` em `setup/` |
-| **Caminho de emissão** (nacional ou municipal) | não existe | **declarar** em `setup/` |
+| **Série da DPS** | não existe (há `br_serie_nfe`, `br_serie_nfce`, `br_serie_cte`, `br_serie_mdfe`) | declarado em 2026-12-24: `br_serie_nfse` |
+| **Caminho de emissão** (nacional ou municipal) | não existia | declarado em 2026-12-24: `br_caminho_nfse` |
 
 `Item` já tem `br_codigo_servico_lc116` (Data, "Usado na NFS-e. Só se aplica a itens de serviço"), mas hoje só o lê `integracao/efd_dados_cadastrais.py` para a EFD. O código que a DPS pede é outro: o **código de tributação nacional de 6 dígitos** (item, subitem, desdobro; ver `docs/nfse-fontes.md`). **Decisão**: não sobrecarregar o campo da EFD (formato e finalidade diferentes); declarar um campo novo no `Item` para o código nacional.
 

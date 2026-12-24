@@ -7,7 +7,15 @@ import unittest
 from datetime import date, datetime
 
 from erpnext_brasil.fiscal.codigos.municipio import MunicipioInvalido
-from erpnext_brasil.fiscal.documento.caminho_nfse import REGIMES, CaminhoNfse, decidir_caminho
+from erpnext_brasil.fiscal.documento.caminho_nfse import (
+	ESCOLHAS,
+	REGIMES,
+	CaminhoIncoerente,
+	CaminhoNfse,
+	caminho_com_escolha,
+	decidir_caminho,
+)
+from erpnext_brasil.setup.campos import todos_os_campos
 from erpnext_brasil.setup.custom_fields import REGIMES_TRIBUTARIOS
 
 PORTO_VELHO = "1100205"
@@ -90,6 +98,58 @@ class TestEntradas(unittest.TestCase):
 			for dia in (VESPERA, INICIO):
 				with self.subTest(regime=regime, dia=dia):
 					self.assertTrue(decidir_caminho(PORTO_VELHO, regime, dia).motivo)
+
+
+class TestEscolhaDaEmpresa(unittest.TestCase):
+	NACIONAL = "Emissor nacional"
+	MUNICIPAL = "Emissor do município"
+
+	def test_a_tela_oferece_exatamente_as_escolhas_da_regra(self):
+		campo = next(c for c in todos_os_campos()["Company"] if c["fieldname"] == "br_caminho_nfse")
+
+		self.assertEqual(campo["options"].split("\n"), ["", *ESCOLHAS])
+
+	def test_em_branco_vale_a_regra(self):
+		for municipio in (PORTO_VELHO, SAO_PAULO):
+			for regime in (*REGIMES, ""):
+				with self.subTest(municipio=municipio, regime=regime):
+					self.assertEqual(
+						caminho_com_escolha(municipio, regime, INICIO),
+						decidir_caminho(municipio, regime, INICIO),
+					)
+
+	def test_responde_o_que_a_regra_nao_sabe(self):
+		for escolha, esperado in ESCOLHAS.items():
+			with self.subTest(escolha):
+				decisao = caminho_com_escolha(SAO_PAULO, NORMAL, INICIO, escolha)
+
+				self.assertIs(decisao.caminho, esperado)
+				self.assertIn("cadastro da empresa", decisao.motivo)
+
+	def test_contradizer_a_regra_e_recusado(self):
+		for municipio, regime, escolha in (
+			(SAO_PAULO, SIMPLES, self.MUNICIPAL),
+			(PORTO_VELHO, MEI, self.MUNICIPAL),
+			(PORTO_VELHO, NORMAL, self.NACIONAL),
+		):
+			with self.subTest(regime), self.assertRaisesRegex(CaminhoIncoerente, "em branco"):
+				caminho_com_escolha(municipio, regime, INICIO, escolha)
+
+	def test_concordar_com_a_regra_e_aceito(self):
+		decisao = caminho_com_escolha(SAO_PAULO, SIMPLES, INICIO, self.NACIONAL)
+
+		self.assertIn("191/2026", decisao.motivo)
+
+	def test_sem_regime_a_escolha_nao_vale(self):
+		"""A empresa pode ser do Simples, e a escolha municipal seria o caminho errado."""
+		decisao = caminho_com_escolha(SAO_PAULO, "", INICIO, self.MUNICIPAL)
+
+		self.assertIs(decisao.caminho, CaminhoNfse.DESCONHECIDO)
+		self.assertIn("regime", decisao.motivo)
+
+	def test_escolha_que_nao_existe_e_erro(self):
+		with self.assertRaises(ValueError):
+			caminho_com_escolha(SAO_PAULO, NORMAL, INICIO, "Emissor estadual")
 
 
 if __name__ == "__main__":

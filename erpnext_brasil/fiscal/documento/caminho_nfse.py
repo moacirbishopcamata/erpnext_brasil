@@ -42,12 +42,15 @@ from enum import Enum
 from erpnext_brasil.fiscal.codigos.municipio import validar_municipio
 
 __all__ = [
+	"ESCOLHAS",
 	"INICIO_NACIONAL_MEI",
 	"INICIO_NACIONAL_SIMPLES",
 	"MUNICIPIOS_COM_EMISSOR_PROPRIO",
 	"REGIMES",
+	"CaminhoIncoerente",
 	"CaminhoNfse",
 	"DecisaoDeCaminho",
+	"caminho_com_escolha",
 	"decidir_caminho",
 ]
 
@@ -72,6 +75,17 @@ class CaminhoNfse(Enum):
 	NACIONAL = "nacional"
 	MUNICIPAL = "municipal"
 	DESCONHECIDO = "desconhecido"
+
+
+ESCOLHAS = {
+	"Emissor nacional": CaminhoNfse.NACIONAL,
+	"Emissor do município": CaminhoNfse.MUNICIPAL,
+}
+"""Os rótulos de `br_caminho_nfse` na empresa: a resposta de quem perguntou à prefeitura."""
+
+
+class CaminhoIncoerente(ValueError):
+	"""A empresa escolheu um emissor que a regra com fonte contradiz."""
 
 
 @dataclass(frozen=True)
@@ -130,4 +144,34 @@ def decidir_caminho(codigo_municipio: str, regime: str, competencia: date) -> De
 		CaminhoNfse.DESCONHECIDO,
 		f"Não há regra com fonte para o município {codigo_municipio}, regime {regime}, "
 		f"competência {dia:%m/%Y}. Confirme com a prefeitura qual emissor usar.",
+	)
+
+
+def caminho_com_escolha(
+	codigo_municipio: str, regime: str, competencia: date, escolha: str = ""
+) -> DecisaoDeCaminho:
+	"""O caminho, com a escolha do cadastro da empresa preenchendo só o que a regra não sabe.
+
+	Levanta `CaminhoIncoerente` se a escolha contradiz a regra: seguir qualquer uma das duas em silêncio emitiria por
+	um emissor que alguém acredita errado. Sem regime reconhecido a escolha não vale, porque é o regime que diz se
+	havia regra a contradizer.
+	"""
+	decisao = decidir_caminho(codigo_municipio, regime, competencia)
+	escolha = (escolha or "").strip()
+
+	if not escolha:
+		return decisao
+
+	if escolha not in ESCOLHAS:
+		raise ValueError(f"caminho da NFS-e deve ser um de {', '.join(ESCOLHAS)}, recebido {escolha!r}")
+
+	if regime not in REGIMES or decisao.caminho is ESCOLHAS[escolha]:
+		return decisao
+
+	if decisao.caminho is CaminhoNfse.DESCONHECIDO:
+		return DecisaoDeCaminho(ESCOLHAS[escolha], f"Definido no cadastro da empresa: {escolha}.")
+
+	raise CaminhoIncoerente(
+		f"O cadastro da empresa diz {escolha}, mas a regra é outra: {decisao.motivo} "
+		"Deixe o campo em branco para seguir a regra."
 	)

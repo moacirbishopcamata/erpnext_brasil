@@ -977,12 +977,13 @@ Ver [`nfse-estado.md`](nfse-estado.md) e [`nfse-fontes.md`](nfse-fontes.md).
 - 🔴 **Não emite.** Faltam a DPS, a assinatura, o transporte e a tela (change `nfse-e-modais-de-transporte`).
 - 🔴 **Porto Velho, fora do Simples:** o caminho é o municipal, sem manual obtido; a emissão será recusada.
 - 🟡 **Só Porto Velho está mapeado** como município de emissor próprio. Nos outros, quem não é do Simples recebe
-  "desconhecido".
+  "desconhecido", até a empresa preencher o Emissor da NFS-e.
 - 🟡 **O dígito verificador da chave da NFS-e não é conferido:** a documentação diz "módulo 11", sem os pesos.
 - 🟡 **Tabela de INDOP em transição:** o código `030102`, usado em serviço de saúde, muda de "endereço do adquirente"
   (Anexo C) para "local da prestação" (Anexo VII), e o Anexo I v1.02 deixa a data da troca em branco. As duas edições
   estão embarcadas, e falta fonte para decidir qual vale em cada data. Os anexos I e VII também discordam em `050201` e
   `080101`.
+- 🟡 **O emissor e a série da DPS já são conferidos no cadastro da empresa, mas nada os usa para emitir** (tarefa 4.7).
 - 🟡 **As tabelas oficiais da NFS-e ainda não têm quem as use:** `tabelas_nfse.py` espera a montagem da DPS (tarefa 4.3).
 - 🟡 **Boa Esperança do Norte/MT (`5101837`) é recusado:** o Anexo A v1.00 não traz o município.
 - 🟡 **A conversão dos anexos da NFS-e não roda no CI:** depende de `ANEXOS_NFSE_DIR`. O CI confere só o hash dos CSV.

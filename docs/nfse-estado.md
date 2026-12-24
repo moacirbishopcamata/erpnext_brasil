@@ -13,6 +13,12 @@ Levantado em 2026-09-06.
 >
 > **2026-12-24.** As tabelas oficiais (anexos A, B, C e VII) também estão no app, em
 > `fiscal/codigos/tabelas_nfse.py`. O item 7 de "O que falta" e o fim de "Fontes", abaixo, são anteriores a isso.
+> A empresa ganhou a seção **NFS-e**, com dois campos, lidos por `integracao/configuracao_nfse.py`:
+>
+> - **Emissor da NFS-e** (`br_caminho_nfse`): fica em branco quando a regra decide. Preenchido, só responde o que a
+>   regra não sabe; se a contradiz, é recusado ao salvar (código 1106) e de novo na leitura, pela competência.
+> - **Série da DPS** (`br_serie_nfse`): de 1 a 49999 (regra `E0010`), guardada sem zeros à esquerda, porque `1` e
+>   `00001` são a mesma série. Fora da faixa, é recusada (código 1105).
 
 ## ⚠️ O achado que muda o desenho
 

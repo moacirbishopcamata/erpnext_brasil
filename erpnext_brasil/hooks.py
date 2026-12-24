@@ -136,6 +136,7 @@ doc_events = {
 			"erpnext_brasil.integracao.party.validar_ie",
 			"erpnext_brasil.integracao.ente_publico.classificar_parte",
 			"erpnext_brasil.integracao.certificado_a1.exigir_certificado_privado",
+			"erpnext_brasil.integracao.configuracao_nfse.conferir_nfse_da_empresa",
 		]
 	},
 	"Customer": {
