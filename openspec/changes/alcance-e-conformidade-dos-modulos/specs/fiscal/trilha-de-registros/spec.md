@@ -5,7 +5,7 @@ Preserva os registros que provam o que o sistema enviou ao fisco e o que ainda f
 ## ADDED Requirements
 
 ### Requirement: Pendência em aberto não pode ser apagada
-O sistema SHALL recusar a exclusão de pendência de NFC-e que não esteja autorizada, para qualquer usuário, inclusive o administrador, e SHALL dizer o que falta fazer.
+O sistema SHALL recusar a exclusão de pendência de NFC-e que não esteja autorizada, ou cuja primeira nota ainda não esteja resolvida, para qualquer usuário, inclusive o administrador, e SHALL dizer o que falta fazer.
 
 #### Scenario: Pendência rejeitada
 - **WHEN** o administrador tenta apagar uma pendência rejeitada
@@ -15,9 +15,13 @@ O sistema SHALL recusar a exclusão de pendência de NFC-e que não esteja autor
 - **WHEN** qualquer usuário tenta apagar uma pendência denegada
 - **THEN** a exclusão é recusada
 
-#### Scenario: Pendência autorizada
-- **WHEN** um usuário com permissão apaga uma pendência já autorizada
+#### Scenario: Pendência autorizada e sem nada em aberto
+- **WHEN** um usuário com permissão apaga uma pendência já autorizada, cuja primeira nota não existiu ou está resolvida
 - **THEN** a exclusão é aceita
+
+#### Scenario: Pendência autorizada com a primeira nota por resolver
+- **WHEN** qualquer usuário tenta apagar uma pendência autorizada cuja primeira nota ainda precisa ser consultada, cancelada, inutilizada ou conferida
+- **THEN** a exclusão é recusada, com a situação da primeira nota na mensagem
 
 ### Requirement: O evento guarda o que foi enviado
 O sistema SHALL guardar, no registro de cada evento de NF-e, NFC-e, CT-e e MDF-e, o XML assinado que foi enviado, em todos os desfechos em que houve envio, inclusive na falta de resposta.

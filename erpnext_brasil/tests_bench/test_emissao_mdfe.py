@@ -35,6 +35,7 @@ MODULOS_COBERTOS = ("emissao_mdfe", "guarda_de_relogio")
 """Declarados, não inferidos — ver `scripts/cobertura_de_bench.py`."""
 
 PROTOCOLO = "311260000000001"
+EVENTO_ASSINADO = "<eventoMDFe>assinado</eventoMDFe>"
 
 
 class TransporteFalso:
@@ -45,6 +46,8 @@ class TransporteFalso:
 	consultas = 0
 	consulta = None
 	eventos = 0
+	ao_assinar = None
+	"""Como no transporte real: quem registra o evento o define antes de enviar."""
 
 	def __init__(self, *args, **kwargs):
 		pass
@@ -81,6 +84,7 @@ class TransporteFalso:
 		return type(self).consulta
 
 	def transmitir_evento_mdfe(self, evento, chave_acesso):
+		self.ao_assinar(EVENTO_ASSINADO)
 		type(self).eventos += 1
 
 		if type(self).resposta == "pendente":

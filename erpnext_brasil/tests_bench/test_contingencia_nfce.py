@@ -75,8 +75,13 @@ def _autorizada(codigo: str = "100", protocolo: str = "111260000000009") -> Resp
 	return RespostaTransmissao(codigo=codigo, mensagem="Autorizado", autorizacao=autorizacao)
 
 
+EVENTO_ASSINADO = "<evento>assinado</evento>"
+
+
 class Sefaz:
 	"""O que a SEFAZ responde a cada operação. Exceção é levantada; o resto, devolvido."""
+
+	ao_assinar = None
 
 	def __init__(self, **respostas):
 		self.respostas = respostas
@@ -98,6 +103,8 @@ class Sefaz:
 		return self._responder("consultar", chave)
 
 	def cancelar(self, chave, protocolo, justificativa, substituta=""):
+		self.ao_assinar(EVENTO_ASSINADO)
+
 		return self._responder("cancelar", chave, protocolo, substituta)
 
 	def inutilizar(self, **faixa):
@@ -485,9 +492,16 @@ class TestContingenciaNfce(FrappeTestCase):
 			primeira_nota_nfce.resolver_primeira_nota(pendencia.name, JUSTIFICATIVA)
 
 		frappe.db.rollback()
-		rastro = {"documento": venda, "tipo": "Cancelamento", "codigo_status": "501"}
 		self.assertEqual(self._pendencia(venda).primeira_nota, "Cancelar na SEFAZ")
-		self.assertTrue(frappe.db.exists("Transmissao Fiscal", rastro))
+		self.assertEqual(self._cancelamento(pendencia), ("Rejeitado", "501", EVENTO_ASSINADO))
+
+	def _cancelamento(self, pendencia) -> tuple:
+		"""O único registro de cancelamento da primeira nota."""
+		filtros = {"chave_acesso": pendencia.chave_primeira, "tipo": "Cancelamento"}
+		campos = ["situacao", "codigo_status", "xml_enviado"]
+		(registro,) = frappe.get_all("Transmissao Fiscal", filtros, campos)
+
+		return registro.situacao, registro.codigo_status or "", registro.xml_enviado
 
 	def test_cancelamento_sem_resposta_volta_a_consultar_a_primeira_nota(self):
 		"""Aceito sem a resposta chegar, o cancelamento repetido seria recusado, e a pendência nunca fecharia."""
@@ -500,9 +514,11 @@ class TestContingenciaNfce(FrappeTestCase):
 
 		frappe.db.rollback()
 		self.assertEqual(self._pendencia(venda).primeira_nota, "A consultar")
+		self.assertEqual(self._cancelamento(pendencia), ("Pendente", "", EVENTO_ASSINADO))
 
 		self._rodar(consultar=ResultadoConsulta("101", "Cancelada", "101", "1"))
 		self.assertEqual(self._pendencia(venda).primeira_nota, "Resolvida")
+		self.assertEqual(self._cancelamento(pendencia), ("Cancelado", "101", EVENTO_ASSINADO))
 
 	def test_primeira_nota_que_nao_consta_tem_o_numero_inutilizado(self):
 		venda, resultado = self._em_contingencia()
@@ -754,8 +770,29 @@ class TestContingenciaNfce(FrappeTestCase):
 
 		self._rodar(transmitir=_autorizada(), consultar=NAO_CONSTA)
 		self.assertEqual(self._pendencia(venda).situacao, "Autorizada")
+
+		with self.assertRaisesRegex(frappe.ValidationError, "primeira nota"):
+			frappe.delete_doc(PENDENCIA, nome, ignore_permissions=True, force=True)
+
+		frappe.db.set_value(PENDENCIA, nome, "primeira_nota", "Resolvida")
 		frappe.delete_doc(PENDENCIA, nome, ignore_permissions=True, force=True)
 		self.assertFalse(frappe.db.exists(PENDENCIA, nome))
+
+	def test_rejeitada_e_denegada_nao_se_apagam_nem_pelo_administrator(self):
+		venda, _ = self._em_contingencia()
+		nome = self._pendencia(venda).name
+		self.assertEqual(frappe.session.user, "Administrator")
+
+		for situacao in ("Rejeitada", "Denegada"):
+			with self.subTest(situacao=situacao):
+				frappe.db.set_value(PENDENCIA, nome, "situacao", situacao)
+				frappe.db.commit()
+
+				with self.assertRaisesRegex(frappe.ValidationError, "nota válida"):
+					frappe.delete_doc(PENDENCIA, nome, ignore_permissions=True, force=True)
+
+				frappe.db.rollback()
+				self.assertTrue(frappe.db.exists(PENDENCIA, nome))
 
 	def test_a_pendencia_nao_aceita_dizer_que_houve_e_que_nao_houve(self):
 		venda, _ = self._em_contingencia()

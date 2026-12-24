@@ -50,9 +50,10 @@ def enviar_evento_cte(
 			f"(ambiente {contexto.ambiente!r})"
 		)
 
-	assinado = assinar_evento_cte(evento, assinador)
-	envelope = montar_envelope_evento(para_xml(assinado), codigo_da_uf(contexto.uf))
+	assinado = para_xml(assinar_evento_cte(evento, assinador))
+	envelope = montar_envelope_evento(assinado, codigo_da_uf(contexto.uf))
 
+	contexto.entregar_assinado(assinado)
 	corpo = contexto.postar(url, envelope, content_type_evento())
 
 	retorno = interpretar_retorno_evento_cte(corpo)

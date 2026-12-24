@@ -208,6 +208,18 @@ class SituacaoDaPrimeiraNota(Enum):
 	"""O disjuntor mandou a venda direto para a contingência: não há primeira nota nem número a inutilizar."""
 
 
+def pode_ser_apagada(situacao: SituacaoDaPendencia, primeira_nota: SituacaoDaPrimeiraNota) -> bool:
+	"""A pendência já cumpriu o que devia: a nota do cupom vale, e a primeira não deixou nada a fazer.
+
+	Rejeitada ou denegada, o cupom entregue continua sem nota. Com a primeira nota por cancelar, a venda paga imposto
+	duas vezes. Apagar em qualquer desses casos esconderia a obrigação.
+	"""
+	return situacao is SituacaoDaPendencia.AUTORIZADA and primeira_nota in (
+		SituacaoDaPrimeiraNota.NAO_HOUVE,
+		SituacaoDaPrimeiraNota.RESOLVIDA,
+	)
+
+
 SERVICO_PARALISADO = frozenset({"108", "109"})
 """cStat "Serviço Paralisado" (momentaneamente e sem previsão): a SEFAZ responde só para dizer que não atende."""
 

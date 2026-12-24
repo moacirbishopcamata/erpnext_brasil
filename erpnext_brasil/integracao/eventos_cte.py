@@ -18,9 +18,6 @@ antes do `throw` — e três diferenças que vêm do leiaute do CT-e:
 **Não reenvia o que já foi aceito**: cancelar um CT-e já cancelado recusa antes de assinar ou
 chamar a SEFAZ.
 
-`xml_enviado` fica vazio, como em `eventos_nfe.py`: o evento é montado e assinado dentro do
-transporte, que não o devolve. O `xml_retorno` é gravado normalmente.
-
 Estado de verificação: camada Frappe, **não** exercitada contra a SEFAZ real.
 """
 

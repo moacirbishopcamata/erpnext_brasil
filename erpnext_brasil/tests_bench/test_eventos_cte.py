@@ -39,6 +39,7 @@ MODULOS_COBERTOS = ("eventos_cte",)
 
 PROTOCOLO_EVENTO = "311260000077777"
 JUSTIFICATIVA = "Erro de digitação no valor da prestação de serviço."
+EVENTO_ASSINADO = "<eventoCTe>assinado</eventoCTe>"
 CORRECAO = [{"grupo_alterado": "ide", "campo_alterado": "natOp", "valor_alterado": "Frete"}]
 OUTRA_CORRECAO = [{**CORRECAO[0], "valor_alterado": "Frete rodoviário"}]
 
@@ -48,6 +49,9 @@ class TransporteDeEventoFalso:
 
 	modo = "registrado"
 	consulta = None
+	ao_assinar = None
+	"""Como no transporte real: quem registra o evento o define antes de enviar."""
+
 	eventos: ClassVar[list] = []
 
 	def consultar(self, chave):
@@ -63,6 +67,7 @@ class TransporteDeEventoFalso:
 		return False
 
 	def transmitir_evento_cte(self, evento, chave):
+		self.ao_assinar(EVENTO_ASSINADO)
 		type(self).eventos.append(evento)
 
 		if type(self).modo == "duplicado" and len(type(self).eventos) == 1:
@@ -159,6 +164,23 @@ class TestEventosCte(FrappeTestCase):
 		self.assertEqual([r.situacao for r in registros], ["Cancelado"])
 		self.assertEqual(registros[0].protocolo, PROTOCOLO_EVENTO)
 		self.assertEqual(registros[0].chave_acesso, resultado["chave_acesso"])
+
+	def test_o_xml_enviado_fica_guardado_em_todos_os_desfechos(self):
+		for modo in ("registrado", "rejeitado", "sem resposta"):
+			with self.subTest(modo=modo):
+				fatura = self._fatura_autorizada()
+				TransporteDeEventoFalso.modo = modo
+
+				if modo == "registrado":
+					cancelar_cte("Sales Invoice", fatura.name, JUSTIFICATIVA)
+				else:
+					args = ("Sales Invoice", fatura.name, JUSTIFICATIVA)
+					self.assertRaises(frappe.ValidationError, cancelar_cte, *args)
+					frappe.db.rollback()
+
+				filtros = {"documento": fatura.name, "tipo": "Cancelamento"}
+				guardados = frappe.get_all("Transmissao Fiscal", filtros, pluck="xml_enviado")
+				self.assertEqual(guardados, [EVENTO_ASSINADO])
 
 	def test_nao_cancela_duas_vezes(self):
 		fatura = self._fatura_autorizada()

@@ -45,11 +45,6 @@ de programa. Quem tentou cancelar precisa poder ler o que a SEFAZ respondeu.
 
 ⚠️ O que **não** está aqui, declarado
 -------------------------------------------
-- **`xml_enviado` fica vazio nestes registros.** O XML do evento é montado dentro do
-  `TransporteSefaz`, que não o devolve. Trazê-lo até aqui exigiria montar o evento fora do
-  transporte — e então duplicar o ciclo de vida do certificado que `contexto_sefaz.py`
-  proíbe explicitamente de duplicar. Preferiu-se um campo vazio e declarado a uma
-  duplicação que vaza chave privada em disco. O `xml_retorno` é gravado normalmente.
 - **O documento do ERPNext não é marcado como cancelado.** Não existe campo declarado para
   a situação fiscal, e gravar atributo não declarado num `Document` do Frappe **some no
   save, sem erro** — foi assim que 31 campos ficaram inertes (gap 1.2-bis). A situação vive

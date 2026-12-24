@@ -27,9 +27,6 @@ recusa antes de chamar a SEFAZ. Evento recusado fica registrado como `Rejeitado`
 Os demais eventos (condutor, inclusão de DF-e, pagamento…) **não ganham gatilho nesta mudança** — ver a
 tarefa 5.6 e `docs/mdfe-estado.md`.
 
-`xml_enviado` fica vazio, como em `eventos_nfe.py`: o evento é montado e assinado dentro do transporte,
-que não o devolve. O `xml_retorno` é gravado normalmente.
-
 Estado de verificação: camada Frappe, exercitada por `tests_bench/test_eventos_mdfe.py` com o transporte
 trocado por um duplo; **não** testada contra a SEFAZ real.
 """

@@ -67,6 +67,7 @@ def enviar_evento(
 	xml_interno = para_xml(envelope)
 	soap = montar_envelope("RecepcaoEvento", xml_interno)
 
+	contexto.entregar_assinado(para_xml(evento_assinado))
 	resultado = interpretar_retorno_evento(extrair_resultado(contexto.postar(url, soap)))
 
 	if resultado.homologado:

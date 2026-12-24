@@ -161,12 +161,16 @@ def recusar_nao_autorizado(resposta, registro: str, documento_fiscal: str) -> No
 
 
 def registrar_evento(
-	doc, tipo: str, resposta, ambiente: str, chave: str, situacao: str, company: str | None = None
+	doc,
+	tipo: str,
+	resposta,
+	ambiente: str,
+	chave: str,
+	situacao: str,
+	company: str | None = None,
+	xml_enviado: str = "",
 ) -> str:
-	"""Grava o `Transmissao Fiscal` do evento em qualquer desfecho. Devolve o nome do registro.
-
-	`xml_enviado` fica vazio de propósito: o evento é montado e assinado dentro do transporte, que não o devolve.
-	"""
+	"""Grava o `Transmissao Fiscal` do evento em qualquer desfecho. Devolve o nome do registro."""
 	autorizacao = resposta.autorizacao
 
 	registro = frappe.get_doc(
@@ -182,6 +186,7 @@ def registrar_evento(
 			"codigo_status": resposta.codigo,
 			"mensagem": resposta.mensagem,
 			"protocolo": autorizacao.protocolo if autorizacao else "",
+			"xml_enviado": xml_enviado,
 			"xml_retorno": frappe.as_json(resposta.bruto),
 		}
 	)

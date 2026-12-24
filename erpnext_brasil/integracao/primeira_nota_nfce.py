@@ -13,15 +13,18 @@ import frappe
 from frappe import _
 
 from erpnext_brasil.fiscal.contingencia_nfce import (
+	AUTORIZADA,
+	CANCELADA,
 	SituacaoDaPendencia,
 	SituacaoDaPrimeiraNota,
 	situacao_da_primeira_nota,
 )
 from erpnext_brasil.fiscal.documento.chave_acesso import ler_chave
 from erpnext_brasil.fiscal.documento.nfe import MODELO_NFCE
-from erpnext_brasil.fiscal.documento.porta import SefazSemResposta
+from erpnext_brasil.fiscal.documento.porta import RespostaTransmissao, SefazSemResposta
 from erpnext_brasil.fiscal.documento.transmissao_registro import (
 	SITUACAO_CANCELADO,
+	SITUACAO_PENDENTE,
 	SITUACAO_REJEITADO,
 	TIPO_CANCELAMENTO,
 )
@@ -31,6 +34,7 @@ from erpnext_brasil.integracao.eventos_nfe import abrir_transporte
 from erpnext_brasil.integracao.inutilizacao_fiscal import inutilizar_faixa
 from erpnext_brasil.integracao.registro_de_transmissao import registrar_evento
 from erpnext_brasil.integracao.serie_fiscal import numeros_fechados
+from erpnext_brasil.integracao.tentativa_fiscal import concluir_tentativa, tentativas_em_aberto
 
 __all__ = ["consultar_primeira_nota", "resolver_primeira_nota"]
 
@@ -60,11 +64,28 @@ def consultar_primeira_nota(name: str) -> tuple[bool, str]:
 
 	pendencia.update({"primeira_nota": situacao.value, "protocolo_primeira": consulta.protocolo})
 	pendencia.save(ignore_permissions=True)
+	_concluir_cancelamentos(pendencia, consulta)
 
 	if situacao is SituacaoDaPrimeiraNota.RESOLVIDA:
 		return True, ""
 
 	return True, _("Primeira nota sem resposta: {0}").format(_(situacao.value))
+
+
+def _concluir_cancelamentos(pendencia, consulta) -> None:
+	"""Dá desfecho ao cancelamento que ficou sem resposta, quando a consulta mostra se ele foi registrado."""
+	if consulta.codigo in CANCELADA:
+		situacao, mensagem = SITUACAO_CANCELADO, consulta.mensagem
+	elif consulta.codigo in AUTORIZADA:
+		situacao = SITUACAO_REJEITADO
+		mensagem = _("O cancelamento não consta na consulta à SEFAZ ({0}).").format(consulta.mensagem)
+	else:
+		return
+
+	venda = frappe._dict(doctype=pendencia.tipo_documento, name=pendencia.documento)
+
+	for aberta in tentativas_em_aberto(venda, TIPO_CANCELAMENTO, chave_acesso=pendencia.chave_primeira):
+		concluir_tentativa(aberta, RespostaTransmissao(consulta.codigo, mensagem), situacao)
 
 
 @frappe.whitelist(methods=["POST"])
@@ -95,7 +116,22 @@ def _cancelar(pendencia, venda, justificativa: str) -> None:
 			_("A nota em contingência não foi autorizada, e só uma autorizada pode substituir a primeira.")
 		)
 
+	enviado: list[str] = []
+
+	def registrar(resposta, situacao: str) -> str:
+		return registrar_evento(
+			venda,
+			TIPO_CANCELAMENTO,
+			resposta,
+			pendencia.ambiente,
+			pendencia.chave_primeira,
+			situacao,
+			xml_enviado="".join(enviado),
+		)
+
 	with abrir_transporte(pendencia.chave_primeira, pendencia.company, pendencia.ambiente) as transporte:
+		transporte.ao_assinar = enviado.append
+
 		try:
 			resposta = transporte.cancelar(
 				pendencia.chave_primeira,
@@ -104,19 +140,14 @@ def _cancelar(pendencia, venda, justificativa: str) -> None:
 				substituta=pendencia.chave_acesso,
 			)
 		except SefazSemResposta as falha:
+			registrar(RespostaTransmissao("", str(falha)), SITUACAO_PENDENTE)
 			_voltar_a_consultar(pendencia, falha)
 
 	if resposta.codigo in JA_REGISTRADO:
+		registrar(resposta, SITUACAO_PENDENTE)
 		_voltar_a_consultar(pendencia, f"{resposta.codigo} {resposta.mensagem}")
 
-	registro = registrar_evento(
-		venda,
-		TIPO_CANCELAMENTO,
-		resposta,
-		pendencia.ambiente,
-		pendencia.chave_primeira,
-		SITUACAO_CANCELADO if resposta.autorizada else SITUACAO_REJEITADO,
-	)
+	registro = registrar(resposta, SITUACAO_CANCELADO if resposta.autorizada else SITUACAO_REJEITADO)
 
 	if not resposta.autorizada:
 		frappe.db.commit()

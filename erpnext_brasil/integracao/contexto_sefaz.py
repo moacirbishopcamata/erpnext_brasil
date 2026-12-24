@@ -17,6 +17,7 @@ outro ambiente, não ajustar este. `TransporteSefaz` é quem monta — os módul
 só recebem e usam, nunca constroem um `ContextoSefaz` sozinhos.
 """
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -55,6 +56,12 @@ class ContextoSefaz:
 	sessao_http: object
 	arquivo_cert: Path
 	arquivo_chave: Path
+	ao_assinar: Callable[[str], None] | None = None
+	"""Recebe o XML assinado do evento antes de a requisição sair: depois, uma queda o perderia."""
+
+	def entregar_assinado(self, xml: str) -> None:
+		if self.ao_assinar is not None:
+			self.ao_assinar(xml)
 
 	def postar(
 		self, url: str, envelope: str, content_type: str = "application/soap+xml; charset=utf-8"

@@ -141,11 +141,10 @@ transferência de megabytes por clique.
 
 ## O que **não** está aqui, declarado
 
-- **`xml_enviado` fica vazio nos registros de evento.** O XML é montado dentro do
-  `TransporteSefaz`, que não o devolve. Trazê-lo até o adaptador exigiria montar o evento
-  fora do transporte e duplicar o ciclo de vida do certificado que `contexto_sefaz.py`
-  proíbe duplicar — preferiu-se um campo vazio e declarado a uma duplicação que vaza chave
-  privada em disco. O `xml_retorno` é gravado normalmente.
+- ~~`xml_enviado` fica vazio nos registros de evento~~ — resolvido em 2026-12-24. O transporte
+  continua montando e assinando o evento, mas entrega o XML assinado a quem definiu `ao_assinar`,
+  **antes** de enviar; `tentativa_fiscal.guardar_enviado` o grava e confirma. Assim, o evento sem
+  resposta também fica guardado. Os registros anteriores a essa data continuam sem o XML.
 - **O documento do ERPNext não é marcado como cancelado.** Não existe campo declarado para
   a situação fiscal, e gravar atributo não declarado num `Document` **some no save, sem
   erro** — foi assim que 31 campos ficaram inertes. A situação vive no `Transmissao

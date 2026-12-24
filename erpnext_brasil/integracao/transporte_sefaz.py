@@ -105,6 +105,8 @@ class TransporteSefaz:
 		# Proteção contra o consumo indevido: a docstring do módulo diz por que são injetados.
 		self._guarda = guarda
 		self._registrador = registrador
+		# Quem abre a tentativa de um evento o define, para guardar o XML assinado antes do envio.
+		self.ao_assinar = None
 		# O ciclo de vida dos PEM vive em `ArquivosTls`, que o eSocial também usa.
 		self._tls = ArquivosTls(self._chave, self._certificado)
 
@@ -158,6 +160,7 @@ class TransporteSefaz:
 			sessao_http=self._sessao_http(),
 			arquivo_cert=self._tls.cert,
 			arquivo_chave=self._tls.chave,
+			ao_assinar=self.ao_assinar,
 		)
 
 	def _registrar(self, resposta):

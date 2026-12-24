@@ -44,9 +44,10 @@ def enviar_evento_mdfe(
 			f"Não há endpoint confirmado para {SERVICO_EVENTO!r} do MDF-e (ambiente {contexto.ambiente!r})"
 		)
 
-	assinado = assinar_evento_mdfe(evento, assinador)
-	envelope = montar_envelope(SERVICO_EVENTO, para_xml(assinado), codigo_da_uf(contexto.uf))
+	assinado = para_xml(assinar_evento_mdfe(evento, assinador))
+	envelope = montar_envelope(SERVICO_EVENTO, assinado, codigo_da_uf(contexto.uf))
 
+	contexto.entregar_assinado(assinado)
 	corpo = contexto.postar(url, envelope, content_type(SERVICO_EVENTO))
 
 	retorno = interpretar_retorno_evento_mdfe(corpo)

@@ -34,6 +34,7 @@ from erpnext_brasil.integracao.registro_de_transmissao import (
 __all__ = [
 	"abrir_tentativa",
 	"concluir_tentativa",
+	"guardar_enviado",
 	"tentativas_em_aberto",
 	"transmitir_tentativa",
 	"travar_documento",
@@ -113,6 +114,16 @@ def _conferir_que_ainda_e_minha(doc, registro) -> None:
 				"Outra requisição assumiu esta operação de {0}. Recarregue a página para ver o resultado."
 			).format(doc.name)
 		)
+
+
+def guardar_enviado(doc, registro, xml: str) -> None:
+	"""Confirma na tentativa o XML assinado, já no fim da montagem e antes de a requisição sair.
+
+	O `commit` solta a trava do documento: ela é retomada, e quem perdeu a vez nesse instante para antes de enviar.
+	"""
+	registro.db_set("xml_enviado", xml)
+	frappe.db.commit()
+	_conferir_que_ainda_e_minha(doc, registro)
 
 
 def transmitir_tentativa(registro, enviar: Callable[[], RespostaTransmissao]):

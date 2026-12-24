@@ -34,8 +34,8 @@ from frappe.model.document import Document
 from erpnext_brasil.fiscal.contingencia_nfce import (
 	SituacaoDaPendencia,
 	SituacaoDaPrimeiraNota,
-	deve_tentar_autorizar,
 	exige_tratamento_humano,
+	pode_ser_apagada,
 	transmitir_ate,
 )
 
@@ -63,13 +63,24 @@ class PendenciaNfce(Document):
 		self.exige_tratamento = int(exige_tratamento_humano(self._situacao()))
 
 	def on_trash(self) -> None:
-		"""A pendente é a única coisa que leva à SEFAZ o cupom já entregue. Vale para todos, até o Administrator."""
-		if deve_tentar_autorizar(self._situacao()):
+		"""Com a obrigação em aberto ninguém apaga, nem o Administrator: ela sumiria sem ter sido cumprida."""
+		situacao, primeira = self._situacao(), SituacaoDaPrimeiraNota(self.primeira_nota)
+
+		if pode_ser_apagada(situacao, primeira):
+			return
+
+		if situacao is not SituacaoDaPendencia.AUTORIZADA:
 			frappe.throw(
-				_(
-					"A NFC-e {0} ainda não foi transmitida à SEFAZ, e o cupom já foi entregue. Transmita antes."
-				).format(self.name)
+				_("A pendência {0} está {1}: o cupom foi entregue e ainda não tem nota válida.").format(
+					self.name, _(situacao.value)
+				)
 			)
+
+		frappe.throw(
+			_("A primeira nota da pendência {0} ainda não foi resolvida: {1}.").format(
+				self.name, _(primeira.value)
+			)
+		)
 
 	def _situacao(self) -> SituacaoDaPendencia:
 		"""A situação como valor do domínio.

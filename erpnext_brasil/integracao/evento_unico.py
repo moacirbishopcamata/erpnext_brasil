@@ -20,6 +20,7 @@ registro falso, porque é a consulta que decide.
 
 from collections.abc import Callable
 from dataclasses import dataclass
+from functools import partial
 
 import frappe
 from frappe import _
@@ -39,6 +40,7 @@ from erpnext_brasil.integracao.tentativa_fiscal import (
 	DOCTYPE,
 	abrir_tentativa,
 	concluir_tentativa,
+	guardar_enviado,
 	tentativas_em_aberto,
 	transmitir_tentativa,
 )
@@ -157,6 +159,8 @@ def _enviar(alvo: _Alvo, enviar, sequencia: int, texto: str):
 	registro = abrir_tentativa(
 		alvo.doc, alvo.evento.tipo, alvo.ambiente, alvo.chave, alvo.company, justificativa=texto
 	)
+
+	alvo.transporte.ao_assinar = partial(guardar_enviado, alvo.doc, registro)
 
 	return registro, transmitir_tentativa(registro, lambda: enviar(sequencia))
 

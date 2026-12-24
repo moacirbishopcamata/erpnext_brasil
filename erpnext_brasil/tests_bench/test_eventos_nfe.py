@@ -31,6 +31,7 @@ from erpnext_brasil.tests_bench.test_registro_de_transmissao import conexao_cons
 MODULOS_COBERTOS = ("eventos_nfe", "evento_unico", "tentativa_fiscal")
 
 JUSTIFICATIVA = "Pedido cancelado pelo cliente"
+EVENTO_ASSINADO = "<evento>assinado</evento>"
 
 
 class TransporteDeEvento:
@@ -38,6 +39,9 @@ class TransporteDeEvento:
 	consulta = None
 	enviados = 0
 	observar = None
+	ao_assinar = None
+	"""Como no transporte real: quem registra o evento o define antes de enviar."""
+
 	cartas: ClassVar[list] = []
 
 	def __init__(self, *args, **kwargs):
@@ -56,6 +60,9 @@ class TransporteDeEvento:
 		return self.consulta
 
 	def cancelar(self, chave, protocolo, justificativa):
+		if not isinstance(self.resposta, EventoInvalido | NadaEnviado):
+			self.ao_assinar(EVENTO_ASSINADO)
+
 		type(self).enviados += 1
 
 		if type(self).observar:
@@ -207,6 +214,7 @@ class TestEventosNfe(emissao.TestEmissaoNfe):
 		def observar():
 			with outra_conexao():
 				visto["registros"] = self._registros("Cancelamento")
+				visto["xml"] = self._xml_guardado()
 				visto["livre"] = conexao_consegue_travar("Sales Invoice", self.fatura)
 
 		TransporteDeEvento.observar = staticmethod(observar)
@@ -215,7 +223,44 @@ class TestEventosNfe(emissao.TestEmissaoNfe):
 		self.assertEqual(
 			[(r.situacao, r.justificativa) for r in visto["registros"]], [("Pendente", JUSTIFICATIVA)]
 		)
+		self.assertEqual(visto["xml"], [EVENTO_ASSINADO], "uma queda agora perderia o que foi enviado")
 		self.assertFalse(visto["livre"], "um segundo clique cancelaria ao mesmo tempo")
+
+	def _xml_guardado(self) -> list:
+		filtros = {"documento": self.fatura, "tipo": "Cancelamento"}
+
+		return frappe.get_all("Transmissao Fiscal", filtros, pluck="xml_enviado")
+
+	def test_o_xml_enviado_fica_guardado_em_todos_os_desfechos(self):
+		recusa = RespostaTransmissao(codigo="501", mensagem="Rejeição: prazo", bruto={"cStat": "501"})
+		self._consta("100")
+		self.assertRaises(frappe.ValidationError, self._cancelar, recusa)
+		frappe.db.rollback()
+		self._ficar_sem_resposta()
+		self.assertEqual(sorted(self._cancelamentos()), ["Pendente", "Rejeitado"])
+		self.assertEqual(self._xml_guardado(), [EVENTO_ASSINADO] * 2)
+
+		self._cancelar(self._aceita())
+		self.assertEqual(sorted(self._cancelamentos()), ["Cancelado", "Rejeitado", "Rejeitado"])
+		self.assertEqual(self._xml_guardado(), [EVENTO_ASSINADO] * 3)
+
+	def test_quem_perde_a_vez_depois_de_assinar_nao_envia(self):
+		"""Guardar o XML solta a trava por um instante: se outra requisição concluir a tentativa, esta para."""
+		confirmar = frappe.db.commit
+
+		def outra_assume():
+			confirmar()
+			filtros = {"documento": self.fatura, "tipo": "Cancelamento", "xml_enviado": EVENTO_ASSINADO}
+			aberta = frappe.db.get_value("Transmissao Fiscal", filtros)
+
+			if aberta:
+				frappe.db.set_value("Transmissao Fiscal", aberta, "situacao", "Rejeitado")
+				confirmar()
+
+		with mock.patch.object(frappe.db, "commit", outra_assume), self.assertRaises(frappe.ValidationError):
+			self._cancelar(self._aceita())
+
+		self.assertEqual(TransporteDeEvento.enviados, 0)
 
 	def test_o_que_nem_saiu_nao_deixa_tentativa_em_aberto(self):
 		for recusa in (EventoInvalido("justificativa curta", "justificativa"), NadaEnviado("sem endereço")):

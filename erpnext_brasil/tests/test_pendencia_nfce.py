@@ -25,6 +25,7 @@ from erpnext_brasil.fiscal.contingencia_nfce import (
 	SituacaoDaPendencia,
 	SituacaoDaPrimeiraNota,
 	exige_tratamento_humano,
+	pode_ser_apagada,
 	transmitir_ate,
 	venceu_o_prazo,
 )
@@ -91,6 +92,24 @@ class TestTratamentoHumano(unittest.TestCase):
 		for situacao in SituacaoDaPendencia:
 			with self.subTest(situacao=situacao):
 				self.assertIn(exige_tratamento_humano(situacao), (True, False))
+
+
+class TestExclusao(unittest.TestCase):
+	def test_so_se_apaga_a_que_nao_deve_mais_nada(self):
+		apagaveis = {
+			(situacao, primeira)
+			for situacao in SituacaoDaPendencia
+			for primeira in SituacaoDaPrimeiraNota
+			if pode_ser_apagada(situacao, primeira)
+		}
+
+		self.assertEqual(
+			apagaveis,
+			{
+				(SituacaoDaPendencia.AUTORIZADA, SituacaoDaPrimeiraNota.NAO_HOUVE),
+				(SituacaoDaPendencia.AUTORIZADA, SituacaoDaPrimeiraNota.RESOLVIDA),
+			},
+		)
 
 
 class TestPrazoDeTransmissao(unittest.TestCase):
