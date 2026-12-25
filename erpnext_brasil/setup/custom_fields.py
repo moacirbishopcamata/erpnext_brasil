@@ -12,7 +12,7 @@ A instalação é idempotente: `create_custom_fields` com `update=True` reaplica
 definições sem duplicar, o que torna seguro rodar a cada `bench migrate`.
 """
 
-from erpnext_brasil.contabil.efd_bloco_0 import TIPOS_ITEM
+from erpnext_brasil.contabil.efd_bloco_0 import CLASSIFICACOES_IPI, TIPOS_ITEM
 from erpnext_brasil.contabil.efd_bloco_h import INVENTARIO_ANUAL, PERIODICIDADES
 from erpnext_brasil.fiscal.codigos.tabelas import ORIGEM_MERCADORIA, opcoes_select
 from erpnext_brasil.fiscal.documento.caminho_nfse import ESCOLHAS as ESCOLHAS_DE_CAMINHO_NFSE
@@ -115,6 +115,9 @@ ORIGENS_MERCADORIA = opcoes_select(ORIGEM_MERCADORIA)
 # escritas separadamente, um valor aceito no Select seria recusado na montagem do
 # arquivo (ou vice-versa), e ninguém descobriria até o Fisco recusar. Mesmo motivo de
 # `ORIGENS_MERCADORIA` sair da tabela normativa em vez de ser redigitada aqui.
+CLASSIFICACOES_IPI_EFD = "\n".join(
+	["", *(f"{codigo} - {nome}" for codigo, nome in CLASSIFICACOES_IPI.items())]
+)
 TIPOS_ITEM_EFD = "\n".join(["", *(f"{codigo} - {titulo}" for codigo, titulo in TIPOS_ITEM.items())])
 
 # Modelo do documento fiscal → campo da Company que guarda a série padrão dele. Mora
@@ -864,9 +867,22 @@ def get_custom_fields() -> dict[str, list[dict]]:
 				),
 			},
 			{
+				"fieldname": "br_efd_classificacao_ipi",
+				"label": "Classificação do Estabelecimento",
+				"fieldtype": "Select",
+				"options": CLASSIFICACOES_IPI_EFD,
+				"length": 80,
+				"insert_after": "br_efd_atividade",
+				"depends_on": "eval:(doc.br_efd_atividade || '').startsWith('Industrial')",
+				"description": (
+					"Registro 0002, tabela 4.5.5. Sem ela a EFD do estabelecimento industrial é recusada. Com mais de "
+					"uma, escolha a mais relevante."
+				),
+			},
+			{
 				"fieldname": "br_coluna_efd",
 				"fieldtype": "Column Break",
-				"insert_after": "br_efd_atividade",
+				"insert_after": "br_efd_classificacao_ipi",
 			},
 			{
 				"fieldname": "br_efd_versao_leiaute",

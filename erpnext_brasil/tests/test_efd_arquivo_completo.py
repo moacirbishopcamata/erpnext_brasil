@@ -72,6 +72,7 @@ def _montar_arquivo() -> list[dict]:
 				codigo_municipio="1100205",
 				perfil="A",
 				atividade=ATIVIDADE_INDUSTRIAL,
+				classificacao_industrial="00",
 				cnpj="11222333000181",
 			)
 		),

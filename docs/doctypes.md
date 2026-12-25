@@ -164,6 +164,14 @@ dizem a mesma coisa: a regra recusa depois, a tela avisa antes.
 a expectativa de que o app os gera como arquivo — e eles são transmitidos por evento, não
 entregues como arquivo.
 
+## `Contabilista`
+
+Quem responde pela escrituração fiscal, registro `0100` da EFD (0.247.0). É DocType, e não campos da empresa, porque
+seriam mais doze colunas na `Company`, que já esbarrou no limite de largura do MariaDB. Há um por empresa: o guia pede o CRC
+da UF do estabelecimento, e o campo `company` é o que impede o CPF de aparecer para quem só vê outra empresa. A validação é
+a do próprio registro do arquivo: CPF e CNPJ com dígito conferido, CEP com 8 dígitos e município com 7. Só Accounts Manager
+e System Manager alteram.
+
 ## Próximos DocTypes, quando houver consumidor
 
 Mesma disciplina: só quando o dado tiver vida própria e alguém for lê-lo.

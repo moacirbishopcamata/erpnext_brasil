@@ -34,6 +34,33 @@ def garantir_ano_fiscal(ano: str) -> None:
 	).insert(ignore_permissions=True)
 
 
+def garantir_contabilista(company: str) -> str:
+	"""O contabilista que os perfis A e B da EFD exigem. Pessoa e CRC inventados; o CPF só tem os dígitos certos."""
+	if existente := frappe.db.get_value("Contabilista", {"company": company}):
+		return existente
+
+	return (
+		frappe.get_doc(
+			{
+				"doctype": "Contabilista",
+				"company": company,
+				"nome": "_Teste Contabilista",
+				"crc": "RO-001234/O-5",
+				"cpf": "529.982.247-25",
+				"email": "contabil@exemplo.com.br",
+				"telefone": "(69) 3222-1000",
+				"cnpj_escritorio": "11.222.333/0001-81",
+				"cep": "76801-000",
+				"logradouro": "Avenida Sete | sala",
+				"bairro": "Centro",
+				"codigo_municipio_ibge": "1100205",
+			}
+		)
+		.insert(ignore_permissions=True)
+		.name
+	)
+
+
 def preparar_site_novo() -> None:
 	"""O que o assistente de configuração cria, para o site que o CI monta do zero (`scripts/ci_bench.sh`).
 

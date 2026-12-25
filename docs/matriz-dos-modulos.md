@@ -280,7 +280,7 @@ homologado, nem que cobre todos os casos: isso está no documento de cada um e e
 | `ecf_dados_empresa` | Monta `IdentificacaoEcf`/`DadosCadastrais` (`contabil/ecf_bloco_0.py`) a partir de `Company`/`Address` — mesmo espírito de `integracao/certificado_a1.py`: dado que já existe cadastrado no ERPNext não deveria ser digitado de novo por quem chama uma função de montagem de arquivo fiscal. | ligado |
 | `ecf_geracao` | Gera o arquivo de importação da ECF de um ano-calendário e o registra no `Arquivo SPED`. | ligado |
 | `efd_apuracao` | Apura o ICMS do período a partir dos documentos e produz o Bloco E do EFD. | ligado |
-| `efd_dados_cadastrais` | Monta `Identificacao`/`DadosComplementares`/`Item` (`contabil/efd_bloco_0.py`) a partir de `Company`/`Address`/`Item` — mesma disciplina de `integracao/ecf_dados_empresa.py` e `integracao/certificado_a1.py`. Os participantes ficam em `efd_participantes.py`. | ligado |
+| `efd_dados_cadastrais` | Monta `Identificacao`/`DadosComplementares`/`Contabilista`/`Item` (`contabil/efd_bloco_0.py`) a partir de `Company`/`Address`/`Contabilista`/`Item` — mesma disciplina de `integracao/ecf_dados_empresa.py` e `integracao/certificado_a1.py`. Os participantes ficam em `efd_participantes.py`. | ligado |
 | `efd_difal` | Leva o DIFAL gravado nas faturas à EFD: o `C101` de cada nota e a apuração por UF no Bloco E. | ligado |
 | `efd_escrituracao` | Lê os documentos do site e produz o Bloco C do EFD-ICMS/IPI. | ligado |
 | `efd_inventario` | Lê o saldo de estoque do site e produz o Bloco H (inventário) do EFD. | ligado |

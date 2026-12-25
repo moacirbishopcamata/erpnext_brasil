@@ -15,7 +15,8 @@ dá para testá-lo na suíte pura.
 
 import unittest
 
-from erpnext_brasil.contabil.efd_bloco_0 import TIPOS_ITEM, Item
+from erpnext_brasil.contabil.efd_bloco_0 import CLASSIFICACOES_IPI, TIPOS_ITEM, Item
+from erpnext_brasil.contabil.efd_bloco_h import INVENTARIO_ANUAL, PERIODICIDADES
 from erpnext_brasil.setup.custom_fields import (
 	SERIE_POR_MODELO,
 	TIPOS_ITEM_EFD,
@@ -67,6 +68,15 @@ class TestCamposDaCompanyParaORegistro0000(unittest.TestCase):
 
 		self.assertEqual(len(opcoes), 2)
 		self.assertTrue(any(o.startswith("Industrial") for o in opcoes))
+
+	def test_classificacao_e_inventario_saem_das_tabelas_do_registro(self):
+		opcoes = _campo("Company", "br_efd_classificacao_ipi")["options"].split("\n")
+		inventario = _campo("Company", "br_efd_inventario")
+
+		self.assertEqual([opcao.split(" - ", 1)[0] for opcao in opcoes], ["", *CLASSIFICACOES_IPI])
+		self.assertLessEqual(max(map(len, opcoes)), _campo("Company", "br_efd_classificacao_ipi")["length"])
+		self.assertEqual(inventario["options"].split("\n"), list(PERIODICIDADES))
+		self.assertEqual(inventario["default"], INVENTARIO_ANUAL)
 
 	def test_company_ganhou_suframa(self):
 		"""Achado real: Customer/Supplier já tinham; a Company não."""

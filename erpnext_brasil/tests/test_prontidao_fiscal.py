@@ -19,6 +19,8 @@ def _empresa_completa(**overrides) -> dict:
 		"br_efd_perfil": "A",
 		"br_efd_atividade": "Industrial ou equiparado a industrial",
 		"br_efd_versao_leiaute": "017",
+		"br_efd_classificacao_ipi": "00 - Industrial - Transformação",
+		"contabilista": "CONT-00001",
 		"br_codigo_municipio_ibge": "1100205",
 		"state": "RO",
 	}
@@ -50,6 +52,20 @@ class TestEmpresaIncompleta(unittest.TestCase):
 
 	def test_sem_cnpj(self):
 		self.assertIn("CNPJ", self._campos_pendentes(tax_id=""))
+
+	def test_a_industria_precisa_da_classificacao_e_os_demais_nao(self):
+		campo = "Classificação do Estabelecimento"
+
+		self.assertIn(campo, self._campos_pendentes(br_efd_classificacao_ipi=None))
+		self.assertNotIn(
+			campo, self._campos_pendentes(br_efd_classificacao_ipi="", br_efd_atividade="Outros")
+		)
+
+	def test_o_contabilista_e_exigido_nos_perfis_a_e_b(self):
+		for perfil, exige in (("A", True), ("B", True), ("C", False), ("", False)):
+			with self.subTest(perfil):
+				pendentes = self._campos_pendentes(contabilista="", br_efd_perfil=perfil)
+				self.assertEqual("Contabilista" in pendentes, exige)
 
 	def test_sem_inscricao_estadual(self):
 		self.assertIn("Inscrição Estadual", self._campos_pendentes(br_inscricao_estadual=""))

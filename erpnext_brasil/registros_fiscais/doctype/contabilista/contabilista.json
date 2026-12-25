@@ -1,0 +1,188 @@
+{
+ "actions": [],
+ "allow_rename": 0,
+ "autoname": "format:CONT-{#####}",
+ "creation": "2026-12-24 00:00:00.000000",
+ "description": "Contabilista responsável pela escrituração fiscal, declarado no registro 0100 da EFD-ICMS/IPI.",
+ "doctype": "DocType",
+ "editable_grid": 0,
+ "engine": "InnoDB",
+ "field_order": [
+  "company",
+  "nome",
+  "crc",
+  "cpf",
+  "coluna_contato",
+  "email",
+  "telefone",
+  "cnpj_escritorio",
+  "secao_endereco",
+  "cep",
+  "logradouro",
+  "numero",
+  "coluna_endereco",
+  "complemento",
+  "bairro",
+  "codigo_municipio_ibge"
+ ],
+ "fields": [
+  {
+   "fieldname": "company",
+   "fieldtype": "Link",
+   "label": "Empresa",
+   "options": "Company",
+   "description": "Um contabilista por empresa: o CRC é o do estado dela, e a restrição por empresa protege o CPF.",
+   "reqd": 1,
+   "unique": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "nome",
+   "fieldtype": "Data",
+   "label": "Nome",
+   "description": "Nome do contabilista responsável pela escrituração, mesmo que seja funcionário da empresa.",
+   "length": 100,
+   "reqd": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "crc",
+   "fieldtype": "Data",
+   "label": "CRC",
+   "description": "Inscrição no Conselho Regional de Contabilidade do estado do estabelecimento, e não a de origem.",
+   "length": 15,
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "cpf",
+   "fieldtype": "Data",
+   "label": "CPF",
+   "description": "Do contabilista, e não do escritório. Os dígitos verificadores são conferidos.",
+   "length": 14,
+   "reqd": 1
+  },
+  {
+   "fieldname": "coluna_contato",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "email",
+   "fieldtype": "Data",
+   "label": "E-mail",
+   "description": "Do contabilista ou do escritório. O Fisco pode escrever para ele.",
+   "options": "Email",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "telefone",
+   "fieldtype": "Data",
+   "label": "Telefone",
+   "description": "Com DDD.",
+   "options": "Phone"
+  },
+  {
+   "fieldname": "cnpj_escritorio",
+   "fieldtype": "Data",
+   "label": "CNPJ do escritório",
+   "description": "Só quando houver escritório de contabilidade.",
+   "length": 18
+  },
+  {
+   "fieldname": "secao_endereco",
+   "fieldtype": "Section Break",
+   "label": "Endereço"
+  },
+  {
+   "fieldname": "cep",
+   "fieldtype": "Data",
+   "label": "CEP",
+   "description": "Do contabilista ou do escritório, 8 dígitos.",
+   "length": 9
+  },
+  {
+   "fieldname": "logradouro",
+   "fieldtype": "Data",
+   "label": "Logradouro",
+   "description": "Rua, avenida ou praça, sem o número.",
+   "length": 60
+  },
+  {
+   "fieldname": "numero",
+   "fieldtype": "Data",
+   "label": "Número",
+   "description": "Número do imóvel.",
+   "length": 10
+  },
+  {
+   "fieldname": "coluna_endereco",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "complemento",
+   "fieldtype": "Data",
+   "label": "Complemento",
+   "description": "Sala, andar ou bloco.",
+   "length": 60
+  },
+  {
+   "fieldname": "bairro",
+   "fieldtype": "Data",
+   "label": "Bairro",
+   "description": "Bairro do imóvel.",
+   "length": 60
+  },
+  {
+   "fieldname": "codigo_municipio_ibge",
+   "fieldtype": "Data",
+   "label": "Código do Município (IBGE)",
+   "description": "7 dígitos da tabela do IBGE, do domicílio fiscal do contabilista ou do escritório.",
+   "length": 7,
+   "reqd": 1
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-24 00:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Registros Fiscais",
+ "name": "Contabilista",
+ "naming_rule": "Expression",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "report": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "export": 1,
+   "print": 1
+  },
+  {
+   "role": "Accounts Manager",
+   "read": 1,
+   "report": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "export": 1,
+   "print": 1
+  },
+  {
+   "role": "Accounts User",
+   "read": 1,
+   "report": 1
+  }
+ ],
+ "search_fields": "nome",
+ "show_title_field_in_link": 1,
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "title_field": "nome",
+ "track_changes": 1
+}

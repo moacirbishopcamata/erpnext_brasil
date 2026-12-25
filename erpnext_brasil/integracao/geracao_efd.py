@@ -35,9 +35,6 @@ implementado em `contabil/` e **ainda não têm quem os leia do site** — o equ
 `efd_escrituracao` para cada um. O arquivo gerado aqui é, portanto, **incompleto para
 entrega**: serve para conferir a montagem contra o PVA, não para transmitir.
 
-No **Bloco 0** faltam o `0100` (contabilista) e o `0002` (classificação do estabelecimento
-industrial, tabela 4.5.5): os dois pedem dado que o cadastro ainda não tem.
-
 O **Bloco E** deixou de estar nessa lista em 2026-09-05 (`integracao/efd_apuracao.py`) —
 e era o mais urgente dos quatro, porque é o único que não admite ser declarado vazio.
 
@@ -60,6 +57,7 @@ from erpnext_brasil.integracao.efd_apuracao import bloco_e_do_periodo
 from erpnext_brasil.integracao.efd_dados_cadastrais import (
 	itens_citados,
 	montar_complemento_0005,
+	montar_contabilista_0100,
 	montar_identificacao_0000,
 )
 from erpnext_brasil.integracao.efd_difal import aviso_do_difal
@@ -89,6 +87,7 @@ def _bloco_zero(company: str, address: str, data_inicial, data_final, blocos: di
 		[
 			(onde, lambda: montar_identificacao_0000(company, address, data_inicial, data_final)),
 			(onde, lambda: montar_complemento_0005(company, address)),
+			(onde, lambda: montar_contabilista_0100(company)),
 		]
 	)
 	participantes, sem_participante = participantes_citados(
@@ -135,7 +134,7 @@ def gerar_efd(company: str, address: str, data_inicial: str, data_final: str) ->
 	"""Gera o arquivo do período e cria o `Arquivo SPED` correspondente.
 
 	Devolve `{"registro", "linhas", "blocos_ausentes", "aviso"}`. O aviso não é decoração:
-	o arquivo ainda não tem o Bloco D nem os dados do contabilista, e quem clica
+	o arquivo ainda não tem o Bloco D, e quem clica
 	precisa saber disso antes de tentar transmitir.
 	"""
 	# Antes de ler qualquer bloco: o método é whitelisted e `company` vem do cliente. Sem isto, qualquer usuário
@@ -152,6 +151,10 @@ def gerar_efd(company: str, address: str, data_inicial: str, data_final: str) ->
 
 	if data_final < data_inicial:
 		frappe.throw(_("A data final do período é anterior à data inicial."))
+
+	if (data_inicial.year, data_inicial.month) != (data_final.year, data_final.month):
+		# Validação do `DT_FIN` no guia. Um trimestre num arquivo só também pularia o inventário de fevereiro.
+		frappe.throw(_("A EFD é mensal: as duas datas do período têm de ser do mesmo mês."))
 
 	_exigir_endereco_da_empresa(company, address)
 
@@ -191,9 +194,13 @@ def gerar_efd(company: str, address: str, data_inicial: str, data_final: str) ->
 		"linhas": len(linhas),
 		"blocos_ausentes": list(BLOCOS_SEM_LEITURA_DO_SITE),
 		"aviso": _(
-			"Arquivo parcial: os blocos {0} ainda não são lidos do site, e o Bloco 0 sai sem os dados do "
-			"contabilista (0100) e, na indústria, sem a classificação do estabelecimento (0002). Serve para "
-			"conferir a montagem no PVA, não para transmitir."
+			"Arquivo parcial: os blocos {0} ainda não são lidos do site. Serve para conferir a montagem no PVA, "
+			"não para transmitir."
 		).format(", ".join(BLOCOS_SEM_LEITURA_DO_SITE))
+		+ (
+			""
+			if any(linha["REG"] == "0100" for linha in blocos["0"])
+			else " " + _("Saiu sem o registro 0100: se houver contabilista, cadastre-o em Contabilista.")
+		)
 		+ (f" {difal}" if (difal := aviso_do_difal(blocos["E"])) else ""),
 	}

@@ -1,8 +1,8 @@
 # Copyright (c) 2026, ERPNext Brasil contributors
 # License: MIT. See license.txt
 
-"""Monta `Identificacao`/`DadosComplementares`/`Item` (`contabil/efd_bloco_0.py`) a partir de
-`Company`/`Address`/`Item` — mesma disciplina de `integracao/ecf_dados_empresa.py` e
+"""Monta `Identificacao`/`DadosComplementares`/`Contabilista`/`Item` (`contabil/efd_bloco_0.py`) a partir de
+`Company`/`Address`/`Contabilista`/`Item` — mesma disciplina de `integracao/ecf_dados_empresa.py` e
 `integracao/certificado_a1.py`. Os participantes ficam em `efd_participantes.py`.
 
 Por que existe — lembrete direto do usuário: "não esqueça das configurações"
@@ -34,6 +34,10 @@ Nenhum destes existia; sem eles o registro correspondente não tem de onde vir:
   Fisco: um item pode ser de produção própria e ser "04 - Produto Acabado" ou "05 -
   Subproduto", e a compra para industrialização pode virar "01 - Matéria-Prima", "02 -
   Embalagem" ou "10 - Outros insumos". Reaproveitar um pelo outro erraria.
+- **`Company.br_efd_classificacao_ipi`** (`0002`) — só para quem é industrial ou equiparado. Quem passa a "Outros" pode
+  deixar o valor antigo no campo: ele é ignorado, porque o registro não existe nesse caso.
+- **DocType `Contabilista`** (`0100`), um por empresa, e não campos na `Company`: seriam mais doze colunas numa tabela que
+  já esbarrou no limite de largura do MariaDB (`setup/larguras.py`).
 - **`Item.br_efd_codigo_genero`** (`COD_GEN`) e **`Item.br_ex_ipi`** (`EX_IPI`).
 
 As opções do Select de `br_efd_tipo_item` saem da **mesma tabela** que
@@ -65,6 +69,8 @@ from erpnext_brasil.contabil.efd_bloco_0 import (
 	ATIVIDADE_INDUSTRIAL,
 	ATIVIDADE_OUTROS,
 	FINALIDADE_ORIGINAL,
+	PERFIS_QUE_EXIGEM_CONTABILISTA,
+	Contabilista,
 	DadosComplementares,
 	Identificacao,
 	Item,
@@ -76,8 +82,10 @@ from erpnext_brasil.integracao.leitura_em_lote import ler_por_nome
 from erpnext_brasil.integracao.unidade_de_medida import codigo_da_unidade
 
 __all__ = [
+	"contabilista_do_cadastro",
 	"itens_citados",
 	"montar_complemento_0005",
+	"montar_contabilista_0100",
 	"montar_identificacao_0000",
 ]
 
@@ -126,11 +134,11 @@ def montar_identificacao_0000(
 	empresa = frappe.get_doc("Company", company)
 	endereco = frappe.get_doc("Address", address)
 
-	atividade = (
-		ATIVIDADE_INDUSTRIAL
-		if (empresa.get("br_efd_atividade") or "").startswith("Industrial")
-		else ATIVIDADE_OUTROS
-	)
+	if not empresa.get("br_efd_atividade"):
+		# Vazio não é "Outros": a indústria que não preencheu sairia como comércio e sem o `0002`, sem aviso.
+		raise EfdInvalido("preencha o Tipo de Atividade (EFD) no cadastro da empresa")
+
+	industrial = empresa.br_efd_atividade.startswith("Industrial")
 
 	return Identificacao(
 		codigo_versao=empresa.get("br_efd_versao_leiaute") or "",
@@ -146,7 +154,10 @@ def montar_identificacao_0000(
 		inscricao_municipal=empresa.get("br_inscricao_municipal") or "",
 		suframa=empresa.get("br_suframa") or "",
 		perfil=empresa.get("br_efd_perfil") or "",
-		atividade=atividade,
+		atividade=ATIVIDADE_INDUSTRIAL if industrial else ATIVIDADE_OUTROS,
+		classificacao_industrial=_codigo_do_select(empresa.get("br_efd_classificacao_ipi"))
+		if industrial
+		else "",
 	)
 
 
@@ -167,6 +178,38 @@ def montar_complemento_0005(company: str, address: str) -> DadosComplementares:
 		telefone=_telefone(endereco.get("phone")),
 		fax=_telefone(endereco.get("fax")),
 		email=texto_do_cadastro(endereco.get("email_id")),
+	)
+
+
+def montar_contabilista_0100(company: str) -> Contabilista | None:
+	"""O contabilista da empresa. No perfil C o registro é condicional, e a falta dele vira `None`."""
+	nome = frappe.db.get_value("Contabilista", {"company": company})
+	perfil = frappe.get_cached_value("Company", company, "br_efd_perfil")
+
+	if nome:
+		return contabilista_do_cadastro(frappe.get_doc("Contabilista", nome))
+
+	if perfil in PERFIS_QUE_EXIGEM_CONTABILISTA:
+		raise EfdInvalido(f"cadastre o Contabilista desta empresa: o perfil {perfil} exige")
+
+	return None
+
+
+def contabilista_do_cadastro(cadastro) -> Contabilista:
+	"""O `0100` a partir do DocType. O próprio DocType usa esta função para validar o que é digitado."""
+	return Contabilista(
+		nome=texto_do_cadastro(cadastro.nome, 100),
+		cpf=so_letras_e_digitos(cadastro.cpf),
+		crc=texto_do_cadastro(cadastro.crc),
+		email=texto_do_cadastro(cadastro.email),
+		codigo_municipio=(cadastro.codigo_municipio_ibge or "").strip(),
+		cnpj_escritorio=so_letras_e_digitos(cadastro.cnpj_escritorio),
+		cep=so_letras_e_digitos(cadastro.cep),
+		endereco=texto_do_cadastro(cadastro.logradouro, 60),
+		numero=texto_do_cadastro(cadastro.numero, 10),
+		complemento=texto_do_cadastro(cadastro.complemento, 60),
+		bairro=texto_do_cadastro(cadastro.bairro, 60),
+		telefone=_telefone(cadastro.telefone),
 	)
 
 

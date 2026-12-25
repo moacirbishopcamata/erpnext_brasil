@@ -20,13 +20,17 @@ from typing import TypeVar
 
 from erpnext_brasil.contabil.efd_bloco_0 import (
 	MAXIMO_DO_CODIGO,
+	PERFIS_QUE_EXIGEM_CONTABILISTA,
+	Contabilista,
 	DadosComplementares,
 	Identificacao,
 	Item,
 	Participante,
 	montar_0000,
 	montar_0001,
+	montar_0002,
 	montar_0005,
+	montar_0100,
 	montar_0150,
 	montar_0190,
 	montar_0200,
@@ -156,12 +160,16 @@ def _conferir(registro: str, declarados: Iterable[str], citados: Iterable[str]) 
 def montar_bloco_0(
 	identificacao: Identificacao,
 	complemento: DadosComplementares,
+	contabilista: Contabilista | None,
 	participantes: list[Participante],
 	unidades: Mapping[str, str],
 	itens: list[Item],
 	citados: Referencias,
 ) -> list[dict]:
 	"""O Bloco 0 na ordem do guia, conferido contra o que os demais blocos citam."""
+	if contabilista is None and identificacao.perfil in PERFIS_QUE_EXIGEM_CONTABILISTA:
+		raise EfdInvalido(f"o perfil {identificacao.perfil} exige o contabilista (registro 0100)")
+
 	_conferir("0150", (p.codigo for p in participantes), citados.participantes)
 	_conferir("0190", unidades, citados.unidades | {item.unidade_inventario for item in itens})
 	_conferir("0200", (item.codigo for item in itens), citados.itens)
@@ -169,7 +177,9 @@ def montar_bloco_0(
 	linhas = [
 		montar_0000(identificacao),
 		montar_0001(tem_dados=True),
+		*([montar_0002(classificacao)] if (classificacao := identificacao.classificacao_industrial) else []),
 		montar_0005(complemento),
+		*([montar_0100(contabilista)] if contabilista else []),
 		*(montar_0150(p) for p in sorted(participantes, key=lambda p: p.codigo)),
 		*(montar_0190(codigo, nome) for codigo, nome in sorted(unidades.items())),
 		*(montar_0200(item) for item in sorted(itens, key=lambda item: item.codigo)),

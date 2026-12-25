@@ -1029,8 +1029,11 @@ Ver [`tributacao-do-item.md`](tributacao-do-item.md).
   (3.2.5). Antes saía com participante, data e valores.
 - ✅ **Bloco 0 da EFD sem participantes, unidades e itens**, resolvido na 0.245.0: ver
   [`sped-fiscal.md`](sped-fiscal.md), "O que entra no arquivo".
-- 🔴 **Bloco 0 sem o `0100` (contabilista) e o `0002` (classificação do estabelecimento industrial, tabela 4.5.5):** falta o
-  cadastro dos dois. A geração avisa.
+- ✅ **Bloco 0 sem o `0100` e o `0002`**, resolvido na 0.247.0 com o DocType Contabilista e a Classificação do
+  Estabelecimento na empresa.
+- 🟡 **Tabela 4.5.5 (classificação do `0002`)** lida em fonte secundária: a página oficial do SPED não abriu. Conferir no PVA.
+- 🟡 **Contador da ECF digitado à parte:** as Respostas ECF têm nome, CPF e CRC próprios e ainda não usam o DocType
+  Contabilista.
 - 🟡 **`0175` e `0205` (alteração de participante e de item)** não são gerados: o Bloco 0 leva o cadastro de hoje, e não o do
   último documento do período. Gerar um mês antigo depois de mudar o cadastro declara o dado novo.
 - ✅ **Inventário (Bloco H) na data errada**, corrigido na 0.246.0: o de 31/12 vai na EFD de fevereiro, com a data de 31/12.

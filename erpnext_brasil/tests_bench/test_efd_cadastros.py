@@ -18,6 +18,7 @@ from erpnext_brasil.tests_bench import test_cte_documento as base
 from erpnext_brasil.tests_bench import test_devolucao_de_compra as compra
 from erpnext_brasil.tests_bench import test_devolucao_nfe as devolucao
 from erpnext_brasil.tests_bench import test_emissao_nfe as venda
+from erpnext_brasil.tests_bench._cadastros import garantir_contabilista
 from erpnext_brasil.tests_bench.test_cfop_sugestao import CNPJ_FILIAL, ITEM, MATRIZ
 
 MODULOS_COBERTOS = ("efd_dados_cadastrais", "efd_participantes", "geracao_efd", "unidade_de_medida")
@@ -39,10 +40,17 @@ class TestEfdCadastros(compra.TestDevolucaoDeCompra):
 		frappe.db.set_value(
 			"Company",
 			MATRIZ,
-			{"br_efd_versao_leiaute": "020", "br_efd_perfil": "A", "br_efd_atividade": "Outros"},
+			{
+				"br_efd_versao_leiaute": "020",
+				"br_efd_perfil": "A",
+				"br_efd_atividade": "Outros",
+				# Março só tem Bloco H no mensal, e é ele que cita itens e unidades aqui.
+				"br_efd_inventario": "Mensal",
+			},
 			update_modified=False,
 		)
 		frappe.clear_document_cache("Company", MATRIZ)
+		garantir_contabilista(MATRIZ)
 		frappe.db.commit()
 
 	def setUp(self):
@@ -204,6 +212,85 @@ class TestEfdCadastros(compra.TestDevolucaoDeCompra):
 				gerar_efd(MATRIZ, alheio, DIA, DIA)
 
 		self.assertEqual(frappe.db.count("Arquivo SPED"), antes)
+
+	def test_o_contabilista_sai_no_0100_sem_mascara(self):
+		(registro,) = [linha for linha in self._arquivo() if linha[0] == "0100"]
+
+		self.assertEqual(
+			registro,
+			[
+				"0100",
+				"_Teste Contabilista",
+				"52998224725",
+				"RO-001234/O-5",
+				"11222333000181",
+				"76801000",
+				"Avenida Sete sala",
+				"",
+				"",
+				"Centro",
+				"6932221000",
+				"",
+				"contabil@exemplo.com.br",
+				"1100205",
+			],
+		)
+
+	def test_sem_contabilista_o_perfil_a_e_recusado_e_o_c_avisa(self):
+		frappe.db.delete("Contabilista", {"company": MATRIZ})
+		self.assertIn("Contabilista", self._recusa())
+
+		self._mudar("Company", MATRIZ, br_efd_perfil="C")
+		retorno = gerar_efd(MATRIZ, ENDERECO, DIA, DIA)
+		anexo = frappe.get_doc(
+			"File", {"file_url": frappe.db.get_value("Arquivo SPED", retorno["registro"], "arquivo")}
+		)
+		self.addCleanup(Path(anexo.get_full_path()).unlink, missing_ok=True)
+
+		self.assertIn("0100", retorno["aviso"])
+
+	def test_a_industria_leva_a_classificacao_e_sem_ela_e_recusada(self):
+		industrial = "Industrial ou equiparado a industrial"
+		self._mudar("Company", MATRIZ, br_efd_atividade=industrial, br_efd_classificacao_ipi="")
+		self.assertIn("0002", self._recusa())
+
+		self._mudar("Company", MATRIZ, br_efd_classificacao_ipi="01 - Industrial - Beneficiamento")
+		linhas = self._arquivo()
+		self.assertEqual([linha for linha in linhas if linha[0] == "0002"], [["0002", "01"]])
+
+		# Deixou de ser indústria e o campo ficou preenchido: o registro não existe mais.
+		self._mudar("Company", MATRIZ, br_efd_atividade="Outros")
+		self.assertEqual(self._coluna(self._arquivo(), 0, "0002"), set())
+
+		self._mudar("Company", MATRIZ, br_efd_atividade="")
+		self.assertIn("Tipo de Atividade", self._recusa())
+
+	def test_periodo_de_mais_de_um_mes_e_recusado(self):
+		with self.assertRaisesRegex(frappe.ValidationError, "mesmo mês"):
+			gerar_efd(MATRIZ, ENDERECO, f"{DIA[:4]}-02-01", DIA)
+
+	def test_o_cadastro_do_contabilista_recusa_o_que_o_arquivo_recusaria(self):
+		frappe.db.delete("Contabilista", {"company": MATRIZ})
+		dados = {
+			"doctype": "Contabilista",
+			"company": MATRIZ,
+			"nome": "_Teste Outro",
+			"crc": "RO-009999/O-1",
+			"cpf": "52998224725",
+			"email": "a@exemplo.com.br",
+			"codigo_municipio_ibge": "1100205",
+		}
+
+		for campo, valor in (("cpf", "52998224724"), ("codigo_municipio_ibge", "11"), ("cep", "768")):
+			with self.subTest(campo), self.assertRaises(frappe.ValidationError):
+				frappe.get_doc({**dados, campo: valor}).insert(ignore_permissions=True)
+
+		frappe.get_doc(dados).insert(ignore_permissions=True)
+		(registro,) = [linha for linha in self._arquivo() if linha[0] == "0100"]
+		self.assertEqual(registro[3], "RO-009999/O-1")
+
+		with self.assertRaises(frappe.UniqueValidationError):
+			frappe.get_doc(dados).insert(ignore_permissions=True)
 
 	def test_todas_as_faltas_saem_numa_recusa_so(self):
 		self._mudar("Item", self.mercadoria, br_efd_tipo_item="")

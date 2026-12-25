@@ -332,6 +332,8 @@ cadastro que ninguém cita. A conferência roda em toda geração e falha alto.
 | Registro | De onde sai | Escolha feita |
 |---|---|---|
 | `0005` | `Company` e o `Address` escolhido na geração | sem nome de fantasia no cadastro, vai a razão social, como o guia permite |
+| `0002` | **Classificação do Estabelecimento**, na empresa | só para atividade industrial ou equiparada (0.247.0) |
+| `0100` | DocType **Contabilista** | um por empresa: o CRC é o da UF dela, e a restrição por empresa protege o CPF. O fax não é cadastrado (0.247.0) |
 | `0150` | clientes e fornecedores citados no `C100` | o código é o **CNPJ**: a empresa que é cliente e fornecedora aparece uma vez. Sem CNPJ, é o nome do cadastro com `C-` ou `F-` na frente |
 | `0190` | unidade de estoque dos itens citados | nome com mais de 6 posições usa o **símbolo** da unidade, o mesmo da NF-e; sem símbolo, o começo do nome |
 | `0200` | itens citados no `H010`, `K200`, `K230` e `K235` | `COD_BARRA` fica vazio, porque a NF-e deste app também não informa GTIN |
@@ -342,15 +344,23 @@ A geração é **recusada**, com todas as faltas numa mensagem só, quando:
 - o cliente ou fornecedor está sem endereço, município IBGE ou CNPJ/CPF;
 - o país do exterior está sem **Código do País (BACEN)**, campo novo no cadastro de países;
 - o endereço da empresa está sem CEP ou bairro;
+- a empresa está sem **Contabilista** nos perfis A e B; no C, o arquivo sai com aviso;
+- a empresa industrial está sem **Classificação do Estabelecimento**, ou o **Tipo de Atividade** está vazio;
+- as datas do período não são do mesmo mês;
 - duas unidades ficam com o mesmo código de 6 posições (falta o símbolo).
 
 ### Fora de escopo declarado
 
-`0002` (classificação do estabelecimento industrial), `0100` (contabilista), `0175`, `0205`, `0206` (ANP),
+`0015` (substituto em outra UF), `0175`, `0205`, `0206` (ANP),
 `0210`, `0220`, `0300`/`0305` (CIAP), `0400` (natureza da operação), `0450`, `0460`,
 `0500` (plano de contas) e `0600` (centros de custo) — cada um é um cadastro próprio;
 entrar neles sem um consumidor real seria montar estrutura sem uso, mesmo critério
 aplicado aos blocos da ECF.
+
+**Fontes do `0002` e do `0100`:** Guia Prático 3.2.5, páginas 30 a 33. A obrigatoriedade do `0100` por perfil vem da tabela
+2.6.1.1, conferida na 3.1.8. O CRC é o da UF do estabelecimento (Perguntas Frequentes da EFD 7.9, item 10.2.1). A tabela
+4.5.5 é de fonte secundária: a
+[VRi Consulting](https://vriconsulting.com.br/guias/guiasIndex.php?idGuia=582), que cita o Portal do SPED.
 
 ## Bloco C (documentos fiscais de mercadoria)
 

@@ -22,6 +22,8 @@ tem de onde vir.
 | `br_efd_versao_leiaute` | Company | `0000` / `COD_VER` | Vale a versão vigente na data final da escrituração e muda com o tempo; constante no código envelheceria em silêncio |
 | `suframa` | Company | `0000` / `SUFRAMA` | **Achado real**: `Customer`/`Supplier` já tinham o campo, a `Company` não — a lacuna era só do lado da própria empresa |
 | `br_efd_inventario` | Company | `H005` / `DT_INV` | Anual, trimestral ou mensal: decide em quais meses o inventário é apresentado. Quem define é a norma do estado |
+| `br_efd_classificacao_ipi` | Company | `0002` / `CLAS_ESTAB_IND` | Tabela 4.5.5, só para o estabelecimento industrial ou equiparado |
+| DocType `Contabilista` | próprio | `0100` | Um por empresa. Obrigatório nos perfis A e B |
 | `br_efd_tipo_item` | Item | `0200` / `TIPO_ITEM` | Obrigatório e **sem equivalente nativo** — ver a seção abaixo |
 | `br_efd_codigo_genero` | Item | `0200` / `COD_GEN` | Capítulo da NCM (Tabela 4.2.1), obrigatório para quem apresenta o Bloco H |
 | `br_ex_ipi` | Item | `0200` / `EX_IPI` | Exceção da TIPI aplicável ao NCM do item |
@@ -55,6 +57,7 @@ valor num lugar só, o teste quebra antes de o usuário descobrir com o arquivo 
 
 - `montar_identificacao_0000(company, address, data_inicial, data_final, finalidade)`
 - `montar_complemento_0005(company, address)`
+- `montar_contabilista_0100(company)`
 - `itens_citados(codigos)`, que devolve itens, unidades e o que falta corrigir
 
 `integracao/efd_participantes.py`:
@@ -132,8 +135,7 @@ perceber.
 - **Dados bancários do boleto** (carteira, convênio, código do cedente): `boleto.py`
   deliberadamente não modela o `campo_livre` — cada banco tem o seu layout, e o módulo
   recebe os 25 caracteres já prontos. Criar campos de cadastro sem nenhum código que os
-  leia seria estrutura sem uso, o mesmo critério que mantém o `0100` fora do
-  Bloco 0. Quando houver um gerador de `campo_livre` por banco, os campos vêm junto.
+  leia seria estrutura sem uso. Quando houver um gerador de `campo_livre` por banco, os campos vêm junto.
 - **`verProc`** (versão do processo emissor, na NF-e e no eSocial): é a versão **deste
   app**, não do cliente — sai de `erpnext_brasil.__version__`. Virar campo editável
   permitiria declarar uma versão diferente da que realmente gerou o arquivo.
