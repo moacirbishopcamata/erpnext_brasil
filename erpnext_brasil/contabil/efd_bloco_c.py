@@ -121,6 +121,21 @@ COD_SIT_VALIDOS = {
 	"08": "Emitido sob regime especial ou norma específica",
 }
 
+SITUACOES_SEM_OPERACAO = frozenset({"02", "03", "04", SITUACAO_NUMERACAO_INUTILIZADA})
+"""Cancelado, cancelado extemporâneo, denegado e inutilizado: o número foi usado e a operação não aconteceu."""
+
+_IDENTIFICACAO_DO_DOCUMENTO = (
+	"REG",
+	"IND_OPER",
+	"IND_EMIT",
+	"COD_MOD",
+	"COD_SIT",
+	"SER",
+	"NUM_DOC",
+	"CHV_NFE",
+)
+"""O que a Exceção 1 do `C100` manda preencher nessas situações (Guia Prático 3.2.5). O resto vai vazio."""
+
 # Superconjunto declarado — ver o conflito de fonte na docstring do módulo.
 IND_PGTO_VALIDOS = frozenset({"0", "1", "2", "9"})
 
@@ -302,7 +317,26 @@ def montar_c001(tem_dados: bool) -> dict:
 
 
 def montar_c100(documento: DocumentoFiscal) -> dict:
-	"""Campos do registro `C100`, na ordem oficial — 29 campos."""
+	"""Campos do registro `C100`, na ordem oficial — 29 campos.
+
+	O documento sem operação leva só a identificação dele: com valor e participante, a nota cancelada seria declarada
+	como se tivesse valido.
+	"""
+	registro = _campos_do_c100(documento)
+
+	if documento.codigo_situacao not in SITUACOES_SEM_OPERACAO:
+		return registro
+
+	preenchidos = set(_IDENTIFICACAO_DO_DOCUMENTO)
+
+	# A numeração inutilizada nunca teve nota, logo não tem chave: é a única das quatro sem ela.
+	if documento.codigo_situacao == SITUACAO_NUMERACAO_INUTILIZADA:
+		preenchidos.remove("CHV_NFE")
+
+	return {campo: valor if campo in preenchidos else "" for campo, valor in registro.items()}
+
+
+def _campos_do_c100(documento: DocumentoFiscal) -> dict:
 	return {
 		"REG": "C100",
 		"IND_OPER": documento.operacao,

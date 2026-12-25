@@ -1025,8 +1025,10 @@ Ver [`tributacao-do-item.md`](tributacao-do-item.md).
 - 🟡 **ICMS-ST anterior (CST 60 e CSOSN 500)** vai sem os valores retidos. Na venda a contribuinte, a UF pode recusar
   (rejeição 938).
 - 🟡 **CFOP permitido ao MEI** (rejeição 337) não é conferido.
-- 🟡 **`C100` de nota cancelada:** a Exceção 1 do guia (3.1.8 e 3.2.5) manda preencher só REG, IND_OPER, IND_EMIT, COD_MOD,
-  COD_SIT, SER, NUM_DOC e CHV_NFE, com o resto vazio. O app preenche tudo (visto em 2026-12-24).
+- ✅ **`C100` de nota cancelada**, corrigido na 0.244.1: leva só a identificação do documento, como manda a Exceção 1 do guia
+  (3.2.5). Antes saía com participante, data e valores.
+- 🟡 **Fatura cancelada que nunca foi transmitida** (sem chave) interrompe a geração da EFD com mensagem. Ela não consumiu
+  número na SEFAZ e não deveria ser escriturada; falta decidir como distinguir (visto em 2026-12-24).
 - 🟡 **EFD de empresa do Simples:** a linha com CSOSN não gera `C190`. Falta confirmar no guia como informá-la.
 - 🟡 **NT 2026.005 (IBS e CBS do Simples):** implementada na NF-e e na NFC-e por análises de terceiros e pelo XSD.
   Falta ler o PDF oficial e transmitir em homologação antes de 01/03/2027.

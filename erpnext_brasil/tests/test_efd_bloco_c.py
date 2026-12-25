@@ -180,6 +180,38 @@ class TestMontarC100(unittest.TestCase):
 		self.assertEqual(campos["CHV_NFE"], CHAVE)
 
 
+class TestC100SemOperacao(unittest.TestCase):
+	"""Exceção 1 do guia 3.2.5: o documento que não valeu leva só a identificação dele."""
+
+	IDENTIFICACAO = ("REG", "IND_OPER", "IND_EMIT", "COD_MOD", "COD_SIT", "SER", "NUM_DOC", "CHV_NFE")
+
+	def _preenchidos(self, **campos) -> tuple:
+		registro = montar_c100(_documento(serie="1", codigo_participante="C1", **campos))
+		self.assertEqual(len(registro), 29, "campo vazio continua no registro")
+
+		return tuple(nome for nome, valor in registro.items() if valor not in (None, ""))
+
+	def test_cancelado_e_denegado_levam_so_a_identificacao(self):
+		for situacao in ("02", "03", "04"):
+			with self.subTest(situacao=situacao):
+				self.assertEqual(
+					self._preenchidos(codigo_situacao=situacao, valor_desconto=d("0.00")),
+					self.IDENTIFICACAO,
+				)
+
+	def test_numeracao_inutilizada_nao_leva_nem_a_chave(self):
+		for chave in (CHAVE, ""):
+			with self.subTest(chave=chave):
+				self.assertEqual(
+					self._preenchidos(codigo_situacao="05", chave_acesso=chave), self.IDENTIFICACAO[:-1]
+				)
+
+	def test_documento_que_valeu_continua_completo(self):
+		for situacao in ("00", "06", "07", "08"):
+			with self.subTest(situacao=situacao):
+				self.assertIn("VL_DOC", self._preenchidos(codigo_situacao=situacao))
+
+
 class TestRegistroAnalitico(unittest.TestCase):
 	def test_valido(self):
 		RegistroAnalitico(cst_icms="000", cfop="5102", valor_operacao=d("1000.00"))
