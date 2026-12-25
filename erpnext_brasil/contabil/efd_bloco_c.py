@@ -68,6 +68,7 @@ conexão nesta rodada.
 Funções puras: nenhuma dependência do Frappe.
 """
 
+from collections.abc import Iterable
 from dataclasses import dataclass
 from decimal import Decimal
 
@@ -91,6 +92,7 @@ __all__ = [
 	"montar_c100",
 	"montar_c190",
 	"montar_c990",
+	"operacao_pelo_cfop",
 ]
 
 OPERACAO_ENTRADA = "0"
@@ -280,6 +282,16 @@ class RegistroAnalitico:
 
 		if len(self.cfop) != 4 or not self.cfop.isdigit():
 			raise EfdInvalido(f"CFOP deve ter 4 dígitos, recebido {self.cfop!r}")
+
+
+def operacao_pelo_cfop(cfops: Iterable[str | None], padrao: str) -> str:
+	"""`IND_OPER` pelo primeiro CFOP preenchido: a devolução de venda é entrada, embora seja uma fatura de venda."""
+	primeiro = next(filter(None, (str(cfop or "").strip() for cfop in cfops)), "")
+
+	if not primeiro:
+		return padrao
+
+	return OPERACAO_ENTRADA if primeiro[0] in "123" else OPERACAO_SAIDA
 
 
 def montar_c001(tem_dados: bool) -> dict:

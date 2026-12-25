@@ -15,7 +15,7 @@ from unittest import mock
 
 import frappe
 
-from erpnext_brasil.integracao import efd_apuracao, efd_escrituracao
+from erpnext_brasil.integracao import efd_apuracao, efd_difal, efd_escrituracao
 from erpnext_brasil.integracao.emissao_nfce import emitir_nfce
 from erpnext_brasil.tests_bench import test_emissao_nfce as caixa
 from erpnext_brasil.tests_bench.test_cfop_sugestao import MATRIZ
@@ -76,6 +76,7 @@ class TestLeituraEmLote(caixa.TestEmissaoNfce):
 		with (
 			mock.patch.object(efd_escrituracao, "documentos_do_periodo", um_a_um),
 			mock.patch.object(efd_apuracao, "documentos_do_periodo", um_a_um),
+			mock.patch.object(efd_difal, "documentos_do_periodo", um_a_um),
 		):
 			de_referencia = self._escriturar()
 

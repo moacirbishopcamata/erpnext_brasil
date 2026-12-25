@@ -1,7 +1,7 @@
 # Copyright (c) 2026, ERPNext Brasil contributors
 # License: MIT. See license.txt
 
-"""Registros E300/E310/E311 do EFD-ICMS/IPI — apuração do ICMS-DIFAL e do FCP (EC 87/2015).
+"""Registros C101 e E300/E310/E311 do EFD-ICMS/IPI — o ICMS-DIFAL e o FCP (EC 87/2015).
 
 Fecha a última pendência de apuração do bloco E declarada em `docs/sped-fiscal.md`
 ("Registros E300/E310 (ICMS-DIFAL) — apuração distinta, não coberta"). Terceira e
@@ -50,14 +50,24 @@ senão 10 = 0" — o piso em zero é a regra do próprio layout, não uma escolh
 módulo. Implementado como a fonte manda, e a divergência entre os três registros fica
 registrada aqui em vez de uniformizada por gosto.
 
+Na devolução os valores do C101 trocam de campo
+---------------------------------------------------
+Quem era a UF de destino na venda é a do remetente na volta. Por isso o DIFAL devolvido vai em `VL_ICMS_UF_REM`, e é
+dali que o validador soma o crédito do E310 (campo 06). O XML da devolução faz o contrário: repete os campos da venda. O
+FCP fica no mesmo campo nas duas, e o crédito dele depende de a UF de destino o permitir (guia, exemplo do C101).
+
+A UF de origem não tem E300: a parte dela é zero desde 2019, e o guia a dispensa desde então.
+
 Fora de escopo, deliberadamente
 --------------------------------------
 Os ajustes do E311 alimentam os quatro campos da metade **DIFAL** (confirmado pela
 fonte: `VL_OUT_CRED_DIFAL`, `VL_OUT_DEB_DIFAL`, `VL_DEDUCOES_DIFAL`, `DEB_ESP_DIFAL`).
-Como a fonte **não** confirma se — e como — um código do E311 se dirige à metade **FCP**,
-os quatro campos equivalentes do FCP são parâmetros explícitos de `ApuracaoDifal`, não
-derivados de ajuste. Inventar uma regra de roteamento DIFAL↔FCP sem fonte seria
-exatamente o erro que este projeto evita.
+Os quatro campos equivalentes do FCP são parâmetros explícitos de `ApuracaoDifal`, não
+derivados de ajuste. O guia oficial confirma o roteamento que a fonte secundária não
+trazia (3º caractere `3` = FCP), mas nada no site gera ajuste ainda: fica para quando houver.
+
+**E316** (obrigações a recolher): não é montado. O código da obrigação vem da tabela 5.4, que não foi lida em fonte
+citável, e o código de receita e o vencimento são de cada UF.
 
 Fontes e nível de confiança
 --------------------------------
@@ -65,8 +75,9 @@ Layout campo a campo e as fórmulas de saldo: fonte secundária (`vriconsulting.
 guias 235 (E300), 258 (E310 vigente, a partir de 01/01/2017, com FCP) e 237 (E311)),
 que reproduz o Guia Prático da RFB. **A versão do E310 importa**: existe uma anterior,
 válida até 31/12/2016, sem a metade do FCP — este módulo implementa a vigente.
-O site oficial da RFB (`sped.rfb.gov.br`) recusou conexão nesta rodada, mesmo obstáculo
-já registrado em `docs/nfce-qrcode.md`.
+Conferido em 2026-12-24 no Guia Prático oficial, versões 3.1.8 e 3.2.5
+(https://www.gov.br/sped/pt-br/assuntos/escrituracoes-digitais/efd-icms-ipi/manuais-e-documentos-tecnicos/guia-pratico-efd-versao-3-2-5.pdf):
+campos, ordem e fórmulas coincidem, salvo a do campo 11/21, em que faltavam as deduções. É dele também o C101.
 
 Nome dos campos em ASCII (`VL_DEDUCOES_DIFAL`), não `VL_DEDUÇÕES_DIFAL`: a fonte
 consultada escreve com acento em alguns pontos e sem em outros, variação de transcrição —
@@ -76,10 +87,12 @@ identificador de layout SPED é ASCII, e a escolha aqui é consistente com
 Funções puras: nenhuma dependência do Frappe.
 """
 
-from collections.abc import Sequence
+from collections import defaultdict
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, fields
 from decimal import Decimal
 
+from erpnext_brasil.contabil.efd_bloco_c import OPERACAO_ENTRADA, OPERACAO_SAIDA
 from erpnext_brasil.contabil.efd_icms_ipi import (
 	POSICAO_TIPO,
 	POSICAO_TRIBUTO,
@@ -93,6 +106,9 @@ __all__ = [
 	"TRIBUTO_ICMS_DIFAL",
 	"AjusteDifal",
 	"ApuracaoDifal",
+	"ComplementoDifal",
+	"apuracao_por_uf",
+	"montar_c101",
 	"montar_e300",
 	"montar_e310",
 	"montar_e311",
@@ -201,6 +217,60 @@ class ApuracaoDifal:
 				raise EfdInvalido(f"{campo.name} não pode ser negativo, recebido {valor}")
 
 
+@dataclass(frozen=True)
+class ComplementoDifal:
+	"""O DIFAL e o FCP de uma nota, devidos (ou devolvidos) à UF do consumidor. Valores sempre positivos."""
+
+	uf: str
+	operacao: str
+	difal: Decimal
+	fcp: Decimal = ZERO
+
+	def __post_init__(self) -> None:
+		if not self.uf:
+			raise EfdInvalido("o DIFAL precisa da UF do consumidor")
+
+		if self.operacao not in (OPERACAO_ENTRADA, OPERACAO_SAIDA):
+			raise EfdInvalido(f"IND_OPER deve ser '0' ou '1', recebido {self.operacao!r}")
+
+		if self.difal < ZERO or self.fcp < ZERO or not (self.difal or self.fcp):
+			raise EfdInvalido(
+				f"DIFAL ({self.difal}) e FCP ({self.fcp}) não podem ser negativos nem ambos zero"
+			)
+
+	@property
+	def devolucao(self) -> bool:
+		return self.operacao == OPERACAO_ENTRADA
+
+
+def montar_c101(complemento: ComplementoDifal) -> dict:
+	"""Campos do C101, filho do C100 e anterior ao C190. Na devolução o DIFAL troca de campo: ver o módulo."""
+	return {
+		"REG": "C101",
+		"VL_FCP_UF_DEST": complemento.fcp,
+		"VL_ICMS_UF_DEST": ZERO if complemento.devolucao else complemento.difal,
+		"VL_ICMS_UF_REM": complemento.difal if complemento.devolucao else ZERO,
+	}
+
+
+def apuracao_por_uf(
+	complementos: Iterable[ComplementoDifal], data_inicial: str, data_final: str
+) -> list[dict]:
+	"""Um E300 e um E310 por UF que teve DIFAL ou FCP no período. A venda é débito, e a devolução, crédito."""
+	por_uf: dict[str, dict[str, Decimal]] = defaultdict(lambda: defaultdict(lambda: ZERO))
+
+	for c in complementos:
+		lado = "total_creditos" if c.devolucao else "total_debitos"
+		por_uf[c.uf][lado] += c.difal
+		por_uf[c.uf][f"{lado}_fcp"] += c.fcp
+
+	return [
+		registro
+		for uf, totais in sorted(por_uf.items())
+		for registro in (montar_e300(uf, data_inicial, data_final), montar_e310(ApuracaoDifal(**totais)))
+	]
+
+
 def montar_e300(uf: str, data_inicial: str, data_final: str) -> dict:
 	"""Campos do E300 — o período de apuração do DIFAL/FCP **de uma UF**.
 
@@ -240,7 +310,7 @@ def _montar_metade(
 	- devedor  = (débitos + outros débitos) - (saldo credor anterior + créditos + outros créditos), quando ≥ 0
 	- recolher = devedor - deduções, quando ≥ 0 (**piso em zero pela própria fórmula
 	  oficial** — divergência declarada em relação a E110/E210, ver docstring do módulo)
-	- credor a transportar = o inverso do devedor, quando > 0
+	- credor a transportar = (créditos + deduções) - débitos, quando > 0: a dedução que sobra não se perde
 	"""
 	debitos = total_debitos + outros_debitos
 	creditos = saldo_credor_anterior + total_creditos + outros_creditos
@@ -248,7 +318,7 @@ def _montar_metade(
 	saldo = debitos - creditos
 
 	devedor = saldo if saldo >= ZERO else ZERO
-	credor_transportar = -saldo if saldo < ZERO else ZERO
+	credor_transportar = max(deducoes - saldo, ZERO)
 	recolher = max(devedor - deducoes, ZERO)
 
 	return devedor, recolher, credor_transportar

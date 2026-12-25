@@ -56,11 +56,14 @@ from erpnext_brasil.contabil.efd_bloco_c import (
 	montar_c100,
 	montar_c190,
 	montar_c990,
+	operacao_pelo_cfop,
 )
+from erpnext_brasil.contabil.efd_icms_difal import montar_c101
 from erpnext_brasil.contabil.efd_icms_ipi import EfdInvalido
 from erpnext_brasil.fiscal.documento.chave_acesso import ler_chave
 from erpnext_brasil.fiscal.documento.situacao_icms import origem_da_mercadoria
 from erpnext_brasil.integracao.configuracao_fiscal import serie_padrao
+from erpnext_brasil.integracao.efd_difal import CAMPOS_DO_DIFAL, complemento_do_documento
 from erpnext_brasil.integracao.leitura_em_lote import documentos_do_periodo
 
 __all__ = ["SITUACAO_CANCELADO", "SITUACAO_REGULAR", "bloco_c_do_periodo"]
@@ -105,6 +108,7 @@ CAMPOS_DO_ITEM = (
 	"br_valor_ipi",
 	"br_valor_pis",
 	"br_valor_cofins",
+	*CAMPOS_DO_DIFAL,
 )
 
 
@@ -119,17 +123,6 @@ def _decimal(valor) -> Decimal:
 def _data_sped(valor) -> str:
 	"""`ddmmaaaa`, o formato que o registro espera como texto já pronto."""
 	return frappe.utils.getdate(valor).strftime("%d%m%Y")
-
-
-def _operacao(doc, padrao: str) -> str:
-	"""`IND_OPER` pelo CFOP: a devolução de venda é entrada, embora o documento seja uma `Sales Invoice`."""
-	cfops = (str(linha.get("br_cfop_sugerido") or "").strip() for linha in doc.get("items", []))
-	primeiro = next(filter(None, cfops), "")
-
-	if not primeiro:
-		return padrao
-
-	return OPERACAO_ENTRADA if primeiro[0] in "123" else OPERACAO_SAIDA
 
 
 def _emissao_da_devolucao(doc, chave: str, padrao: str) -> str:
@@ -166,7 +159,7 @@ def _documento_fiscal(doc, doctype: str, serie: str) -> DocumentoFiscal:
 		participante, federais = "", {}
 
 	return DocumentoFiscal(
-		operacao=_operacao(doc, operacao),
+		operacao=operacao_pelo_cfop((i.get("br_cfop_sugerido") for i in doc.get("items", [])), operacao),
 		emissao=emissao,
 		codigo_modelo=modelo,
 		codigo_situacao=SITUACAO_CANCELADO if doc.docstatus == 2 else SITUACAO_REGULAR,
@@ -307,6 +300,9 @@ def bloco_c_do_periodo(company: str, data_inicial: str, data_final: str) -> list
 			# Documento cancelado não tem registro filho — a regra é a mesma do Bloco D.
 			if doc.docstatus == 2:
 				continue
+
+			if complemento := complemento_do_documento(doc):
+				linhas.append(montar_c101(complemento))
 
 			linhas.extend(montar_c190(analitico) for analitico in _analiticos(doc))
 

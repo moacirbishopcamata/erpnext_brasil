@@ -16,7 +16,7 @@ from erpnext_brasil.integracao.mapeamento import fracao
 from erpnext_brasil.integracao.partes_da_nota import uf_da_parte
 from erpnext_brasil.setup.custom_fields import INDICADOR_IE_POR_ROTULO
 
-__all__ = ["aviso_da_efd", "pendencias_do_difal", "preencher_aliquota_interna"]
+__all__ = ["pendencias_do_difal", "preencher_aliquota_interna"]
 
 DOCTYPE = "Aliquota Interna ICMS"
 _CAMPOS_DA_LINHA = ("br_regra_difal", "br_aliquota_interna_destino", "br_aliquota_fcp_destino")
@@ -104,24 +104,3 @@ def pendencias_do_difal(doc) -> list[str]:
 	)
 
 	return [f"Linha {linha.idx} ({linha.item_code}): {falta}" for linha, falta in faltas if falta]
-
-
-def aviso_da_efd(company: str, data_inicial, data_final) -> str:
-	"""O arquivo ainda não leva os registros do DIFAL (C101, E300 e E310); com venda que o deve, quem gera precisa saber."""
-	fatura, linha = frappe.qb.DocType("Sales Invoice"), frappe.qb.DocType("Sales Invoice Item")
-	devidas = (
-		frappe.qb.from_(fatura)
-		.inner_join(linha)
-		.on(linha.parent == fatura.name)
-		.select(fatura.name)
-		.where((fatura.company == company) & (fatura.docstatus == 1))
-		.where(fatura.posting_date[data_inicial:data_final])
-		.where((linha.br_valor_difal != 0) | (linha.br_valor_fcp_destino != 0))
-		.limit(1)
-		.run()
-	)
-
-	if not devidas:
-		return ""
-
-	return _("Há vendas com DIFAL no período, e o arquivo ainda não leva os registros C101, E300 e E310.")

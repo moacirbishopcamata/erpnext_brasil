@@ -53,7 +53,9 @@ from decimal import Decimal
 import frappe
 
 from erpnext_brasil.contabil.apuracao_periodo import ApuracaoPeriodo
+from erpnext_brasil.contabil.efd_icms_difal import apuracao_por_uf
 from erpnext_brasil.contabil.efd_icms_ipi import montar_e001, montar_e100, montar_e110, montar_e990
+from erpnext_brasil.integracao.efd_difal import complementos_do_periodo
 from erpnext_brasil.integracao.leitura_em_lote import documentos_do_periodo
 
 __all__ = ["CFOP_DE_ENTRADA", "CFOP_DE_SAIDA", "apuracao_do_periodo", "bloco_e_do_periodo"]
@@ -116,17 +118,20 @@ def apuracao_do_periodo(company: str, data_inicial: str, data_final: str) -> Apu
 
 
 def bloco_e_do_periodo(company: str, data_inicial: str, data_final: str) -> list[dict]:
-	"""O Bloco E completo: `E001`, `E100`, `E110` e `E990`.
+	"""O Bloco E completo: `E001`, `E100`, `E110`, um par `E300`/`E310` por UF com DIFAL e `E990`.
 
 	Sempre com dados — este bloco não admite ser declarado vazio, e é por isso que
 	`montar_e001` não recebe parâmetro nenhum.
 	"""
 	apuracao = apuracao_do_periodo(company, data_inicial, data_final)
 
+	periodo = _data_sped(data_inicial), _data_sped(data_final)
+
 	linhas = [
 		montar_e001(),
-		montar_e100(_data_sped(data_inicial), _data_sped(data_final)),
+		montar_e100(*periodo),
 		montar_e110(apuracao),
+		*apuracao_por_uf(complementos_do_periodo(company, data_inicial, data_final), *periodo),
 	]
 
 	return [*linhas, montar_e990(len(linhas) + 1)]

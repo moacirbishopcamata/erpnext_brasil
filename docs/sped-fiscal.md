@@ -225,6 +225,8 @@ confirmação oficial (ver seção acima).
 Ver `contabil/efd_icms_difal.py`. Fecha o bloco E de apuração: operações próprias
 (E110), ICMS-ST (E210) e agora DIFAL/FCP da EC 87/2015 (E310).
 
+Desde a 0.244.0 o arquivo gerado leva estes registros e o `C101`: ver [`difal.md`](difal.md).
+
 **A versão do E310 importa.** Existe uma anterior, válida até 31/12/2016, **sem** a
 metade do FCP. Este módulo implementa a vigente (a partir de 01/01/2017), com 22 campos:
 dois blocos de 10 estruturalmente idênticos (DIFAL nos campos 3-12, FCP nos 13-22) mais
@@ -265,15 +267,13 @@ registrada em vez de uniformizada por gosto.
 ### Fora de escopo declarado: roteamento de ajuste para a metade FCP
 
 A fonte confirma que o E311 discrimina quatro campos da metade **DIFAL**
-(`VL_OUT_CRED_DIFAL`, `VL_OUT_DEB_DIFAL`, `VL_DEDUCOES_DIFAL`, `DEB_ESP_DIFAL`), mas
-**não** confirma se (e como) um código do E311 se dirige à metade **FCP**. Por isso os
-quatro campos equivalentes do FCP são parâmetros explícitos de `ApuracaoDifal`, não
-derivados de ajuste — inventar uma regra de roteamento sem fonte seria o erro que este
-projeto evita.
+(`VL_OUT_CRED_DIFAL`, `VL_OUT_DEB_DIFAL`, `VL_DEDUCOES_DIFAL`, `DEB_ESP_DIFAL`). O guia
+oficial, lido em 2026-12-24, confirma também a metade **FCP**: 3º caractere `3`. Os quatro campos do
+FCP seguem como parâmetros explícitos de `ApuracaoDifal`, porque nada no site gera ajuste ainda.
 
 **Nível de confiança**: layout e fórmulas vêm de fonte secundária
-(`vriconsulting.com.br`, guias 235/258/237, que reproduzem o Guia Prático da RFB). O
-site oficial da RFB recusou conexão nesta rodada.
+(`vriconsulting.com.br`, guias 235/258/237) e foram conferidos em 2026-12-24 no guia oficial 3.2.5.
+A conferência achou um erro: o saldo credor a transportar não somava as deduções.
 
 ## Bloco 0 (abertura, identificação e cadastros)
 

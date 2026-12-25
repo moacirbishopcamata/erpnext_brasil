@@ -6,11 +6,15 @@
 import unittest
 from decimal import Decimal as d
 
+from erpnext_brasil.contabil.efd_bloco_c import OPERACAO_ENTRADA, OPERACAO_SAIDA, operacao_pelo_cfop
 from erpnext_brasil.contabil.efd_icms_difal import (
 	IND_MOV_COM_OPERACOES,
 	IND_MOV_SEM_OPERACOES,
 	AjusteDifal,
 	ApuracaoDifal,
+	ComplementoDifal,
+	apuracao_por_uf,
+	montar_c101,
 	montar_e300,
 	montar_e310,
 	montar_e311,
@@ -136,6 +140,8 @@ class TestMontarE310(unittest.TestCase):
 		self.assertEqual(campos["VL_SLD_DEV_ANT_DIFAL"], d("10.00"))
 		self.assertEqual(campos["VL_DEDUCOES_DIFAL"], d("50.00"))
 		self.assertEqual(campos["VL_RECOL_DIFAL"], d("0.00"))
+		# Campo 11 do guia: a dedução que sobra vai para o período seguinte.
+		self.assertEqual(campos["VL_SLD_CRED_TRANSPORTAR_DIFAL"], d("40.00"))
 
 	def test_estorno_de_credito_soma_em_outros_debitos(self):
 		"""Achado real: o campo se chama 'Outros débitos e estornos de créditos'."""
@@ -210,6 +216,102 @@ class TestMontarE310(unittest.TestCase):
 	def test_valor_negativo_na_apuracao_e_erro(self):
 		with self.assertRaises(EfdInvalido):
 			ApuracaoDifal(total_debitos=d("-1.00"))
+
+
+def _venda(uf="SP", difal="60.00", fcp="20.00", operacao=OPERACAO_SAIDA) -> ComplementoDifal:
+	return ComplementoDifal(uf=uf, operacao=operacao, difal=d(difal), fcp=d(fcp))
+
+
+class TestMontarC101(unittest.TestCase):
+	def test_a_venda_declara_no_campo_do_destino(self):
+		self.assertEqual(
+			list(montar_c101(_venda()).items()),
+			[
+				("REG", "C101"),
+				("VL_FCP_UF_DEST", d("20.00")),
+				("VL_ICMS_UF_DEST", d("60.00")),
+				("VL_ICMS_UF_REM", d("0.00")),
+			],
+		)
+
+	def test_na_devolucao_o_difal_troca_de_campo(self):
+		"""Exemplo do guia: quem era destino na venda é o remetente na volta. O FCP fica onde estava."""
+		campos = montar_c101(_venda(operacao=OPERACAO_ENTRADA))
+
+		self.assertEqual(
+			(campos["VL_FCP_UF_DEST"], campos["VL_ICMS_UF_DEST"], campos["VL_ICMS_UF_REM"]),
+			(d("20.00"), d("0.00"), d("60.00")),
+		)
+
+	def test_complemento_impossivel_e_recusado(self):
+		for errado in (
+			{"uf": ""},
+			{"difal": "-1"},
+			{"fcp": "-1"},
+			{"operacao": "2"},
+			{"difal": "0", "fcp": "0"},
+		):
+			with self.subTest(errado), self.assertRaises(EfdInvalido):
+				_venda(**errado)
+
+
+class TestApuracaoPorUf(unittest.TestCase):
+	def _registros(self, *complementos):
+		return apuracao_por_uf(complementos, "01012026", "31012026")
+
+	def test_sem_difal_nao_ha_registro(self):
+		self.assertEqual(self._registros(), [])
+
+	def test_um_par_por_uf_em_ordem_e_so_do_destino(self):
+		linhas = self._registros(_venda("SP"), _venda("BA", "10.00", "0"), _venda("SP", "40.00", "5.00"))
+
+		self.assertEqual([x["REG"] for x in linhas], ["E300", "E310", "E300", "E310"])
+		self.assertEqual([x["UF"] for x in linhas[::2]], ["BA", "SP"])
+		self.assertEqual(linhas[3]["VL_TOT_DEBITOS_DIFAL"], d("100.00"))
+		self.assertEqual(linhas[3]["VL_TOT_DEB_FCP"], d("25.00"))
+
+	def test_a_devolucao_e_credito_e_nao_debito_negativo(self):
+		_, e310 = self._registros(_venda(), _venda(difal="15.00", fcp="5.00", operacao=OPERACAO_ENTRADA))
+
+		self.assertEqual(
+			[
+				e310[c]
+				for c in ("VL_TOT_DEBITOS_DIFAL", "VL_TOT_CREDITOS_DIFAL", "VL_RECOL_DIFAL", "VL_RECOL_FCP")
+			],
+			[d("60.00"), d("15.00"), d("45.00"), d("15.00")],
+		)
+
+	def test_devolucao_sozinha_vira_saldo_a_transportar(self):
+		_, e310 = self._registros(_venda(operacao=OPERACAO_ENTRADA))
+
+		self.assertEqual(e310["VL_RECOL_DIFAL"], d("0.00"))
+		self.assertEqual(e310["VL_SLD_CRED_TRANSPORTAR_DIFAL"], d("60.00"))
+
+	def test_o_e310_soma_os_campos_do_c101_que_o_guia_manda(self):
+		"""Refaz a validação dos campos 04, 06, 14 e 16 pelas linhas do C101, sem usar a apuração."""
+		saidas, entradas = (
+			[_venda(), _venda(difal="1.50", fcp="0")],
+			[_venda(difal="7", fcp="3", operacao="0")],
+		)
+		_, e310 = self._registros(*saidas, *entradas)
+
+		def soma(documentos, campo):
+			return sum(montar_c101(c)[campo] for c in documentos)
+
+		self.assertEqual(e310["VL_TOT_DEBITOS_DIFAL"], soma(saidas, "VL_ICMS_UF_DEST"))
+		self.assertEqual(e310["VL_TOT_CREDITOS_DIFAL"], soma(entradas, "VL_ICMS_UF_REM"))
+		self.assertEqual(e310["VL_TOT_DEB_FCP"], soma(saidas, "VL_FCP_UF_DEST"))
+		self.assertEqual(e310["VL_TOT_CRED_FCP"], soma(entradas, "VL_FCP_UF_DEST"))
+
+
+class TestOperacaoPeloCfop(unittest.TestCase):
+	def test_o_primeiro_cfop_preenchido_decide(self):
+		self.assertEqual(operacao_pelo_cfop(["", None, "2202"], OPERACAO_SAIDA), OPERACAO_ENTRADA)
+		self.assertEqual(operacao_pelo_cfop([" 6108 "], OPERACAO_ENTRADA), OPERACAO_SAIDA)
+
+	def test_sem_cfop_vale_o_padrao_do_documento(self):
+		self.assertEqual(operacao_pelo_cfop([], OPERACAO_SAIDA), OPERACAO_SAIDA)
+		self.assertEqual(operacao_pelo_cfop(["", None], OPERACAO_ENTRADA), OPERACAO_ENTRADA)
 
 
 if __name__ == "__main__":

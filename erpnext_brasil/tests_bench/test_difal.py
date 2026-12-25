@@ -9,7 +9,9 @@ Teste-âncora: `test_a_nota_leva_o_difal_que_a_fatura_gravou`.
 
 import frappe
 
-from erpnext_brasil.integracao.difal import aviso_da_efd
+from erpnext_brasil.integracao.efd_apuracao import bloco_e_do_periodo
+from erpnext_brasil.integracao.efd_difal import aviso_do_difal
+from erpnext_brasil.integracao.efd_escrituracao import bloco_c_do_periodo
 from erpnext_brasil.integracao.emissao_nfe import emitir_nfe
 from erpnext_brasil.integracao.partes_da_nota import uf_da_parte
 from erpnext_brasil.tests_bench import test_cte_documento as base
@@ -18,9 +20,11 @@ from erpnext_brasil.tests_bench import test_emissao_nfe as venda
 from erpnext_brasil.tests_bench.test_cfop_sugestao import ITEM, MATRIZ
 from erpnext_brasil.tests_bench.test_cte_documento import DESTINATARIO
 
-MODULOS_COBERTOS = ("difal",)
+MODULOS_COBERTOS = ("difal", "efd_difal")
 
 DESTINO = "SP"
+DIA = f"{frappe.utils.now_datetime().year}-03-05"
+"""Dia só da escrituração: as vendas dos outros testes ficam no site, algumas sem chave de acesso."""
 CADASTRO = "Aliquota Interna ICMS"
 TRIBUTOS = {**venda.TRIBUTOS, "br_aliquota_icms": 12}
 
@@ -186,13 +190,73 @@ class TestDifal(venda.TestEmissaoNfe):
 		with self.assertRaisesRegex(frappe.ValidationError, "100%"):
 			self._cadastrar("", aliquota=99, fcp=1, desde="2021-01-01")
 
-	def test_a_efd_avisa_que_faltam_os_registros(self):
-		hoje = frappe.utils.nowdate()
-		antes = aviso_da_efd(MATRIZ, hoje, hoje)
-		self._venda().submit()
+	def _emitida_no_dia(self, doc):
+		doc.update({"set_posting_time": 1, "posting_date": DIA, "due_date": DIA, "payment_schedule": []})
+		doc.save()
+		doc.submit()
+		emitir_nfe("Sales Invoice", doc.name)
 
-		self.assertEqual(antes, "")
-		self.assertIn("E310", aviso_da_efd(MATRIZ, hoje, hoje))
+		return doc
+
+	@staticmethod
+	def _escriturado() -> tuple[list[dict], list[dict]]:
+		"""Os C101 do dia e os registros do DIFAL no Bloco E."""
+		bloco_c, bloco_e = bloco_c_do_periodo(MATRIZ, DIA, DIA), bloco_e_do_periodo(MATRIZ, DIA, DIA)
+
+		return (
+			[linha for linha in bloco_c if linha["REG"] == "C101"],
+			[linha for linha in bloco_e if linha["REG"] in ("E300", "E310")],
+		)
+
+	def test_a_efd_escritura_a_venda_e_a_devolucao(self):
+		self.assertEqual(self._escriturado(), ([], []))
+		venda_do_dia = self._emitida_no_dia(self._venda())
+		(c101,), (e300, e310) = self._escriturado()
+
+		self.assertEqual(
+			(c101["VL_ICMS_UF_DEST"], c101["VL_FCP_UF_DEST"], c101["VL_ICMS_UF_REM"]), (60, 20, 0)
+		)
+		self.assertEqual(e300["UF"], DESTINO)
+		self.assertEqual((e310["VL_RECOL_DIFAL"], e310["VL_RECOL_FCP"]), (60, 20))
+
+		volta = devolucao.make_sales_return(venda_do_dia.name)
+		volta.flags.ignore_permissions = True
+		volta.insert()
+		self.addCleanup(devolucao.TestDevolucaoNfe._apagar, volta.name)
+		self._emitida_no_dia(volta)
+		(_, c101), (_, e310) = self._escriturado()
+
+		self.assertEqual(
+			(c101["VL_ICMS_UF_DEST"], c101["VL_FCP_UF_DEST"], c101["VL_ICMS_UF_REM"]), (0, 20, 60)
+		)
+		self.assertEqual((e310["VL_TOT_CREDITOS_DIFAL"], e310["VL_TOT_CRED_FCP"]), (60, 20))
+		self.assertEqual((e310["VL_RECOL_DIFAL"], e310["VL_RECOL_FCP"]), (0, 0))
+
+	def test_o_c101_vem_logo_depois_do_c100(self):
+		self._emitida_no_dia(self._venda())
+		registros = [linha["REG"] for linha in bloco_c_do_periodo(MATRIZ, DIA, DIA)]
+
+		self.assertEqual(registros, ["C001", "C100", "C101", "C190", "C990"])
+
+	def test_a_uf_da_escrituracao_e_a_da_venda_e_nao_a_do_cadastro_de_hoje(self):
+		self._emitida_no_dia(self._venda())
+		self._mudar_uf("BA")
+
+		self.assertEqual(self._escriturado()[1][0]["UF"], DESTINO)
+
+	def test_a_cancelada_nao_entra(self):
+		doc = self._emitida_no_dia(self._venda())
+		frappe.db.set_value("Sales Invoice", doc.name, "docstatus", 2)
+
+		self.assertEqual(self._escriturado(), ([], []))
+
+	def test_a_efd_avisa_o_que_falta_preencher(self):
+		self.assertEqual(aviso_do_difal(bloco_e_do_periodo(MATRIZ, DIA, DIA)), "")
+		self._emitida_no_dia(self._venda())
+		aviso = aviso_do_difal(bloco_e_do_periodo(MATRIZ, DIA, DIA))
+
+		self.assertIn("E316", aviso)
+		self.assertRegex(aviso, r"SP.*80")
 
 
 # O unittest coletaria de novo os testes herdados, que são da venda e já rodam no módulo dela.

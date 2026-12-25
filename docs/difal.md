@@ -43,9 +43,30 @@ segue o mesmo raciocínio. Confirme com o contador.
 O rascunho sem alíquota cadastrada salva e **avisa**. O envio é **recusado**, assim como a emissão de fatura enviada antes
 desta versão. Também é recusada a alíquota de ICMS que não seja interestadual (4%, 7% ou 12%).
 
+## Na EFD ICMS/IPI (desde a 0.244.0)
+
+A NF-e com DIFAL ou FCP ganha o `C101`, e o Bloco E, um par `E300`/`E310` por estado de destino.
+
+- **Devolução**: os valores trocam de campo. O DIFAL da venda vai em `VL_ICMS_UF_DEST`, e o da devolução, em
+  `VL_ICMS_UF_REM`, de onde o validador soma o crédito. O XML da nota faz o contrário e repete os campos da venda.
+- **Estado**: é o do cadastro que a venda usou. Se o cliente mudar de endereço, a escrituração não muda.
+- **Nota cancelada**: fica no `C100`, sem `C101` e fora da apuração.
+- **UF de origem**: sem `E300`, dispensado desde 2019.
+
+Fonte: Guia Prático da EFD ICMS/IPI, versão
+[3.2.5](https://www.gov.br/sped/pt-br/assuntos/escrituracoes-digitais/efd-icms-ipi/manuais-e-documentos-tecnicos/guia-pratico-efd-versao-3-2-5.pdf),
+registros C101, E300 e E310, lido em 2026-12-24. O arquivo **não** foi validado no PVA.
+
+O que quem entrega completa no PVA (a geração avisa, com o valor de cada estado):
+
+- **E316**, a obrigação a recolher. O código vem da tabela 5.4, que não achei em fonte legível, e a receita e o vencimento
+  são de cada estado. Sem ele o PVA acusa diferença contra o `E310`.
+- **Saldo credor do período anterior**: sai zerado. Havendo devolução maior que as vendas no mês anterior, informe-o.
+- **0015**, a inscrição estadual da empresa no estado de destino, quando ela tiver.
+- **Crédito do FCP na devolução**: é lançado, mas o guia o condiciona à permissão do estado. Se ele não permitir, retire.
+
 ## O que falta
 
-- **EFD ICMS/IPI**: os registros C101, E300 e E310 não são gerados. A geração avisa quando há DIFAL no período.
 - **GNRE**: a guia não é emitida.
 - **CST 60** com DIFAL: recusado, por não ter alíquota interestadual própria na linha.
 - **CST 40 e 41**: saem sem DIFAL, como a NT permite; o estado de destino pode cobrá-lo mesmo assim.

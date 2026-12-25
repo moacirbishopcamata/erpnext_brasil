@@ -349,8 +349,8 @@ verdade: a homologação exige certificado e CSC.
 
 ### 5.8 A NF-e interestadual a não contribuinte saía sem o DIFAL — resolvido na 0.242.0, em 2026-12-24
 
-[`difal.md`](difal.md) tem a regra, as fontes e o uso. **Continuam abertos:** os registros C101, E300 e E310 da EFD (a
-geração avisa), a GNRE, o CST 60, as remessas e os CFOP que a NT dispensa, a entrega em UF diferente da do endereço e o
+[`difal.md`](difal.md) tem a regra, as fontes e o uso. A EFD leva o C101, o E300 e o E310
+desde a 0.244.0. **Continuam abertos:** o E316 e o saldo credor anterior do DIFAL (a geração avisa), a GNRE, o CST 60, as remessas e os CFOP que a NT dispensa, a entrega em UF diferente da do endereço e o
 `ICMSUFFim` do CT-e.
 
 ### 5.9 A devolução não tinha NF-e — resolvido em 2026-12-24 (venda na 0.239.0, compra na 0.240.0)
@@ -1025,6 +1025,8 @@ Ver [`tributacao-do-item.md`](tributacao-do-item.md).
 - 🟡 **ICMS-ST anterior (CST 60 e CSOSN 500)** vai sem os valores retidos. Na venda a contribuinte, a UF pode recusar
   (rejeição 938).
 - 🟡 **CFOP permitido ao MEI** (rejeição 337) não é conferido.
+- 🟡 **`C100` de nota cancelada:** a Exceção 1 do guia (3.1.8 e 3.2.5) manda preencher só REG, IND_OPER, IND_EMIT, COD_MOD,
+  COD_SIT, SER, NUM_DOC e CHV_NFE, com o resto vazio. O app preenche tudo (visto em 2026-12-24).
 - 🟡 **EFD de empresa do Simples:** a linha com CSOSN não gera `C190`. Falta confirmar no guia como informá-la.
 - 🟡 **NT 2026.005 (IBS e CBS do Simples):** implementada na NF-e e na NFC-e por análises de terceiros e pelo XSD.
   Falta ler o PDF oficial e transmitir em homologação antes de 01/03/2027.

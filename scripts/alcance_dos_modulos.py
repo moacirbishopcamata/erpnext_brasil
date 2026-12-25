@@ -62,7 +62,6 @@ PENDENTES = {
 		"o arquivo da EFD-ICMS/IPI ainda não gera este bloco",
 		_OBRIGATORIOS,
 		"contabil.efd_bloco_d",
-		"contabil.efd_icms_difal",
 		"contabil.efd_icms_st",
 	),
 	**_familia("não há geração do arquivo", _OBRIGATORIOS, "contabil.efd_contribuicoes", "contabil.destda"),

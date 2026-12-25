@@ -54,9 +54,9 @@ from erpnext_brasil.contabil.efd_bloco_0 import (
 	montar_0001,
 	montar_0990,
 )
-from erpnext_brasil.integracao.difal import aviso_da_efd
 from erpnext_brasil.integracao.efd_apuracao import bloco_e_do_periodo
 from erpnext_brasil.integracao.efd_dados_cadastrais import montar_identificacao_0000
+from erpnext_brasil.integracao.efd_difal import aviso_do_difal
 from erpnext_brasil.integracao.efd_escrituracao import bloco_c_do_periodo
 from erpnext_brasil.integracao.efd_inventario import bloco_h_do_periodo
 from erpnext_brasil.integracao.efd_producao import bloco_k_do_periodo
@@ -153,5 +153,5 @@ def gerar_efd(company: str, address: str, data_inicial: str, data_final: str) ->
 			"os cadastros de participantes, unidades e itens. Serve para conferir a montagem "
 			"no PVA, não para transmitir."
 		).format(", ".join(BLOCOS_SEM_LEITURA_DO_SITE))
-		+ (f" {difal}" if (difal := aviso_da_efd(company, data_inicial, data_final)) else ""),
+		+ (f" {difal}" if (difal := aviso_do_difal(blocos["E"])) else ""),
 	}
