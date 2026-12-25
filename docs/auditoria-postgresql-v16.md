@@ -5,8 +5,9 @@ Feita em 2026-12-23, com ERPNext 16.64.0 (com os patches de [`contrib/erpnext`](
 
 **Situação:** todos os casos provados foram corrigidos no mesmo dia. O patch
 [`0008`](../contrib/erpnext/0008-fix-postgres-silent-differences.patch) cuidou do risco alto e das divisões por zero; o
-[`0009`](../contrib/erpnext/0009-fix-postgres-duplicates-and-typed-text.patch), do risco médio e baixo. As tabelas mostram o
-comportamento **antes** das correções.
+[`0009`](../contrib/erpnext/0009-fix-postgres-duplicates-and-typed-text.patch), do risco médio e baixo; o
+[`0010`](../contrib/erpnext/0010-fix-postgres-duplicate-suppliers-accounts-warehouses.patch) estendeu a recusa de cadastro repetido a
+fornecedor, conta e depósito. As tabelas mostram o comportamento **antes** das correções.
 
 ## Resultado antes da correção
 
@@ -84,16 +85,33 @@ roteiro novo e só o 0008 aplicado, 9 dos 19 diferiam.
   agora acham em outra caixa; sem isso, a recusa do e-mail repetido faria essas rotinas falharem.
 - **Busca de lote:** funciona, e o rótulo só aparece quando há data.
 
+**Patch 0010**
+
+- **Fornecedor, conta contábil e depósito repetidos:** recusados no PostgreSQL como no MariaDB, por caixa ou acento, também ao
+  importar e ao renomear. O número da conta com letras segue a mesma regra.
+- **Rotinas que procuram e criam:** acham o cadastro em outra caixa a conta copiada para a empresa filial, a conta de imposto e a do
+  meio de pagamento. O fornecedor da nota importada (Itália) ganha o sufixo numerado.
+- **Defeito do 0009, corrigido:** um valor enviado como número, e não texto (código de barras pela API, por exemplo), parava com erro
+  no PostgreSQL. Quem aplicar o 0009 deve aplicar também o 0010.
+
+O roteiro passou a 27 casos, todos iguais nos dois bancos; com a mesma prova e só até o 0009, 10 diferiam. Criar uma empresa com o
+plano de contas brasileiro (657 contas) dá o mesmo resultado de antes e leva cerca de 5 s a mais: 47 s contra 42 s, uma medição.
+
 Textos realmente diferentes continuam diferentes: a prova confere em cada caso.
 
-Depois do 0009, nos dois bancos: ciclo com 73 passos de 73 e o mesmo resultado do código anterior; suíte de bench com 486 testes em
+Depois do 0010, nos dois bancos: ciclo com 73 passos de 73 e o mesmo resultado do código anterior; suíte de bench com 486 testes em
 45 módulos, sem falha.
 
 ### O que as correções não cobrem
 
 - **Gravação simultânea.** No MariaDB quem recusa é o índice único. No PostgreSQL é uma consulta antes de gravar: dois usuários
   que gravem o mesmo nome no mesmo instante, em caixas diferentes, ainda passam. O texto idêntico continua barrado pelo índice.
-- **Outros cadastros.** Fornecedor, conta, depósito e os demais ainda aceitam nomes que só diferem na caixa.
+- **Outros cadastros.** Centro de custo, grupo de item, unidade, projeto e os demais ainda aceitam nomes que só diferem na caixa.
+- **Conta criada sem validação.** O preparo inicial de impostos grava com as validações desligadas. Ele agora procura antes de
+  criar, mas a recusa em si não roda ali.
+- **Rotinas fora do ERPNext que procuram a conta pelo nome exato.** Lido, não provado: o HRMS cria "Expense Claims" ao salvar a
+  empresa se não achar; havendo "expense claims", a criação passa a ser recusada, com mensagem. A integração Plaid registra o
+  erro e segue.
 - **Série, lote e depósito lidos pelo leitor** continuam exigindo a caixa exata.
 - **Repetição que já exista** não é desfeita. Ao salvar um lead, um cupom ou o código de barras de um item já repetido, o sistema
   recusa; a saída é corrigir ou mesclar um dos dois.
@@ -148,7 +166,7 @@ O roteiro desfaz o que cria e confere a contagem dos registros ao fim. A compara
 ## Limites
 
 - A busca foi por leitura automática do código e pelas correções conhecidas do `develop`; consulta montada aos pedaços pode
-  ter escapado. Dezenove casos não cobrem o ERPNext inteiro.
+  ter escapado. Vinte e sete casos não cobrem o ERPNext inteiro.
 - Frappe e HRMS não foram varridos. No Frappe mediram-se só os efeitos básicos: ordem dos nulos, igualdade, divisão e concatenação.
 - O grau de risco é julgamento desta auditoria, não classificação do ERPNext.
 
@@ -157,5 +175,5 @@ O roteiro desfaz o que cria e confere a contagem dos registros ao fim. A compara
 - Issue [frappe/erpnext 56241](https://github.com/frappe/erpnext/issues/56241) e os PRs 56105, 56239, 56361, 56368, 56372, 56378,
   56380, 56381, 56453, 56681 e 71007, lidos em 2026-12-23: confiança alta, comparados com o código da 16.64.0.
 - PRs 56239 e 56393: o ERPNext aceitou e, horas depois, reverteu no `develop` uma comparação sem caixa para série, lote e
-  variante, sem explicar o motivo. O 0009 não mexe nesses três.
+  variante, sem explicar o motivo. Os patches 0009 e 0010 não mexem nesses três.
 - PR 48981 do Frappe (ordem dos nulos igual nos dois bancos): ausente na 16.68.0.
