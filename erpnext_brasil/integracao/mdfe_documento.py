@@ -55,8 +55,8 @@ from erpnext_brasil.integracao.cte_extracao import CteExtracaoInvalida, referenc
 from erpnext_brasil.integracao.mapeamento_cte import agrupar_por_municipio_descarga
 from erpnext_brasil.integracao.nfe_documento import (
 	DadosInsuficientes,
-	_endereco_vinculado,
 	_grupo_endereco,
+	endereco_vinculado,
 )
 from erpnext_brasil.integracao.numeracao_fiscal import numero_do_documento
 from erpnext_brasil.setup.campos_documento import CARROCERIA_MDFE_POR_ROTULO, RODADO_MDFE_POR_ROTULO
@@ -103,7 +103,7 @@ def _emitente(company: str) -> Emitente:
 	onde = f"Company {company}"
 
 	try:
-		endereco = _grupo_endereco(_endereco_vinculado("Company", company), f"endereço da {onde}")
+		endereco = _grupo_endereco(endereco_vinculado("Company", company), f"endereço da {onde}")
 	except DadosInsuficientes as erro:
 		raise MdfeInvalido(str(erro), "emitente") from erro
 

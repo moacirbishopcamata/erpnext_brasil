@@ -45,7 +45,7 @@ from erpnext_brasil.fiscal.documento.nfe import (
 	montar_nfe,
 	sortear_codigo_numerico,
 )
-from erpnext_brasil.fiscal.documento.produto import MAXIMO_DA_UNIDADE, montar_prod, montar_totais
+from erpnext_brasil.fiscal.documento.produto import montar_prod, montar_totais
 from erpnext_brasil.fiscal.documento.situacao_icms import origem_da_mercadoria, situacao_do_icms
 from erpnext_brasil.fiscal.impostos.apuracao import apurar_documento
 from erpnext_brasil.fiscal.impostos.ibs_cbs_do_simples import atividade_na_nota
@@ -61,11 +61,11 @@ from erpnext_brasil.integracao.mapeamento import (
 )
 from erpnext_brasil.integracao.partes_da_nota import (
 	DadosInsuficientes,
-	_endereco_vinculado,
 	_exigir,
 	_grupo_endereco,
 	destinatario_do_documento,
 	endereco_do_destinatario,
+	endereco_vinculado,
 )
 from erpnext_brasil.integracao.rastreabilidade import montar_rastro_da_linha
 from erpnext_brasil.integracao.regime_ibs_cbs import (
@@ -73,6 +73,7 @@ from erpnext_brasil.integracao.regime_ibs_cbs import (
 	emitente_com_regime_ibs_cbs,
 	tipo_do_regime_ibs_cbs,
 )
+from erpnext_brasil.integracao.unidade_de_medida import codigo_da_unidade
 from erpnext_brasil.integracao.validacao_fiscal import conferir_grupos_montados
 from erpnext_brasil.setup.custom_fields import CRT_POR_REGIME, INDICADOR_IE_POR_ROTULO
 
@@ -95,7 +96,7 @@ def _emitente(company: str) -> tuple[Emitente, dict]:
 	"""O emitente e o endereço dele, de onde também saem o `cUF` e o `cMunFG` do `ide`."""
 	empresa = frappe.get_cached_doc("Company", company)
 	onde = f"endereço da Company {company}"
-	endereco = _grupo_endereco(_endereco_vinculado("Company", company), onde)
+	endereco = _grupo_endereco(endereco_vinculado("Company", company), onde)
 
 	emitente = Emitente(
 		cnpj=_exigir(empresa.get("tax_id"), "CNPJ do emitente", f"Company {company}"),
@@ -154,14 +155,6 @@ def _identificacao(
 	)
 
 
-def _unidade(nome: str) -> str:
-	"""`uCom` tem 6 posições: o símbolo cadastrado na unidade serve quando o nome não cabe."""
-	if len(nome) <= MAXIMO_DA_UNIDADE:
-		return nome
-
-	return frappe.get_cached_value("UOM", nome, "symbol") or nome
-
-
 def itens_do_documento(doc, emissao: datetime, modelo: str = MODELO_NFE):
 	"""Os itens e as apurações na mesma ordem: `montar_totais` precisa dos dois alinhados."""
 	cabecalho = {campo: doc.get(campo) for campo in _CAMPOS_DO_CABECALHO}
@@ -193,7 +186,7 @@ def itens_do_documento(doc, emissao: datetime, modelo: str = MODELO_NFE):
 			descricao=_exigir(linha.get("description") or item.get("item_name"), "descrição", onde),
 			ncm=_exigir(item.get("br_ncm"), "NCM", onde),
 			cfop=_exigir(linha.get("br_cfop_sugerido"), "CFOP", f"linha do {onde}"),
-			unidade=_unidade(_exigir(linha.get("uom") or item.get("stock_uom"), "unidade", onde)),
+			unidade=codigo_da_unidade(_exigir(linha.get("uom") or item.get("stock_uom"), "unidade", onde)),
 			quantidade=linha.get("qty"),
 			valor_unitario=linha.get("rate"),
 			**valores_do_produto(linha),

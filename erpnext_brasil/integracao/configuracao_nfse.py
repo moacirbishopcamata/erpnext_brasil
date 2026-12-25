@@ -30,7 +30,7 @@ from erpnext_brasil.fiscal.documento.identificador_nfse import (
 	serie_do_aplicativo,
 )
 from erpnext_brasil.integracao.configuracao_fiscal import ConfiguracaoFiscalAusente
-from erpnext_brasil.integracao.nfe_documento import _endereco_vinculado
+from erpnext_brasil.integracao.nfe_documento import endereco_vinculado
 
 __all__ = ["caminho_da_empresa", "conferir_nfse_da_empresa", "serie_da_dps"]
 
@@ -38,7 +38,7 @@ _CAMPOS_DO_CAMINHO = ("br_caminho_nfse", "br_regime_tributario")
 
 
 def _municipio(company: str) -> str:
-	return (_endereco_vinculado("Company", company).get("br_codigo_municipio_ibge") or "").strip()
+	return (endereco_vinculado("Company", company).get("br_codigo_municipio_ibge") or "").strip()
 
 
 def caminho_da_empresa(company: str, competencia: date) -> DecisaoDeCaminho:

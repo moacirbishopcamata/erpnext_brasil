@@ -16,6 +16,7 @@ from frappe.tests.utils import FrappeTestCase
 from erpnext_brasil.fiscal.documento.porta import Autorizacao, RespostaTransmissao
 from erpnext_brasil.integracao import efd_escrituracao
 from erpnext_brasil.integracao.emissao_nfe import emitir_nfe
+from erpnext_brasil.integracao.partes_da_nota import endereco_vinculado
 from erpnext_brasil.integracao.transporte_pagamento import pag_do_documento
 from erpnext_brasil.setup.custom_fields import MODALIDADES_FRETE, ORIGENS_MERCADORIA
 from erpnext_brasil.tests_bench import test_cte_documento as base
@@ -117,6 +118,19 @@ class TestEmissaoNfe(FrappeTestCase):
 		frappe.db.rollback()
 		frappe.db.delete("Transmissao Fiscal", {"documento": self.fatura})
 		frappe.db.commit()
+
+	def test_o_contato_do_cliente_nao_toma_o_lugar_do_endereco(self):
+		"""Contato e endereço se ligam ao cliente pela mesma tabela, e o contato mais novo vinha primeiro."""
+		esperado = endereco_vinculado("Customer", base.DESTINATARIO)["name"]
+		frappe.get_doc(
+			{
+				"doctype": "Contact",
+				"first_name": "_Teste contato",
+				"links": [{"link_doctype": "Customer", "link_name": base.DESTINATARIO}],
+			}
+		).insert(ignore_permissions=True)
+
+		self.assertEqual(endereco_vinculado("Customer", base.DESTINATARIO)["name"], esperado)
 
 	def _registros(self) -> list:
 		return frappe.get_all(

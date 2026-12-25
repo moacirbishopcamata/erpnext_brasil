@@ -100,9 +100,7 @@ LEITURAS: dict[str, tuple[str, ...]] = {
 	# `instalar_modelo_de_endereco` consulta (e só cria, nunca sobrescreve) o modelo do Brasil. O `country`
 	# é único; `is_default` decide se o Frappe promoveria o nosso a padrão de todos os países. Se o Frappe
 	# renomear qualquer um dos três, o endereço brasileiro volta a sair sem número e bairro — sem erro.
-	"Country": (),
-	# Só a existência do registro "Brazil": o `country` do modelo é um Link e recusaria um país ausente.
-	"Dynamic Link": ("parent",),
+	"Dynamic Link": ("parent", "parenttype"),
 	# A ligação entre `Address` e a parte (Company/Customer/Supplier). É por ela que se
 	# descobre a UF de quem emite e de quem recebe — e a UF decide CFOP, alíquota
 	# interestadual e validação de Inscrição Estadual.

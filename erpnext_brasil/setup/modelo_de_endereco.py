@@ -48,6 +48,7 @@ def instalar_modelo_de_endereco() -> str:
 	if not frappe.db.exists("Address Template", {"is_default": 1}):
 		return "sem_padrao"
 
+	# O `country` do modelo é um Link: sem o registro "Brazil", a criação seria recusada.
 	if not frappe.db.exists("Country", PAIS):
 		return "sem_pais"
 

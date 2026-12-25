@@ -19,6 +19,7 @@ __all__ = [
 	"DadosInsuficientes",
 	"destinatario_do_documento",
 	"endereco_do_destinatario",
+	"endereco_vinculado",
 	"parte_da_nota",
 ]
 
@@ -36,11 +37,15 @@ def _exigir(valor, campo: str, onde: str) -> str:
 	return texto
 
 
-def _endereco_vinculado(doctype: str, nome: str) -> dict:
-	"""O `Address` ligado à parte, como `dict`. Vazio quando não há."""
+def endereco_vinculado(doctype: str, nome: str) -> dict:
+	"""O `Address` ligado à parte, como `dict`. Vazio quando não há.
+
+	O contato também se liga à parte por `Dynamic Link`, e `parent_doctype` só serve à permissão: sem o `parenttype` no
+	filtro, o cliente com contato cadastrado podia devolver o nome do contato, e a emissão parava sem achar o endereço.
+	"""
 	ligacao = frappe.get_all(
 		"Dynamic Link",
-		filters={"link_doctype": doctype, "link_name": nome},
+		filters={"link_doctype": doctype, "link_name": nome, "parenttype": "Address"},
 		fields=["parent"],
 		limit=1,
 		parent_doctype="Address",
@@ -54,7 +59,7 @@ def _endereco_vinculado(doctype: str, nome: str) -> dict:
 
 def uf_da_parte(doctype: str, nome: str) -> str:
 	"""A UF do endereço que vai na nota, ou vazio: na gravação do rascunho a falta dele ainda não é erro."""
-	return str(_endereco_vinculado(doctype, nome).get("state") or "").strip().upper()
+	return str(endereco_vinculado(doctype, nome).get("state") or "").strip().upper()
 
 
 def _grupo_endereco(endereco: dict, onde: str) -> dict:
@@ -83,7 +88,7 @@ def parte_da_nota(doc) -> tuple[str, str]:
 def endereco_do_destinatario(doc) -> dict:
 	doctype, nome = parte_da_nota(doc)
 
-	return _grupo_endereco(_endereco_vinculado(doctype, nome), f"endereço do {doctype} {nome}")
+	return _grupo_endereco(endereco_vinculado(doctype, nome), f"endereço do {doctype} {nome}")
 
 
 def destinatario_do_documento(doc) -> Destinatario:

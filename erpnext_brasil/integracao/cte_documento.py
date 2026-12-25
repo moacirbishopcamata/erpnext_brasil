@@ -62,10 +62,10 @@ from erpnext_brasil.integracao.mapeamento import (
 )
 from erpnext_brasil.integracao.nfe_documento import (
 	DadosInsuficientes,
-	_endereco_vinculado,
 	_exigir,
 	_grupo_endereco,
 	_regime_tributario,
+	endereco_vinculado,
 )
 from erpnext_brasil.integracao.numeracao_fiscal import numero_do_documento
 from erpnext_brasil.integracao.regime_ibs_cbs import tipo_do_regime_ibs_cbs
@@ -111,7 +111,7 @@ def _emitente(company: str) -> EmitenteCte:
 		nome=_exigir(empresa.get("company_name"), "razão social", onde),
 		inscricao_estadual=_exigir(empresa.get("br_inscricao_estadual"), "inscrição estadual", onde),
 		regime_tributario=_regime_tributario(empresa, company),
-		endereco=_grupo_endereco(_endereco_vinculado("Company", company), f"endereço da {onde}"),
+		endereco=_grupo_endereco(endereco_vinculado("Company", company), f"endereço da {onde}"),
 	)
 
 
@@ -119,7 +119,7 @@ def _cliente(nome: str, papel: str) -> tuple[ParteCte, str]:
 	"""A parte (remetente/destinatário) e o `indIEToma` dela, caso seja o tomador."""
 	parte = frappe.get_cached_doc("Customer", nome)
 	onde = f"Customer {nome} ({papel})"
-	endereco = _grupo_endereco(_endereco_vinculado("Customer", nome), f"endereço do {onde}")
+	endereco = _grupo_endereco(endereco_vinculado("Customer", nome), f"endereço do {onde}")
 	indicador = _traduzir(parte.get("br_indicador_ie"), INDICADOR_IE_POR_ROTULO, "indicador de IE", onde)
 
 	return (
