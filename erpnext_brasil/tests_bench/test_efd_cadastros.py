@@ -192,6 +192,19 @@ class TestEfdCadastros(compra.TestDevolucaoDeCompra):
 		self.assertEqual((cliente[3], cliente[4], cliente[5], cliente[7]), ("0639", "", "", ""))
 		self.assertIn("Argentina", cliente[9])
 
+	def test_endereco_que_nao_e_da_empresa_e_recusado(self):
+		"""O valor vem do navegador: sem a conferência, o arquivo exporia os dados de qualquer endereço do site."""
+		antes = frappe.db.count("Arquivo SPED")
+
+		for alheio in (f"{CLIENTE}-endereco-Billing", "_Teste inexistente", "", None):
+			with (
+				self.subTest(endereco=alheio),
+				self.assertRaisesRegex(frappe.ValidationError, "não está ligado"),
+			):
+				gerar_efd(MATRIZ, alheio, DIA, DIA)
+
+		self.assertEqual(frappe.db.count("Arquivo SPED"), antes)
+
 	def test_todas_as_faltas_saem_numa_recusa_so(self):
 		self._mudar("Item", self.mercadoria, br_efd_tipo_item="")
 		self._mudar("Address", f"{compra.FORNECEDOR}-endereco-Billing", br_codigo_municipio_ibge="")

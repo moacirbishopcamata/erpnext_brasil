@@ -103,6 +103,18 @@ def _bloco_zero(company: str, address: str, data_inicial, data_final, blocos: di
 	return montar_bloco_0(*empresa, participantes, unidades, itens, citados)
 
 
+def _exigir_endereco_da_empresa(company: str, address: str) -> None:
+	"""A tela só oferece os endereços da empresa, mas o valor vem do cliente.
+
+	Sem isto, o arquivo levaria logradouro, telefone e e-mail de qualquer endereço do site, inclusive o de quem o usuário
+	não pode ver, e a escrituração sairia com o estabelecimento errado.
+	"""
+	vinculo = {"parenttype": "Address", "parent": address, "link_doctype": "Company", "link_name": company}
+
+	if not address or not frappe.db.exists("Dynamic Link", vinculo):
+		frappe.throw(_("O endereço fiscal escolhido não está ligado à empresa {0}.").format(company))
+
+
 def _recusar(faltas: list[str]) -> None:
 	# Os nomes vêm do cadastro e a mensagem é HTML.
 	linhas = [f"<li>{frappe.utils.escape_html(falta)}</li>" for falta in faltas[:FALTAS_NA_MENSAGEM]]
@@ -140,6 +152,8 @@ def gerar_efd(company: str, address: str, data_inicial: str, data_final: str) ->
 
 	if data_final < data_inicial:
 		frappe.throw(_("A data final do período é anterior à data inicial."))
+
+	_exigir_endereco_da_empresa(company, address)
 
 	blocos = {
 		"C": bloco_c_do_periodo(company, data_inicial, data_final),
