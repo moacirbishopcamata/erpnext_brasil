@@ -25,7 +25,7 @@ Arquivos citados nos RT que mudaram desde `c1ef23d` (`git diff --name-only c1ef2
 | RT-13 | Médio (declarado) | **aberto** | `docs/gaps.md:819` ainda declara os cinco montadores de evento do MDF-e com a forma da NF-e |
 | RT-14 | Baixo | **provado** | Docstring de `gerar_efd` (`geracao_efd.py:95-96`) agora diz que só falta o Bloco D; conferido por leitura (o achado era o texto) |
 | RT-15 | Baixo | **aberto** | `setup/install.py:21-37`: `after_install` e `after_migrate` seguem com corpo idêntico |
-| RT-16 | Médio (declarado) | **aberto** | `.github/workflows/ci.yml` não tem job de bench |
+| RT-16 | Médio (declarado) | **resolvido em 2026-12-24** | `.github/workflows/bench.yml`, nos dois bancos |
 | RT-17 | Baixo (declarado) | **aberto** | Healthcare só no site `hc16pg.localhost` (PostgreSQL), visto na sonda do bench |
 | RT-18 | Baixo | **aberto** | `tests_bench/test_consulta_cep.py` não mudou |
 | RT-19 | Baixo | **provado** | `tests/test_whitelist_com_permissao.py` falha se um `@frappe.whitelist()` de `integracao/` ficar sem checagem e se uma exceção de `EXCECOES` deixar de ser necessária; executado na suíte (verde). `ignore_permissions` em `integracao/`: 28 → 24 |

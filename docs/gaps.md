@@ -8,7 +8,7 @@
 > 13 achados seguem abertos e o RT-08 está parcial (RT-14 e RT-19 provados); a lista, com evidência, está
 > em [`reanalise/situacao-rt.md`](reanalise/situacao-rt.md). O bench de teste migrou para `version-16`
 > ([`atualizacao-do-bench-2026-10-26.md`](atualizacao-do-bench-2026-10-26.md)), mas o clone do app dentro
-> dele continua atrasado, e a seção 2 abaixo (sem job de bench no CI) segue verdadeira.
+> dele continua atrasado, e a seção 2 abaixo (sem job de bench no CI) deixou de valer em 2026-12-24.
 
 Levantamento sistemático de tudo que falta, feito a pedido ("é o momento de varrermos
 todos os gaps"). Diferente dos "Ainda por implementar" espalhados por documento, este
@@ -241,6 +241,9 @@ e da ECF num arquivo entregável. São dois adaptadores, não seis problemas.
 ---
 
 ## 2. Teste de bench — 26 de 31 módulos sem cobertura real
+
+**Resolvido em 2026-12-24:** o CI roda `tests_bench/` nos dois bancos ([`ci-de-bench.md`](ci-de-bench.md)). O texto abaixo
+é o retrato de setembro.
 
 Só `party`, `party_bench`, `consumo_indevido`, `perda_estoque` e inventário têm teste
 rodando contra um site real. Os outros 26 são exercitados apenas por teste puro com
@@ -873,12 +876,12 @@ e hrms, `migrate`, índice e campos conferidos. Dois bugs **do Frappe** em Postg
 corrigidos em patches (`contrib/frappe/`) e um contorno ficou no `install.py` enquanto os PRs
 não entram; a única consulta SQL crua do app foi reescrita e ganhou teste de bench
 (`tests_bench/test_efd_inventario.py` — `efd_inventario` sai da lista de módulos sem
-cobertura real). Gaps que ficam declarados: **CI continua sem bench** (nem MariaDB nem
-Postgres); **`docker-compose.yml` continua só MariaDB**; **os PRs ao Frappe ainda não foram
+cobertura real). Gaps que ficam declarados: ~~CI continua sem bench~~ (resolvido em
+2026-12-24); **`docker-compose.yml` continua só MariaDB**; **os PRs ao Frappe ainda não foram
 abertos**. Detalhe em [postgresql.md](postgresql.md).
 
 **Desde 2026-12-23 o PostgreSQL é o banco de trabalho.** 🟡 Faturar nele depende dos patches de `contrib/erpnext`,
-e **cancelar** a fatura, do `contrib/frappe/0004`, reaplicados a cada atualização; nada no CI cobra isso.
+e **cancelar** a fatura, do `contrib/frappe/0004`, reaplicados a cada atualização. Desde 2026-12-24 o CI os aplica, e falha se algum deixar de se aplicar.
 
 🟡 **Cadastro repetido no PostgreSQL é barrado só em parte.** Os 19 casos provados coincidem com o MariaDB depois dos patches 0008 e
 0009, mas a recusa é uma consulta antes de gravar, não um índice: gravações simultâneas ainda passam. Fornecedor, conta, depósito e
