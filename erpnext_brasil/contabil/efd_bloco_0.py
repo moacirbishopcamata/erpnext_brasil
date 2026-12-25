@@ -8,8 +8,8 @@ Sem este bloco não existe arquivo EFD: os registros de apuração já implement
 conteúdo, e o Bloco 0 é quem identifica a entidade, o período, o perfil e os cadastros
 que os demais blocos referenciam por código (participante, unidade, item).
 
-Registros cobertos: `0000` (abertura/identificação), `0001` (abertura do bloco),
-`0150` (participantes), `0190` (unidades de medida), `0200` (itens) e `0990`
+Registros cobertos: `0000` (abertura/identificação), `0001` (abertura do bloco), `0005`
+(dados complementares), `0150` (participantes), `0190` (unidades de medida), `0200` (itens) e `0990`
 (encerramento).
 
 Achado real: `IND_MOV` do `0001` é o **inverso** do `IND_MOV_ST` do `E210`
@@ -39,11 +39,11 @@ jeito e **continua com 15 campos**, sem mudança.
 Isso reforça a disciplina já registrada no projeto: fonte oficial não basta se for de
 uma versão antiga; cruzar com uma fonte atual é o que pega o campo novo.
 
-Escopo: os seis registros acima, não o bloco inteiro
+Escopo: os registros acima, não o bloco inteiro
 ------------------------------------------------------------
 Ficam de fora, deliberadamente, registros que dependem de cadastro que este projeto não
-modela ou de regime específico: `0005` (dados complementares — endereço/contato do
-declarante), `0100` (contabilista), `0175` (alteração da tabela de participantes),
+modela ou de regime específico: `0002` (classificação do estabelecimento industrial,
+tabela 4.5.5, exigido quando `IND_ATIV` é `0`), `0100` (contabilista), `0175` (alteração da tabela de participantes),
 `0205` (alteração do item), `0206` (código ANP de combustível), `0210` (consumo
 específico padronizado), `0220` (fatores de conversão de unidade), `0300`/`0305` (bens
 do CIAP), `0400` (natureza da operação), `0450` (informação complementar do documento),
@@ -65,13 +65,17 @@ __all__ = [
 	"ATIVIDADE_OUTROS",
 	"FINALIDADE_ORIGINAL",
 	"FINALIDADE_SUBSTITUTO",
+	"MAXIMO_DO_CODIGO",
+	"PAIS_BRASIL",
 	"PERFIS",
 	"TIPOS_ITEM",
+	"DadosComplementares",
 	"Identificacao",
 	"Item",
 	"Participante",
 	"montar_0000",
 	"montar_0001",
+	"montar_0005",
 	"montar_0150",
 	"montar_0190",
 	"montar_0200",
@@ -91,6 +95,16 @@ ATIVIDADE_INDUSTRIAL = "0"
 ATIVIDADE_OUTROS = "1"
 
 _ATIVIDADES = frozenset({ATIVIDADE_INDUSTRIAL, ATIVIDADE_OUTROS})
+
+MAXIMO_DO_CODIGO = 60
+"""Tamanho de `COD_PART` e de `COD_ITEM`. O nome de um cadastro do ERPNext pode ter 140."""
+
+MAXIMO_DA_UNIDADE = 6
+
+PAIS_BRASIL = "01058"
+"""O Brasil na tabela de países (item 3.2.1 da Nota Técnica). O guia aceita também sem o zero."""
+
+_CODIGOS_DO_BRASIL = frozenset({PAIS_BRASIL, "1058"})
 
 # Tabela do campo 07 do 0200, transcrita do layout oficial.
 TIPOS_ITEM = {
@@ -170,14 +184,37 @@ class Identificacao:
 
 
 @dataclass(frozen=True)
+class DadosComplementares:
+	"""Os dados do `0005`, registro obrigatório: o endereço e o contato de quem escritura."""
+
+	nome_fantasia: str
+	cep: str
+	endereco: str
+	bairro: str
+	numero: str = ""
+	complemento: str = ""
+	telefone: str = ""
+	fax: str = ""
+	email: str = ""
+
+	def __post_init__(self) -> None:
+		obrigatorios = {"FANTASIA": self.nome_fantasia, "END": self.endereco, "BAIRRO": self.bairro}
+		faltas = [f"{campo} vazio" for campo, valor in obrigatorios.items() if not valor]
+
+		if len(self.cep) != 8 or not self.cep.isdigit():
+			faltas.append(f"CEP deve ter 8 dígitos, recebido {self.cep!r}")
+
+		if faltas:
+			raise EfdInvalido("; ".join(faltas))
+
+
+@dataclass(frozen=True)
 class Participante:
 	"""Uma linha do `0150` — cliente, fornecedor ou transportador referenciado pelos
 	documentos fiscais dos blocos C/D através de `COD_PART`.
 
-	Diferente do `0000`, aqui CNPJ e CPF são os dois "obrigatórios quando houver" — o
-	layout não exige um dos dois (há participante estrangeiro, identificado só por
-	`COD_PAIS`), então este tipo **não** replica a exclusividade do `Identificacao`.
-	Exigir aqui inventaria uma regra que o layout não tem.
+	O país decide o que é obrigatório (Guia Prático 3.2.5, campos 05, 06 e 08): no Brasil, o município e um entre CNPJ
+	e CPF; no exterior, nenhum dos dois documentos pode ser informado. O endereço é obrigatório para todos.
 	"""
 
 	codigo: str
@@ -200,11 +237,30 @@ class Participante:
 		if not self.nome:
 			raise EfdInvalido("NOME do participante não pode ser vazio")
 
+		if len(self.codigo) > MAXIMO_DO_CODIGO:
+			raise EfdInvalido(f"COD_PART tem no máximo {MAXIMO_DO_CODIGO} posições, recebido {self.codigo!r}")
+
 		if not self.codigo_pais:
 			raise EfdInvalido("COD_PAIS não pode ser vazio")
 
 		if self.cnpj and self.cpf:
 			raise EfdInvalido("participante não pode ter CNPJ e CPF ao mesmo tempo")
+
+		faltas = [] if self.endereco else ["falta o endereço (END)"]
+
+		if self.codigo_pais in _CODIGOS_DO_BRASIL:
+			if not self.cnpj and not self.cpf:
+				faltas.append("falta o CNPJ ou o CPF")
+
+			if len(self.codigo_municipio) != 7 or not self.codigo_municipio.isdigit():
+				faltas.append(
+					f"código IBGE do município deve ter 7 dígitos, recebido {self.codigo_municipio!r}"
+				)
+		elif self.cnpj or self.cpf:
+			faltas.append("participante do exterior não informa CNPJ nem CPF")
+
+		if faltas:
+			raise EfdInvalido("; ".join(faltas))
 
 
 @dataclass(frozen=True)
@@ -234,6 +290,10 @@ class Item:
 	def __post_init__(self) -> None:
 		if not self.codigo:
 			raise EfdInvalido("COD_ITEM não pode ser vazio")
+
+		# Encurtar trocaria o código que o guia manda ser o mesmo em todo documento e em toda declaração.
+		if len(self.codigo) > MAXIMO_DO_CODIGO or "|" in self.codigo:
+			raise EfdInvalido(f"COD_ITEM tem no máximo {MAXIMO_DO_CODIGO} posições e não aceita '|'")
 
 		if not self.descricao:
 			raise EfdInvalido("DESCR_ITEM não pode ser vazio")
@@ -275,6 +335,22 @@ def montar_0001(tem_dados: bool) -> dict:
 	return {"REG": "0001", "IND_MOV": "0" if tem_dados else "1"}
 
 
+def montar_0005(dados: DadosComplementares) -> dict:
+	"""Campos do `0005` — 10 campos, um por arquivo."""
+	return {
+		"REG": "0005",
+		"FANTASIA": dados.nome_fantasia,
+		"CEP": dados.cep,
+		"END": dados.endereco,
+		"NUM": dados.numero,
+		"COMPL": dados.complemento,
+		"BAIRRO": dados.bairro,
+		"FONE": dados.telefone,
+		"FAX": dados.fax,
+		"EMAIL": dados.email,
+	}
+
+
 def montar_0150(participante: Participante) -> dict:
 	"""Campos do `0150` — 13 campos, vários por arquivo."""
 	return {
@@ -301,6 +377,9 @@ def montar_0190(unidade: str, descricao: str) -> dict:
 	registro isolado, e por isso não é feita aqui."""
 	if not unidade:
 		raise EfdInvalido("UNID não pode ser vazio")
+
+	if len(unidade) > MAXIMO_DA_UNIDADE:
+		raise EfdInvalido(f"UNID tem no máximo {MAXIMO_DA_UNIDADE} posições, recebido {unidade!r}")
 
 	if not descricao:
 		raise EfdInvalido("DESCR da unidade não pode ser vazio")

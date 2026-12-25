@@ -54,6 +54,7 @@ from decimal import Decimal
 import frappe
 
 from erpnext_brasil.contabil.efd_bloco_h import ItemInventario, montar_bloco_h
+from erpnext_brasil.integracao.unidade_de_medida import codigo_da_unidade
 
 __all__ = ["bloco_h_do_periodo", "saldos_na_data"]
 
@@ -118,7 +119,7 @@ def saldos_na_data(company: str, data: str) -> list[ItemInventario]:
 		itens.append(
 			ItemInventario(
 				codigo_item=linha.item_code,
-				unidade=item.get("stock_uom") or "",
+				unidade=codigo_da_unidade(item.get("stock_uom") or ""),
 				quantidade=quantidade,
 				valor_unitario=(valor / quantidade).quantize(Decimal("0.000001")),
 				valor_item=valor.quantize(Decimal("0.01")),

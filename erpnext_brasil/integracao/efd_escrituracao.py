@@ -64,6 +64,7 @@ from erpnext_brasil.fiscal.documento.chave_acesso import ler_chave
 from erpnext_brasil.fiscal.documento.situacao_icms import origem_da_mercadoria
 from erpnext_brasil.integracao.configuracao_fiscal import serie_padrao
 from erpnext_brasil.integracao.efd_difal import CAMPOS_DO_DIFAL, complemento_do_documento
+from erpnext_brasil.integracao.efd_participantes import codigo_da_parte
 from erpnext_brasil.integracao.leitura_em_lote import documentos_do_periodo
 
 __all__ = ["SITUACAO_CANCELADO", "SITUACAO_REGULAR", "bloco_c_do_periodo"]
@@ -141,7 +142,7 @@ def _documento_fiscal(doc, doctype: str, serie: str) -> DocumentoFiscal:
 	operacao, emissao, campo_parte = _ORIGENS[doctype]
 	chave = str(doc.get("br_chave_acesso") or "").strip()
 	modelo, numero = MODELO_NFE, str(doc.get("br_numero_nfe") or "").strip()
-	participante = doc.get(campo_parte) or ""
+	participante = codigo_da_parte(campo_parte, doc.get(campo_parte))
 	# A Exceção 9 do guia proíbe participante, IPI, PIS e COFINS no `C100` da NFC-e.
 	campos_federais = ("valor_ipi", "valor_pis", "valor_cofins")
 	federais = {campo: _somar_linhas(doc, f"br_{campo}") for campo in campos_federais}

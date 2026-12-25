@@ -53,8 +53,13 @@ valor num lugar só, o teste quebra antes de o usuário descobrir com o arquivo 
 `integracao/efd_dados_cadastrais.py`:
 
 - `montar_identificacao_0000(company, address, data_inicial, data_final, finalidade)`
-- `montar_participante_0150(doctype, nome, address="")`
-- `montar_item_0200(item_code)`
+- `montar_complemento_0005(company, address)`
+- `itens_citados(codigos)`, que devolve itens, unidades e o que falta corrigir
+
+`integracao/efd_participantes.py`:
+
+- `codigo_da_parte(campo, nome)`, usado pelo `C100` e pelo `0150`
+- `participantes_citados(company, data_inicial, data_final, codigos)`
 
 Decisões registradas:
 
@@ -64,8 +69,8 @@ Decisões registradas:
   `cte_extracao` não adivinhar qual fatura é a de frete.
 - **CPF × CNPJ sai de `tax_id` pelo comprimento** (14 = CNPJ, 11 = CPF), sem campo
   paralelo — `tax_id` é onde este projeto sempre guarda o documento.
-- **Sem `tax_id`, os dois campos ficam vazios**: participante estrangeiro é caso válido
-  no `0150`, que não exige nenhum dos dois (só `COD_PAIS`).
+- **O participante do exterior sai sem CNPJ e sem CPF**, e o do Brasil sem nenhum dos dois é
+  recusado: é o que manda o guia 3.2.5.
 - **O Select guarda `"código - descrição"`, o registro quer só o código.**
   `_codigo_do_select` faz a extração num lugar só, em vez de cada chamador fatiar a
   string do seu jeito.
@@ -117,16 +122,16 @@ perceber.
 
 ## O que ainda não é configurável
 
-- **`COD_PAIS` do participante** é fixado em `01058` (Brasil) por enquanto. A tabela de
-  países do SPED (item 3.2.1, códigos do BACEN) não está modelada, e o `Country` do
-  ERPNext não carrega esse código — participante estrangeiro exigiria a tabela ou um
-  campo novo. Registrado como lacuna, não escondido.
+- **A tabela de países do SPED** (item 3.2.1, códigos do BACEN) não vem preenchida. Desde a
+  0.245.0 o cadastro de países tem o campo **Código do País (BACEN)**, digitado só para os
+  países de clientes e fornecedores do exterior; sem ele, a geração é recusada. O Brasil
+  sai como `01058`.
 - **Códigos de ajuste por UF** (`COD_AJ_APUR`, tabela 5.1.1 de cada SEFAZ) continuam
   vindo prontos de quem chama, como já registrado em `docs/sped-fiscal.md`.
 - **Dados bancários do boleto** (carteira, convênio, código do cedente): `boleto.py`
   deliberadamente não modela o `campo_livre` — cada banco tem o seu layout, e o módulo
   recebe os 25 caracteres já prontos. Criar campos de cadastro sem nenhum código que os
-  leia seria estrutura sem uso, o mesmo critério que manteve `0005`/`0100` fora do
+  leia seria estrutura sem uso, o mesmo critério que mantém o `0100` fora do
   Bloco 0. Quando houver um gerador de `campo_livre` por banco, os campos vêm junto.
 - **`verProc`** (versão do processo emissor, na NF-e e no eSocial): é a versão **deste
   app**, não do cliente — sai de `erpnext_brasil.__version__`. Virar campo editável

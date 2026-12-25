@@ -280,7 +280,8 @@ A conferência achou um erro: o saldo credor a transportar não somava as deduç
 Ver `contabil/efd_bloco_0.py`. Sem este bloco não existe arquivo EFD: os registros de
 apuração são o conteúdo, e o Bloco 0 identifica a entidade, o período, o perfil e os
 cadastros que os demais blocos referenciam por código. Cobertos: `0000`
-(abertura/identificação, 15 campos), `0001` (abertura do bloco), `0150` (participantes,
+(abertura/identificação, 15 campos), `0001` (abertura do bloco), `0005` (dados
+complementares, 10 campos), `0150` (participantes,
 13 campos), `0190` (unidades de medida, 3 campos), `0200` (itens, 13 campos) e `0990`
 (encerramento).
 
@@ -317,14 +318,35 @@ cruzar com uma fonte atual é o que pega o campo novo.
   informado, `IND_ATIV` tem de ser `1` (Outros) — pessoa física não é estabelecimento
   industrial para efeito da EFD. Regra do próprio layout, checada aqui em vez de deixar
   o validador do Fisco recusar depois.
-- `0150`: CNPJ e CPF são os dois "obrigatórios quando houver", e o layout **não** exige
-  um dos dois (participante estrangeiro se identifica só por `COD_PAIS`) — por isso
-  `Participante` não replica a exclusividade do `0000`. Exigir inventaria uma regra que
-  o layout não tem.
+- `0150`: o país decide (guia 3.2.5, campos 05, 06, 08 e 10). No Brasil são obrigatórios o
+  município e um entre CNPJ e CPF; no exterior, nenhum dos dois documentos pode ir. O
+  endereço é obrigatório para todos. Até a 0.244 o módulo não exigia nada disso, por ter
+  lido a versão 2.0.13.
+
+### O que entra no arquivo (desde a 0.245.0)
+
+O Bloco 0 é montado **por último**, a partir do que os registros já prontos citam
+(`contabil/efd_cadastros.py`): o guia recusa tanto o código citado sem cadastro quanto o
+cadastro que ninguém cita. A conferência roda em toda geração e falha alto.
+
+| Registro | De onde sai | Escolha feita |
+|---|---|---|
+| `0005` | `Company` e o `Address` escolhido na geração | sem nome de fantasia no cadastro, vai a razão social, como o guia permite |
+| `0150` | clientes e fornecedores citados no `C100` | o código é o **CNPJ**: a empresa que é cliente e fornecedora aparece uma vez. Sem CNPJ, é o nome do cadastro com `C-` ou `F-` na frente |
+| `0190` | unidade de estoque dos itens citados | nome com mais de 6 posições usa o **símbolo** da unidade, o mesmo da NF-e; sem símbolo, o começo do nome |
+| `0200` | itens citados no `H010`, `K200`, `K230` e `K235` | `COD_BARRA` fica vazio, porque a NF-e deste app também não informa GTIN |
+
+A geração é **recusada**, com todas as faltas numa mensagem só, quando:
+
+- o item em estoque está sem **Tipo do Item (EFD)**;
+- o cliente ou fornecedor está sem endereço, município IBGE ou CNPJ/CPF;
+- o país do exterior está sem **Código do País (BACEN)**, campo novo no cadastro de países;
+- o endereço da empresa está sem CEP ou bairro;
+- duas unidades ficam com o mesmo código de 6 posições (falta o símbolo).
 
 ### Fora de escopo declarado
 
-`0005` (dados complementares), `0100` (contabilista), `0175`, `0205`, `0206` (ANP),
+`0002` (classificação do estabelecimento industrial), `0100` (contabilista), `0175`, `0205`, `0206` (ANP),
 `0210`, `0220`, `0300`/`0305` (CIAP), `0400` (natureza da operação), `0450`, `0460`,
 `0500` (plano de contas) e `0600` (centros de custo) — cada um é um cadastro próprio;
 entrar neles sem um consumidor real seria montar estrutura sem uso, mesmo critério
@@ -655,6 +677,9 @@ problema não existe.
 - `contabil/efd_icms_difal.py` — `ApuracaoDifal`, `AjusteDifal`, `montar_e300`,
   `montar_e310`, `montar_e311` (apuração do DIFAL e do FCP, EC 87/2015); mesma camada
   pura.
+- `contabil/efd_cadastros.py` — o que o arquivo cita e a conferência do Bloco 0; camada pura.
+- `integracao/efd_participantes.py` e `integracao/efd_dados_cadastrais.py` — a leitura dos
+  cadastros no site.
 - `contabil/efd_bloco_0.py` — `Identificacao`, `Participante`, `Item`, `montar_0000`,
   `montar_0001`, `montar_0150`, `montar_0190`, `montar_0200`, `montar_0990` (abertura,
   identificação e cadastros); mesma camada pura.

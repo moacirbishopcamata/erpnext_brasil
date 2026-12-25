@@ -6,7 +6,9 @@
 Fecha o último trecho da cadeia do SPED, que existia inteira em pedaços incomunicáveis:
 
 ```text
-efd_dados_cadastrais   Bloco 0 a partir da Company e do Address
+efd_dados_cadastrais   Bloco 0: a empresa, os itens e as unidades
+efd_participantes      Bloco 0: clientes e fornecedores que o Bloco C cita
+efd_cadastros          confere o Bloco 0 contra o que os demais citam
 efd_escrituracao       Bloco C a partir dos documentos do período
 efd_apuracao           Bloco E: débitos e créditos de ICMS do período
 efd_inventario         Bloco H: saldo de estoque na data de encerramento
@@ -33,6 +35,9 @@ implementado em `contabil/` e **ainda não têm quem os leia do site** — o equ
 `efd_escrituracao` para cada um. O arquivo gerado aqui é, portanto, **incompleto para
 entrega**: serve para conferir a montagem contra o PVA, não para transmitir.
 
+No **Bloco 0** faltam o `0100` (contabilista) e o `0002` (classificação do estabelecimento
+industrial, tabela 4.5.5): os dois pedem dado que o cadastro ainda não tem.
+
 O **Bloco E** deixou de estar nessa lista em 2026-09-05 (`integracao/efd_apuracao.py`) —
 e era o mais urgente dos quatro, porque é o único que não admite ser declarado vazio.
 
@@ -50,15 +55,17 @@ from frappe.rate_limiter import rate_limit
 
 from erpnext_brasil.contabil.arquivo_sped_registro import FINALIDADE_ORIGINAL, TIPO_EFD_ICMS_IPI
 from erpnext_brasil.contabil.efd_arquivo import montar_arquivo_efd, serializar_arquivo_efd
-from erpnext_brasil.contabil.efd_bloco_0 import (
-	montar_0001,
-	montar_0990,
-)
+from erpnext_brasil.contabil.efd_cadastros import montar_bloco_0, referencias_dos_blocos, reunir
 from erpnext_brasil.integracao.efd_apuracao import bloco_e_do_periodo
-from erpnext_brasil.integracao.efd_dados_cadastrais import montar_identificacao_0000
+from erpnext_brasil.integracao.efd_dados_cadastrais import (
+	itens_citados,
+	montar_complemento_0005,
+	montar_identificacao_0000,
+)
 from erpnext_brasil.integracao.efd_difal import aviso_do_difal
 from erpnext_brasil.integracao.efd_escrituracao import bloco_c_do_periodo
 from erpnext_brasil.integracao.efd_inventario import bloco_h_do_periodo
+from erpnext_brasil.integracao.efd_participantes import participantes_citados
 from erpnext_brasil.integracao.efd_producao import bloco_k_do_periodo
 
 __all__ = ["BLOCOS_SEM_LEITURA_DO_SITE", "gerar_efd"]
@@ -66,28 +73,47 @@ __all__ = ["BLOCOS_SEM_LEITURA_DO_SITE", "gerar_efd"]
 BLOCOS_SEM_LEITURA_DO_SITE = ("D",)
 """Blocos com leiaute pronto e sem quem os leia do site — ver docstring do módulo."""
 
+FALTAS_NA_MENSAGEM = 50
+"""Escolha deste projeto: uma tela de cadastros por vez. O total aparece no fim da lista."""
 
-def _bloco_zero(company: str, address: str, data_inicial: str, data_final: str) -> list[dict]:
-	"""Abertura, identificação e encerramento do Bloco 0.
 
-	Os cadastros (`0150` participantes, `0190` unidades, `0200` itens) ainda não entram:
-	dependem de varrer os documentos do período para saber **quais** participantes e itens
-	foram usados, que é trabalho da mesma camada que falta para os demais blocos. Um Bloco
-	0 sem eles é recusado pelo PVA, e é exatamente por isso que o retorno avisa que o
-	arquivo é parcial.
+def _bloco_zero(company: str, address: str, data_inicial, data_final, blocos: dict) -> list[dict]:
+	"""A identificação da empresa e os cadastros que os `blocos` já montados citam.
+
+	Cadastro incompleto recusa o arquivo, com todas as faltas numa mensagem só: o PVA recusaria do mesmo jeito, e uma
+	por vez obrigaria a gerar de novo a cada correção.
 	"""
-	from erpnext_brasil.contabil.efd_bloco_0 import montar_0000
-
-	identificacao = montar_identificacao_0000(
-		company=company,
-		address=address,
-		data_inicial=data_inicial,
-		data_final=data_final,
+	citados = referencias_dos_blocos(blocos.values())
+	onde = f"{_('Company')} {company}, {_('Address')} {address}"
+	(*empresa,), faltas = reunir(
+		[
+			(onde, lambda: montar_identificacao_0000(company, address, data_inicial, data_final)),
+			(onde, lambda: montar_complemento_0005(company, address)),
+		]
 	)
+	participantes, sem_participante = participantes_citados(
+		company, data_inicial, data_final, citados.participantes
+	)
+	itens, unidades, sem_item = itens_citados(citados.itens)
+	faltas += sem_participante + sem_item
 
-	linhas = [montar_0000(identificacao), montar_0001(tem_dados=True)]
+	if faltas:
+		_recusar(faltas)
 
-	return [*linhas, montar_0990(len(linhas) + 1)]
+	return montar_bloco_0(*empresa, participantes, unidades, itens, citados)
+
+
+def _recusar(faltas: list[str]) -> None:
+	# Os nomes vêm do cadastro e a mensagem é HTML.
+	linhas = [f"<li>{frappe.utils.escape_html(falta)}</li>" for falta in faltas[:FALTAS_NA_MENSAGEM]]
+
+	if len(faltas) > FALTAS_NA_MENSAGEM:
+		linhas.append(f"<li>{_('e mais {0}').format(len(faltas) - FALTAS_NA_MENSAGEM)}</li>")
+
+	frappe.throw(
+		_("O arquivo não foi gerado. Corrija antes:") + f"<ul>{''.join(linhas)}</ul>",
+		title=_("Cadastro incompleto para a EFD"),
+	)
 
 
 @frappe.whitelist(methods=["POST"])
@@ -97,7 +123,7 @@ def gerar_efd(company: str, address: str, data_inicial: str, data_final: str) ->
 	"""Gera o arquivo do período e cria o `Arquivo SPED` correspondente.
 
 	Devolve `{"registro", "linhas", "blocos_ausentes", "aviso"}`. O aviso não é decoração:
-	o arquivo ainda não tem o Bloco D nem os cadastros do Bloco 0, e quem clica
+	o arquivo ainda não tem o Bloco D nem os dados do contabilista, e quem clica
 	precisa saber disso antes de tentar transmitir.
 	"""
 	# Antes de ler qualquer bloco: o método é whitelisted e `company` vem do cliente. Sem isto, qualquer usuário
@@ -116,7 +142,6 @@ def gerar_efd(company: str, address: str, data_inicial: str, data_final: str) ->
 		frappe.throw(_("A data final do período é anterior à data inicial."))
 
 	blocos = {
-		"0": _bloco_zero(company, address, data_inicial, data_final),
 		"C": bloco_c_do_periodo(company, data_inicial, data_final),
 		# O Bloco E entra sempre: é o único que não admite ser declarado vazio, e sem ele
 		# nenhum EFD é aceito.
@@ -124,6 +149,9 @@ def gerar_efd(company: str, address: str, data_inicial: str, data_final: str) ->
 		"H": bloco_h_do_periodo(company, data_final),
 		"K": bloco_k_do_periodo(company, data_inicial, data_final),
 	}
+
+	# Por último: ele declara os cadastros que os outros citaram.
+	blocos["0"] = _bloco_zero(company, address, data_inicial, data_final, blocos)
 
 	linhas = montar_arquivo_efd(blocos)
 	texto = serializar_arquivo_efd(linhas)
@@ -149,9 +177,9 @@ def gerar_efd(company: str, address: str, data_inicial: str, data_final: str) ->
 		"linhas": len(linhas),
 		"blocos_ausentes": list(BLOCOS_SEM_LEITURA_DO_SITE),
 		"aviso": _(
-			"Arquivo parcial: os blocos {0} ainda não são lidos do site, e o Bloco 0 sai sem "
-			"os cadastros de participantes, unidades e itens. Serve para conferir a montagem "
-			"no PVA, não para transmitir."
+			"Arquivo parcial: os blocos {0} ainda não são lidos do site, e o Bloco 0 sai sem os dados do "
+			"contabilista (0100) e, na indústria, sem a classificação do estabelecimento (0002). Serve para "
+			"conferir a montagem no PVA, não para transmitir."
 		).format(", ".join(BLOCOS_SEM_LEITURA_DO_SITE))
 		+ (f" {difal}" if (difal := aviso_do_difal(blocos["E"])) else ""),
 	}

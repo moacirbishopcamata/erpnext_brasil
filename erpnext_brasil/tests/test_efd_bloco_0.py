@@ -11,11 +11,13 @@ from erpnext_brasil.contabil.efd_bloco_0 import (
 	ATIVIDADE_OUTROS,
 	FINALIDADE_SUBSTITUTO,
 	TIPOS_ITEM,
+	DadosComplementares,
 	Identificacao,
 	Item,
 	Participante,
 	montar_0000,
 	montar_0001,
+	montar_0005,
 	montar_0150,
 	montar_0190,
 	montar_0200,
@@ -40,6 +42,19 @@ def _identificacao(**overrides) -> Identificacao:
 	base.update(overrides)
 
 	return Identificacao(**base)
+
+
+def _participante(**campos) -> Participante:
+	base = dict(
+		codigo="F001",
+		nome="Fornecedor",
+		codigo_pais="01058",
+		cnpj="11222333000181",
+		codigo_municipio="1100205",
+		endereco="Rua A",
+	)
+
+	return Participante(**{**base, **campos})
 
 
 class TestIdentificacao(unittest.TestCase):
@@ -125,38 +140,62 @@ class TestMontar0001(unittest.TestCase):
 
 class TestParticipante(unittest.TestCase):
 	def test_valido_com_cnpj(self):
-		Participante(codigo="F001", nome="Fornecedor", codigo_pais="01058", cnpj="11222333000181")
+		_participante()
 
 	def test_valido_sem_cnpj_nem_cpf(self):
 		"""Participante estrangeiro: o layout não exige nenhum dos dois."""
-		Participante(codigo="E001", nome="Exterior Inc", codigo_pais="02496")
+		_participante(codigo_pais="02496", cnpj="", codigo_municipio="")
+
+		with self.assertRaisesRegex(EfdInvalido, "exterior"):
+			_participante(codigo_pais="02496", codigo_municipio="")
+
+	def test_brasileiro_exige_documento_municipio_e_endereco(self):
+		"""Guia 3.2.5, campos 05, 06, 08 e 10. As faltas saem juntas, para corrigir de uma vez."""
+		for pais in ("01058", "1058"):
+			with self.subTest(pais=pais), self.assertRaisesRegex(EfdInvalido, "endereço.*CNPJ.*município"):
+				_participante(codigo_pais=pais, cnpj="", codigo_municipio="", endereco="")
+
+		_participante(cnpj="", cpf="11122233344")
+
+	def test_codigo_maior_que_o_campo_e_erro(self):
+		_participante(codigo="X" * 60)
+
+		with self.assertRaises(EfdInvalido):
+			_participante(codigo="X" * 61)
 
 	def test_cnpj_e_cpf_juntos_e_erro(self):
 		with self.assertRaises(EfdInvalido):
-			Participante(codigo="X", nome="X", codigo_pais="01058", cnpj="11222333000181", cpf="11122233344")
+			_participante(cpf="11122233344")
 
 	def test_codigo_vazio_e_erro(self):
 		with self.assertRaises(EfdInvalido):
-			Participante(codigo="", nome="X", codigo_pais="01058")
+			_participante(codigo="")
 
 	def test_pais_vazio_e_erro(self):
 		with self.assertRaises(EfdInvalido):
-			Participante(codigo="X", nome="X", codigo_pais="")
+			_participante(codigo_pais="")
+
+
+class TestDadosComplementares(unittest.TestCase):
+	def test_dez_campos_na_ordem_do_layout(self):
+		campos = montar_0005(
+			DadosComplementares("Fantasia", "76801000", "Rua A", "Centro", telefone="6932221111")
+		)
+
+		self.assertEqual(
+			list(campos),
+			["REG", "FANTASIA", "CEP", "END", "NUM", "COMPL", "BAIRRO", "FONE", "FAX", "EMAIL"],
+		)
+		self.assertEqual((campos["CEP"], campos["BAIRRO"], campos["NUM"]), ("76801000", "Centro", ""))
+
+	def test_o_que_falta_sai_numa_mensagem_so(self):
+		with self.assertRaisesRegex(EfdInvalido, "FANTASIA.*END.*BAIRRO.*CEP"):
+			DadosComplementares("", "76801-000", "", "")
 
 
 class TestMontar0150(unittest.TestCase):
 	def test_treze_campos_na_ordem_do_layout(self):
-		campos = montar_0150(
-			Participante(
-				codigo="F001",
-				nome="Fornecedor",
-				codigo_pais="01058",
-				cnpj="11222333000181",
-				endereco="Rua A",
-				numero="100",
-				bairro="Centro",
-			)
-		)
+		campos = montar_0150(_participante(numero="100", bairro="Centro"))
 
 		self.assertEqual(
 			list(campos),
@@ -190,6 +229,11 @@ class TestMontar0190(unittest.TestCase):
 		with self.assertRaises(EfdInvalido):
 			montar_0190("", "Unidade")
 
+	def test_unidade_maior_que_o_campo_e_erro(self):
+		"""O campo tem 6 posições, e "Unidade" tem 7."""
+		with self.assertRaises(EfdInvalido):
+			montar_0190("Unidade", "Unidade")
+
 	def test_descricao_vazia_e_erro(self):
 		with self.assertRaises(EfdInvalido):
 			montar_0190("UN", "")
@@ -198,6 +242,11 @@ class TestMontar0190(unittest.TestCase):
 class TestItem(unittest.TestCase):
 	def test_valido(self):
 		Item(codigo="P1", descricao="Produto", unidade_inventario="UN", tipo="00")
+
+	def test_codigo_que_nao_cabe_ou_tem_o_separador_e_erro(self):
+		for codigo in ("P" * 61, "P|1"):
+			with self.subTest(codigo=codigo), self.assertRaises(EfdInvalido):
+				Item(codigo=codigo, descricao="Produto", unidade_inventario="UN", tipo="00")
 
 	def test_tipo_invalido_e_erro(self):
 		with self.assertRaises(EfdInvalido):

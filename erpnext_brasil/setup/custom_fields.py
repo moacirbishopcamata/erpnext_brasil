@@ -1231,6 +1231,19 @@ def get_custom_fields() -> dict[str, list[dict]]:
 		}
 	]
 
+	campos["Country"] = [
+		{
+			"fieldname": "br_codigo_bacen",
+			"label": "Código do País (BACEN)",
+			"fieldtype": "Data",
+			"length": 5,
+			"insert_after": "code",
+			"description": (
+				"Campo COD_PAIS do registro 0150 da EFD, 4 ou 5 dígitos, da tabela de países do Banco Central. "
+				"Só é exigido para país de cliente ou fornecedor do exterior; o Brasil já sai como 01058."
+			),
+		}
+	]
 	campos["Bank"] = _campos_do_banco()
 	campos["Bank Account"] = _campos_da_conta_bancaria()
 

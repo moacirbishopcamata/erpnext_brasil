@@ -21,6 +21,7 @@ from frappe.handler import is_valid_http_method
 from frappe.tests.utils import FrappeTestCase
 
 from erpnext_brasil.integracao.alerta_fiscal import verificar_prontidao_efd
+from erpnext_brasil.integracao.efd_inventario import saldos_na_data
 from erpnext_brasil.integracao.geracao_efd import gerar_efd
 from erpnext_brasil.integracao.navegador_estoque import (
 	conteudo_do_endereco,
@@ -154,12 +155,19 @@ class TestPermissoes(FrappeTestCase):
 			},
 		)
 		frappe.clear_document_cache("Company", EMPRESA)
+
+		# O estoque desta empresa fica no site entre execuções, e o `0200` exige o tipo de cada item.
+		for saldo in saldos_na_data(EMPRESA, "2026-01-31"):
+			frappe.db.set_value("Item", saldo.codigo_item, "br_efd_tipo_item", "00 - Mercadoria para Revenda")
+
 		endereco = frappe.get_doc(
 			{
 				"doctype": "Address",
 				"address_title": "_Teste EFD",
 				"address_type": "Billing",
 				"address_line1": "Avenida Sete",
+				"br_bairro": "Centro",
+				"pincode": "76801-000",
 				"br_codigo_municipio_ibge": "1100205",
 				"city": "Porto Velho",
 				"state": "RO",

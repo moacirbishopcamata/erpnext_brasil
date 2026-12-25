@@ -1,9 +1,9 @@
 # Copyright (c) 2026, ERPNext Brasil contributors
 # License: MIT. See license.txt
 
-"""Monta `Identificacao`/`Participante`/`Item` (`contabil/efd_bloco_0.py`) a partir de
-`Company`/`Address`/`Customer`/`Supplier`/`Item` — mesma disciplina de
-`integracao/ecf_dados_empresa.py` e `integracao/certificado_a1.py`.
+"""Monta `Identificacao`/`DadosComplementares`/`Item` (`contabil/efd_bloco_0.py`) a partir de
+`Company`/`Address`/`Item` — mesma disciplina de `integracao/ecf_dados_empresa.py` e
+`integracao/certificado_a1.py`. Os participantes ficam em `efd_participantes.py`.
 
 Por que existe — lembrete direto do usuário: "não esqueça das configurações"
 ------------------------------------------------------------------------------------------
@@ -53,33 +53,47 @@ O que continua **não** vindo do cadastro
 substituto) continuam parâmetros explícitos: são decisões de cada entrega, não dado
 cadastral estável — mesmo raciocínio de `ecf_dados_empresa.montar_identificacao_0000`.
 
-Sem teste dedicado — depende do Frappe (mesma disciplina dos módulos irmãos); a
-cobertura real fica em `tests_bench/`, quando houver.
+Estado de verificação: exercitada em site real por `tests_bench/test_efd_cadastros.py`.
 """
 
 from datetime import date
 
 import frappe
+from frappe import _
 
 from erpnext_brasil.contabil.efd_bloco_0 import (
 	ATIVIDADE_INDUSTRIAL,
 	ATIVIDADE_OUTROS,
 	FINALIDADE_ORIGINAL,
+	DadosComplementares,
 	Identificacao,
 	Item,
-	Participante,
 )
+from erpnext_brasil.contabil.efd_cadastros import reunir, tabela_de_unidades, texto_do_cadastro
+from erpnext_brasil.contabil.efd_icms_ipi import EfdInvalido
+from erpnext_brasil.integracao.efd_participantes import inscricao_estadual, so_letras_e_digitos
+from erpnext_brasil.integracao.leitura_em_lote import ler_por_nome
+from erpnext_brasil.integracao.unidade_de_medida import codigo_da_unidade
 
 __all__ = [
+	"itens_citados",
+	"montar_complemento_0005",
 	"montar_identificacao_0000",
-	"montar_item_0200",
-	"montar_participante_0150",
 ]
 
-_CODIGO_PAIS_BRASIL = "01058"
-"""Código do Brasil na tabela de países do SPED (item 3.2.1), que segue os códigos do
-BACEN. Usado como padrão para participante sem país informado — o caso esmagadoramente
-majoritário; participante estrangeiro exige o código explícito de quem chama."""
+TIPO_SERVICO = "09"
+
+_CAMPOS_DO_ITEM = (
+	"item_name",
+	"stock_uom",
+	"br_efd_tipo_item",
+	"br_ncm",
+	"br_ex_ipi",
+	"br_efd_codigo_genero",
+	"br_codigo_servico_lc116",
+	"br_cest",
+)
+"""O que o `0200` lê do `Item`. Campo novo entra aqui também, ou chega vazio ao registro."""
 
 
 def _codigo_do_select(valor: str) -> str:
@@ -123,10 +137,11 @@ def montar_identificacao_0000(
 		finalidade=finalidade,
 		data_inicial=data_inicial,
 		data_final=data_final,
-		nome=empresa.company_name,
-		cnpj=empresa.tax_id or "",
-		uf=endereco.get("state") or "",
-		inscricao_estadual=empresa.get("br_inscricao_estadual") or "",
+		nome=texto_do_cadastro(empresa.company_name, 100),
+		# O guia recusa a máscara ("não informar caracteres de formatação"), e o cadastro costuma tê-la.
+		cnpj=so_letras_e_digitos(empresa.tax_id),
+		uf=(endereco.get("state") or "").strip(),
+		inscricao_estadual=inscricao_estadual(empresa.get("br_inscricao_estadual")),
 		codigo_municipio=endereco.get("br_codigo_municipio_ibge") or "",
 		inscricao_municipal=empresa.get("br_inscricao_municipal") or "",
 		suframa=empresa.get("br_suframa") or "",
@@ -135,61 +150,73 @@ def montar_identificacao_0000(
 	)
 
 
-def montar_participante_0150(doctype: str, nome: str, address: str = "") -> Participante:
-	"""Monta `Participante` (registro `0150`) a partir de um `Customer` ou `Supplier`.
+def montar_complemento_0005(company: str, address: str) -> DadosComplementares:
+	"""Monta o registro `0005`, com o mesmo `Address` do `0000`.
 
-	    `address` é opcional: sem ele, os campos de endereço saem vazios — que é o
-	    comportamento correto, já que `END`/`NUM`/`COMPL`/`BAIRRO` são "obrigatórios quando
-	    houver" no layout, não obrigatórios sempre.
-
-	O CPF/CNPJ vem de `tax_id` (campo nativo, onde este projeto sempre o guarda) e é
-	    classificado pelo comprimento: 14 dígitos é CNPJ, 11 é CPF. Sem `tax_id`, os dois
-	    campos ficam vazios — participante estrangeiro é caso válido no layout.
+	Sem nome de fantasia no cadastro, o guia manda usar parte da razão social.
 	"""
-	if doctype not in ("Customer", "Supplier"):
-		raise ValueError(f"participante do 0150 é Customer ou Supplier, recebido {doctype!r}")
+	endereco = frappe.get_doc("Address", address)
 
-	parte = frappe.get_doc(doctype, nome)
-
-	documento = "".join(c for c in (parte.get("tax_id") or "") if c.isdigit())
-	cnpj = documento if len(documento) == 14 else ""
-	cpf = documento if len(documento) == 11 else ""
-
-	endereco = frappe.get_doc("Address", address) if address else None
-
-	return Participante(
-		codigo=parte.name,
-		nome=parte.get("customer_name") or parte.get("supplier_name") or parte.name,
-		codigo_pais=_CODIGO_PAIS_BRASIL,
-		cnpj=cnpj,
-		cpf=cpf,
-		inscricao_estadual=parte.get("br_inscricao_estadual") or "",
-		codigo_municipio=(endereco.get("br_codigo_municipio_ibge") or "") if endereco else "",
-		suframa=parte.get("br_suframa") or "",
-		endereco=(endereco.get("address_line1") or "") if endereco else "",
-		numero=(endereco.get("br_numero_endereco") or "") if endereco else "",
-		complemento=(endereco.get("address_line2") or "") if endereco else "",
-		bairro=(endereco.get("br_bairro") or "") if endereco else "",
+	return DadosComplementares(
+		nome_fantasia=texto_do_cadastro(frappe.get_cached_value("Company", company, "company_name"), 60),
+		cep=so_letras_e_digitos(endereco.get("pincode")),
+		endereco=texto_do_cadastro(endereco.get("address_line1"), 60),
+		numero=texto_do_cadastro(endereco.get("br_numero_endereco"), 10),
+		complemento=texto_do_cadastro(endereco.get("address_line2"), 60),
+		bairro=texto_do_cadastro(endereco.get("br_bairro"), 60),
+		telefone=_telefone(endereco.get("phone")),
+		fax=_telefone(endereco.get("fax")),
+		email=texto_do_cadastro(endereco.get("email_id")),
 	)
 
 
-def montar_item_0200(item_code: str) -> Item:
-	"""Monta `Item` (registro `0200`) a partir do `Item` do ERPNext.
+def _telefone(valor) -> str:
+	"""DDD e número, até 11 dígitos. O que não couber sai vazio: cortado, seria o telefone de outra pessoa."""
+	numero = "".join(c for c in str(valor or "") if c.isdigit())
 
-	`UNID_INV` sai de `stock_uom` (a unidade de estoque nativa) — é exatamente o que o
-	campo pede ("unidade de medida utilizada na quantificação de estoques"), e a mesma
-	unidade tem de aparecer num registro `0190` do arquivo.
+	if len(numero) > 11 and numero.startswith("55"):
+		numero = numero[2:]
+
+	return numero if len(numero) <= 11 else ""
+
+
+def itens_citados(codigos: frozenset[str]) -> tuple[list[Item], dict[str, str], list[str]]:
+	"""Os cadastros dos itens (`0200`), as unidades deles (`0190`) e o que falta corrigir."""
+	cadastros = ler_por_nome("Item", codigos, _CAMPOS_DO_ITEM).values()
+	itens, faltas = reunir((f"{_('Item')} {item.name}", lambda item=item: _item(item)) for item in cadastros)
+	tabelas, repetidas = reunir([(_("Unidade de medida"), lambda: _unidades(cadastros))])
+
+	return itens, tabelas[0] if tabelas else {}, faltas + repetidas
+
+
+def _unidades(cadastros) -> dict[str, str]:
+	nomes = {item.stock_uom for item in cadastros if item.stock_uom}
+
+	return tabela_de_unidades((codigo_da_unidade(nome), texto_do_cadastro(nome)) for nome in sorted(nomes))
+
+
+def _item(item) -> Item:
+	"""Monta o registro `0200`.
+
+	`UNID_INV` sai de `stock_uom`, a unidade em que o estoque é contado, que é o que o campo pede. `COD_BARRA` fica
+	vazio: a NF-e deste app também não informa GTIN, e as duas declarações têm de concordar.
 	"""
-	item = frappe.get_doc("Item", item_code)
+	tipo = _codigo_do_select(item.get("br_efd_tipo_item") or "")
+
+	if not tipo:
+		raise EfdInvalido("preencha o Tipo do Item (EFD) no cadastro")
+
+	servico = tipo == TIPO_SERVICO
 
 	return Item(
 		codigo=item.name,
-		descricao=item.item_name or item.name,
-		unidade_inventario=item.stock_uom or "",
-		tipo=_codigo_do_select(item.get("br_efd_tipo_item") or ""),
-		codigo_ncm=item.get("br_ncm") or "",
-		ex_ipi=item.get("br_ex_ipi") or "",
-		codigo_genero=item.get("br_efd_codigo_genero") or "",
-		codigo_lista_servico=item.get("br_codigo_servico_lc116") or "",
-		cest=item.get("br_cest") or "",
+		descricao=texto_do_cadastro(item.item_name or item.name),
+		unidade_inventario=codigo_da_unidade(item.stock_uom or ""),
+		tipo=tipo,
+		# "Não existe COD-NCM para serviços", e o código da LC 116 só existe para eles.
+		codigo_ncm="" if servico else so_letras_e_digitos(item.get("br_ncm")),
+		ex_ipi=so_letras_e_digitos(item.get("br_ex_ipi")),
+		codigo_genero=so_letras_e_digitos(item.get("br_efd_codigo_genero")),
+		codigo_lista_servico=texto_do_cadastro(item.get("br_codigo_servico_lc116")) if servico else "",
+		cest=so_letras_e_digitos(item.get("br_cest")),
 	)

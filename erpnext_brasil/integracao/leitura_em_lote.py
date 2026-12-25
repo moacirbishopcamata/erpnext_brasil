@@ -14,7 +14,7 @@ Como `get_doc`, não filtra por permissão: quem chama confere antes (`geracao_e
 """
 
 from collections import defaultdict
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
 
 import frappe
 
@@ -69,6 +69,23 @@ def documentos_do_periodo(
 				documento[tabela] = filhas[documento.name]
 
 		yield from bloco
+
+
+def ler_por_nome(doctype: str, nomes: Iterable[str], campos: tuple[str, ...]) -> dict[str, frappe._dict]:
+	"""`{nome: registro}` de cadastros já conhecidos pelo nome, em ordem de nome. Nome inexistente fica de fora."""
+	ordenados = sorted(set(nomes))
+	lidos: dict[str, frappe._dict] = {}
+
+	for inicio in range(0, len(ordenados), TAMANHO_DO_BLOCO):
+		registros = frappe.get_all(
+			doctype,
+			filters={"name": ["in", ordenados[inicio : inicio + TAMANHO_DO_BLOCO]]},
+			fields=["name", *_existentes(doctype, campos)],
+			order_by="name",
+		)
+		lidos.update((registro.name, registro) for registro in registros)
+
+	return lidos
 
 
 def _linhas_por_documento(doctype: str, tabela: str, campos: tuple[str, ...], nomes: list[str]) -> dict:

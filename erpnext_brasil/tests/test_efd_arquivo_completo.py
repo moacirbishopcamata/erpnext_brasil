@@ -82,6 +82,8 @@ def _montar_arquivo() -> list[dict]:
 				nome="Cliente Teste",
 				codigo_pais="01058",
 				cnpj="11444777000161",
+				codigo_municipio="1100205",
+				endereco="Rua A",
 			)
 		),
 		montar_0190("UN", "Unidade"),

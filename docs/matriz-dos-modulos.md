@@ -8,9 +8,9 @@ homologado, nem que cobre todos os casos: isso está no documento de cada um e e
 | Pacote | Módulos | Ligados | Sem entrada |
 |---|---|---|---|
 | `fiscal/` | 106 | 101 | 5 |
-| `contabil/` | 45 | 22 | 23 |
+| `contabil/` | 46 | 23 | 23 |
 | `folha/` | 25 | 23 | 2 |
-| `integracao/` | 109 | 107 | 2 |
+| `integracao/` | 111 | 109 | 2 |
 | `setup/` | 13 | 12 | 1 |
 
 ## Sem entrada
@@ -198,6 +198,7 @@ homologado, nem que cobre todos os casos: isso está no documento de cada um e e
 | `efd_bloco_d` | Bloco D do EFD-ICMS/IPI — documentos fiscais de serviço de transporte. | **sem entrada** |
 | `efd_bloco_h` | Bloco H do EFD-ICMS/IPI — inventário. | ligado |
 | `efd_bloco_k` | Bloco K do EFD-ICMS/IPI — controle da produção e do estoque. | ligado |
+| `efd_cadastros` | Os cadastros do Bloco 0 que o restante do arquivo cita: participantes (`0150`), unidades (`0190`) e itens (`0200`). | ligado |
 | `efd_contribuicoes` | EFD-Contribuições: registros M200/M210 (PIS/Pasep) e M600/M610 (Cofins). | **sem entrada** |
 | `efd_icms_difal` | Registros C101 e E300/E310/E311 do EFD-ICMS/IPI — o ICMS-DIFAL e o FCP (EC 87/2015). | ligado |
 | `efd_icms_ipi` | Registros E110 e E520 do EFD-ICMS/IPI (SPED Fiscal) — apuração do ICMS e do IPI. | ligado |
@@ -279,10 +280,11 @@ homologado, nem que cobre todos os casos: isso está no documento de cada um e e
 | `ecf_dados_empresa` | Monta `IdentificacaoEcf`/`DadosCadastrais` (`contabil/ecf_bloco_0.py`) a partir de `Company`/`Address` — mesmo espírito de `integracao/certificado_a1.py`: dado que já existe cadastrado no ERPNext não deveria ser digitado de novo por quem chama uma função de montagem de arquivo fiscal. | ligado |
 | `ecf_geracao` | Gera o arquivo de importação da ECF de um ano-calendário e o registra no `Arquivo SPED`. | ligado |
 | `efd_apuracao` | Apura o ICMS do período a partir dos documentos e produz o Bloco E do EFD. | ligado |
-| `efd_dados_cadastrais` | Monta `Identificacao`/`Participante`/`Item` (`contabil/efd_bloco_0.py`) a partir de `Company`/`Address`/`Customer`/`Supplier`/`Item` — mesma disciplina de `integracao/ecf_dados_empresa.py` e `integracao/certificado_a1.py`. | ligado |
+| `efd_dados_cadastrais` | Monta `Identificacao`/`DadosComplementares`/`Item` (`contabil/efd_bloco_0.py`) a partir de `Company`/`Address`/`Item` — mesma disciplina de `integracao/ecf_dados_empresa.py` e `integracao/certificado_a1.py`. Os participantes ficam em `efd_participantes.py`. | ligado |
 | `efd_difal` | Leva o DIFAL gravado nas faturas à EFD: o `C101` de cada nota e a apuração por UF no Bloco E. | ligado |
 | `efd_escrituracao` | Lê os documentos do site e produz o Bloco C do EFD-ICMS/IPI. | ligado |
 | `efd_inventario` | Lê o saldo de estoque do site e produz o Bloco H (inventário) do EFD. | ligado |
+| `efd_participantes` | Os participantes da EFD: o código que o `C100` cita e o cadastro que o `0150` declara para ele. | ligado |
 | `efd_producao` | Lê estoque e produção do site e produz o Bloco K do EFD. | ligado |
 | `emissao_cte` | Emissão do CT-e: o adaptador que liga o mapeador, a assinatura e o transporte à fatura. | ligado |
 | `emissao_mdfe` | Emissão do MDF-e: o adaptador que liga o mapeador, a assinatura e o transporte ao `Shipment`. | ligado |
@@ -353,6 +355,7 @@ homologado, nem que cobre todos os casos: isso está no documento de cada um e e
 | `transporte_pagamento` | Deriva os grupos `transp` e `pag` de um documento do ERPNext. | ligado |
 | `transporte_sefaz` | Implementação de `TransporteFiscal` que fala direto com a SEFAZ. | ligado |
 | `tributacao_sugestao` | Leva à venda a tributação padrão do cadastro do item (`fiscal/tributacao_padrao.py`). | ligado |
+| `unidade_de_medida` | O código da unidade de medida nos documentos: 6 posições na NF-e (`uCom`) e na EFD (`UNID`). | ligado |
 | `validacao_fiscal` | Gancho de validação: recusa gravar item com classificação incompatível. | ligado |
 | `valoracao_estoque` | Avisa quando o método de valoração de estoque escolhido é o LIFO, numa instalação brasileira. | ligado |
 

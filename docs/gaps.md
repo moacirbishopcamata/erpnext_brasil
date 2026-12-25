@@ -1027,6 +1027,15 @@ Ver [`tributacao-do-item.md`](tributacao-do-item.md).
 - 🟡 **CFOP permitido ao MEI** (rejeição 337) não é conferido.
 - ✅ **`C100` de nota cancelada**, corrigido na 0.244.1: leva só a identificação do documento, como manda a Exceção 1 do guia
   (3.2.5). Antes saía com participante, data e valores.
+- ✅ **Bloco 0 da EFD sem participantes, unidades e itens**, resolvido na 0.245.0: ver
+  [`sped-fiscal.md`](sped-fiscal.md), "O que entra no arquivo".
+- 🔴 **Bloco 0 sem o `0100` (contabilista) e o `0002` (classificação do estabelecimento industrial, tabela 4.5.5):** falta o
+  cadastro dos dois. A geração avisa.
+- 🟡 **`0175` e `0205` (alteração de participante e de item)** não são gerados: o Bloco 0 leva o cadastro de hoje, e não o do
+  último documento do período. Gerar um mês antigo depois de mudar o cadastro declara o dado novo.
+- 🔴 **Inventário (Bloco H) na data errada:** o app põe em todo período o estoque do último dia dele. O guia (3.2.5, H005)
+  pede o de 31/12 na EFD de fevereiro, com a data de 31/12, e o mensal só para os CNAE 4681-8/01 e 4681-8/02 ou por norma
+  da UF. O PVA adverte quando fevereiro vem sem ele (visto em 2026-12-24).
 - 🟡 **Fatura cancelada que nunca foi transmitida** (sem chave) interrompe a geração da EFD com mensagem. Ela não consumiu
   número na SEFAZ e não deveria ser escriturada; falta decidir como distinguir (visto em 2026-12-24).
 - 🟡 **EFD de empresa do Simples:** a linha com CSOSN não gera `C190`. Falta confirmar no guia como informá-la.
