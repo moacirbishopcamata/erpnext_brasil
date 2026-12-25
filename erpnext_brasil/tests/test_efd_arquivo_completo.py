@@ -44,7 +44,7 @@ from erpnext_brasil.contabil.efd_bloco_c import (
 	montar_c190,
 	montar_c990,
 )
-from erpnext_brasil.contabil.efd_bloco_h import ItemInventario, montar_bloco_h
+from erpnext_brasil.contabil.efd_bloco_h import Inventario, ItemInventario, montar_bloco_h
 from erpnext_brasil.contabil.efd_icms_ipi import (
 	montar_e001,
 	montar_e100,
@@ -139,19 +139,15 @@ def _montar_arquivo() -> list[dict]:
 	]
 	bloco_e.append(montar_e990(len(bloco_e) + 1))
 
-	bloco_h = montar_bloco_h(
-		date(2026, 1, 31),
-		[
-			ItemInventario(
-				codigo_item="PROD001",
-				unidade="UN",
-				quantidade=d("10.000"),
-				valor_unitario=d("82.000000"),
-				valor_item=d("1000.00"),
-				valor_item_ir=d("820.00"),
-			)
-		],
+	item = ItemInventario(
+		codigo_item="PROD001",
+		unidade="UN",
+		quantidade=d("10.000"),
+		valor_unitario=d("82.000000"),
+		valor_item=d("1000.00"),
+		valor_item_ir=d("820.00"),
 	)
+	bloco_h = montar_bloco_h([Inventario(date(2026, 1, 31), (item,))])
 
 	# Desde 2026-09-04 a montagem vive em `contabil/efd_arquivo.py`. Antes existia só
 	# aqui — lógica que só vive em teste é lógica que ninguém pode usar.

@@ -1033,9 +1033,9 @@ Ver [`tributacao-do-item.md`](tributacao-do-item.md).
   cadastro dos dois. A geração avisa.
 - 🟡 **`0175` e `0205` (alteração de participante e de item)** não são gerados: o Bloco 0 leva o cadastro de hoje, e não o do
   último documento do período. Gerar um mês antigo depois de mudar o cadastro declara o dado novo.
-- 🔴 **Inventário (Bloco H) na data errada:** o app põe em todo período o estoque do último dia dele. O guia (3.2.5, H005)
-  pede o de 31/12 na EFD de fevereiro, com a data de 31/12, e o mensal só para os CNAE 4681-8/01 e 4681-8/02 ou por norma
-  da UF. O PVA adverte quando fevereiro vem sem ele (visto em 2026-12-24).
+- ✅ **Inventário (Bloco H) na data errada**, corrigido na 0.246.0: o de 31/12 vai na EFD de fevereiro, com a data de 31/12.
+  Ver [`sped-fiscal.md`](sped-fiscal.md), "Qual inventário vai em qual mês".
+- 🟡 **Inventário por outro motivo** (`MOT_INV` 02 a 06: mudança de tributação, baixa, regime, Fisco, ST) não é gerado.
 - 🟡 **Fatura cancelada que nunca foi transmitida** (sem chave) interrompe a geração da EFD com mensagem. Ela não consumiu
   número na SEFAZ e não deveria ser escriturada; falta decidir como distinguir (visto em 2026-12-24).
 - 🟡 **EFD de empresa do Simples:** a linha com CSOSN não gera `C190`. Falta confirmar no guia como informá-la.

@@ -23,6 +23,7 @@ CURTOS_DA_EMPRESA = (
 	"br_cnae_principal",
 	"br_csc_id_nfce",
 	"br_efd_atividade",
+	"br_efd_inventario",
 	"br_efd_perfil",
 	"br_efd_versao_leiaute",
 	"br_esfera_estatal",

@@ -538,10 +538,24 @@ quem chama:
 
 - **Quais itens entram no inventário** — depende do saldo em estoque na data; é a camada
   de integração que lê o ERPNext.
-- **A obrigação de fevereiro** (repetir na EFD de fevereiro o inventário de 31/12 já
-  apresentado em dezembro ou janeiro) e o **inventário mensal do CNAE 4681-8/01 e
-  4681-8/02** (combustíveis) — são regras de *quando* entregar, não de *como* montar, e
-  pertencem a `contabil/prontidao_fiscal.py`.
+
+### Qual inventário vai em qual mês (desde a 0.246.0)
+
+`datas_do_inventario`, em `contabil/efd_bloco_h.py`, decide pelo mês e pelo campo **Inventário na EFD** da empresa:
+
+| Periodicidade | Fevereiro | Março, junho e setembro | Demais meses |
+|---|---|---|---|
+| Anual (padrão) | 31/12 | nenhum | nenhum |
+| Trimestral | 31/12 | o último dia do mês | nenhum |
+| Mensal | 31/12 e o último dia de fevereiro | o último dia do mês | o último dia do mês |
+
+- **Sem estoque em 31/12**, fevereiro leva o `H005` com valor zero: nesse mês o guia não aceita o bloco vazio.
+- **CNAE principal 4681-8/01 ou 4681-8/02** (combustíveis) é sempre mensal, como o guia exige.
+- **Escolha deste projeto:** no trimestral, o de 31/12 sai só em fevereiro. O guia permite dezembro ou janeiro, desde que
+  repetido em fevereiro.
+- **Mudança para quem já gerava:** até a 0.245.1, todo mês levava o estoque do último dia dele. O `K200` continua assim.
+
+Fonte: Guia Prático EFD-ICMS/IPI 3.2.5, registros `H001` e `H005`, página 265.
 
 ## Bloco K (controle da produção e do estoque)
 

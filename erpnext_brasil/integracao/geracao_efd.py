@@ -11,7 +11,7 @@ efd_participantes      Bloco 0: clientes e fornecedores que o Bloco C cita
 efd_cadastros          confere o Bloco 0 contra o que os demais citam
 efd_escrituracao       Bloco C a partir dos documentos do período
 efd_apuracao           Bloco E: débitos e créditos de ICMS do período
-efd_inventario         Bloco H: saldo de estoque na data de encerramento
+efd_inventario         Bloco H: saldo de estoque nas datas de inventário
 efd_producao           Bloco K: saldos escriturados e produção do período
 efd_arquivo            junta os blocos, calcula o Bloco 9, serializa
 Arquivo SPED           guarda o texto, o hash e o período

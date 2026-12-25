@@ -21,6 +21,7 @@ tem de onde vir.
 | `br_efd_atividade` | Company | `0000` / `IND_ATIV` | Industrial/equiparado ou outros. Entidade identificada por CPF só pode ser "outros" (regra do layout, já checada em `Identificacao`) |
 | `br_efd_versao_leiaute` | Company | `0000` / `COD_VER` | Vale a versão vigente na data final da escrituração e muda com o tempo; constante no código envelheceria em silêncio |
 | `suframa` | Company | `0000` / `SUFRAMA` | **Achado real**: `Customer`/`Supplier` já tinham o campo, a `Company` não — a lacuna era só do lado da própria empresa |
+| `br_efd_inventario` | Company | `H005` / `DT_INV` | Anual, trimestral ou mensal: decide em quais meses o inventário é apresentado. Quem define é a norma do estado |
 | `br_efd_tipo_item` | Item | `0200` / `TIPO_ITEM` | Obrigatório e **sem equivalente nativo** — ver a seção abaixo |
 | `br_efd_codigo_genero` | Item | `0200` / `COD_GEN` | Capítulo da NCM (Tabela 4.2.1), obrigatório para quem apresenta o Bloco H |
 | `br_ex_ipi` | Item | `0200` / `EX_IPI` | Exceção da TIPI aplicável ao NCM do item |

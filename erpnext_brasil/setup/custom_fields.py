@@ -13,6 +13,7 @@ definições sem duplicar, o que torna seguro rodar a cada `bench migrate`.
 """
 
 from erpnext_brasil.contabil.efd_bloco_0 import TIPOS_ITEM
+from erpnext_brasil.contabil.efd_bloco_h import INVENTARIO_ANUAL, PERIODICIDADES
 from erpnext_brasil.fiscal.codigos.tabelas import ORIGEM_MERCADORIA, opcoes_select
 from erpnext_brasil.fiscal.documento.caminho_nfse import ESCOLHAS as ESCOLHAS_DE_CAMINHO_NFSE
 from erpnext_brasil.fiscal.documento.imposto_item import CSOSN_SUPORTADOS, CST_ICMS_SUPORTADOS
@@ -879,10 +880,22 @@ def get_custom_fields() -> dict[str, list[dict]]:
 				),
 			},
 			{
+				"fieldname": "br_efd_inventario",
+				"label": "Inventário na EFD",
+				"fieldtype": "Select",
+				"options": "\n".join(PERIODICIDADES),
+				"default": INVENTARIO_ANUAL,
+				"insert_after": "br_efd_versao_leiaute",
+				"description": (
+					"Bloco H. Anual: o estoque de 31/12 vai na EFD de fevereiro. Trimestral e mensal somam a ele os "
+					"de março, junho e setembro, ou o de cada mês. Quem define é a norma do estado."
+				),
+			},
+			{
 				"fieldname": "br_suframa",
 				"label": "Inscrição SUFRAMA",
 				"fieldtype": "Data",
-				"insert_after": "br_efd_versao_leiaute",
+				"insert_after": "br_efd_inventario",
 				"description": (
 					"Campo SUFRAMA do registro 0000. A Company não tinha este campo (só "
 					"Customer/Supplier tinham) e a EFD o exige de quem é inscrito."
