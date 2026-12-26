@@ -16,11 +16,11 @@ from decimal import Decimal
 
 from erpnext_brasil.fiscal import cte_aquaviario, mdfe_aquaviario
 from erpnext_brasil.fiscal.cte import NAMESPACE_CTE, assinar_cte
-from erpnext_brasil.fiscal.cte_montagem import DadosCte, montar_cte_de_dados
+from erpnext_brasil.fiscal.cte_montagem import DadosCte, QuantidadeCarga, montar_cte_de_dados
 from erpnext_brasil.fiscal.documento.serializacao import para_xml
 from erpnext_brasil.fiscal.mdfe import NAMESPACE_MDFE, assinar_mdfe
 from erpnext_brasil.fiscal.mdfe_montagem import DadosMdfe, montar_mdfe_de_dados
-from erpnext_brasil.tests import _xsd_modais, test_cte_montagem, test_mdfe_montagem
+from erpnext_brasil.tests import _xsd_modais, test_cte_montagem, test_mdfe_montagem, test_modal_aereo
 from erpnext_brasil.tests.test_assinador_local import TEM_DEPENDENCIAS, _gerar_pfx
 from erpnext_brasil.tests.test_dps_assinatura import conferir
 
@@ -84,6 +84,7 @@ AQUAVIARIO_MDFE = mdfe_aquaviario.AquaviarioMdfe(
 	mmsi="710000001",
 )
 SEM_AFRMM = replace(AQUAVIARIO_CTE, valor_base_afrmm=Decimal(0), afrmm=Decimal(0), sem_afrmm=True)
+CUBAGEM = QuantidadeCarga(unidade="00", tipo_medida="CUBAGEM", quantidade=Decimal("0.96"))
 
 CASOS = {
 	"CT-e rodoviário": Caso(_cte(), "01", "rodo", "cteModalRodoviario_v4.00.xsd"),
@@ -93,12 +94,35 @@ CASOS = {
 	"CT-e aquaviário sem AFRMM": Caso(
 		_cte(modal="03", rntrc="", aquaviario=SEM_AFRMM), "03", "aquav", "cteModalAquaviario_v4.00.xsd"
 	),
+	"CT-e aéreo": Caso(
+		_cte(modal="02", rntrc="", aereo=test_modal_aereo.completo()),
+		"02",
+		"aereo",
+		"cteModalAereo_v4.00.xsd",
+	),
+	"CT-e aéreo, só com a cubagem": Caso(
+		_cte(
+			modal="02",
+			rntrc="",
+			aereo=test_modal_aereo.do_cte(dimensoes=""),
+			carga=test_cte_montagem._carga(quantidades=(CUBAGEM,)),
+		),
+		"02",
+		"aereo",
+		"cteModalAereo_v4.00.xsd",
+	),
 	"MDF-e rodoviário": Caso(_mdfe(), "1", "rodo", "mdfeModalRodoviario_v3.00.xsd"),
 	"MDF-e aquaviário": Caso(
 		_mdfe(modal="3", aquaviario=AQUAVIARIO_MDFE, **SEM_CAMINHAO),
 		"3",
 		"aquav",
 		"mdfeModalAquaviario_v3.00.xsd",
+	),
+	"MDF-e aéreo": Caso(
+		_mdfe(modal="2", aereo=test_modal_aereo.do_mdfe(), **SEM_CAMINHAO),
+		"2",
+		"aereo",
+		"mdfeModalAereo_v3.00.xsd",
 	),
 }
 

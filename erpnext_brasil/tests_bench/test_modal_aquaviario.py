@@ -242,4 +242,4 @@ class TestCamposNoSite(cte.FrappeTestCase):
 				self.assertFalse(frappe.db.has_column(doctype, "br_balsas"))
 
 		tela = [campo.fieldname for campo in frappe.get_meta("Sales Invoice").fields]
-		self.assertEqual(tela[tela.index("br_balsas") + 1], "br_secao_municipios")
+		self.assertEqual(tela[tela.index("br_balsas") + 1], "br_secao_aereo")

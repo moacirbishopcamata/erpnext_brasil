@@ -121,8 +121,8 @@ vez), `montar_tot`/`montar_lacres` (ver `docs/mdfe-tot-lacres.md`) e `montar_emi
 (orquestrador de nível mais alto, ver `docs/mdfe-infmdfe.md`). Todos os grupos de conteúdo de
 `infMDFe` mapeados neste levantamento estão implementados e compostos num `infMDFe` completo,
 com prova de ponta a ponta (`montar_infmdfe` → `montar_mdfe` → `assinar_mdfe`). Ainda falta:
-`prodPred` e `infPercurso` na emissão pelo Shipment (só existem as funções), `infLotacao` (dentro de `prodPred`), modais aéreo e ferroviário (o rodoviário e o
-aquaviário estão implementados, ver `docs/cte-modais.md`). ~~Autorizador por UF~~ — **fechado**, ver
+`prodPred` e `infPercurso` na emissão pelo Shipment (só existem as funções), `infLotacao` (dentro de `prodPred`), modal ferroviário (o rodoviário, o
+aquaviário e o aéreo estão implementados, ver `docs/cte-modais.md`). ~~Autorizador por UF~~ — **fechado**, ver
 `docs/cte-mdfe-autorizadores.md`: achado real, o MDF-e tem um único autorizador nacional
 (diferente do CT-e, que tem 4 grupos, e da NF-e, que tem 12) — todas as 27 UFs mapeiam
 para a mesma infraestrutura, hospedada em `svrs.rs.gov.br`.

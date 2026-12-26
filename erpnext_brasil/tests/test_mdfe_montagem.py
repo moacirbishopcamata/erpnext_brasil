@@ -202,7 +202,7 @@ class TestRecusas(unittest.TestCase):
 		self._recusa("emissao", "fuso", emissao=datetime(2026, 10, 9, 9, 30))
 
 	def test_modal_que_nao_e_rodoviario(self):
-		self._recusa("modal", "rodoviário", modal="2")
+		self._recusa("modal", "rodoviário", modal="4")
 
 	def test_uf_desconhecida(self):
 		self._recusa("uf", "UF", uf_fim="XX")
@@ -312,8 +312,8 @@ class TestModalAquaviario(unittest.TestCase):
 
 		self.assertEqual(erro.exception.campo, "veiculo_tracao")
 
-	def test_aereo_e_ferroviario_seguem_recusados(self):
-		for modal in ("2", "4"):
+	def test_modal_sem_montagem_segue_recusado(self):
+		for modal in ("4", "5"):
 			with self.subTest(modal=modal), self.assertRaises(MdfeInvalido) as erro:
 				_montar(modal=modal)
 

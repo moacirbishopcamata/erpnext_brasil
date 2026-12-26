@@ -99,6 +99,19 @@ continua rodoviário. O RNTRC, o veículo e o motorista não são pedidos no aqu
   código.
 - **Troca de modal**: o que ficou preenchido do outro modal não é lido nem enviado.
 
+## De onde vêm os dados do aéreo (0.261.0)
+
+A seção "Transporte aéreo" segue o molde do aquaviário (`setup/campos_aereo.py`, `integracao/modal_aereo.py`). Aeronave, veículo
+e RNTRC do rodoviário não se misturam.
+
+- **Dimensões ou cubagem**: sem `xDime`, a carga tem de estar em m³. É regra da documentação do XSD, que o esquema não cobra. A
+  fatura tem uma quantidade só, então quem informa a cubagem não informa o peso.
+- **Conhecimento aéreo**: o verificador do `nOCA` é conferido (resto da série por 7).
+- **Tarifa zero** só passa na tarifa mínima. É escolha do projeto.
+- **Manuseio**: os códigos 06, 07, 08, 09 e 99 mandam detalhar em observações (`compl/xObs`), que o app não gera. São recusados
+  com o motivo, e a tela não os oferece.
+- **Artigos perigosos**: a tabela não substitui a declaração do expedidor nem os outros documentos exigidos.
+
 ## Conformidade ao esquema
 
 `python -X utf8 scripts/conferir_transporte_no_xsd.py` monta, assina com um certificado autoassinado e valida o **documento
@@ -110,6 +123,7 @@ pacote `PL_CTe_400_RTC` e o MDF-e no `PL_MDFe_300b`, do mesmo espelho.
 |---|---|---|---|
 | 2026-12-26 | rodoviário | válido | válido |
 | 2026-12-26 | aquaviário | válido, com e sem AFRMM | válido |
+| 2026-12-26 | aéreo | válido, com dimensões e só com cubagem | válido |
 
 O certificado autoassinado prova o mecanismo da assinatura. A aceitação pela SEFAZ exige certificado A1 e homologação.
 

@@ -7,11 +7,11 @@ homologado, nem que cobre todos os casos: isso está no documento de cada um e e
 
 | Pacote | Módulos | Ligados | Sem entrada |
 |---|---|---|---|
-| `fiscal/` | 118 | 114 | 4 |
+| `fiscal/` | 120 | 116 | 4 |
 | `contabil/` | 46 | 23 | 23 |
 | `folha/` | 25 | 23 | 2 |
-| `integracao/` | 122 | 120 | 2 |
-| `setup/` | 15 | 14 | 1 |
+| `integracao/` | 125 | 123 | 2 |
+| `setup/` | 17 | 16 | 1 |
 
 ## Sem entrada
 
@@ -72,6 +72,7 @@ homologado, nem que cobre todos os casos: isso está no documento de cada um e e
 | `contingencia_nfce` | Contingência off-line da NFC-e: **decidir** o que fazer quando a transmissão não deu certo. | ligado |
 | `contrato` | Pós-condição e invariante conferidas em execução (Design by Contract). | ligado |
 | `cte` | CT-e (Conhecimento de Transporte Eletrônico, modelo 57): montagem de grupos do XML. | ligado |
+| `cte_aereo` | CT-e: modal aéreo (`infModal/aereo`), com previsão de entrega, natureza da carga, tarifa e artigos perigosos. | ligado |
 | `cte_aquaviario` | CT-e: modal aquaviário (`infModal/aquav`) — navio, balsas, AFRMM e contêineres. | ligado |
 | `cte_ibs_cbs` | IBS e CBS no CT-e: o grupo `imp/IBSCBS`, o total `imp/vTotDFe` e o `emit/tpRegimeIBSCBS`. | ligado |
 | `cte_montagem` | CT-e: a árvore `CTe` completa a partir de dados já extraídos — sem `frappe`. | ligado |
@@ -155,6 +156,7 @@ homologado, nem que cobre todos os casos: isso está no documento de cada um e e
 | `inscricao_estadual` | Validação de Inscrição Estadual por unidade federativa. | ligado |
 | `leiaute_nfse` | As versões do leiaute da NFS-e nacional em produção, e qual delas é o alvo. | ligado |
 | `mdfe` | MDF-e (Manifesto Eletrônico de Documentos Fiscais, modelo 58): montagem de grupos do XML. | ligado |
+| `mdfe_aereo` | MDF-e: modal aéreo (`infModal/aereo`), com a aeronave, o voo e os aeródromos. | ligado |
 | `mdfe_aquaviario` | MDF-e: modal aquaviário (`infModal/aquav`) — embarcação, viagem, portos e comboio. | ligado |
 | `mdfe_montagem` | MDF-e: a árvore `MDFe` completa a partir de dados já extraídos — sem `frappe`. | ligado |
 | `mdfe_rodoviario` | MDF-e: modal rodoviário (`infModal/rodo`) — veículo e motorista. | ligado |
@@ -334,12 +336,15 @@ homologado, nem que cobre todos os casos: isso está no documento de cada um e e
 | `inutilizacao_fiscal` | Inutiliza uma faixa de numeração de uma série e **grava o resultado** em `Transmissao Fiscal`. | ligado |
 | `inutilizacao_sefaz` | Envio da inutilização de faixa de numeração via `NFeInutilizacao4`. | ligado |
 | `jornada` | Avisa, ao salvar o empregado, quando a jornada contratual excede o limite legal. | ligado |
+| `leitura_do_modal` | Conversões que a leitura dos modais compartilha. Nenhuma recusa: quem recusa é a montagem, nomeando o dado. | ligado |
 | `leitura_em_lote` | Lê os documentos de um período com poucas consultas, para a escrituração. | ligado |
 | `leitura_gs1` | Ensina o leitor do estoque a entender etiqueta GS1 — decorando, não substituindo. | ligado |
 | `mapeamento` | Tradução entre as linhas do ERPNext e a apuração fiscal. | ligado |
 | `mapeamento_cte` | Tradução entre documentos de transporte do ERPNext e `infDoc` do MDF-e/CT-e. | ligado |
 | `mdfe_documento` | Mapeia um `Shipment` para a árvore do MDF-e. | ligado |
 | `medicao_do_relogio` | Guarda a medição do relógio, mede de hora em hora e avisa a deriva. | ligado |
+| `modais` | Qual leitor traz os dados de cada modal. O rodoviário não está aqui: os dados dele são do CT-e e do MDF-e em si. | ligado |
+| `modal_aereo` | Lê os dados do transporte aéreo: da `Sales Invoice`, para o CT-e, e do `Shipment`, para o MDF-e. | ligado |
 | `modal_aquaviario` | Lê os dados do transporte aquaviário: da `Sales Invoice`, para o CT-e, e do `Shipment`, para o MDF-e. | ligado |
 | `montagem_lote_esocial` | Monta, assina e grava um `Lote eSocial`. São os pontos de entrada das telas. | ligado |
 | `natureza_sugestao` | Sugestão da natureza da operação a partir do CFOP já determinado. | ligado |
@@ -386,11 +391,13 @@ homologado, nem que cobre todos os casos: isso está no documento de cada um e e
 | Módulo | Assunto | Situação |
 |---|---|---|
 | `campos` | A união dos mapas de campos customizados deste app. | ligado |
+| `campos_aereo` | Campos do transporte aéreo: na `Sales Invoice`, para o CT-e, e no `Shipment`, para o MDF-e. | ligado |
 | `campos_aquaviario` | Campos do transporte aquaviário: na `Sales Invoice`, para o CT-e, e no `Shipment`, para o MDF-e. | ligado |
 | `campos_documento` | Campos fiscais nas linhas de item, na tabela de impostos e no cabeçalho. | ligado |
 | `campos_ente_publico` | Campos de ente público: classificação no cadastro, destaque nas telas, empenho e retenção. | ligado |
 | `campos_estoque` | Campos que a baixa de estoque precisa para dizer se houve perda — e qual. | ligado |
 | `campos_folha` | Campos que o eSocial exige e o ERPNext/hrms não têm. | ligado |
+| `campos_modal` | O que os campos dos modais têm em comum: a escolha do modal no `Shipment` e a forma de cada seção. | ligado |
 | `campos_nfse` | Os campos que a NFS-e lê: do serviço (`Item`), do prestador (`Company`) e da operação (`Sales Invoice`). | ligado |
 | `campos_tributacao_do_item` | Os campos do `Item` com a tributação padrão da venda dentro do estado. Ver `fiscal/tributacao_padrao.py`. | ligado |
 | `comentarios_do_banco` | Grava a descrição de cada campo do app como comentário da coluna, no PostgreSQL. | ligado |

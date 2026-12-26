@@ -29,8 +29,8 @@ De onde sai o quê
   tem chave de acesso**, ou seja, o valor do que o manifesto de fato referencia. O
   `value_of_goods` do `Shipment` é um campo livre que pode divergir das notas.
 - **Peso**: `total_weight`, em KG.
-- **RNTRC**: `Company.br_rntrc`. **Veículo e motorista**: campos `br_*_mdfe` do próprio `Shipment`. Nada disso é lido no
-  modal aquaviário, que tem os seus (`modal_aquaviario.py`).
+- **RNTRC**: `Company.br_rntrc`. **Veículo e motorista**: campos `br_*_mdfe` do próprio `Shipment`. Nada disso é lido nos
+  outros modais, que têm os seus (`modais.py`).
 
 O que **se recusa** a inventar
 -------------------------------
@@ -48,21 +48,21 @@ from decimal import Decimal, InvalidOperation
 import frappe
 
 from erpnext_brasil.fiscal.codigos.uf import UfDesconhecida, sigla_da_uf
-from erpnext_brasil.fiscal.mdfe import MODAL_AQUAVIARIO, Emitente, MdfeInvalido, MunicipioCarrega
+from erpnext_brasil.fiscal.mdfe import MODAL_RODOVIARIO, Emitente, MdfeInvalido, MunicipioCarrega
 from erpnext_brasil.fiscal.mdfe_montagem import DadosMdfe, montar_mdfe_alocando_numero
 from erpnext_brasil.fiscal.mdfe_rodoviario import Condutor, Veiculo
 from erpnext_brasil.integracao.configuracao_fiscal import agora_da_emissao, serie_padrao
 from erpnext_brasil.integracao.cte_extracao import CteExtracaoInvalida, referencias_do_shipment
 from erpnext_brasil.integracao.mapeamento_cte import agrupar_por_municipio_descarga
-from erpnext_brasil.integracao.modal_aquaviario import aquaviario_do_mdfe
+from erpnext_brasil.integracao.modais import dados_do_modal_mdfe
 from erpnext_brasil.integracao.nfe_documento import (
 	DadosInsuficientes,
 	_grupo_endereco,
 	endereco_vinculado,
 )
 from erpnext_brasil.integracao.numeracao_fiscal import numero_do_documento
-from erpnext_brasil.setup.campos_aquaviario import MODAL_MDFE_POR_ROTULO
 from erpnext_brasil.setup.campos_documento import CARROCERIA_MDFE_POR_ROTULO, RODADO_MDFE_POR_ROTULO
+from erpnext_brasil.setup.campos_modal import MODAL_MDFE_POR_ROTULO
 
 __all__ = ["empresa_do_shipment", "montar_mdfe_do_documento", "municipio_de_descarga"]
 
@@ -222,8 +222,8 @@ def _modal(shipment) -> str:
 
 def _dados_do_modal(shipment, modal: str) -> dict:
 	"""O que `DadosMdfe` recebe do modal da viagem, e só dele."""
-	if modal == MODAL_AQUAVIARIO:
-		return {"modal": modal, "aquaviario": aquaviario_do_mdfe(shipment)}
+	if modal != MODAL_RODOVIARIO:
+		return {"modal": modal, **dados_do_modal_mdfe(shipment, modal)}
 
 	onde = f"Shipment {shipment.name}"
 	company = _empresa(shipment)

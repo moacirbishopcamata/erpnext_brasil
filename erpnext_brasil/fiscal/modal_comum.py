@@ -23,10 +23,15 @@ O que a fonte diz (`docs/cte-modais.md`)
 """
 
 import re
+from collections.abc import Callable
+from dataclasses import dataclass
+from datetime import date
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 
 __all__ = [
+	"GrupoDeModal",
 	"ModalInvalido",
+	"data",
 	"decimal",
 	"opcao",
 	"padrao",
@@ -47,6 +52,45 @@ class ModalInvalido(ValueError):
 		super().__init__(mensagem)
 		self.campo = campo
 		self.ausente = ausente
+
+
+@dataclass(frozen=True)
+class GrupoDeModal:
+	"""Como um modal com dados próprios entra no documento."""
+
+	nome: str
+	"""O nome na mensagem ao usuário."""
+	atributo: str
+	"""O campo de `DadosCte` ou `DadosMdfe` que traz os dados."""
+	tag: str
+	montar: Callable[..., dict]
+	exigidos: str
+	"""O que falta quando os dados não vieram."""
+
+	def conferir_modal(self, dados, documento: str, em_uso: bool) -> None:
+		"""Recusa o modal sem os dados dele, e os dados sem o modal."""
+		informado = getattr(dados, self.atributo) is not None
+
+		if informado and not em_uso:
+			raise ModalInvalido(
+				f"há dados do modal {self.nome}, mas o modal do {documento} é {dados.modal!r}; corrija o modal ou "
+				f"retire os dados do modal {self.nome}",
+				self.atributo,
+			)
+
+		if em_uso and not informado:
+			raise ModalInvalido(
+				f"o modal {self.nome} exige {self.exigidos}; nenhum foi informado",
+				self.atributo,
+				ausente=True,
+			)
+
+	def conteudo(self, dados) -> dict:
+		"""`{tag: grupo}`, com a recusa já nomeando o modal e o campo."""
+		try:
+			return {self.tag: self.montar(getattr(dados, self.atributo))}
+		except ModalInvalido as e:
+			raise ModalInvalido(f"modal {self.nome}: {e}", f"{self.atributo}.{e.campo}", e.ausente) from e
 
 
 def texto(valor, campo: str, rotulo: str, minimo: int = 1, maximo: int = 60) -> str:
@@ -82,6 +126,22 @@ def padrao(valor, campo: str, rotulo: str, regex: str, formato: str, maiusculas:
 		raise ModalInvalido(f"{rotulo} deve ser {formato}, recebido {limpo!r}", campo, ausente=not limpo)
 
 	return limpo
+
+
+def data(valor, campo: str, rotulo: str) -> str:
+	"""`TData`: `AAAA-MM-DD`, de 2000 a 2099."""
+	if not str(valor or "").strip():
+		raise ModalInvalido(f"{rotulo} não foi informada", campo, ausente=True)
+
+	try:
+		dia = valor if isinstance(valor, date) else date.fromisoformat(str(valor).strip())
+	except ValueError as e:
+		raise ModalInvalido(f"{rotulo} não é uma data: {valor!r}", campo) from e
+
+	if not 2000 <= dia.year <= 2099:
+		raise ModalInvalido(f"{rotulo} deve ser de 2000 a 2099, recebido {dia.year}", campo)
+
+	return dia.strftime("%Y-%m-%d")
 
 
 def opcao(valor, campo: str, rotulo: str, validos: dict[str, str] | set[str]) -> str:

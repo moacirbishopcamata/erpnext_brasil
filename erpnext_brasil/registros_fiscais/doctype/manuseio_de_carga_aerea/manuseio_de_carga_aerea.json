@@ -1,0 +1,36 @@
+{
+ "actions": [],
+ "autoname": "hash",
+ "creation": "2026-12-26 00:00:00.000000",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "manuseio"
+ ],
+ "fields": [
+  {
+   "description": "Instrução de manuseio do leiaute do CT-e. As que exigem detalhe em observações não são oferecidas.",
+   "fieldname": "manuseio",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Manuseio",
+   "options": "\n01 - certificado do expedidor para animal vivo\n02 - artigo perigoso conforme declaração do expedidor anexa\n03 - somente em aeronave cargueira\n04 - artigo perigoso, declaração do expedidor não requerida\n05 - artigo perigoso em quantidade isenta\n10 - baterias de íons de lítio, Seção II da PI965, CAO\n11 - baterias de íons de lítio, Seção II da PI966\n12 - baterias de íons de lítio, Seção II da PI967\n13 - baterias de metal lítio, Seção II da PI968, CAO\n14 - baterias de metal lítio, Seção II da PI969\n15 - baterias de metal lítio, Seção II da PI970",
+   "reqd": 1
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "istable": 1,
+ "links": [],
+ "modified": "2026-12-26 00:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Registros Fiscais",
+ "name": "Manuseio de Carga Aerea",
+ "naming_rule": "Random",
+ "owner": "Administrator",
+ "permissions": [],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 0
+}

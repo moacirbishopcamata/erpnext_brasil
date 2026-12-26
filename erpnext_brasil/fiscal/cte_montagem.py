@@ -54,6 +54,7 @@ from erpnext_brasil.fiscal.codigos_de_erro import (
 	DOCUMENTO_CTE_DADO_OBRIGATORIO_AUSENTE,
 )
 from erpnext_brasil.fiscal.cte import (
+	MODAL_AEREO,
 	MODAL_AQUAVIARIO,
 	MODAL_RODOVIARIO,
 	TIPO_SERVICO_REDESPACHO_INTERMEDIARIO,
@@ -69,15 +70,15 @@ from erpnext_brasil.fiscal.cte import (
 	montar_toma3,
 	montar_toma4,
 )
-from erpnext_brasil.fiscal.cte_aquaviario import AquaviarioCte
-from erpnext_brasil.fiscal.cte_aquaviario import montar_aquav as montar_aquaviario
+from erpnext_brasil.fiscal.cte_aereo import AereoCte, montar_aereo
+from erpnext_brasil.fiscal.cte_aquaviario import AquaviarioCte, montar_aquav
 from erpnext_brasil.fiscal.cte_ibs_cbs import IbsCbsCte, grupos_de_ibs_cbs, regime_no_emitente
 from erpnext_brasil.fiscal.cte_rodoviario import RntrcInvalido, montar_rodo
 from erpnext_brasil.fiscal.documento.chave_acesso import montar_chave
 from erpnext_brasil.fiscal.documento.nfe import sortear_codigo_numerico
 from erpnext_brasil.fiscal.documento.numeracao import NumeracaoInvalida, validar_numero
 from erpnext_brasil.fiscal.documento.texto import texto_do_leiaute
-from erpnext_brasil.fiscal.modal_comum import ModalInvalido
+from erpnext_brasil.fiscal.modal_comum import GrupoDeModal, ModalInvalido
 from erpnext_brasil.fiscal.natureza_operacao import NaturezaInvalida, validar_natureza
 from erpnext_brasil.fiscal.validators import limpar, validar_cpf_cnpj
 
@@ -101,7 +102,8 @@ Regras lidas em 2026-12-24 nas bases da Oobj e do Buscador NCM; o MOC do CT-e n�
 VERSAO_MODAL = "4.00"
 """`versaoModal` do `infModal` do CT-e 4.00."""
 
-UNIDADES_DE_CARGA = {"00", "01", "02", "03", "04", "05"}
+METRO_CUBICO = "00"
+UNIDADES_DE_CARGA = {METRO_CUBICO, "01", "02", "03", "04", "05"}
 """`cUnid`: 00-M3, 01-KG, 02-TON, 03-UNIDADE, 04-LITROS, 05-MMBTU (anotação do XSD)."""
 
 CST_COM_IMPOSTO = {"00", "20", "90"}
@@ -193,10 +195,27 @@ class DadosCte:
 	"""Dado do modal rodoviário; vazio nos demais modais."""
 	aquaviario: AquaviarioCte | None = None
 	"""Dado do modal aquaviário; só com `modal` aquaviário."""
+	aereo: AereoCte | None = None
+	"""Dado do modal aéreo; só com `modal` aéreo."""
 
 
-MODAIS_IMPLEMENTADOS = {MODAL_RODOVIARIO: "rodoviário", MODAL_AQUAVIARIO: "aquaviário"}
-"""Modais com montagem pronta. Aéreo, ferroviário, dutoviário e multimodal seguem recusados."""
+GRUPOS_DE_MODAL = {
+	MODAL_AEREO: GrupoDeModal(
+		"aéreo", "aereo", "aereo", montar_aereo, "os dados do modal (previsão de entrega e tarifa)"
+	),
+	MODAL_AQUAVIARIO: GrupoDeModal(
+		"aquaviário",
+		"aquaviario",
+		"aquav",
+		montar_aquav,
+		"os dados do modal (navio, IRIN, direção e AFRMM)",
+	),
+}
+MODAIS_IMPLEMENTADOS = {
+	MODAL_RODOVIARIO: "rodoviário",
+	**{codigo: grupo.nome for codigo, grupo in GRUPOS_DE_MODAL.items()},
+}
+"""Modais com montagem pronta. Ferroviário, dutoviário e multimodal seguem recusados."""
 
 
 def _dinheiro(valor: Decimal) -> str:
@@ -473,38 +492,42 @@ def _exigir_modal_implementado(dados: DadosCte) -> None:
 			f"o modal {dados.modal!r} ainda não está implementado; implementados: {implementados}", "modal"
 		)
 
-	if dados.modal != MODAL_AQUAVIARIO and dados.aquaviario is not None:
-		raise CteInvalido(
-			f"há dados do modal aquaviário, mas o modal do CT-e é {dados.modal!r}; corrija o modal ou "
-			"retire os dados do modal aquaviário",
-			"aquaviario",
-		)
+	try:
+		for codigo, grupo in GRUPOS_DE_MODAL.items():
+			grupo.conferir_modal(dados, "CT-e", codigo == dados.modal)
+	except ModalInvalido as e:
+		raise _recusa_do_modal(e) from e
+
+
+def _recusa_do_modal(erro: ModalInvalido) -> CteInvalido:
+	codigo = DOCUMENTO_CTE_DADO_OBRIGATORIO_AUSENTE if erro.ausente else DOCUMENTO_CTE_DADO_INVALIDO
+
+	return CteInvalido(str(erro), erro.campo, codigo)
 
 
 def _grupo_do_modal(dados: DadosCte) -> dict:
-	"""O conteúdo de `infModal` (sem o atributo `versaoModal`): `{"rodo": ...}` ou `{"aquav": ...}`."""
-	if dados.modal == MODAL_AQUAVIARIO:
-		return {"aquav": _aquaviario(dados)}
+	"""O conteúdo de `infModal`, sem o atributo `versaoModal`: `{"rodo": ...}`, `{"aquav": ...}` ou `{"aereo": ...}`."""
+	if dados.modal == MODAL_RODOVIARIO:
+		try:
+			return {"rodo": montar_rodo(dados.rntrc)}
+		except RntrcInvalido as e:
+			raise CteInvalido(str(e), "rntrc", _ausente_se_vazio(dados.rntrc)) from e
+
+	_conferir_com_a_prestacao(dados)
 
 	try:
-		return {"rodo": montar_rodo(dados.rntrc)}
-	except RntrcInvalido as e:
-		raise CteInvalido(str(e), "rntrc", _ausente_se_vazio(dados.rntrc)) from e
+		return GRUPOS_DE_MODAL[dados.modal].conteudo(dados)
+	except ModalInvalido as e:
+		raise _recusa_do_modal(e) from e
 
 
-def _aquaviario(dados: DadosCte) -> dict:
-	aquaviario = dados.aquaviario
-
-	if aquaviario is None:
-		raise CteInvalido(
-			"o modal aquaviário exige os dados do modal (navio, IRIN, direção e AFRMM); nenhum foi informado",
-			"aquaviario",
-			DOCUMENTO_CTE_DADO_OBRIGATORIO_AUSENTE,
-		)
-
-	if aquaviario.containers and dados.tipo_servico not in (
-		TIPO_SERVICO_REDESPACHO_INTERMEDIARIO,
-		TIPO_SERVICO_VINCULADO_MULTIMODAL,
+def _conferir_com_a_prestacao(dados: DadosCte) -> None:
+	"""O que a documentação do XSD do modal exige do resto do CT-e, e o esquema não cobra."""
+	if (
+		dados.aquaviario
+		and dados.aquaviario.containers
+		and dados.tipo_servico
+		not in (TIPO_SERVICO_REDESPACHO_INTERMEDIARIO, TIPO_SERVICO_VINCULADO_MULTIMODAL)
 	):
 		raise CteInvalido(
 			"contêineres (`detCont`) só valem em redespacho intermediário ou serviço vinculado a "
@@ -512,11 +535,16 @@ def _aquaviario(dados: DadosCte) -> dict:
 			"aquaviario",
 		)
 
-	try:
-		return montar_aquaviario(aquaviario)
-	except ModalInvalido as e:
-		codigo = DOCUMENTO_CTE_DADO_OBRIGATORIO_AUSENTE if e.ausente else DOCUMENTO_CTE_DADO_INVALIDO
-		raise CteInvalido(f"modal aquaviário: {e}", f"aquaviario.{e.campo}", codigo) from e
+	if (
+		dados.aereo
+		and not str(dados.aereo.dimensoes or "").strip()
+		and all(item.unidade != METRO_CUBICO for item in dados.carga.quantidades)
+	):
+		raise CteInvalido(
+			"modal aéreo: informe as dimensões da carga ou, se não for possível, a quantidade da carga em m³",
+			"aereo.dimensoes",
+			DOCUMENTO_CTE_DADO_OBRIGATORIO_AUSENTE,
+		)
 
 
 def montar_cte_de_dados(

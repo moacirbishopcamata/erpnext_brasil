@@ -41,7 +41,7 @@ from erpnext_brasil.fiscal.codigos_de_erro import (
 	DOCUMENTO_CTE_DADO_INVALIDO,
 	DOCUMENTO_CTE_DADO_OBRIGATORIO_AUSENTE,
 )
-from erpnext_brasil.fiscal.cte import MODAL_AQUAVIARIO, CteInvalido, TomadorOutros
+from erpnext_brasil.fiscal.cte import CteInvalido, TomadorOutros
 from erpnext_brasil.fiscal.cte_ibs_cbs import IbsCbsCte
 from erpnext_brasil.fiscal.cte_montagem import (
 	CargaCte,
@@ -60,7 +60,7 @@ from erpnext_brasil.integracao.mapeamento import (
 	item_fiscal_de_linha,
 	operacao_de_documento,
 )
-from erpnext_brasil.integracao.modal_aquaviario import aquaviario_do_cte
+from erpnext_brasil.integracao.modais import dados_do_modal_cte
 from erpnext_brasil.integracao.nfe_documento import (
 	DadosInsuficientes,
 	_exigir,
@@ -260,7 +260,7 @@ def _montar(doc, ambiente: str, agora: datetime | None) -> tuple[dict, str]:
 	company = _exigir(doc.get("company"), "empresa", onde)
 	empresa = frappe.get_cached_doc("Company", company)
 	modal = _traduzir(doc.get("br_modal_cte"), MODAL_CTE_POR_ROTULO, "modal do CT-e", onde)
-	aquaviario = modal == MODAL_AQUAVIARIO
+	do_modal = dados_do_modal_cte(doc, modal)
 	serie = _exigir(serie_padrao(company, MODELO_CTE), "série do CT-e (br_serie_cte)", f"Company {company}")
 
 	dados = DadosCte(
@@ -285,8 +285,8 @@ def _montar(doc, ambiente: str, agora: datetime | None) -> tuple[dict, str]:
 		icms=_icms(doc),
 		ibs_cbs=_ibs_cbs(doc),
 		carga=_carga(doc),
-		rntrc="" if aquaviario else _exigir(empresa.get("br_rntrc"), "RNTRC", f"Company {company}"),
-		aquaviario=aquaviario_do_cte(doc) if aquaviario else None,
+		rntrc="" if do_modal else _exigir(empresa.get("br_rntrc"), "RNTRC", f"Company {company}"),
+		**do_modal,
 	)
 
 	return montar_cte_alocando_numero(

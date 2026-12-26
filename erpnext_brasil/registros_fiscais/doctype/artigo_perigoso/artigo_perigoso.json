@@ -1,0 +1,65 @@
+{
+ "actions": [],
+ "autoname": "hash",
+ "creation": "2026-12-26 00:00:00.000000",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "numero_onu",
+  "volumes",
+  "quantidade",
+  "unidade"
+ ],
+ "fields": [
+  {
+   "description": "4 dígitos da classificação da ONU, ou ND.",
+   "fieldname": "numero_onu",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Número ONU",
+   "length": 4,
+   "reqd": 1
+  },
+  {
+   "description": "Embalagens com o artigo: caixas, tambores, bombonas. Não conte pallets nem contêineres.",
+   "fieldname": "volumes",
+   "fieldtype": "Int",
+   "in_list_view": 1,
+   "label": "Volumes",
+   "reqd": 1
+  },
+  {
+   "description": "Soma de todas as embalagens, na unidade ao lado, com até 4 casas.",
+   "fieldname": "quantidade",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "Quantidade total",
+   "precision": "4",
+   "reqd": 1
+  },
+  {
+   "description": "Unidade da quantidade total.",
+   "fieldname": "unidade",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Unidade",
+   "options": "\nkg\nkg bruto\nlitros\níndice de transporte (radioativos)\nunidades",
+   "reqd": 1
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "istable": 1,
+ "links": [],
+ "modified": "2026-12-26 00:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Registros Fiscais",
+ "name": "Artigo Perigoso",
+ "naming_rule": "Random",
+ "owner": "Administrator",
+ "permissions": [],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 0
+}

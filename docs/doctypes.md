@@ -187,6 +187,11 @@ e System Manager alteram.
 Tabela filha da fatura de transporte e do `Shipment` (0.259.0), com o nome e o código de cada balsa. É DocType porque o MDF-e
 aceita até 30, e campo numerado não comporta isso. Sem regra própria: os limites e a exigência do código são da montagem.
 
+## `Manuseio de Carga Aerea` e `Artigo Perigoso`
+
+Tabelas filhas da fatura de transporte aéreo (0.261.0). O leiaute aceita várias instruções de manuseio e vários artigos
+perigosos, sem limite. As opções repetem as de `fiscal/cte_aereo.py`, e `tests/test_campos_dos_modais.py` cobra que sejam iguais.
+
 ## Próximos DocTypes, quando houver consumidor
 
 Mesma disciplina: só quando o dado tiver vida própria e alguém for lê-lo.

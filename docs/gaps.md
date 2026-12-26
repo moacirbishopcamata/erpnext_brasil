@@ -927,6 +927,10 @@ certo por estado. `cte_extracao` e `mapeamento_cte` deixaram de ser órfãos na 
   `100` como autorizado e o `135` como evento registrado; não há tabela de denegação do MDF-e.
 - 🟡 **Aquaviário: grupos opcionais sem campo** (2026-12-26). Contêineres do CT-e e, no MDF-e, terminais de carga e descarga e
   unidades vazias têm montagem testada, e a tela não os oferece. Quem precisar deles não emite por aqui.
+- 🟡 **Aéreo: manuseio que pede observação não emite** (2026-12-26). Gelo seco (06), não restrito (07), carga consolidada (08),
+  autorização anexa (09) e outro (99) exigem detalhe em `compl/xObs`, que o CT-e do app não leva. São recusados com o motivo.
+- 🟡 **Aéreo: aeródromos não conferidos.** O app confere só o formato IATA ou OACI. Peso e cubagem não vão juntos, porque a fatura
+  tem uma só quantidade de carga.
 - 🟡 **CT-e e MDF-e saem sem QR Code** (visto em 2026-12-26). `infCTeSupl` e `infMDFeSupl` são opcionais no esquema, e nenhum
   código os gera. O comentário do conferidor dizia que entravam na transmissão, e não entram. Falta ler no MOC se a SEFAZ
   rejeita o documento sem eles; conferir na homologação.
