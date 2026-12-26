@@ -927,6 +927,9 @@ certo por estado. `cte_extracao` e `mapeamento_cte` deixaram de ser órfãos na 
   `100` como autorizado e o `135` como evento registrado; não há tabela de denegação do MDF-e.
 - 🟡 **Aquaviário: grupos opcionais sem campo** (2026-12-26). Contêineres do CT-e e, no MDF-e, terminais de carga e descarga e
   unidades vazias têm montagem testada, e a tela não os oferece. Quem precisar deles não emite por aqui.
+- 🟡 **CT-e e MDF-e saem sem QR Code** (visto em 2026-12-26). `infCTeSupl` e `infMDFeSupl` são opcionais no esquema, e nenhum
+  código os gera. O comentário do conferidor dizia que entravam na transmissão, e não entram. Falta ler no MOC se a SEFAZ
+  rejeita o documento sem eles; conferir na homologação.
 - 🟡 **Aquaviário: tabelas não conferidas.** Tipo de embarcação e portos são do Ministério dos Transportes; o app confere só o
   formato. Embarcação sem IRIN não emite, porque o leiaute o exige sempre.
 - **Cancelar MDF-e encerrado**: a recusa local é conservadora (regra do MOC não lida no texto oficial).

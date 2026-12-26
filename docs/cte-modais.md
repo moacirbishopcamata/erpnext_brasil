@@ -99,6 +99,20 @@ continua rodoviário. O RNTRC, o veículo e o motorista não são pedidos no aqu
   código.
 - **Troca de modal**: o que ficou preenchido do outro modal não é lido nem enviado.
 
+## Conformidade ao esquema
+
+`python -X utf8 scripts/conferir_transporte_no_xsd.py` monta, assina com um certificado autoassinado e valida o **documento
+inteiro** no esquema geral e o grupo do modal no esquema dele, sem ignorar erro nenhum. Os casos são os de
+`tests/test_transporte_assinado.py`; a suíte e o bench conferem a assinatura, e o esquema depende de rede. O CT-e é conferido no
+pacote `PL_CTe_400_RTC` e o MDF-e no `PL_MDFe_300b`, do mesmo espelho.
+
+| Data | Modal | CT-e | MDF-e |
+|---|---|---|---|
+| 2026-12-26 | rodoviário | válido | válido |
+| 2026-12-26 | aquaviário | válido, com e sem AFRMM | válido |
+
+O certificado autoassinado prova o mecanismo da assinatura. A aceitação pela SEFAZ exige certificado A1 e homologação.
+
 ## Diferenças que o código não pode ignorar
 
 - **O mesmo nome de tipo tem regras diferentes entre CT-e e MDF-e.** `TDec_0303` aceita `0.NNN` (3 decimais) no CT-e e `0.NN` (2) no MDF-e; `TCnpj` é `[0-9]{14}` no CT-e (espelho `PL_CTe_400`) e `[A-Z0-9]{12}[0-9]{2}` no MDF-e (CNPJ alfanumérico já presente). Um módulo de tipos compartilhado entre os dois documentos reproduziria o erro que `docs/mdfe-estado.md` já apontou para as constantes de modal.

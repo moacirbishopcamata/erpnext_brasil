@@ -15,10 +15,15 @@ from erpnext_brasil.fiscal.codigos_de_erro import (
 	DOCUMENTO_CTE_DADO_INVALIDO,
 	DOCUMENTO_CTE_DADO_OBRIGATORIO_AUSENTE,
 )
-from erpnext_brasil.fiscal.cte import CteInvalido
+from erpnext_brasil.fiscal.cte import CteInvalido, assinar_cte
+from erpnext_brasil.fiscal.documento.serializacao import para_xml
+from erpnext_brasil.fiscal.mdfe import assinar_mdfe
+from erpnext_brasil.integracao.assinador_local import AssinadorLocal
 from erpnext_brasil.integracao.cte_documento import montar_cte_do_documento
 from erpnext_brasil.integracao.mdfe_documento import montar_mdfe_do_documento
 from erpnext_brasil.setup.campos_aquaviario import get_custom_fields
+from erpnext_brasil.tests.test_assinador_local import _gerar_pfx
+from erpnext_brasil.tests.test_dps_assinatura import conferir
 from erpnext_brasil.tests_bench import test_cte_documento as cte
 from erpnext_brasil.tests_bench import test_mdfe_documento as mdfe
 
@@ -49,6 +54,11 @@ EMBARQUE = {
 	"br_mmsi": "710000001",
 	"br_balsas": BALSAS,
 }
+
+
+def assinar(arvore: dict, assinar_documento) -> str:
+	"""O XML assinado com um certificado de teste, como a emissão o monta."""
+	return para_xml(assinar_documento(arvore, AssinadorLocal(_gerar_pfx(), "teste123")))
 
 
 class _SemCaminhao:
@@ -111,6 +121,14 @@ class TestCteAquaviario(_SemCaminhao, cte.FrappeTestCase):
 				"tpNav": "0",
 			},
 		)
+
+	def test_a_fatura_salva_chega_assinada_com_o_modal(self):
+		nome = self._fatura(**FATURA).name
+		arvore, _ = montar_cte_do_documento(frappe.get_doc("Sales Invoice", nome), "homologacao")
+		xml = assinar(arvore, assinar_cte)
+
+		self.assertEqual(conferir(xml), [])
+		self.assertIn("<xNavio>Aurora do Madeira</xNavio>", xml)
 
 	def test_afrmm_zero_so_vai_a_nota_quando_declarado(self):
 		sem_valor = {"br_base_afrmm": 0, "br_valor_afrmm": 0}
@@ -188,6 +206,13 @@ class TestMdfeAquaviario(_SemCaminhao, mdfe.FrappeTestCase):
 		):
 			with self.subTest(campo):
 				self._recusa(f"aquaviario.{dado}", trecho, self._shipment(**{**EMBARQUE, campo: ""}))
+
+	def test_o_embarque_salvo_chega_assinado_com_o_modal(self):
+		embarque = frappe.get_doc("Shipment", self._shipment(**EMBARQUE).name)
+		xml = assinar(montar_mdfe_do_documento(embarque, "homologacao")[0], assinar_mdfe)
+
+		self.assertEqual(conferir(xml), [])
+		self.assertIn("<xEmbar>Aurora do Madeira</xEmbar>", xml)
 
 	def test_modal_que_o_mdfe_nao_tem_e_recusado(self):
 		embarque = self._shipment()

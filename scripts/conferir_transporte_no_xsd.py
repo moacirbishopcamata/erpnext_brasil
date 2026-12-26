@@ -8,6 +8,9 @@
 Lê os esquemas de `nfephp-org/sped-cte` e `nfephp-org/sped-mdfe` direto para a memória. O `infModal` é `xs:any` no
 esquema principal, que por isso não olha o conteúdo: o modal é validado à parte, no esquema dele.
 
+Os casos de cada modal vêm de `tests/test_transporte_assinado.py` e são validados inteiros, com a assinatura de um certificado
+autoassinado. O QR Code (`infCTeSupl` e `infMDFeSupl`) é opcional no esquema, e o app ainda não o gera (`docs/gaps.md`).
+
 Precisa de rede. Mesmos códigos de saída de `conferir_compra_publica_no_xsd.py`.
 """
 
@@ -15,6 +18,7 @@ import sys
 from dataclasses import replace
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
+from functools import partial
 from pathlib import Path
 
 from lxml import etree
@@ -38,6 +42,9 @@ from erpnext_brasil.fiscal.impostos.apuracao import ItemFiscal, Operacao
 from erpnext_brasil.fiscal.mdfe import Emitente, MunicipioCarrega, MunicipioDescarga
 from erpnext_brasil.fiscal.mdfe_montagem import DadosMdfe, montar_mdfe_de_dados
 from erpnext_brasil.fiscal.mdfe_rodoviario import RODADO_CAVALO_MECANICO, Condutor, Veiculo
+from erpnext_brasil.integracao.assinador_local import AssinadorLocal
+from erpnext_brasil.tests.test_assinador_local import _gerar_pfx
+from erpnext_brasil.tests.test_transporte_assinado import CASOS as CASOS_ASSINADOS
 from scripts.conferir_compra_publica_no_xsd import CNPJ, ENDERECO, _esquema
 
 RAIZ = "https://raw.githubusercontent.com/nfephp-org/"
@@ -155,15 +162,26 @@ CASOS = {
 }
 
 
-def _erros(arvore: dict, esquema: etree.XMLSchema, do_modal: etree.XMLSchema) -> list[str]:
-	raiz = etree.fromstring(para_xml(arvore).encode("utf-8"))
+def _erros(xml: str, esquema: etree.XMLSchema, do_modal: etree.XMLSchema) -> list[str]:
+	raiz = etree.fromstring(xml.encode("utf-8"))
 	(modal,) = raiz.iterfind(".//{*}infModal/*")
 	esquema.validate(raiz)
-	erros = [erro.message for erro in esquema.error_log if "Signature" not in erro.message]
 	do_modal.validate(etree.fromstring(etree.tostring(modal)))
 
-	# O QR Code (`infCTeSupl`/`infMDFeSupl`) entra depois da assinatura, na transmissão.
-	return [erro for erro in erros if "Supl" not in erro] + [erro.message for erro in do_modal.error_log]
+	return [erro.message for erro in (*esquema.error_log, *do_modal.error_log)]
+
+
+def _erros_do_assinado(caso, assinador: AssinadorLocal) -> list[str]:
+	base, geral = (CTE, "cte_v4.00.xsd") if caso.e_cte else (MDFE, "mdfe_v3.00.xsd")
+
+	return _erros(caso.assinar(assinador), _esquema(geral, base), _esquema(caso.esquema, base))
+
+
+def _erros_sem_assinatura(dados: DadosCte | DadosMdfe, esquema, do_modal) -> list[str]:
+	montar = montar_cte_de_dados if isinstance(dados, DadosCte) else montar_mdfe_de_dados
+	arvore, _chave = montar(dados, "42")
+
+	return [erro for erro in _erros(para_xml(arvore), esquema, do_modal) if "Signature" not in erro]
 
 
 def main() -> int:
@@ -171,13 +189,22 @@ def main() -> int:
 		DadosCte: (_esquema("cte_v4.00.xsd", CTE), _esquema("cteModalRodoviario_v4.00.xsd", CTE)),
 		DadosMdfe: (_esquema("mdfe_v3.00.xsd", MDFE), _esquema("mdfeModalRodoviario_v3.00.xsd", MDFE)),
 	}
-	montadores = {DadosCte: montar_cte_de_dados, DadosMdfe: montar_mdfe_de_dados}
+	assinador = AssinadorLocal(_gerar_pfx(), "teste123")
+	conferencias = {
+		**{
+			nome: partial(_erros_sem_assinatura, dados, *esquemas[type(dados)])
+			for nome, dados in CASOS.items()
+		},
+		**{
+			f"{nome}, assinado": partial(_erros_do_assinado, caso, assinador)
+			for nome, caso in CASOS_ASSINADOS.items()
+		},
+	}
 	invalidos = 0
 
-	for caso, dados in CASOS.items():
+	for caso, conferir in conferencias.items():
 		try:
-			arvore, _chave = montadores[type(dados)](dados, "42")
-			erros = _erros(arvore, *esquemas[type(dados)])
+			erros = conferir()
 		except ValueError as recusa:
 			erros = [f"recusado na montagem: {recusa}"]
 
