@@ -10,6 +10,7 @@ Teste-âncora: `test_o_segundo_pedido_nao_transmite`.
 """
 
 from contextlib import contextmanager
+from unittest import mock
 
 import frappe
 from frappe.tests.utils import FrappeTestCase
@@ -18,6 +19,7 @@ from erpnext_brasil.fiscal.documento.porta_nfse import DesfechoIncerto, Resposta
 from erpnext_brasil.fiscal.documento.serializacao import para_xml
 from erpnext_brasil.integracao.tentativa_fiscal import travar_documento
 from erpnext_brasil.integracao.transmissao_nfse import emitir_dps_uma_vez
+from erpnext_brasil.registros_fiscais.doctype.transmissao_nfse.transmissao_nfse import TransmissaoNfse
 from erpnext_brasil.tests.test_desfecho_nfse import DE_OUTRA_VENDA, FALHAS, JA_USADA, NOTA, REJEICAO, Sefin
 from erpnext_brasil.tests.test_sefin_nacional import ASSINADA, CHAVE, ID_DPS
 from erpnext_brasil.tests_bench.test_cte_documento import TestCteDocumento
@@ -162,6 +164,28 @@ class TestTransmissaoNfse(FrappeTestCase):
 			)
 
 		self.assertEqual(self.gravados(), [])
+
+	def test_banco_que_falha_antes_do_envio_impede_o_envio(self):
+		with (
+			mock.patch.object(TransmissaoNfse, "insert", side_effect=frappe.QueryTimeoutError),
+			self.assertRaises(frappe.QueryTimeoutError),
+		):
+			self.emitir(envio=[AUTORIZA])
+
+		self.assertEqual((self.sefin.chamadas, self.gravados()), ([], []))
+
+	def test_banco_que_falha_depois_da_resposta_nao_duplica_a_nota(self):
+		"""A nota existe na Sefin e não aqui: o próximo pedido a encontra pela consulta, sem enviar outra."""
+		with (
+			mock.patch.object(TransmissaoNfse, "save", side_effect=frappe.QueryTimeoutError),
+			self.assertRaises(frappe.QueryTimeoutError),
+		):
+			self.emitir(envio=[AUTORIZA])
+
+		self.assertEqual([r.situacao for r in self.gravados()], ["Pendente"])
+
+		self.emitir(dps=[CHAVE], nfse=[NOTA])
+		self.assertEqual([r.chave_acesso for r in self.gravados()], [CHAVE])
 
 	def test_a_pendente_e_consultada_e_a_nota_adotada(self):
 		self.emitir(envio=[QUEDA])
