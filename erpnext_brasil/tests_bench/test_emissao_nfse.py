@@ -66,6 +66,18 @@ SERVICO = {
 }
 
 
+LINHA_GRATUITA = {
+	"item_code": ITEM,
+	"qty": 1,
+	"price_list_rate": 100,
+	"discount_percentage": 100,
+	"rate": 0,
+	"uom": "Unidade",
+}
+"""Só `rate` zero não basta: o ERPNext poria o preço de tabela no lugar."""
+DESCONTO_TOTAL = {"apply_discount_on": "Net Total", "additional_discount_percentage": 100}
+
+
 class ComNfse(FrappeTestCase):
 	"""A empresa, o serviço, o certificado e a Sefin de roteiro. Serve também ao cancelamento."""
 
@@ -557,6 +569,40 @@ class TestEmissaoNfse(ComNfse):
 				finally:
 					self.gravar(doctype, nome, {campo: antes})
 					frappe.db.commit()
+
+	def test_atendimento_sem_cobranca_nao_gera_nota(self):
+		"""Como o do SUS ou a dispensação gratuita. Nada mais é pedido: nem CPF, nem certificado."""
+		faturas = (self.fatura(items=[dict(LINHA_GRATUITA)]), self.fatura(**DESCONTO_TOTAL))
+		documento = frappe.db.get_value("Customer", CLIENTE, "tax_id")
+		self.addCleanup(frappe.db.commit)
+		self.addCleanup(self.gravar, "Customer", CLIENTE, {"tax_id": documento})
+		self.gravar("Customer", CLIENTE, {"tax_id": ""})
+		frappe.db.commit()
+
+		def sem_certificado(company):
+			raise CertificadoA1Ausente("sem certificado")
+
+		with mock.patch.object(emissao_nfse, "carregar_certificado_da_empresa", sem_certificado):
+			for fatura in faturas:
+				with self.subTest(fatura):
+					self.assertEqual(frappe.db.get_value("Sales Invoice", fatura, "base_grand_total"), 0)
+					self.recusa("não tem cobrança.*não há operação tributável", fatura)
+
+	def test_cobranca_so_na_tabela_de_impostos_nao_e_gratuidade(self):
+		conta = frappe.db.get_value(
+			"Account", {"company": MATRIZ, "is_group": 0, "root_type": "Expense"}, "name"
+		)
+		taxa = {
+			"charge_type": "Actual",
+			"account_head": conta,
+			"description": "Taxa",
+			"tax_amount": 7,
+			"cost_center": frappe.db.get_value("Company", MATRIZ, "cost_center"),
+		}
+
+		fatura = self.fatura(items=[dict(LINHA_GRATUITA)], taxes=[taxa])
+		self.assertEqual(frappe.db.get_value("Sales Invoice", fatura, "base_total"), 0)
+		self.recusa("fora dos itens", fatura)
 
 	def test_inscricao_municipal_vai_so_quando_a_empresa_manda(self):
 		antes = frappe.db.get_value("Company", MATRIZ, "br_inscricao_municipal")

@@ -345,7 +345,7 @@ homologado, nem que cobre todos os casos: isso está no documento de cada um e e
 | `navegador_estoque` | Dados da tela de navegação pelo endereçamento do estoque. | ligado |
 | `nfce_documento` | Venda do caixa → árvore `NFe` modelo 65. Irmão de `nfe_documento`, de quem reusa emitente e itens. | ligado |
 | `nfe_documento` | Mapeia um documento do ERPNext para a árvore da NF-e. | ligado |
-| `nfse_da_fatura` | O que a `Sales Invoice` diz da NFS-e: se é fatura de serviços, e o aviso quando é cancelada com a nota valendo. | ligado |
+| `nfse_da_fatura` | O que a `Sales Invoice` diz da NFS-e: se é de serviços, se tem cobrança, e o aviso quando é cancelada com nota valendo. | ligado |
 | `notificacao` | Envio de aviso aos responsáveis fiscais — o mecanismo, sem nenhuma regra de negócio. | ligado |
 | `numeracao_fiscal` | Aloca o próximo número de documento fiscal com segurança sob concorrência. | ligado |
 | `partes_da_nota` | Quem está na nota: leitura do cadastro da outra parte e do endereço, dizendo onde falta o dado. | ligado |

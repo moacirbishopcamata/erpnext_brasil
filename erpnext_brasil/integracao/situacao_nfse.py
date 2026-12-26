@@ -20,7 +20,7 @@ from erpnext_brasil.fiscal.documento.situacao_nfse import (
 )
 from erpnext_brasil.integracao.certificado_a1 import ambiente_sefaz_da_empresa
 from erpnext_brasil.integracao.documento_corrigido import impedimento_da_nfse
-from erpnext_brasil.integracao.nfse_da_fatura import e_de_servico
+from erpnext_brasil.integracao.nfse_da_fatura import e_de_servico, falta_de_cobranca
 from erpnext_brasil.integracao.registro_de_transmissao import AMBIENTE_POR_CHAVE
 from erpnext_brasil.integracao.tomador_da_nfse import cliente_que_paga
 
@@ -43,8 +43,11 @@ def situacao_nfse(name: str) -> dict:
 	# A chave de outro documento, até cancelado, também impede: `emitir_nfse` a recusa.
 	emissivel = e_de_servico(name) and not doc.get("br_chave_acesso")
 	acao = acao_da_nfse(situacao, doc.docstatus, emissivel)
-	impedimento = impedimento_da_nfse(doc, ambiente) if acao is AcaoNfse.EMITIR else ""
+	impedimento = ""
 	tomador = ""
+
+	if acao is AcaoNfse.EMITIR:
+		impedimento = impedimento_da_nfse(doc, ambiente) or falta_de_cobranca(doc)
 
 	if acao is AcaoNfse.EMITIR and not impedimento:
 		try:

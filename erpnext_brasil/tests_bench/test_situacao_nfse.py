@@ -19,7 +19,7 @@ from erpnext_brasil.tests.test_sefin_nacional import CHAVE
 from erpnext_brasil.tests_bench import test_cancelamento_nfse as cancelamento
 from erpnext_brasil.tests_bench._cadastros import corrigir_documento
 from erpnext_brasil.tests_bench.test_cfop_sugestao import ITEM, MATRIZ
-from erpnext_brasil.tests_bench.test_emissao_nfse import USUARIO
+from erpnext_brasil.tests_bench.test_emissao_nfse import DESCONTO_TOTAL, USUARIO
 from erpnext_brasil.tests_bench.test_mdfe_documento import CHAVE_NFE
 
 MODULOS_COBERTOS = ("situacao_nfse", "nfse_da_fatura")
@@ -90,6 +90,14 @@ class TestSituacaoNfse(cancelamento.ComCancelamento):
 
 		self.assertEqual(self.estado(corrigida.name), ("Não emitida", ""))
 		self.assertIn(original, situacao_nfse(corrigida.name)["impedimento"])
+
+	def test_a_fatura_sem_cobranca_nao_oferece_emitir(self):
+		fatura = self.fatura(**DESCONTO_TOTAL)
+
+		self.assertEqual(self.estado(fatura), ("Não emitida", ""))
+		lido = situacao_nfse(fatura)
+		self.assertIn("não tem cobrança", lido["impedimento"])
+		self.assertEqual(lido["tomador"], "")
 
 	def test_a_nfe_sem_resposta_impede(self):
 		fatura = self.fatura()

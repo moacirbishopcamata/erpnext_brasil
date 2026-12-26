@@ -1093,7 +1093,10 @@ Ver [`nfse-estado.md`](nfse-estado.md) e [`nfse-fontes.md`](nfse-fontes.md).
   faz essa divisão. A recusa é escolha do projeto: falta fonte que diga como documentar a coparticipação.
 - 🟡 **O convênio do Marley Health foi lido no código dele (16.6.1), e não testado com ele instalado.** Os testes simulam os
   campos `insurance_payor` e `insurance_coverage_amount` da linha e o cliente vinculado à operadora. A glosa, quando a
-  operadora recusa pagar depois da nota, não muda a nota.
+  operadora recusa pagar depois da nota, não muda a nota. Se o Marley Health for desinstalado, a fatura que guarda a operadora
+  mostra erro do banco na tela e não emite (conferido em 2026-12-26, nos dois bancos).
+- 🟡 **A fatura gratuita é reconhecida só pelo total zero.** O app não sabe que um atendimento é do SUS: se alguém o faturar com
+  valor, a nota sai.
 - 🟡 **A discriminação da NFS-e confia no nome do cadastro do item.** Se o próprio item se chamar "Exame de fulano" ou trouxer um
   diagnóstico, isso vai para a nota: o app não procura dado clínico no nome. O nome do serviço também pode, por si só, sugerir
   uma condição de saúde ("Quimioterapia"), e a nota precisa dizer que serviço foi prestado.

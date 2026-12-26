@@ -28,6 +28,7 @@ from erpnext_brasil.fiscal.documento.fatura_de_servico import (
 	carga_da_empresa,
 	discriminacao,
 	edicao_do_indicador,
+	recusa_sem_cobranca,
 	servico_unico,
 	so_tem_servicos,
 )
@@ -77,6 +78,17 @@ class TestSoTemServicos(unittest.TestCase):
 		):
 			with self.subTest(itens=itens):
 				self.assertIs(so_tem_servicos(itens), esperado)
+
+
+class TestSemCobranca(unittest.TestCase):
+	def test_so_a_fatura_com_valor_a_pagar_gera_nota(self):
+		self.assertEqual(recusa_sem_cobranca("F-1", D("0.01")), "")
+
+		for total in (D(0), D("0.00"), D("-5")):
+			with self.subTest(total):
+				self.assertRegex(
+					recusa_sem_cobranca("F-1", total), "F-1 não tem cobrança.*não há operação tributável"
+				)
 
 
 class TestDiscriminacao(unittest.TestCase):

@@ -42,6 +42,7 @@ __all__ = [
 	"carga_da_empresa",
 	"discriminacao",
 	"edicao_do_indicador",
+	"recusa_sem_cobranca",
 	"servico_unico",
 ]
 
@@ -146,6 +147,20 @@ def so_tem_servicos(itens: Sequence[tuple[bool, str]]) -> bool:
 	o cadastro do ERPNext também tem mercadoria fora do estoque.
 	"""
 	return any(codigo for _estoque, codigo in itens) and not any(estoque for estoque, _codigo in itens)
+
+
+def recusa_sem_cobranca(fatura: str, total: Decimal) -> str:
+	"""Por que a fatura sem valor a pagar não gera nota, ou vazio se ela tem cobrança.
+
+	`total` é o da fatura, já com desconto. O que o convênio paga continua nele: isso é cobrança, e não gratuidade.
+	"""
+	if total > 0:
+		return ""
+
+	return (
+		f"{fatura} não tem cobrança, como o atendimento pelo SUS ou a dispensação gratuita: não há operação tributável a "
+		"documentar em NFS-e"
+	)
 
 
 def discriminacao(linhas: Sequence[LinhaDeServico], competencia: date) -> str:

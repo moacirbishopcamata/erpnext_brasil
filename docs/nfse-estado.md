@@ -114,7 +114,7 @@ pede ao usuário:
 | `E0621`, `E0625` | quem apura o ISS pelo Simples só informa alíquota quando há retenção, e de pelo menos 1,8% |
 | `E0712`, `E0713` | só o MEI pode omitir a carga tributária aproximada |
 
-Escolhas do projeto, e não regras: valor zero é recusado (atendimento sem cobrança não gera nota); fração de centavo é
+Escolhas do projeto, e não regras: serviço de valor zero é recusado também na montagem; fração de centavo é
 recusada em vez de arredondada; descrição acima de 2.000 posições é recusada em vez de cortada; o nome do tomador é cortado
 em 150, porque o Anexo I diz 150 e o XSD, 300.
 
@@ -195,6 +195,9 @@ O que preencher (declarado em `setup/campos_nfse.py`):
 | Fatura | Tributação do ISS, tipo de imunidade, ISS retido e alíquota | conforme a operação |
 
 - **Um serviço por nota.** Itens com códigos diferentes são recusados, com o pedido de faturar em separado.
+- **Sem cobrança não há nota** (0.258.0): fatura com total zero, como a do SUS, a da dispensação gratuita ou a de desconto
+  integral, é recusada antes de pedir certificado ou cadastro, sem registro e sem gastar número. A tela não oferece o botão e
+  diz o motivo. O que o convênio paga é cobrança.
 - **O tomador** é quem paga (0.257.0, `fiscal/documento/tomador_do_servico.py`). No Marley Health a fatura fica no nome do
   paciente, pelo valor cheio, mesmo com convênio. Se a operadora paga tudo, a nota sai no CNPJ dela; se paga uma parte, ou se
   há mais de uma, a emissão é recusada, porque a nota tem um tomador só. A tela diz em nome de quem a nota sai antes de emitir.
