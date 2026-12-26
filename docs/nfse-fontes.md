@@ -96,6 +96,15 @@ Os anexos A, B e C e o Anexo I v1.01 foram baixados de novo no mesmo dia, com ou
 
 Notas Técnicas do CGNFS-e **ainda não lidas**: nº 008 (DANFSe), nº 010 (NFS-e Via) e nº 011 (NFS-e Digi, 19/12/2026).
 
+## O contrato da API (tarefa 4.5, 2026-12-26)
+
+- **Endereços:** página `…/documentacao-tecnica/apis-prod-restrita-e-producao`, modificada em 18/12/2026. O Swagger de cada
+  um respondeu 403 sem certificado digital e **não foi lido**.
+- **Rotas:** Manual dos Contribuintes v1.2, itens 1.3 a 1.5.
+- **Campos do JSON** (`dpsXmlGZipB64`, `nfseXmlGZipB64`, `chaveAcesso`, `erros` com `codigo`, `descricao` e `complemento`,
+  `pedidoRegistroEventoXmlGZipB64`, `eventoXmlGZipB64`): código aberto de terceiros no GitHub, só para comparação, sem copiar:
+  `Gomes343/PyNFSeNacional`, `caioagiani/nfse-br` e `mendesalexandre/php-nfse-nacional`. Confiança média.
+
 ## Tabelas embarcadas no app (tarefa 3.1, 2026-12-24)
 
 Os anexos A, B, C e VII viraram CSV em `erpnext_brasil/fiscal/codigos/dados/nfse_*.csv`, lidos por `fiscal/codigos/tabelas_nfse.py`, que recusa código fora da tabela e nunca sugere um parecido. O módulo guarda o hash do XLSX oficial e o do CSV; a suíte confere o do CSV.

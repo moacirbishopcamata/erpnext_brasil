@@ -1060,8 +1060,12 @@ Ver [`tributacao-do-item.md`](tributacao-do-item.md).
 
 Ver [`nfse-estado.md`](nfse-estado.md) e [`nfse-fontes.md`](nfse-fontes.md).
 
-- 🔴 **Não emite.** A DPS já é montada (0.248.0) e assinada (0.249.0); faltam o transporte e a tela (change
-  `nfse-e-modais-de-transporte`).
+- 🔴 **Não emite.** A DPS já é montada (0.248.0) e assinada (0.249.0), e há transporte (0.250.0); faltam gravar o desfecho, a
+  emissão pela fatura e a tela (change `nfse-e-modais-de-transporte`).
+- 🟡 **Os nomes dos campos do JSON da Sefin vêm de bibliotecas de terceiros**, que coincidem entre si: o Swagger oficial só
+  abre com certificado digital. Errados, a nota não seria autorizada, e o desfecho apareceria como recusa ou incerto.
+- 🟡 **O endereço da Produção Restrita** (`/API/SefinNacional`) foi deduzido da página oficial do Swagger. As bibliotecas
+  usam `/SefinNacional`; sem certificado, os dois respondem 403.
 - 🟡 **O algoritmo da assinatura da DPS (SHA-1) vem de um manual de 2022**, o único texto oficial encontrado que o nomeia.
   Há bibliotecas de terceiros que declaram assinar em SHA-256. Só a homologação confirma.
 - 🟡 **O app não confere se o certificado é do emitente da DPS** nem de quem o representa: a falta só aparece na rejeição

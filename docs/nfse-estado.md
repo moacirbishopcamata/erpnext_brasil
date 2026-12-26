@@ -22,7 +22,8 @@ Levantado em 2026-09-06.
 >
 > **2026-12-26.** A DPS já é montada: `fiscal/documento/dps.py` (documento), `dps_tributos.py` (ISS, federais, carga
 > aproximada, IBS e CBS) e `dps_dados.py` (o que a integração vai preencher). Ver "A montagem da DPS", abaixo. A
-> assinatura chegou na 0.249.0 (ver "A assinatura da DPS"). Continuam faltando o transporte e a tela.
+> assinatura chegou na 0.249.0 e o transporte, na 0.250.0 (seções abaixo). Continuam faltando gravar o desfecho, a
+> emissão pela fatura e a tela.
 
 ## ⚠️ O achado que muda o desenho
 
@@ -125,6 +126,26 @@ nomeiam os algoritmos.
 Conferido em 2026-12-26, com certificado autoassinado: a DPS assinada passa no `DPS_v1.02.xsd` oficial; digest e assinatura
 conferem por um caminho que não usa as funções do app, e também no `SignedXml` do .NET (conferência manual, fora da suíte);
 mudar um valor depois de assinar é acusado. A aceitação pela Sefin exige certificado ICP-Brasil e **não foi testada**.
+
+## O transporte
+
+`TransporteSefinNacional` (`integracao/transporte_nfse.py`) implementa a porta `TransporteNfse` (`fiscal/documento/porta_nfse.py`):
+envia a DPS e o evento assinados, e consulta pela chave ou pelo identificador da DPS. O contrato está em
+`fiscal/documento/sefin_nacional.py`. **Nada no app o chama ainda** (tarefas 4.6 e 4.7).
+
+| Desfecho | Quando | O que fazer |
+|---|---|---|
+| `RespostaDps` autorizada | veio o XML, ele abre e é da DPS enviada | guardar a nota |
+| `RespostaDps` rejeitada | HTTP 3xx ou 4xx com erro legível | corrigir e reenviar; se for `E0014`, recuperar a nota com `consultar_dps` |
+| `NadaEnviado` | não conectou, ou a DPS não podia sair | reenviar |
+| `SefinRecusou` | HTTP 3xx ou 4xx sem erro legível, ou certificado recusado | resolver a causa e reenviar |
+| `DesfechoIncerto` | todo o resto: queda depois do envio, HTTP 5xx, resposta que não prova nada | **consultar antes de reenviar** |
+
+O transporte não repete sozinho, não segue redirecionamento e recusa mandar DPS de um ambiente ao endereço do outro. Os
+prazos (10 s para conectar, 60 s para responder) e o limite de 10 MB por documento são escolhas do projeto.
+
+Conferido em 2026-12-26 contra um servidor HTTPS local que exige certificado de cliente. **A Sefin não foi chamada com
+certificado.** O que falta confirmar na homologação está em [gaps.md](gaps.md).
 
 ## Achados do XSD que valem registro
 

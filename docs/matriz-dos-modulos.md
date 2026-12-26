@@ -7,10 +7,10 @@ homologado, nem que cobre todos os casos: isso está no documento de cada um e e
 
 | Pacote | Módulos | Ligados | Sem entrada |
 |---|---|---|---|
-| `fiscal/` | 109 | 101 | 8 |
+| `fiscal/` | 111 | 101 | 10 |
 | `contabil/` | 46 | 23 | 23 |
 | `folha/` | 25 | 23 | 2 |
-| `integracao/` | 111 | 109 | 2 |
+| `integracao/` | 112 | 109 | 3 |
 | `setup/` | 13 | 12 | 1 |
 
 ## Sem entrada
@@ -46,12 +46,15 @@ homologado, nem que cobre todos os casos: isso está no documento de cada um e e
 | `fiscal.documento.dps_dados` | a emissão da NFS-e ainda não existe | `openspec/changes/nfse-e-modais-de-transporte` |
 | `fiscal.documento.dps_tributos` | a emissão da NFS-e ainda não existe | `openspec/changes/nfse-e-modais-de-transporte` |
 | `fiscal.documento.informacoes_adicionais` | recurso pronto sem tela; a change liga | `openspec/changes/alcance-e-conformidade-dos-modulos` |
+| `fiscal.documento.porta_nfse` | a emissão da NFS-e ainda não existe | `openspec/changes/nfse-e-modais-de-transporte` |
+| `fiscal.documento.sefin_nacional` | a emissão da NFS-e ainda não existe | `openspec/changes/nfse-e-modais-de-transporte` |
 | `fiscal.impostos.retencoes` | não há envio da EFD-Reinf nem retenção entre empresas | `docs/relatorios-obrigatorios.md` |
 | `fiscal.precificacao` | não há relatório de margem nem de custo | `docs/precificacao-custos-rastreabilidade.md` |
 | `folha.esocial_s2299` | não há tela de desligamento nem de FGTS rescisório | `docs/rh-estado-esocial.md` |
 | `folha.fgts` | não há tela de desligamento nem de FGTS rescisório | `docs/rh-estado-esocial.md` |
 | `integracao.conta_bancaria` | falta o manual de um banco para o campo livre e o arquivo | `docs/boleto.md` |
 | `integracao.pix` | recurso pronto sem tela; a change liga | `openspec/changes/alcance-e-conformidade-dos-modulos` |
+| `integracao.transporte_nfse` | a emissão da NFS-e ainda não existe | `openspec/changes/nfse-e-modais-de-transporte` |
 | `setup.leituras_do_erpnext` | só o teste de bench o lê: declara os campos do ERPNext que o app usa | `erpnext_brasil/tests_bench/test_leituras_do_erpnext.py` |
 
 ## `fiscal/`
@@ -112,12 +115,14 @@ homologado, nem que cobre todos os casos: isso está no documento de cada um e e
 | `documento.numeracao` | Numeração de documento fiscal: as regras do leiaute, sem o problema de concorrência. | ligado |
 | `documento.pagamento` | Grupo `pag` — formas de pagamento. | ligado |
 | `documento.porta` | A porta de transmissão: o contrato que mantém o transporte trocável. | ligado |
+| `documento.porta_nfse` | A porta de transmissão da NFS-e nacional: o que se pede ao emissor e como o desfecho volta. | **sem entrada** |
 | `documento.produto` | Grupos `prod` (produto do item) e `ICMSTot` (totais do documento). | ligado |
 | `documento.qrcode_nfce` | QR Code da NFC-e (modelo 65) — grupo `infNFeSupl`. | ligado |
 | `documento.regeracao_nfce` | O que não pode mudar ao gerar de novo a NFC-e rejeitada depois da contingência. | ligado |
 | `documento.resposta_cte` | Leitura da resposta da autorização síncrona do CT-e (`retCTe`). | ligado |
 | `documento.resposta_mdfe` | Leitura das respostas do MDF-e: recibo do lote, resultado do lote e evento. | ligado |
 | `documento.resposta_sefaz` | Interpretação da resposta de autorização — os dois níveis de `cStat`. | ligado |
+| `documento.sefin_nacional` | O contrato REST da Sefin Nacional: endereços, corpo do envio e leitura das respostas. | **sem entrada** |
 | `documento.serializacao` | Converte a árvore de dicionários em XML. | ligado |
 | `documento.situacao_fiscal` | Qual é a situação fiscal de um documento, dado tudo o que já se transmitiu por ele. | ligado |
 | `documento.situacao_icms` | Qual código do ICMS vai no item: CST ou CSOSN, conforme o regime de quem emite. | ligado |
@@ -358,6 +363,7 @@ homologado, nem que cobre todos os casos: isso está no documento de cada um e e
 | `transmissao_esocial` | Envio de verdade de `enviarLoteEventos`/`consultarLoteEventos` ao eSocial. | ligado |
 | `transmissao_lote_esocial` | Transmite um `Lote eSocial` do site e grava o que voltou. | ligado |
 | `transporte_esocial` | Monta o `ContextoEsocial` e fala com o eSocial — o elo que faltava na cadeia. | ligado |
+| `transporte_nfse` | Fala com a Sefin Nacional por REST, com o certificado A1 da empresa no TLS mútuo. | **sem entrada** |
 | `transporte_pagamento` | Deriva os grupos `transp` e `pag` de um documento do ERPNext. | ligado |
 | `transporte_sefaz` | Implementação de `TransporteFiscal` que fala direto com a SEFAZ. | ligado |
 | `tributacao_sugestao` | Leva à venda a tributação padrão do cadastro do item (`fiscal/tributacao_padrao.py`). | ligado |

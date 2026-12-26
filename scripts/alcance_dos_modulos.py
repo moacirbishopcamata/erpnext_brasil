@@ -60,6 +60,9 @@ PENDENTES = {
 		"fiscal.documento.dps",
 		"fiscal.documento.dps_dados",
 		"fiscal.documento.dps_tributos",
+		"fiscal.documento.porta_nfse",
+		"fiscal.documento.sefin_nacional",
+		"integracao.transporte_nfse",
 	),
 	**_familia(
 		"o arquivo da EFD-ICMS/IPI ainda não gera este bloco",
