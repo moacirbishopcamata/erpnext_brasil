@@ -516,7 +516,7 @@ def _aquaviario(dados: DadosCte) -> dict:
 		return montar_aquaviario(aquaviario)
 	except ModalInvalido as e:
 		codigo = DOCUMENTO_CTE_DADO_OBRIGATORIO_AUSENTE if e.ausente else DOCUMENTO_CTE_DADO_INVALIDO
-		raise CteInvalido(str(e), f"aquaviario.{e.campo}", codigo) from e
+		raise CteInvalido(f"modal aquaviário: {e}", f"aquaviario.{e.campo}", codigo) from e
 
 
 def montar_cte_de_dados(

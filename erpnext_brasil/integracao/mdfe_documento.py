@@ -29,7 +29,8 @@ De onde sai o quê
   tem chave de acesso**, ou seja, o valor do que o manifesto de fato referencia. O
   `value_of_goods` do `Shipment` é um campo livre que pode divergir das notas.
 - **Peso**: `total_weight`, em KG.
-- **RNTRC**: `Company.br_rntrc`. **Veículo e motorista**: campos `br_*_mdfe` do próprio `Shipment`.
+- **RNTRC**: `Company.br_rntrc`. **Veículo e motorista**: campos `br_*_mdfe` do próprio `Shipment`. Nada disso é lido no
+  modal aquaviário, que tem os seus (`modal_aquaviario.py`).
 
 O que **se recusa** a inventar
 -------------------------------
@@ -47,18 +48,20 @@ from decimal import Decimal, InvalidOperation
 import frappe
 
 from erpnext_brasil.fiscal.codigos.uf import UfDesconhecida, sigla_da_uf
-from erpnext_brasil.fiscal.mdfe import Emitente, MdfeInvalido, MunicipioCarrega
+from erpnext_brasil.fiscal.mdfe import MODAL_AQUAVIARIO, Emitente, MdfeInvalido, MunicipioCarrega
 from erpnext_brasil.fiscal.mdfe_montagem import DadosMdfe, montar_mdfe_alocando_numero
 from erpnext_brasil.fiscal.mdfe_rodoviario import Condutor, Veiculo
 from erpnext_brasil.integracao.configuracao_fiscal import agora_da_emissao, serie_padrao
 from erpnext_brasil.integracao.cte_extracao import CteExtracaoInvalida, referencias_do_shipment
 from erpnext_brasil.integracao.mapeamento_cte import agrupar_por_municipio_descarga
+from erpnext_brasil.integracao.modal_aquaviario import aquaviario_do_mdfe
 from erpnext_brasil.integracao.nfe_documento import (
 	DadosInsuficientes,
 	_grupo_endereco,
 	endereco_vinculado,
 )
 from erpnext_brasil.integracao.numeracao_fiscal import numero_do_documento
+from erpnext_brasil.setup.campos_aquaviario import MODAL_MDFE_POR_ROTULO
 from erpnext_brasil.setup.campos_documento import CARROCERIA_MDFE_POR_ROTULO, RODADO_MDFE_POR_ROTULO
 
 __all__ = ["empresa_do_shipment", "montar_mdfe_do_documento", "municipio_de_descarga"]
@@ -203,10 +206,40 @@ def _veiculo(shipment, prefixo: str, onde: str, tracao: bool) -> Veiculo:
 	)
 
 
-def _dados(shipment, ambiente: str, agora: datetime | None) -> DadosMdfe:
+def _modal(shipment) -> str:
+	"""O código do modal. Vazio é o embarque salvo antes de o campo existir, sempre rodoviário."""
+	rotulo = str(shipment.get("br_modal_mdfe") or "Rodoviário").strip()
+
+	if rotulo not in MODAL_MDFE_POR_ROTULO:
+		raise MdfeInvalido(
+			f"o MDF-e não tem o modal {rotulo!r}, ou ele ainda não está implementado. Em Shipment {shipment.name}, "
+			f"escolha {' ou '.join(MODAL_MDFE_POR_ROTULO)}",
+			"modal",
+		)
+
+	return MODAL_MDFE_POR_ROTULO[rotulo]
+
+
+def _dados_do_modal(shipment, modal: str) -> dict:
+	"""O que `DadosMdfe` recebe do modal da viagem, e só dele."""
+	if modal == MODAL_AQUAVIARIO:
+		return {"modal": modal, "aquaviario": aquaviario_do_mdfe(shipment)}
+
 	onde = f"Shipment {shipment.name}"
 	company = _empresa(shipment)
-	empresa = frappe.get_cached_doc("Company", company)
+	rntrc = frappe.get_cached_value("Company", company, "br_rntrc")
+	reboque = str(shipment.get("br_placa_reboque_mdfe") or "").strip()
+
+	return {
+		"modal": modal,
+		"rntrc": _exigir(rntrc, "RNTRC", f"Company {company}", "rntrc"),
+		"veiculo_tracao": _veiculo(shipment, "", onde, tracao=True),
+		"veiculos_reboque": [_veiculo(shipment, "_reboque", onde, tracao=False)] if reboque else [],
+	}
+
+
+def _dados(shipment, ambiente: str, agora: datetime | None) -> DadosMdfe:
+	company = _empresa(shipment)
 	serie = _exigir(
 		serie_padrao(company, MODELO_MDFE), "série do MDF-e (br_serie_mdfe)", f"Company {company}", "serie"
 	)
@@ -219,8 +252,6 @@ def _dados(shipment, ambiente: str, agora: datetime | None) -> DadosMdfe:
 	except CteExtracaoInvalida as erro:
 		raise MdfeInvalido(str(erro), "delivery_address_name") from erro
 
-	reboque = str(shipment.get("br_placa_reboque_mdfe") or "").strip()
-
 	return DadosMdfe(
 		emitente=_emitente(company),
 		serie=serie,
@@ -230,11 +261,9 @@ def _dados(shipment, ambiente: str, agora: datetime | None) -> DadosMdfe:
 		uf_fim=uf_fim,
 		municipios_carrega=[MunicipioCarrega(codigo=codigo_carga, nome=nome_carga)],
 		municipios_descarga=municipios,
-		rntrc=_exigir(empresa.get("br_rntrc"), "RNTRC", f"Company {company}", "rntrc"),
-		veiculo_tracao=_veiculo(shipment, "", onde, tracao=True),
-		veiculos_reboque=[_veiculo(shipment, "_reboque", onde, tracao=False)] if reboque else [],
 		valor_carga=_valor_manifestado(shipment),
 		peso_carga=_peso(shipment),
+		**_dados_do_modal(shipment, _modal(shipment)),
 	)
 
 

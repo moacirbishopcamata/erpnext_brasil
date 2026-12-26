@@ -182,6 +182,11 @@ da UF do estabelecimento, e o campo `company` é o que impede o CPF de aparecer 
 a do próprio registro do arquivo: CPF e CNPJ com dígito conferido, CEP com 8 dígitos e município com 7. Só Accounts Manager
 e System Manager alteram.
 
+## `Balsa do Comboio`
+
+Tabela filha da fatura de transporte e do `Shipment` (0.259.0), com o nome e o código de cada balsa. É DocType porque o MDF-e
+aceita até 30, e campo numerado não comporta isso. Sem regra própria: os limites e a exigência do código são da montagem.
+
 ## Próximos DocTypes, quando houver consumidor
 
 Mesma disciplina: só quando o dado tiver vida própria e alguém for lê-lo.

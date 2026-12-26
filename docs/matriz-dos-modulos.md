@@ -10,8 +10,8 @@ homologado, nem que cobre todos os casos: isso está no documento de cada um e e
 | `fiscal/` | 118 | 114 | 4 |
 | `contabil/` | 46 | 23 | 23 |
 | `folha/` | 25 | 23 | 2 |
-| `integracao/` | 121 | 119 | 2 |
-| `setup/` | 14 | 13 | 1 |
+| `integracao/` | 122 | 120 | 2 |
+| `setup/` | 15 | 14 | 1 |
 
 ## Sem entrada
 
@@ -340,6 +340,7 @@ homologado, nem que cobre todos os casos: isso está no documento de cada um e e
 | `mapeamento_cte` | Tradução entre documentos de transporte do ERPNext e `infDoc` do MDF-e/CT-e. | ligado |
 | `mdfe_documento` | Mapeia um `Shipment` para a árvore do MDF-e. | ligado |
 | `medicao_do_relogio` | Guarda a medição do relógio, mede de hora em hora e avisa a deriva. | ligado |
+| `modal_aquaviario` | Lê os dados do transporte aquaviário: da `Sales Invoice`, para o CT-e, e do `Shipment`, para o MDF-e. | ligado |
 | `montagem_lote_esocial` | Monta, assina e grava um `Lote eSocial`. São os pontos de entrada das telas. | ligado |
 | `natureza_sugestao` | Sugestão da natureza da operação a partir do CFOP já determinado. | ligado |
 | `navegador_estoque` | Dados da tela de navegação pelo endereçamento do estoque. | ligado |
@@ -385,6 +386,7 @@ homologado, nem que cobre todos os casos: isso está no documento de cada um e e
 | Módulo | Assunto | Situação |
 |---|---|---|
 | `campos` | A união dos mapas de campos customizados deste app. | ligado |
+| `campos_aquaviario` | Campos do transporte aquaviário: na `Sales Invoice`, para o CT-e, e no `Shipment`, para o MDF-e. | ligado |
 | `campos_documento` | Campos fiscais nas linhas de item, na tabela de impostos e no cabeçalho. | ligado |
 | `campos_ente_publico` | Campos de ente público: classificação no cadastro, destaque nas telas, empenho e retenção. | ligado |
 | `campos_estoque` | Campos que a baixa de estoque precisa para dizer se houve perda — e qual. | ligado |

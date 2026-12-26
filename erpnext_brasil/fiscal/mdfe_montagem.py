@@ -205,7 +205,7 @@ def _modal_aquaviario(dados: DadosMdfe) -> dict:
 	try:
 		conteudo = {"aquav": montar_aquaviario(dados.aquaviario)}
 	except ModalInvalido as e:
-		raise MdfeInvalido(str(e), f"aquaviario.{e.campo}") from e
+		raise MdfeInvalido(f"modal aquaviário: {e}", f"aquaviario.{e.campo}") from e
 
 	return montar_infmodal(VERSAO_MODAL, conteudo)
 

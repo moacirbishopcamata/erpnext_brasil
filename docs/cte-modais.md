@@ -87,6 +87,18 @@ A obrigatoriedade condicional de `trafMut` quando `tpTraf = 1` (tráfego mútuo)
 
 `trem` obrigatório: `xPref` (prefixo, 1 a 10), `dhTrem` (UTC, opcional), `xOri` e `xDest` (sigla da estação, 1 a 3), `qVag` (`[1-9][0-9]{0,2}`). `vag` 1..n: `pesoBC` e `pesoR` (`TDec_0303`, toneladas), `tpVag` (3, opcional), `serie` (3), `nVag` (`[1-9][0-9]{0,7}`), `nSeq` (`[1-9][0-9]{0,2}`, opcional), `TU` (`TDec_0302_0303`, tonelada útil).
 
+## De onde vêm os dados do aquaviário (0.259.0)
+
+A seção "Transporte aquaviário" aparece na fatura de transporte e no `Shipment` quando o modal é Aquaviário
+(`setup/campos_aquaviario.py`, lidos por `integracao/modal_aquaviario.py`). No `Shipment`, o modal é um campo novo; vazio
+continua rodoviário. O RNTRC, o veículo e o motorista não são pedidos no aquaviário.
+
+- **AFRMM**: a base e o valor são informados, e não calculados. Zero só vai ao CT-e com "Sem AFRMM" marcado, para o campo
+  esquecido não virar declaração de zero. É escolha do projeto: o leiaute aceita zero.
+- **Balsas**: a tabela `Balsa do Comboio` serve aos dois documentos. O CT-e leva até 3, só com o nome; o MDF-e, até 30, com o
+  código.
+- **Troca de modal**: o que ficou preenchido do outro modal não é lido nem enviado.
+
 ## Diferenças que o código não pode ignorar
 
 - **O mesmo nome de tipo tem regras diferentes entre CT-e e MDF-e.** `TDec_0303` aceita `0.NNN` (3 decimais) no CT-e e `0.NN` (2) no MDF-e; `TCnpj` é `[0-9]{14}` no CT-e (espelho `PL_CTe_400`) e `[A-Z0-9]{12}[0-9]{2}` no MDF-e (CNPJ alfanumérico já presente). Um módulo de tipos compartilhado entre os dois documentos reproduziria o erro que `docs/mdfe-estado.md` já apontou para as constantes de modal.

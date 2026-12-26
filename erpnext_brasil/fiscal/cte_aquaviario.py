@@ -23,6 +23,7 @@ Escolhas que não vêm do XSD, e por isso ficam declaradas
 - `detCont` é, segundo a documentação do próprio XSD, "somente para Redespacho Intermediário e
   Serviço Vinculado a Multimodal". O XSD não impõe isso; a regra mora em `cte_montagem`, que conhece o
   tipo de serviço.
+- AFRMM zero só é aceito quando declarado (`sem_afrmm`): o campo esquecido não vira declaração de zero.
 - O IRIN é obrigatório e não há alternativa no leiaute: embarcação sem IRIN não emite por aqui, e a
   mensagem diz isso em vez de preencher um valor qualquer.
 """
@@ -86,6 +87,8 @@ class AquaviarioCte:
 	navio: str
 	direcao: str
 	irin: str
+	sem_afrmm: bool = False
+	"""Declara que não há AFRMM. Sem isto, zero é tratado como valor que faltou."""
 	balsas: tuple[str, ...] = ()
 	numero_viagem: str = ""
 	containers: tuple[ContainerCte, ...] = ()
@@ -171,8 +174,28 @@ def _nfe(n: NfeContainer, posicao: int) -> dict:
 	return item
 
 
+def _conferir_afrmm(dados: AquaviarioCte) -> None:
+	"""O leiaute exige os dois valores e aceita zero. Exigir que o zero seja declarado é escolha do projeto."""
+	for valor, campo, rotulo in (
+		(dados.valor_base_afrmm, "valor_base_afrmm", "o valor da prestação (base do AFRMM)"),
+		(dados.afrmm, "afrmm", "o AFRMM"),
+	):
+		if dados.sem_afrmm and valor:
+			raise ModalInvalido(
+				f"{rotulo} está preenchido, mas a prestação foi marcada como sem AFRMM", campo
+			)
+
+		if not dados.sem_afrmm and valor == 0:
+			raise ModalInvalido(
+				f"{rotulo} não foi informado; se não há AFRMM nesta prestação, marque 'Sem AFRMM'",
+				campo,
+				ausente=True,
+			)
+
+
 def montar_aquav(dados: AquaviarioCte) -> dict:
 	"""O grupo `infModal/aquav`, na ordem do XSD. Levanta `ModalInvalido` nomeando o dado."""
+	_conferir_afrmm(dados)
 	grupo = {
 		"vPrest": decimal(
 			dados.valor_base_afrmm, "valor_base_afrmm", "o valor da prestação (base do AFRMM)", 13, 2

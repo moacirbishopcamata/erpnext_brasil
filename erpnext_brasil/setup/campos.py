@@ -24,6 +24,7 @@ sintoma seria campo sumindo da instalação sem que ninguém o tivesse removido.
 Sem dependência do Frappe.
 """
 
+from erpnext_brasil.setup.campos_aquaviario import get_custom_fields as _campos_aquaviario
 from erpnext_brasil.setup.campos_documento import get_custom_fields as _campos_documento
 from erpnext_brasil.setup.campos_ente_publico import get_custom_fields as _campos_ente_publico
 from erpnext_brasil.setup.campos_estoque import get_custom_fields as _campos_estoque
@@ -44,6 +45,7 @@ MAPAS = (
 	_campos_ente_publico,
 	_campos_tributacao,
 	_campos_nfse,
+	_campos_aquaviario,
 )
 """As fontes, em ordem de aplicação.
 

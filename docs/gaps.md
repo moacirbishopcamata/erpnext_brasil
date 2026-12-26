@@ -925,6 +925,10 @@ certo por estado. `cte_extracao` e `mapeamento_cte` deixaram de ser órfãos na 
   e do XSD (fonte secundária); o `cUF` do cabeçalho SOAP do MDF-e é herdado do CT-e por analogia.
 - **Códigos do MDF-e não lidos no MOC**: `103`, `105`, `100` e `135` vêm do `sped-mdfe` e da tabela comum. A leitura só aceita o
   `100` como autorizado e o `135` como evento registrado; não há tabela de denegação do MDF-e.
+- 🟡 **Aquaviário: grupos opcionais sem campo** (2026-12-26). Contêineres do CT-e e, no MDF-e, terminais de carga e descarga e
+  unidades vazias têm montagem testada, e a tela não os oferece. Quem precisar deles não emite por aqui.
+- 🟡 **Aquaviário: tabelas não conferidas.** Tipo de embarcação e portos são do Ministério dos Transportes; o app confere só o
+  formato. Embarcação sem IRIN não emite, porque o leiaute o exige sempre.
 - **Cancelar MDF-e encerrado**: a recusa local é conservadora (regra do MOC não lida no texto oficial).
 - **Cinco montadores de evento do MDF-e ainda têm a forma da NF-e** (raiz `evento`, campos soltos em `detEvento`): condutor, inclusão de
   DF-e, pagamento da operação, confirmação de serviço e alteração de pagamento. A SEFAZ os recusaria. Cancelamento e encerramento foram
