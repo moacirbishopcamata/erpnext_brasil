@@ -41,7 +41,7 @@ Cada arquivo de `tests_bench/` declara `MODULOS_COBERTOS`; o script de cobertura
 
 Duas camadas, dependência em **uma direção só** (`integracao/` → `fiscal/`):
 
-- `fiscal/`, `contabil/`, `folha/` — regra pura (funções + `dataclass`, `Decimal`), **nunca importam `frappe`**. Cobrem NF-e/NFC-e, CT-e, MDF-e, impostos (ICMS/IPI/PIS/COFINS/IBS-CBS), SPED/EFD/ECD/ECF/Reinf, boleto/CNAB, eSocial, folha.
+- `fiscal/`, `contabil/`, `folha/` — regra pura (funções + `dataclass`, `Decimal`), **nunca importam `frappe`**. Cobrem NF-e/NFC-e, NFS-e nacional, CT-e, MDF-e, impostos (ICMS/IPI/PIS/COFINS/IBS-CBS), SPED/EFD/ECD/ECF/Reinf, boleto/CNAB, eSocial, folha.
 - `integracao/` — camada fina que conhece `frappe`, monta o contexto e chama a regra pura; não contém regra fiscal. Há um `repositorio_frappe.py` implementando `Protocol`s da camada pura (inversão de dependência: a regra depende de `RepositorioClassificacao`/`TransporteFiscal`, não do Frappe).
 - `setup/` — Custom Fields (`campos.py`, `campos_documento.py`) e instalação (`after_install`/`after_migrate`). `registros_fiscais/doctype/` — DocTypes do app. `hooks.py` liga tudo (doc_events, `doctype_js`, `regional_overrides` para o `hrms`).
 
@@ -53,9 +53,9 @@ Fluxo típico: documento do ERPNext (ex.: `Sales Invoice`) → hook/ação em `i
 
 ## Convenções do projeto
 
-- **Fonte normativa citada**: docstrings registram de onde veio cada regra fiscal e o nível de confiança. Não afirme regra fiscal sem fonte; o que está incompleto vai em `docs/gaps.md`. Cada incremento tem doc próprio indexado em `docs/README.md`.
+- **Fonte normativa citada**: docstrings registram de onde veio cada regra fiscal e o nível de confiança. Não afirme regra fiscal sem fonte; o que está incompleto vai em `docs/gaps.md`. Cada incremento tem doc próprio indexado em `docs/README.md`; `tests/test_links_dos_documentos.py` cobra o índice e os links locais.
 - **Bench alvo é `version-16`** (Frappe 16 / ERPNext 16); o piso declarado é `>=15`. O bench de teste (`~/frappe-bench-16`, WSL2) está em Frappe 16.68.0 / ERPNext 16.64.0 / HRMS 16.61.0 desde 2026-12-22 (`docs/atualizacao-do-bench-2026-12-22.md`); o clone do `erpnext_brasil` dentro dele está na branch `teste-virada-2027`, e o trabalho local antigo, na branch `trabalho-local-20261222` — não apague nenhuma das duas sem perguntar. Os sites `v16` e `v16pg` foram migrados com esse código. Backup dos sites PostgreSQL exige `pg_dump` 18 (o do WSL é 16).
-- **Trabalho aberto está em `openspec/changes/`**: `nfse-e-modais-de-transporte` (NFS-e e modais de CT-e/MDF-e), entre outras (`openspec list`); a `finalizar-ecf` e a `reanalise-do-sistema` foram concluídas (`docs/ecf-estado.md` e `docs/reanalise.md`). Leia o `tasks.md` antes de começar.
+- **Trabalho aberto está em `openspec/changes/`**: `nfse-e-modais-de-transporte` (NFS-e nacional e modais de CT-e/MDF-e prontos, sem homologação; o emissor de Porto Velho está bloqueado, ver `docs/nfse-estado.md`), entre outras (`openspec list`); a `finalizar-ecf` e a `reanalise-do-sistema` foram concluídas (`docs/ecf-estado.md` e `docs/reanalise.md`). Leia o `tasks.md` antes de começar.
 - **Custom Field tem que ser declarado em `setup/`** — já houve 31 campos que a integração lia e a instalação nunca criava. Use a skill `frappe-bench` ao mexer em Custom Field, DocType, hooks, patches.
 - **Mudanças de planejamento** vão por OpenSpec (`openspec/changes/*`, specs em `openspec/specs/fiscal`; comandos em `.claude/commands/opsx` e skills `openspec-*`). Artefatos em pt-BR; cabeçalhos estruturais e `SHALL/MUST` em inglês.
 - Bugs encontrados em frappe/erpnext/hrms viram patches em `contrib/` para devolver ao upstream; faça `git pull` desses repositórios no bench antes de corrigir.

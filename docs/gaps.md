@@ -943,6 +943,8 @@ certo por estado. `cte_extracao` e `mapeamento_cte` deixaram de ser órfãos na 
   rejeita o documento sem eles; conferir na homologação.
 - 🟡 **Aquaviário: tabelas não conferidas.** Tipo de embarcação e portos são do Ministério dos Transportes; o app confere só o
   formato. Embarcação sem IRIN não emite, porque o leiaute o exige sempre.
+- 🟡 **O MDF-e emitido não leva o produto predominante (`prodPred`) nem as UFs do percurso (`infPercurso`).** Os dois têm
+  montador, e o `Shipment` não pede os dados. Falta conferir no MOC em que viagem a SEFAZ os exige.
 - **Cancelar MDF-e encerrado**: a recusa local é conservadora (regra do MOC não lida no texto oficial).
 - **Cinco montadores de evento do MDF-e ainda têm a forma da NF-e** (raiz `evento`, campos soltos em `detEvento`): condutor, inclusão de
   DF-e, pagamento da operação, confirmação de serviço e alteração de pagamento. A SEFAZ os recusaria. Cancelamento e encerramento foram
@@ -1074,12 +1076,12 @@ Ver [`tributacao-do-item.md`](tributacao-do-item.md).
 - 🟡 **ICMS, PIS e COFINS da compra** não são lançados no razão: falta decidir o direito ao crédito.
 - 🟡 **Alíquota interestadual** não tem padrão no item; é digitada na linha.
 
-## NFS-e nacional — 2026-12-23
+## NFS-e nacional — 2026-12-23, revista em 2026-12-26
 
 Ver [`nfse-estado.md`](nfse-estado.md) e [`nfse-fontes.md`](nfse-fontes.md).
 
-- 🔴 **Nunca falou com a Sefin.** A emissão (0.252.0) e o cancelamento (0.253.0) existem e foram provados com a Sefin
-  simulada; faltam a tela (tarefa 4.9) e a homologação, com o certificado do cliente.
+- 🔴 **Nunca falou com a Sefin.** A emissão (0.252.0), o cancelamento (0.253.0) e a tela (0.254.0) existem e foram provados com
+  a Sefin simulada; falta a homologação, com o certificado do cliente.
 - 🟡 **A NFS-e cancelada por fora continua Autorizada aqui** até alguém pedir o cancelamento dela: só então os eventos são
   consultados. Não há verificação periódica.
 - 🟡 **Só o cancelamento direto é montado:** não há substituição, nem pedido de análise fiscal, que é o caminho quando o
@@ -1096,7 +1098,8 @@ Ver [`nfse-estado.md`](nfse-estado.md) e [`nfse-fontes.md`](nfse-fontes.md).
   `E0718`.
 - 🟡 **O CI da suíte pura não verifica a assinatura com certificado:** `cryptography` não é instalada lá, e esses testes são
   pulados. A canonicalização é verificada.
-- 🔴 **Porto Velho, fora do Simples:** o caminho é o municipal, sem manual obtido; a emissão será recusada.
+- 🔴 **Porto Velho, fora do Simples:** o caminho é o municipal, **bloqueado: manual não obtido**. A emissão é recusada
+  com o motivo.
 - 🟡 **Só Porto Velho está mapeado** como município de emissor próprio. Nos outros, quem não é do Simples recebe
   "desconhecido", até a empresa preencher o Emissor da NFS-e.
 - 🟡 **O dígito verificador da chave da NFS-e não é conferido:** a documentação diz "módulo 11", sem os pesos.

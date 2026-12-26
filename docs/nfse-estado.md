@@ -1,101 +1,79 @@
-# NFS-e: levantamento de estado
+# NFS-e: estado
 
-O maior gap identificado em [tropicalizacao-por-area.md](tropicalizacao-por-area.md).
-Dimensionamento antes de implementar, com as fontes verificadas e a decisão de escopo.
+Levantado em 2026-09-06, antes de implementar. **Revisto em 2026-12-26**: a premissa daquele levantamento caiu, e a emissão
+existe. O que valia em setembro está em "O que se decidiu em setembro", no fim.
 
-Levantado em 2026-09-06.
+## Onde estamos
 
-> **Atualização de 2026-12-23.** A premissa de que o caminho nacional serviria só ao MEI caiu: desde a
-> competência de 01/11/2026, toda ME e EPP do Simples emite por ele (Resolução CGSN nº 191/2026), também em
-> Porto Velho. Estão prontos o leiaute como parâmetro (`fiscal/leiaute_nfse.py`, alvo `1.02`), a decisão de
-> caminho (`fiscal/documento/caminho_nfse.py`) e os identificadores dos dois leiautes. **Nada emite ainda**:
-> faltam a DPS, a assinatura, o transporte e a tela. Fontes em [nfse-fontes.md](nfse-fontes.md).
->
-> **2026-12-24.** As tabelas oficiais (anexos A, B, C e VII) também estão no app, em
-> `fiscal/codigos/tabelas_nfse.py`. O item 7 de "O que falta" e o fim de "Fontes", abaixo, são anteriores a isso.
-> A empresa ganhou a seção **NFS-e**, com dois campos, lidos por `integracao/configuracao_nfse.py`:
->
-> - **Emissor da NFS-e** (`br_caminho_nfse`): fica em branco quando a regra decide. Preenchido, só responde o que a
->   regra não sabe; se a contradiz, é recusado ao salvar (código 1106) e de novo na leitura, pela competência.
-> - **Série da DPS** (`br_serie_nfse`): de 1 a 49999 (regra `E0010`), guardada sem zeros à esquerda, porque `1` e
->   `00001` são a mesma série. Fora da faixa, é recusada (código 1105).
->
-> **2026-12-26.** A DPS já é montada: `fiscal/documento/dps.py` (documento), `dps_tributos.py` (ISS, federais, carga
-> aproximada, IBS e CBS) e `dps_dados.py` (o que a integração vai preencher). Ver "A montagem da DPS", abaixo. A
-> assinatura chegou na 0.249.0 o transporte, na 0.250.0, e o registro dos desfechos, na 0.251.0 (seções abaixo).
-> A 0.252.0 trouxe a emissão pela fatura, a 0.253.0, o cancelamento, e a 0.254.0, a tela.
->
-> **O serviço do item (0.255.0).** O código da lista nacional é escolhido no `Item`, e o app não sugere nem completa
-> nenhum. Ao salvar, `integracao/servico_do_item.py` recusa código nacional, NBS ou indicador fora da tabela oficial
-> (código 1107) e mostra o nome oficial do serviço, para conferência: na saúde, 4.02 e 4.03 se sobrepõem, e só o nome
-> mostra qual foi escolhido. Do código municipal só se confere o formato. Item sem código é salvo, e a emissão o recusa.
+O app emite e cancela a NFS-e **pelo emissor nacional**, a partir da `Sales Invoice` de serviços, com botões na tela. Tudo foi
+provado com a Sefin **simulada**. **Nenhuma nota foi autorizada de verdade**: isso exige o certificado A1 do cliente e a
+homologação.
 
-## ⚠️ O achado que muda o desenho
+| Quem emite, e a competência | Emissor | No app |
+|---|---|---|
+| MEI, desde 01/09/2023 | nacional | emite |
+| ME e EPP do Simples, desde 01/11/2026, com ou sem excesso de sublimite | nacional | emite |
+| Os demais, em Porto Velho | da prefeitura | recusa: **bloqueado, manual não obtido** |
+| Os demais, em outro município | não se sabe | recusa; emite se a empresa declarar o emissor nacional no campo **Emissor da NFS-e** |
 
-**Não existe "emitir NFS-e" no singular.** Existem dois caminhos incompatíveis, e qual deles
-vale depende do **município do prestador**:
+A regra está em `fiscal/documento/caminho_nfse.py`, e as fontes em [nfse-fontes.md](nfse-fontes.md). A Resolução CGSN nº
+191/2026 foi lida em cópia não oficial, confirmada por notícia da Receita Federal; o original no DOU não foi aberto.
 
-| Caminho | Quem usa | Protocolo | Documento |
-|---|---|---|---|
-| **Sefin Nacional** | MEI, e municípios que aderiram ao emissor nacional | REST/JSON + XML assinado | DPS → NFS-e |
-| **Emissor municipal** | a maioria dos municípios, incluindo **Porto Velho** | SOAP, padrão ABRASF | RPS → NFS-e |
+| Parte | Versão | Seção |
+|---|---|---|
+| Identificadores, leiaute `1.02`, caminho e tabelas oficiais | antes da 0.248.0 | [identificadores](#os-identificadores) e [achados](#achados-do-xsd-que-valem-registro) |
+| Montagem e assinatura da DPS | 0.248.0 e 0.249.0 | [montagem](#a-montagem-da-dps) e [assinatura](#a-assinatura-da-dps) |
+| Transporte | 0.250.0 | [transporte](#o-transporte) |
+| Registro dos desfechos | 0.251.0 | [registro](#o-registro-de-cada-envio) |
+| Emissão pela fatura | 0.252.0 | [emissão](#a-emissão-a-partir-da-fatura) |
+| Cancelamento | 0.253.0 | [cancelamento](#o-cancelamento) |
+| Tela | 0.254.0 | [tela](#a-tela-na-fatura) |
+| Serviço do item, tomador e atendimento sem cobrança | 0.255.0 a 0.258.0 | [emissão](#a-emissão-a-partir-da-fatura) |
 
-Escolher um e chamá-lo de "a NFS-e" seria o erro estrutural deste bloco.
+## O que falta
 
-### Porto Velho mantém emissor próprio — verificado
+1. **Homologação**, com o certificado do cliente. É ela que confirma os nomes dos campos do JSON, o endereço da Produção
+   Restrita e o algoritmo da assinatura, que hoje vêm de fonte secundária ou antiga.
+2. **O caminho municipal de Porto Velho** (SOAP, padrão ABRASF). **Bloqueado: manual não obtido.** O leiaute está atrás do login
+   de contribuinte, no portal da prefeitura.
+3. **Substituição e pedido de análise fiscal**, os eventos para quando o prazo do município acabou.
 
-A prefeitura anunciou a integração ao Sistema Nacional, e a leitura apressada dessa notícia
-levaria a implementar o caminho errado. O texto oficial da Semec diz o contrário:
+As recusas, as fontes a reconferir e os limites menores estão em [gaps.md](gaps.md), seção "NFS-e nacional".
 
-> "empresas e prestadores de serviços, **exceto o Microempreendedor Individual (MEI)**,
-> estabelecidos em Porto Velho **continuarão a emitir a NFS-e pelo Emissor Próprio do
-> Município**"
+## Os dois emissores
 
-O MEI usa o Emissor Nacional; todo o resto continua em `nfse.portovelho.ro.gov.br`, por
-webservice próprio. O que muda a partir de **1º/01/2026** são **campos novos obrigatórios**
-de IBS e CBS no leiaute municipal — a reforma tributária chegando à nota de serviço.
+**Não existe "emitir NFS-e" no singular.** São dois caminhos incompatíveis:
 
-Para a jurisdição deste projeto (Rondônia, Porto Velho), portanto, o caminho que
-importa primeiro é o **municipal**, não o nacional. E o municipal é o que tem **menos**
-documentação pública padronizada.
+| Caminho | Protocolo | Documento |
+|---|---|---|
+| **Sefin Nacional** | REST/JSON + XML assinado | DPS → NFS-e |
+| **Emissor municipal** | SOAP, padrão ABRASF | RPS → NFS-e |
 
-## O que está verificado, e como
+O que decide é o regime do prestador, a competência e, para quem não é do Simples, o município. Emitir pelo errado é nota
+rejeitada; por isso a dúvida é uma resposta (`DESCONHECIDO`), e a emissão recusa.
 
-### Padrão nacional — XSD oficiais, lidos localmente
+**Porto Velho** mantém emissor próprio. O texto da Semec, lido em 2026-09-06, dizia que todos, "exceto o Microempreendedor
+Individual (MEI)", continuariam nele. Para ME e EPP isso foi superado pela Resolução nº 191; para os demais, continua valendo.
 
-Baixados de `gov.br/nfse` (`NFSe-ESQUEMAS_XSD-v1.01-20260209.zip`) e lidos no disco, não em
-resumo de busca:
+## A empresa e o item
 
-- `DPS_v1.01.xsd`, `NFSe_v1.01.xsd`, `evento_v1.01.xsd`, `pedRegEvento_v1.01.xsd`
-- `tiposComplexos_v1.01.xsd` (2708 linhas), `tiposSimples_v1.01.xsd` (1843 linhas)
-- Namespace: `http://www.sped.fazenda.gov.br/nfse`
+A empresa tem a seção **NFS-e**, com dois campos, lidos por `integracao/configuracao_nfse.py`:
 
-Da API (manual oficial `v1.2`, out/2025, também lido localmente):
+- **Emissor da NFS-e** (`br_caminho_nfse`): fica em branco quando a regra decide. Preenchido, só responde o que a regra não
+  sabe; se a contradiz, é recusado ao salvar (código 1106) e de novo na leitura, pela competência.
+- **Série da DPS** (`br_serie_nfse`): de 1 a 49999 (regra `E0010`), guardada sem zeros à esquerda, porque `1` e `00001` são a
+  mesma série. Fora da faixa, é recusada (código 1105).
 
-- `POST /nfse` — recepção **síncrona** da DPS; devolve a NFS-e ou a rejeição
-- `GET /nfse/{chaveAcesso}` — consulta por chave
-- `GET|HEAD /dps/{id}` — recupera a chave a partir do identificador da DPS
-- `POST /nfse/{chaveAcesso}/eventos` — API **genérica** de eventos
-- `GET /parametros_municipais/{codigoMunicipio}/...` — alíquotas, regimes, retenções,
-  benefícios
+O código da lista nacional é escolhido no `Item`, e o app não sugere nem completa nenhum. Ao salvar,
+`integracao/servico_do_item.py` recusa código nacional, NBS ou indicador fora da tabela oficial (código 1107) e mostra o nome
+oficial do serviço, para conferência: na saúde, 4.02 e 4.03 se sobrepõem, e só o nome mostra qual foi escolhido. Do código
+municipal só se confere o formato. Item sem código é salvo, e a emissão o recusa.
 
-Duas diferenças de arquitetura em relação à NF-e, que valem registro:
+## Os identificadores
 
-1. **A emissão é síncrona.** Não há lote nem recibo a consultar depois — o `POST` devolve a
-   nota. Toda a máquina de recibo assíncrono da NF-e não se aplica.
-2. **A API de eventos é única e genérica.** Um `POST` para qualquer tipo de evento, com
-   parte comum e parte específica em XML — diferente da NF-e, onde cada evento tem o seu
-   serviço.
-
-### O que já foi implementado
-
-`fiscal/documento/identificador_nfse.py` — os identificadores da DPS (45 posições) e da
-NFS-e (53), montagem e leitura, conferidos contra `TSIdDPS` e `TSIdNFSe` dos leiautes `1.01` e `1.02`. Para
-rodar a conformidade ao XSD oficial, aponte `XSD_NFSE_DIR` para a pasta dos dois pacotes extraídos; sem ela, os
-testes de conformidade são pulados, e o CI não os roda.
-
-Foi a fatia escolhida para começar porque é **verificável em fonte primária, pura e base de
-todo o resto**: sem identificador não há consulta, não há evento, não há referência.
+`fiscal/documento/identificador_nfse.py` monta e lê o identificador da DPS (45 posições) e o da NFS-e (53), conferidos contra
+`TSIdDPS` e `TSIdNFSe` dos leiautes `1.01` e `1.02`. Para rodar a conformidade ao XSD oficial, aponte `XSD_NFSE_DIR` para a
+pasta dos dois pacotes extraídos; sem ela, os testes de conformidade são pulados, e o CI não os roda.
 
 ## A montagem da DPS
 
@@ -177,8 +155,8 @@ Provado em 2026-12-26 no bench, em PostgreSQL e em MariaDB, com a Sefin simulada
 
 ## A emissão a partir da fatura
 
-`emitir_nfse(name)` (`integracao/emissao_nfse.py`) emite a NFS-e de uma `Sales Invoice` enviada. É um método do servidor:
-**ainda não há botão** (tarefa 4.9). A permissão de enviar a fatura é conferida antes de qualquer leitura.
+`emitir_nfse(name)` (`integracao/emissao_nfse.py`) emite a NFS-e de uma `Sales Invoice` enviada. É o que o
+botão da [tela](#a-tela-na-fatura) chama. A permissão de enviar a fatura é conferida antes de qualquer leitura.
 
 O que preencher (declarado em `setup/campos_nfse.py`):
 
@@ -217,7 +195,7 @@ no esquema oficial (`tests_bench/test_emissao_nfse.py`). **A Sefin não foi cham
 ## O cancelamento
 
 `cancelar_nfse(name, motivo, justificativa)` (`integracao/cancelamento_nfse.py`) envia o evento `101101` da nota autorizada.
-Também é só um método do servidor, **sem botão** (tarefa 4.9). Exige a permissão de cancelar a fatura.
+É o que o botão da [tela](#a-tela-na-fatura) chama. Exige a permissão de cancelar a fatura.
 
 - **Motivo**: 1 erro na emissão, 2 serviço não prestado, 9 outros. **Justificativa**: de 15 a 255 caracteres, sem corte.
 - **Cada pedido** vira um registro em `Evento Nfse`; a decisão está em `fiscal/documento/cancelamento_nfse.py`.
@@ -323,51 +301,21 @@ A leitura certa é que os zeros à esquerda enchem a **posição**, não fazem p
 Nenhum teste de "chama e confere o retorno" acharia isso; o que achou foi o que percorreu o
 ciclo inteiro e comparou.
 
-## O que falta, dimensionado
+## O que se decidiu em setembro
 
-Em ordem de dependência, não de tamanho:
-
-1. **Decidir o caminho por município.** Um `Select` na `Company` — nacional ou municipal —
-   ou uma tabela por município. Sem isso, o resto não tem para onde ir.
-2. **Leiaute da DPS** (`TCInfDPS`, em `tiposComplexos_v1.01.xsd`): prestador, tomador,
-   serviço, valores, tributação municipal e os campos novos de IBS/CBS. É o grosso do
-   trabalho no caminho nacional, e o XSD está em mãos.
-3. **Assinatura digital** — reaproveitável: `fiscal/documento/assinatura.py` e
-   `integracao/assinador_local.py` já assinam NF-e e eSocial.
-4. **Transporte REST** — **novo**. Todo o transporte deste app é SOAP com TLS mútuo
-   (`TransporteSefaz`); a Sefin Nacional é REST/JSON. O certificado e o TLS mútuo se
-   reaproveitam; o envelope, não.
-5. **Caminho ABRASF** (o que Porto Velho usa) — SOAP, mas **outro** leiaute, e com variação
-   entre municípios mesmo dentro do "padrão". Exige o manual de integração específico da
-   prefeitura, que a Semec anunciou e que precisa ser obtido.
-6. **Eventos** (`AnexoII`): cancelamento, substituição, manifestação do tomador.
-7. **Tabelas oficiais**: `ANEXO_A` (municípios IBGE), `ANEXO_B` (NBS e lista de serviço
-   nacional), `ANEXO_C` (INDOP IBS/CBS). São planilhas oficiais, ainda não incorporadas.
-
-## Decisão de escopo
-
-**Não implementar a emissão agora.** Os motivos:
-
-- O caminho que a jurisdição deste projeto usa (Porto Velho, municipal/ABRASF) **depende de
-  um manual que ainda não foi obtido** — e o próprio município anunciou que publicaria uma
-  Nota Técnica com as orientações do novo leiaute.
-- O caminho nacional está documentado e verificável, mas serviria hoje **só ao MEI** em
-  Porto Velho — público que não usa ERP.
-- Implementar o nacional "porque tem XSD" produziria código completo e sem usuário: o
-  formato de gap que este projeto trata como pior que bug.
-
-O que **sim** se faz enquanto isso, e já se fez: as peças **puras e comuns aos dois
-caminhos** — identificadores, e depois as tabelas oficiais e os tipos do leiaute. Elas
-valem qualquer que seja o caminho escolhido, e são verificáveis contra fonte primária hoje.
+Em 2026-09-06 a decisão foi **não implementar a emissão**: o caminho nacional serviria só ao MEI em Porto Velho, e o municipal
+dependia de um manual não obtido. A Resolução CGSN nº 191/2026, de agosto e lida depois, levou toda ME e EPP do Simples ao
+emissor nacional, e a emissão passou a ter usuário. A parte sobre o manual municipal continua verdadeira.
 
 ## Fontes
 
-- **XSD oficiais**: `NFSe-ESQUEMAS_XSD-v1.01-20260209.zip`, `gov.br/nfse` → Documentação
+- **XSD oficiais** dos leiautes `1.01` e `1.02`; o do levantamento foi o `NFSe-ESQUEMAS_XSD-v1.01-20260209.zip`, `gov.br/nfse` → Documentação
   Técnica → Documentação Atual. Baixados e lidos localmente.
 - **Manual dos Contribuintes — Emissor Público (API)**, v1.2, out/2025, `gov.br/nfse`.
 - **Manual dos Municípios — APIs ADN**, v1.2, out/2025.
 - **Semec/Prefeitura de Porto Velho** — nota sobre a integração ao Sistema Nacional e a
   manutenção do emissor próprio.
-- Anexos oficiais **A** (municípios/países), **B** (NBS/lista de serviço), **C**
-  (INDOP IBS/CBS), **I** (leiaute DPS/NFS-e), **II** (eventos) — identificados, ainda não
-  incorporados.
+- Anexos oficiais **A** (municípios e países), **B** (serviço e NBS), **C** e **VII** (indicador da operação): no app, em
+  `fiscal/codigos/tabelas_nfse.py`. O **I** (leiaute) foi lido para a montagem; o **II** (eventos) não teve as regras de rejeição
+  conferidas.
+- Hashes, datas e o que não pôde ser confirmado: [nfse-fontes.md](nfse-fontes.md).

@@ -6,8 +6,7 @@
 A regra está em `fiscal/documento/caminho_nfse.py` e `fiscal/documento/identificador_nfse.py`; aqui se lê o cadastro.
 O campo do emissor só responde quando a regra não sabe. O município vem do endereço da empresa, o mesmo que a NF-e usa.
 
-Ainda não há emissão: quem vai chamar `caminho_da_empresa` e `serie_da_dps` é a tarefa 4.7 da change
-`nfse-e-modais-de-transporte`. Até lá, só a conferência do cadastro roda em produção.
+Quem lê o caminho e a série na emissão é `integracao/dps_documento.py`.
 """
 
 from datetime import date

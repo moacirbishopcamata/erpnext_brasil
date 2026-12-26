@@ -26,7 +26,7 @@ As regras, e de onde vêm (lidas em 2026-12-23; ver `docs/nfse-fontes.md`)
 O que este módulo não decide
 ----------------------------
 - **Se cabe NFS-e.** O § 1º-B veda a emissão em operação sujeita só ao ICMS; isso é da natureza da operação.
-- **Se o caminho está implementado.** Hoje nenhum está; a recusa é de quem emite.
+- **Se o caminho está implementado.** Só o nacional está; quem recusa o outro é `integracao/dps_documento.py`.
 - **A opção pelo Simples pendente ou em discussão** (§ 1º-A, I), que também vai pelo nacional: o cadastro da empresa
   não tem esse estado.
 - **A adesão antecipada**: desde 28/09/2026 a prefeitura pode liberar o emissor nacional ao Simples antes de novembro.
