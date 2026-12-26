@@ -75,6 +75,7 @@ from erpnext_brasil.fiscal.documento.identificador_nfse import (
 	serie_do_aplicativo,
 )
 from erpnext_brasil.fiscal.documento.serializacao import para_xml
+from erpnext_brasil.fiscal.documento.servico_do_item import codigo_municipal_valido
 from erpnext_brasil.fiscal.documento.texto import texto_do_leiaute, texto_livre
 from erpnext_brasil.fiscal.leiaute_nfse import LeiauteNfse
 from erpnext_brasil.fiscal.validators import ValidacaoFiscalError, limpar, validar_cpf_cnpj
@@ -367,7 +368,7 @@ def _servico(servico: ServicoDps, simples: SimplesNacional) -> dict:
 			"E0313",
 		)
 		exigir(
-			bool(re.fullmatch(r"[0-9]{3}", servico.codigo_municipal)) and servico.codigo_municipal != "000",
+			codigo_municipal_valido(servico.codigo_municipal),
 			f"O código municipal do serviço tem 3 dígitos e não é 000, recebido {servico.codigo_municipal!r}",
 			campo,
 			"E0315",

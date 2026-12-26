@@ -7,10 +7,10 @@ homologado, nem que cobre todos os casos: isso está no documento de cada um e e
 
 | Pacote | Módulos | Ligados | Sem entrada |
 |---|---|---|---|
-| `fiscal/` | 116 | 112 | 4 |
+| `fiscal/` | 117 | 113 | 4 |
 | `contabil/` | 46 | 23 | 23 |
 | `folha/` | 25 | 23 | 2 |
-| `integracao/` | 119 | 117 | 2 |
+| `integracao/` | 120 | 118 | 2 |
 | `setup/` | 14 | 13 | 1 |
 
 ## Sem entrada
@@ -121,6 +121,7 @@ homologado, nem que cobre todos os casos: isso está no documento de cada um e e
 | `documento.resposta_sefaz` | Interpretação da resposta de autorização — os dois níveis de `cStat`. | ligado |
 | `documento.sefin_nacional` | O contrato REST da Sefin Nacional: endereços, corpo do envio e leitura das respostas. | ligado |
 | `documento.serializacao` | Converte a árvore de dicionários em XML. | ligado |
+| `documento.servico_do_item` | Os códigos de serviço do item, conferidos nas tabelas oficiais quando ele é cadastrado. | ligado |
 | `documento.situacao_fiscal` | Qual é a situação fiscal de um documento, dado tudo o que já se transmitiu por ele. | ligado |
 | `documento.situacao_icms` | Qual código do ICMS vai no item: CST ou CSOSN, conforme o regime de quem emite. | ligado |
 | `documento.situacao_na_sefaz` | Consulta da situação de um documento pela chave: o pedido e a leitura da resposta, para NF-e, NFC-e, CT-e e MDF-e. | ligado |
@@ -359,6 +360,7 @@ homologado, nem que cobre todos os casos: isso está no documento de cada um e e
 | `repositorio_frappe` | Implementação Frappe da porta de leitura das tabelas de classificação. | ligado |
 | `seed_codigos` | Criação das listas de códigos normativas como Code List / Common Code. | ligado |
 | `serie_fiscal` | O que aconteceu com cada número de uma série fiscal — lido de `Transmissao Fiscal`. | ligado |
+| `servico_do_item` | `validate` do `Item`: recusa código de serviço fora das tabelas da NFS-e e grava o nome oficial do serviço. | ligado |
 | `situacao_fiscal` | Lê os `Transmissao Fiscal` de um documento e devolve a situação fiscal dele. | ligado |
 | `situacao_nfse` | A situação da NFS-e de uma `Sales Invoice`, para a tela decidir o botão. Só lê. | ligado |
 | `split_payment` | Lê a nota de venda e devolve a simulação do split payment. Não grava nada. | ligado |

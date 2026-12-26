@@ -24,6 +24,11 @@ Levantado em 2026-09-06.
 > aproximada, IBS e CBS) e `dps_dados.py` (o que a integração vai preencher). Ver "A montagem da DPS", abaixo. A
 > assinatura chegou na 0.249.0 o transporte, na 0.250.0, e o registro dos desfechos, na 0.251.0 (seções abaixo).
 > A 0.252.0 trouxe a emissão pela fatura, a 0.253.0, o cancelamento, e a 0.254.0, a tela.
+>
+> **O serviço do item (0.255.0).** O código da lista nacional é escolhido no `Item`, e o app não sugere nem completa
+> nenhum. Ao salvar, `integracao/servico_do_item.py` recusa código nacional, NBS ou indicador fora da tabela oficial
+> (código 1107) e mostra o nome oficial do serviço, para conferência: na saúde, 4.02 e 4.03 se sobrepõem, e só o nome
+> mostra qual foi escolhido. Do código municipal só se confere o formato. Item sem código é salvo, e a emissão o recusa.
 
 ## ⚠️ O achado que muda o desenho
 

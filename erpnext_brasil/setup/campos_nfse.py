@@ -54,6 +54,13 @@ def _do_servico() -> list[dict]:
 			"description": "6 dígitos da lista nacional de serviços: item, subitem e desdobro. Obrigatório para emitir.",
 		},
 		{
+			"fieldname": "br_servico_nacional",
+			"label": "Serviço na lista nacional",
+			"fieldtype": "Small Text",
+			"read_only": 1,
+			"description": "Nome oficial do código, preenchido ao salvar. Confira se é o serviço prestado.",
+		},
+		{
 			"fieldname": "br_codigo_tributacao_municipal",
 			"label": "Código de tributação municipal",
 			"fieldtype": "Data",

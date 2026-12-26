@@ -1089,6 +1089,9 @@ Ver [`nfse-estado.md`](nfse-estado.md) e [`nfse-fontes.md`](nfse-fontes.md).
 - ✅ **A situação da NF-e, da NFC-e, do CT-e e do MDF-e ficava escondida no Frappe 16**, nos indicadores da aba de conexões.
   Desde a 0.254.1 fica na faixa do topo, como a da NFS-e (`public/js/faixa_fiscal.js`). Na recusa, a faixa aponta o registro, e
   não repete o motivo: a consulta de situação devolve só o nome dele.
+- 🟡 **O nome oficial do serviço só aparece no item depois de salvo.** Item cadastrado antes da 0.255.0 fica sem ele até a
+  próxima gravação, e um código antigo errado só é recusado na emissão. O app não confere se o código nacional combina com o
+  Código do serviço (LC 116), que vai na EFD.
 - 🟡 **O botão da NFS-e depende do código de tributação nacional no item.** Sem ele em item nenhum, a fatura é tratada como venda
   comum e oferece NF-e. Fatura com mercadoria e serviço também: a NFS-e a recusaria, e é preciso faturar em separado.
 - 🟡 **A emissão em massa da lista de faturas ainda oferece NF-e para fatura de serviços.** Só o botão do formulário se cala.

@@ -171,6 +171,7 @@ doc_events = {
 			"erpnext_brasil.integracao.party.validar_ncm",
 			"erpnext_brasil.integracao.valoracao_estoque.avisar_valoracao_lifo",
 			"erpnext_brasil.integracao.tributacao_sugestao.conferir_tributacao_do_item",
+			"erpnext_brasil.integracao.servico_do_item.conferir_servico_do_item",
 		]
 	},
 	# O método de valoração padrão também mora aqui, não só no item.

@@ -59,6 +59,7 @@ EMPRESA = {
 }
 SERVICO = {
 	"br_codigo_tributacao_nacional": "040101",
+	"br_servico_nacional": "",
 	"br_codigo_tributacao_municipal": "",
 	"br_codigo_nbs": "",
 	"br_indicador_operacao": "",
@@ -177,8 +178,6 @@ class ComNfse(FrappeTestCase):
 				order_by="creation asc, name asc",
 			)
 
-
-class TestEmissaoNfse(ComNfse):
 	def recusa(self, mensagem, fatura=None):
 		"""Recusada antes do envio, com o código do app, e sem número nem registro depois do `rollback` da requisição."""
 		fatura = fatura or self.fatura()
@@ -196,6 +195,8 @@ class TestEmissaoNfse(ComNfse):
 
 		return dps["DPS"]["infDPS"]
 
+
+class TestEmissaoNfse(ComNfse):
 	# ------------------------------------------------------------------ permissão
 
 	def test_sem_papel_nada_e_lido(self):
