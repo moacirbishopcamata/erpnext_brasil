@@ -19,6 +19,9 @@ Módulo de leitura: roda sem bench.
 """
 
 import ast
+import json
+import shutil
+import subprocess
 import unittest
 from pathlib import Path
 
@@ -212,6 +215,36 @@ class TestATela(unittest.TestCase):
 		corpo = sem_comentarios_js(_JS_LISTA)
 
 		self.assertIn("configuracao_anterior", corpo)
+
+	@unittest.skipUnless(shutil.which("node"), "requer node, para executar a tela")
+	def test_o_lote_diz_quais_faturas_sao_de_transporte(self):
+		navegador = """
+		globalThis.__ = (texto, valores) => (valores || []).reduce((t, v, i) => t.replace(`{${i}}`, v), texto);
+		globalThis.frappe = {
+			listview_settings: {}, provide() {},
+			utils: { escape_html: (t) => t.replace(/</g, "&lt;") },
+			msgprint: (aviso) => console.log(JSON.stringify(aviso)),
+		};
+		"""
+		resultado = {
+			"enfileirados": ["F-1"],
+			"ja_estavam": [],
+			"sem_permissao": [],
+			"de_transporte": ["F-<2"],
+		}
+		saida = subprocess.run(
+			["node", "-e", f"{navegador}{_JS_LISTA}\nanunciar({json.dumps(resultado)});"],
+			capture_output=True,
+			text=True,
+			encoding="utf-8",
+			timeout=30,
+		)
+		self.assertEqual(saida.returncode, 0, saida.stderr[-2000:])
+		aviso = json.loads(saida.stdout)
+
+		self.assertIn("CT-e", aviso["message"])
+		self.assertIn("F-&lt;2", aviso["message"])
+		self.assertEqual(aviso["indicator"], "orange")
 
 	def test_lote_parcialmente_atendido_nao_e_anunciado_em_verde(self):
 		"""Verde diria "tudo certo" sobre um lote em que houve caso não-enfileirado."""

@@ -271,6 +271,13 @@ class TestEmissaoNfce(FrappeTestCase):
 		with self.assertRaises(frappe.ValidationError):
 			emitir_nfce(publica)
 
+		de_transporte = self._venda(br_natureza_transporte="Prestação de transporte")
+
+		with self.assertRaisesRegex(frappe.ValidationError, "CT-e"):
+			emitir_nfce(de_transporte)
+
+		self.assertFalse(frappe.db.get_value("Sales Invoice", de_transporte, "br_numero_nfce"))
+
 		consolidada = self._venda()
 		frappe.db.set_value("Sales Invoice", consolidada, "is_consolidated", 1)
 

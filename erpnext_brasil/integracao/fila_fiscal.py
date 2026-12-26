@@ -122,6 +122,19 @@ def transmitir_em_fila(doctype: str, name: str) -> None:
 	)
 
 
+def _so_emite_cte(doc) -> bool:
+	"""Fatura de transporte sem NF-e por resolver. A que ficou sem resposta ainda passa: a fila descobre o desfecho."""
+	# Aqui dentro porque `situacao_fiscal` importa este módulo.
+	from erpnext_brasil.integracao.situacao_fiscal import ler_situacao
+
+	if not doc.get("br_natureza_transporte"):
+		return False
+
+	situacao, _contingencia = ler_situacao(doc.doctype, doc.name)
+
+	return not situacao.sem_desfecho
+
+
 @frappe.whitelist(methods=["POST"])
 def enfileirar_emissao(doctype: str, name: str) -> dict:
 	"""Põe a emissão na fila e devolve na hora, sem esperar a SEFAZ.
@@ -129,9 +142,16 @@ def enfileirar_emissao(doctype: str, name: str) -> dict:
 	Devolve `{"enfileirado": bool, "ja_estava": bool, "job": str}`. `ja_estava` é `True`
 	quando havia job em andamento — e nesse caso **nada é enfileirado**, o que é resposta,
 	não erro: significa que o pedido anterior ainda está sendo atendido.
+
+	A fatura de transporte é recusada aqui, e não só no worker: lá o erro iria para o log, longe de quem clicou.
 	"""
+	from erpnext_brasil.integracao.emissao_nfe import recusar_fatura_de_transporte
+
 	doc = frappe.get_doc(doctype, name)
 	doc.check_permission("submit")
+
+	if _so_emite_cte(doc):
+		recusar_fatura_de_transporte(doc)
 
 	job = job_id_da_emissao(doctype, name)
 	ja_estava = esta_na_fila(doctype, name)
@@ -157,8 +177,8 @@ def enfileirar_emissao_em_massa(doctype: str, names: list[str] | str) -> dict:
 
 	`names` aceita lista ou JSON — o Desk manda a seleção da lista como string.
 
-	Devolve `{"enfileirados", "ja_estavam", "sem_permissao"}` com os nomes em cada
-	situação. **Um documento sem permissão não interrompe os demais**: interromper faria o
+	Devolve `{"enfileirados", "ja_estavam", "sem_permissao", "de_transporte"}` com os nomes em cada
+	situação. **Um documento sem permissão, ou que só emite CT-e, não interrompe os demais**: interromper faria o
 	usuário descobrir o problema documento a documento, e reenfileirar tudo de novo a cada
 	descoberta.
 
@@ -180,9 +200,18 @@ def enfileirar_emissao_em_massa(doctype: str, names: list[str] | str) -> dict:
 	enfileirados: list[str] = []
 	ja_estavam: list[str] = []
 	sem_permissao: list[str] = []
+	de_transporte: list[str] = []
 
 	for nome in names:
 		try:
+			doc = frappe.get_doc(doctype, nome)
+			doc.check_permission("submit")
+
+			if _so_emite_cte(doc):
+				de_transporte.append(nome)
+
+				continue
+
 			resultado = enfileirar_emissao(doctype, nome)
 		except frappe.PermissionError:
 			sem_permissao.append(nome)
@@ -195,4 +224,5 @@ def enfileirar_emissao_em_massa(doctype: str, names: list[str] | str) -> dict:
 		"enfileirados": enfileirados,
 		"ja_estavam": ja_estavam,
 		"sem_permissao": sem_permissao,
+		"de_transporte": de_transporte,
 	}

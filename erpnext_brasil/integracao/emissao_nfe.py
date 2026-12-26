@@ -20,11 +20,7 @@ TransporteSefaz.transmitir              TLS, envio e resolução do recibo
 
 Quem monta o `ContextoSefaz` é o `TransporteSefaz`, não este módulo
 --------------------------------------------------------------------------
-A primeira versão deste arquivo construía um `ContextoSefaz` à mão. A docstring de
-`contexto_sefaz.py` diz o contrário, com todas as letras: *"`TransporteSefaz` é quem monta
-— os módulos extraídos só recebem e usam, nunca constroem um `ContextoSefaz` sozinhos."*
-
-O motivo é concreto: o contexto carrega os **arquivos PEM do TLS mútuo**, extraídos do
+O contexto carrega os **arquivos PEM do TLS mútuo**, extraídos do
 PKCS#12 num diretório temporário que só o `TransporteSefaz` sabe criar e limpar. Montá-lo
 de fora significaria duplicar esse ciclo de vida — e vazar arquivo de chave privada em
 disco quando algo desse errado no meio.
@@ -89,6 +85,7 @@ __all__ = [
 	"emitir_nfe",
 	"gravar_desfecho",
 	"recusar_consolidada",
+	"recusar_fatura_de_transporte",
 	"recusar_ja_emitido",
 	"retomar_nota",
 ]
@@ -105,6 +102,12 @@ def recusar_consolidada(doc) -> None:
 				).format(doc.name),
 			)
 		)
+
+
+def recusar_fatura_de_transporte(doc) -> None:
+	"""Chamada depois de resolver a nota sem resposta: a transmitida antes desta recusa pode ter sido autorizada."""
+	if doc.get("br_natureza_transporte"):
+		frappe.throw(_("{0} é fatura de transporte: emita CT-e, e não NF-e nem NFC-e.").format(doc.name))
 
 
 def _recusar_venda_publica_do_caixa(doc) -> None:
@@ -159,6 +162,7 @@ def emitir_nfe(
 		return gravar_desfecho(doc, anterior, "NF-e")
 
 	recusar_segunda_nota(doc, FAMILIA_NFE, ambiente)
+	recusar_fatura_de_transporte(doc)
 
 	serie = serie_padrao(doc.company, MODELO_NFE)
 	instante = instante_de_emissao()

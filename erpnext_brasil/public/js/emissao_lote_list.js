@@ -108,9 +108,21 @@ function anunciar(resultado) {
 		);
 	}
 
+	if (resultado.de_transporte.length) {
+		linhas.push(
+			__("{0} de transporte, que emite(m) CT-e pela própria fatura: {1}.", [
+				resultado.de_transporte.length,
+				resultado.de_transporte.map(frappe.utils.escape_html).join(", "),
+			]),
+		);
+	}
+
 	// Laranja quando houve qualquer caso não-enfileirado: verde diria "tudo certo" sobre
 	// um lote parcialmente atendido, e o usuário fecharia sem ler.
-	const tudo_enfileirado = !resultado.ja_estavam.length && !resultado.sem_permissao.length;
+	const tudo_enfileirado =
+		!resultado.ja_estavam.length &&
+		!resultado.sem_permissao.length &&
+		!resultado.de_transporte.length;
 
 	frappe.msgprint({
 		title: __("Emissão em massa"),

@@ -40,6 +40,7 @@ from erpnext_brasil.integracao.emissao_nfe import (
 	concluir_emissao,
 	gravar_desfecho,
 	recusar_consolidada,
+	recusar_fatura_de_transporte,
 	recusar_ja_emitido,
 	retomar_nota,
 )
@@ -125,6 +126,7 @@ def emitir_nfce(name: str, doctype: str = "Sales Invoice") -> dict:
 		return gravar_desfecho(doc, anterior, "NFC-e", contingencia, anotar)
 
 	recusar_segunda_nota(doc, FAMILIA_NFE, ambiente)
+	recusar_fatura_de_transporte(doc)
 
 	if contingencia and _dispensa_a_tentativa(doc, ambiente):
 		return contingencia("", RespostaTransmissao(codigo="", mensagem=_(SEM_TENTAR)))

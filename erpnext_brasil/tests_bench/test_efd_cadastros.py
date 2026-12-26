@@ -60,6 +60,7 @@ class TestEfdCadastros(compra.TestDevolucaoDeCompra):
 		fatura = base.TestCteDocumento._fatura(
 			self,
 			br_natureza_operacao="Venda de mercadoria",
+			br_natureza_transporte="",
 			br_modalidade_frete=venda.SEM_FRETE,
 			br_indicador_ie="Não Contribuinte",
 			set_posting_time=1,

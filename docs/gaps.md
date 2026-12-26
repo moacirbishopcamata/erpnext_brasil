@@ -1092,8 +1092,9 @@ Ver [`nfse-estado.md`](nfse-estado.md) e [`nfse-fontes.md`](nfse-fontes.md).
 - 🟡 **O botão da NFS-e depende do código de tributação nacional no item.** Sem ele em item nenhum, a fatura é tratada como venda
   comum e oferece NF-e. Fatura com mercadoria e serviço também: a NFS-e a recusaria, e é preciso faturar em separado.
 - 🟡 **A emissão em massa da lista de faturas ainda oferece NF-e para fatura de serviços.** Só o botão do formulário se cala.
-- 🟡 **O servidor aceita emitir NF-e de fatura de transporte.** Só o botão do formulário se cala: `emitir_nfe`, chamado de outro
-  lugar, transmite a NF-e (visto no bench em 2026-12-26, com a SEFAZ simulada). A NFS-e já recusa essa fatura.
+- ✅ **O servidor aceitava emitir NF-e e NFC-e de fatura de transporte.** Só o botão do formulário se calava. Desde a 0.254.2 a
+  emissão e a fila recusam, e a emissão em massa diz quais faturas ficaram de fora. A nota que já estava sem resposta ainda se
+  resolve.
 - 🟡 **Fatura corrigida antes da 0.253.1 pode ter o número e a chave da nota antiga.** A atualização não mexe nela. Cancelar e
   corrigir de novo limpa os campos ([idempotencia-das-emissoes.md](idempotencia-das-emissoes.md#o-documento-corrigido)).
 - 🟡 **Cancelar a fatura só avisa da NFS-e que continua valendo.** Para NF-e, NFC-e, CT-e e MDF-e, a tela mostra a situação e o

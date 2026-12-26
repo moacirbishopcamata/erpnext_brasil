@@ -80,6 +80,10 @@ independentes.
 Pela mesma razão, um documento sem permissão **não interrompe os demais**: interromper faria
 o usuário descobrir o problema documento a documento, reenfileirando tudo a cada descoberta.
 
+A **fatura de transporte**, que emite CT-e, é recusada antes de entrar na fila: no worker, o erro iria para o log, longe de quem
+clicou. No lote ela é separada em `de_transporte`, e as outras seguem. Exceção: se ela tem uma NF-e sem resposta, entra na fila,
+que só descobre o desfecho dessa nota e não emite outra.
+
 ---
 
 ## ⚠️ O que **não** se fez, e por quê

@@ -13,16 +13,17 @@ from unittest import mock
 import frappe
 from frappe.tests.utils import FrappeTestCase
 
-from erpnext_brasil.fiscal.documento.porta import Autorizacao, RespostaTransmissao
+from erpnext_brasil.fiscal.documento.porta import Autorizacao, RespostaTransmissao, ResultadoConsulta
 from erpnext_brasil.integracao import efd_escrituracao
 from erpnext_brasil.integracao.emissao_nfe import emitir_nfe
+from erpnext_brasil.integracao.fila_fiscal import enfileirar_emissao, enfileirar_emissao_em_massa
 from erpnext_brasil.integracao.partes_da_nota import endereco_vinculado
 from erpnext_brasil.integracao.transporte_pagamento import pag_do_documento
 from erpnext_brasil.setup.custom_fields import MODALIDADES_FRETE, ORIGENS_MERCADORIA
 from erpnext_brasil.tests_bench import test_cte_documento as base
 from erpnext_brasil.tests_bench.test_cfop_sugestao import ITEM, MATRIZ
 
-MODULOS_COBERTOS = ("emissao_nfe", "transporte_pagamento")
+MODULOS_COBERTOS = ("emissao_nfe", "fila_fiscal", "transporte_pagamento")
 
 PROTOCOLO = "111260000000001"
 SERIE = "1"
@@ -108,6 +109,7 @@ class TestEmissaoNfe(FrappeTestCase):
 		self.fatura = base.TestCteDocumento._fatura(
 			self,
 			br_natureza_operacao="Venda de mercadoria",
+			br_natureza_transporte="",
 			br_modalidade_frete=SEM_FRETE,
 			br_indicador_ie="Não Contribuinte",
 			items=[{**item, **TRIBUTOS}],
@@ -231,6 +233,57 @@ class TestEmissaoNfe(FrappeTestCase):
 		self.assertEqual(float(total["vNF"]), 100 + float(total["vIPI"]))
 		# O bench cadastra "Unidade", com sete letras; o leiaute aceita seis.
 		self.assertLessEqual(len(item["prod"]["uCom"]), 6)
+
+	def _de_transporte(self):
+		frappe.db.set_value("Sales Invoice", self.fatura, "br_natureza_transporte", "Prestação de transporte")
+
+	def test_fatura_de_transporte_nao_emite_nem_entra_na_fila(self):
+		"""Ela emite CT-e. Só o botão do formulário se calava: a lista e a API transmitiam a nota errada."""
+		self._de_transporte()
+
+		with mock.patch("frappe.enqueue") as enfileirar:
+			for pedir in (emitir_nfe, enfileirar_emissao):
+				with (
+					self.subTest(pedir=pedir.__name__),
+					self.assertRaisesRegex(frappe.ValidationError, "CT-e"),
+				):
+					pedir("Sales Invoice", self.fatura)
+
+		enfileirar.assert_not_called()
+		self.assertEqual((TransporteFalso.enviados, self._registros()), ([], []))
+		self.assertFalse(self._gravado("br_numero_nfe"), "consumiu número")
+
+	def test_o_lote_separa_a_fatura_de_transporte_e_enfileira_as_outras(self):
+		copia = frappe.copy_doc(frappe.get_doc("Sales Invoice", self.fatura))
+		outra = copia.insert(ignore_permissions=True).name
+		self._de_transporte()
+
+		with mock.patch("frappe.enqueue") as enfileirar:
+			resultado = enfileirar_emissao_em_massa("Sales Invoice", [self.fatura, outra])
+
+		self.assertEqual(resultado["de_transporte"], [self.fatura])
+		self.assertEqual(resultado["enfileirados"], [outra])
+		self.assertEqual([c.kwargs["name"] for c in enfileirar.call_args_list], [outra])
+
+	def test_a_nota_sem_resposta_da_fatura_de_transporte_ainda_se_resolve(self):
+		"""Transmitida antes desta recusa existir, ela pode ter sido autorizada: alguém precisa poder descobrir."""
+		emitir_nfe("Sales Invoice", self.fatura)
+		chave = self._gravado("br_chave_acesso")
+		frappe.db.set_value("Transmissao Fiscal", {"documento": self.fatura}, "situacao", "Pendente")
+		frappe.db.set_value("Sales Invoice", self.fatura, "br_chave_acesso", "")
+		self._de_transporte()
+		consta = ResultadoConsulta("100", "Autorizado o uso", "100", PROTOCOLO)
+
+		with mock.patch("frappe.enqueue") as enfileirar:
+			self.assertTrue(enfileirar_emissao("Sales Invoice", self.fatura)["enfileirado"])
+
+		enfileirar.assert_called_once()
+
+		with mock.patch.object(TransporteFalso, "consultar", lambda *_args: consta, create=True):
+			emitir_nfe("Sales Invoice", self.fatura)
+
+		self.assertEqual(self._gravado("br_chave_acesso"), chave)
+		self.assertEqual(len(TransporteFalso.enviados), 1, "transmitiu outra nota")
 
 	def test_fatura_consolidada_do_caixa_nao_emite(self):
 		frappe.db.set_value("Sales Invoice", self.fatura, "is_consolidated", 1)
