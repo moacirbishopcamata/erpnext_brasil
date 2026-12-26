@@ -57,6 +57,25 @@ def _gerar_pfx(dias_validade: int = 365, comeca_em_dias: int = 0, senha: str = "
 	)
 
 
+class TestCanonicalizar(unittest.TestCase):
+	"""Só precisa de `lxml`, então roda também no CI, onde os testes com certificado são pulados."""
+
+	def test_elemento_interno_sai_como_na_biblioteca_padrao(self):
+		from xml.etree.ElementTree import canonicalize
+
+		from lxml import etree
+
+		from erpnext_brasil.integracao.assinador_local import canonicalizar
+
+		interno = '<infNFe Id="NFe1"><a><b><c>é &amp; 1</c><d x="&quot;"/></b></a></infNFe>'
+		nota = etree.fromstring(f'<NFe xmlns="urn:nfe">{interno}<depois/></NFe>')
+
+		self.assertEqual(
+			canonicalizar(nota[0]).decode(),
+			canonicalize(interno.replace("<infNFe", '<infNFe xmlns="urn:nfe"')),
+		)
+
+
 @unittest.skipUnless(TEM_DEPENDENCIAS, "requer cryptography e lxml, disponíveis no bench")
 class TestCarregarCertificado(unittest.TestCase):
 	def test_carrega_certificado_valido(self):
@@ -168,6 +187,24 @@ class TestAssinarDeVerdade(unittest.TestCase):
 		digest2 = self.assinador.assinar(outro_xml, "NFe123").digest
 
 		self.assertNotEqual(digest1, digest2)
+
+	def test_canonicaliza_como_quem_confere(self):
+		"""Num elemento interno, o `lxml` escreve `xmlns=""` a partir do terceiro nível, e o digest sai errado.
+
+		A comparação é com o canonicalizador da biblioteca padrão: refazer a conta com a chamada do assinador repetiria
+		o engano, e foi assim que ele passou despercebido com o XML raso dos outros testes.
+		"""
+		import base64
+		import hashlib
+		from xml.etree.ElementTree import canonicalize
+
+		corpo = '<infNFe xmlns="http://www.portalfiscal.inf.br/nfe" Id="NFe1"><a><b><c>é &amp; 1</c></b></a></infNFe>'
+		interno = corpo.replace(' xmlns="http://www.portalfiscal.inf.br/nfe"', "")
+		xml = f'<NFe xmlns="http://www.portalfiscal.inf.br/nfe">{interno}</NFe>'.encode()
+
+		esperado = base64.b64encode(hashlib.sha1(canonicalize(corpo).encode()).digest()).decode()
+
+		self.assertEqual(self.assinador.assinar(xml, "NFe1").digest, esperado)
 
 	def test_id_inexistente_e_erro(self):
 		with self.assertRaises(AssinaturaInvalida):

@@ -116,6 +116,20 @@ class TestAssinadorLocalEsocial(unittest.TestCase):
 
 		self.assertNotEqual(digest1, digest2)
 
+	def test_canonicaliza_como_quem_confere(self):
+		"""Mesmo defeito do `lxml` descrito em `test_assinador_local.py`: só aparece do terceiro nível em diante."""
+		import base64
+		import hashlib
+		from xml.etree.ElementTree import canonicalize
+
+		corpo = '<evtRemun xmlns="urn:esocial" Id="ID1"><a><b><c>1</c></b></a></evtRemun>'
+		interno = corpo.replace(' xmlns="urn:esocial"', "")
+		xml = f'<eSocial xmlns="urn:esocial">{interno}</eSocial>'
+
+		esperado = base64.b64encode(hashlib.sha256(canonicalize(corpo).encode()).digest()).decode()
+
+		self.assertEqual(self.assinador.assinar(xml.encode(), "ID1").digest, esperado)
+
 	def test_id_inexistente_e_erro(self):
 		with self.assertRaises(AssinaturaInvalida):
 			self.assinador.assinar(self.xml, "IDNaoExiste")

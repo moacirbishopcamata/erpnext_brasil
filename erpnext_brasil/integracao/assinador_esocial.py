@@ -15,6 +15,7 @@ reaproveitar `esocial_s1200.IdeEmpregador` quando o XSD realmente é outro.
 
 O que é reaproveitado, e por quê
 ------------------------------------
+- `canonicalizar` (de `assinador_local.py`): a canonicalização é a mesma nos dois perfis.
 - `carregar_certificado` (de `assinador_local.py`): abrir um PKCS#12 e checar
   validade não depende de qual hash vai assinar depois — mesmo código, sem
   duplicação.
@@ -33,7 +34,7 @@ import base64
 
 from erpnext_brasil.fiscal.documento.xml_seguro import ler_xml
 from erpnext_brasil.folha.esocial_assinatura import AssinaturaInvalida, MaterialAssinatura, montar_signed_info
-from erpnext_brasil.integracao.assinador_local import carregar_certificado
+from erpnext_brasil.integracao.assinador_local import canonicalizar, carregar_certificado
 
 __all__ = ["AssinadorLocalEsocial", "carregar_certificado"]
 
@@ -54,19 +55,18 @@ class AssinadorLocalEsocial:
 		from cryptography.hazmat.primitives import hashes
 		from cryptography.hazmat.primitives.asymmetric import padding
 		from cryptography.hazmat.primitives.serialization import Encoding
-		from lxml import etree
 
 		raiz = ler_xml(xml)
 		alvo = self._localizar(raiz, id_elemento)
 
 		# C14N 1.0 sem comentários, não exclusive — mesma canonicalização da NF-e,
 		# confirmado como igual entre os dois perfis (ver esocial_assinatura.py).
-		canonicalizado = etree.tostring(alvo, method="c14n", exclusive=False, with_comments=False)
+		canonicalizado = canonicalizar(alvo)
 
 		digest = self._digest(canonicalizado, hashes)
 
 		signed_info = montar_signed_info(id_elemento, digest)
-		xml_signed_info = self._signed_info_xml(signed_info, etree)
+		xml_signed_info = self._signed_info_xml(signed_info)
 
 		assinatura = self._chave.sign(xml_signed_info, padding.PKCS1v15(), hashes.SHA256())
 
@@ -97,10 +97,8 @@ class AssinadorLocalEsocial:
 		)
 
 	@staticmethod
-	def _signed_info_xml(signed_info: dict, etree) -> bytes:
+	def _signed_info_xml(signed_info: dict) -> bytes:
 		from erpnext_brasil.fiscal.documento.serializacao import para_xml
 
 		texto = para_xml(signed_info, namespace="http://www.w3.org/2000/09/xmldsig#")
-		elemento = ler_xml(texto.encode("utf-8"))
-
-		return etree.tostring(elemento, method="c14n", exclusive=False, with_comments=False)
+		return canonicalizar(ler_xml(texto.encode("utf-8")))

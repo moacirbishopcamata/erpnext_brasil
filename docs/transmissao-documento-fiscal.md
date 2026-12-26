@@ -182,6 +182,11 @@ quem monta XML não precisa saber de chave privada. Os imports das bibliotecas f
 - **SHA-1, não SHA-256.** Obsoleto em geral, mas é o que o layout manda; trocar gera
   rejeição.
 - **C14N 1.0 sem comentários**, não exclusive.
+- **O elemento é relido como raiz antes de canonicalizar** (`canonicalizar`, em `assinador_local.py`). Chamado direto num
+  elemento interno, o `lxml` escreve `xmlns=""` a partir do terceiro nível, e o digest sai errado. Até a 0.248.0 era assim
+  em **toda** NF-e, NFC-e, CT-e, MDF-e e evento do eSocial: a assinatura não conferiria. Os testes usavam um XML raso e
+  refaziam a conta com a mesma chamada. Achado em 2026-12-26 ao conferir a DPS com a biblioteca padrão do Python e com o
+  `SignedXml` do .NET.
 - O que se assina é o **`SignedInfo` canonicalizado**, não o documento.
 - O serializador emite atributos já na **forma canônica** — aspas duplas com `&quot;`, e
   não a troca de delimitador que `quoteattr` faria. É XML válido nos dois casos, mas sair
