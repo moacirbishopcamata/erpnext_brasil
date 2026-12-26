@@ -1153,5 +1153,6 @@ Ver [`nfse-estado.md`](nfse-estado.md) e [`nfse-fontes.md`](nfse-fontes.md).
   não consulta. O mesmo vale para a inscrição municipal do prestador (`E0116` e `E0120`).
 - 🟡 **Boa Esperança do Norte/MT (`5101837`) é recusado:** o Anexo A v1.00 não traz o município.
 - 🟡 **A conversão dos anexos da NFS-e não roda no CI:** depende de `ANEXOS_NFSE_DIR`. O CI confere só o hash dos CSV.
-- 🟡 **A Resolução CGSN nº 191/2026 foi lida em cópia não oficial**, confirmada por notícia da Receita Federal.
+- 🟡 **Não se sabe se Porto Velho está parametrizado na Produção Restrita** da NFS-e. Sem isso, o teste pode ser recusado por
+  convênio ou cadastro, sem erro do app. A API que responde exige certificado digital.
 - 🟡 **A conformidade ao XSD não roda no CI:** depende de `XSD_NFSE_DIR`.

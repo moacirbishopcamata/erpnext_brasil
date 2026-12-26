@@ -17,7 +17,8 @@ homologação.
 | Os demais, em outro município | não se sabe | recusa; emite se a empresa declarar o emissor nacional no campo **Emissor da NFS-e** |
 
 A regra está em `fiscal/documento/caminho_nfse.py`, e as fontes em [nfse-fontes.md](nfse-fontes.md). A Resolução CGSN nº
-191/2026 foi lida em cópia não oficial, confirmada por notícia da Receita Federal; o original no DOU não foi aberto.
+191/2026 foi lida no DOU de 10/08/2026. O que o ambiente de teste exige está em
+[nfse-fontes.md](nfse-fontes.md#o-ambiente-de-teste-e-o-que-ele-exige-tarefa-17-2026-12-26).
 
 | Parte | Versão | Seção |
 |---|---|---|

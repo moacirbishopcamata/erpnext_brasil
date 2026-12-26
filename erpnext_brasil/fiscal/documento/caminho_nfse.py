@@ -7,13 +7,12 @@ Emitir pelo caminho errado não é detalhe: desde 01/11/2026 o ambiente nacional
 Simples gerada pelo sistema da prefeitura, e o emissor nacional barra a competência antiga de município com sistema
 próprio. Por isso a dúvida é uma resposta (`DESCONHECIDO`), e quem emite recusa.
 
-As regras, e de onde vêm (lidas em 2026-12-23; ver `docs/nfse-fontes.md`)
+As regras, e de onde vêm (lidas em 2026-12-23 e 2026-12-26; ver `docs/nfse-fontes.md`)
 -------------------------------------------------------------------------
 1. **ME e EPP do Simples, competência a partir de 01/11/2026: nacional**, tenha ou não o município sistema próprio.
    Resolução CGSN nº 191/2026, art. 1º (nova redação do art. 59, § 1º, da Resolução CGSN nº 140/2018) e art. 3º, I.
-   Texto integral lido numa cópia do sistema Normas da Receita hospedada pelo governo do DF, que se declara não
-   oficial; **o original no DOU de 10/08/2026 não foi aberto**. A notícia da Receita Federal de 14/08/2026, primária,
-   confirma a obrigação e a data.
+   Texto integral lido em 2026-12-26 na página da Imprensa Nacional (DOU de 10/08/2026, edição 149-A, seção 1 Extra A,
+   página 8). As Resoluções seguintes, até a nº 199, não mudam a data.
 2. **Quem excedeu o sublimite também**: § 1º-A, II, do mesmo artigo (impedimento do art. 12 da Resolução nº 140).
 3. **A data que decide é a de competência**, não a de emissão. Notícia do CGNFS-e de 29/10/2026, primária: competência
    anterior a novembro continua no sistema da prefeitura, quando ela tem um.
