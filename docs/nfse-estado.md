@@ -19,6 +19,10 @@ Levantado em 2026-09-06.
 >   regra não sabe; se a contradiz, é recusado ao salvar (código 1106) e de novo na leitura, pela competência.
 > - **Série da DPS** (`br_serie_nfse`): de 1 a 49999 (regra `E0010`), guardada sem zeros à esquerda, porque `1` e
 >   `00001` são a mesma série. Fora da faixa, é recusada (código 1105).
+>
+> **2026-12-26.** A DPS já é montada: `fiscal/documento/dps.py` (documento), `dps_tributos.py` (ISS, federais, carga
+> aproximada, IBS e CBS) e `dps_dados.py` (o que a integração vai preencher). Ver "A montagem da DPS", abaixo. Continuam
+> faltando a assinatura, o transporte e a tela.
 
 ## ⚠️ O achado que muda o desenho
 
@@ -86,6 +90,31 @@ testes de conformidade são pulados, e o CI não os roda.
 
 Foi a fatia escolhida para começar porque é **verificável em fonte primária, pura e base de
 todo o resto**: sem identificador não há consulta, não há evento, não há referência.
+
+## A montagem da DPS
+
+Só o leiaute `1.02`, e só a nota regular emitida pelo próprio prestador, para tomador no Brasil ou não identificado. O que
+exige outro grupo é recusado com mensagem; a lista está em [gaps.md](gaps.md), seção "NFS-e nacional".
+
+Cada recusa que antecipa uma rejeição traz o código do Anexo I v1.02 (`DpsInvalida.regra`). As que mais mudam o que se
+pede ao usuário:
+
+| Regra | O que diz |
+|---|---|
+| `E0121`, `E0128` | o prestador que emite **não** manda nome nem endereço: a Sefin os lê da Receita |
+| `E0855` | IBS e CBS são obrigatórios desde a competência de **01/10/2026** a quem não é do Simples; para o Simples, desde 01/01/2027 |
+| `E0322` | com IBS e CBS, o código NBS passa a ser obrigatório |
+| `E0239`, `E0243` | se o indicador da operação aponta o município do tomador, ele precisa ter endereço |
+| `E0621`, `E0625` | quem apura o ISS pelo Simples só informa alíquota quando há retenção, e de pelo menos 1,8% |
+| `E0712`, `E0713` | só o MEI pode omitir a carga tributária aproximada |
+
+Escolhas do projeto, e não regras: valor zero é recusado (atendimento sem cobrança não gera nota); fração de centavo é
+recusada em vez de arredondada; descrição acima de 2.000 posições é recusada em vez de cortada; o nome do tomador é cortado
+em 150, porque o Anexo I diz 150 e o XSD, 300.
+
+Conferido em 2026-12-26 contra o `DPS_v1.02.xsd` oficial com oito notas (Simples, regime normal com retenções, MEI, imune,
+CNPJ alfanumérico, pessoa física, carga em reais e tomador sem endereço). Sem `XSD_NFSE_DIR`, esse teste é pulado; o CI não
+o roda. **Nenhuma DPS foi transmitida.**
 
 ## Achados do XSD que valem registro
 

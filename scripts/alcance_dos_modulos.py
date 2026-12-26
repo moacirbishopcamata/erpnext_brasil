@@ -57,6 +57,9 @@ PENDENTES = {
 		"a emissão da NFS-e ainda não existe",
 		"openspec/changes/nfse-e-modais-de-transporte",
 		"fiscal.codigos.tabelas_nfse",
+		"fiscal.documento.dps",
+		"fiscal.documento.dps_dados",
+		"fiscal.documento.dps_tributos",
 	),
 	**_familia(
 		"o arquivo da EFD-ICMS/IPI ainda não gera este bloco",

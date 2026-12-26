@@ -1060,7 +1060,8 @@ Ver [`tributacao-do-item.md`](tributacao-do-item.md).
 
 Ver [`nfse-estado.md`](nfse-estado.md) e [`nfse-fontes.md`](nfse-fontes.md).
 
-- 🔴 **Não emite.** Faltam a DPS, a assinatura, o transporte e a tela (change `nfse-e-modais-de-transporte`).
+- 🔴 **Não emite.** A DPS já é montada (0.248.0); faltam a assinatura, o transporte e a tela (change
+  `nfse-e-modais-de-transporte`).
 - 🔴 **Porto Velho, fora do Simples:** o caminho é o municipal, sem manual obtido; a emissão será recusada.
 - 🟡 **Só Porto Velho está mapeado** como município de emissor próprio. Nos outros, quem não é do Simples recebe
   "desconhecido", até a empresa preencher o Emissor da NFS-e.
@@ -1070,7 +1071,14 @@ Ver [`nfse-estado.md`](nfse-estado.md) e [`nfse-fontes.md`](nfse-fontes.md).
   estão embarcadas, e falta fonte para decidir qual vale em cada data. Os anexos I e VII também discordam em `050201` e
   `080101`.
 - 🟡 **O emissor e a série da DPS já são conferidos no cadastro da empresa, mas nada os usa para emitir** (tarefa 4.7).
-- 🟡 **As tabelas oficiais da NFS-e ainda não têm quem as use:** `tabelas_nfse.py` espera a montagem da DPS (tarefa 4.3).
+- 🟡 **A DPS não monta** exportação, obra, evento, imóvel, item 99, diferimento de IBS e CBS (recusados com mensagem), nem
+  substituição, dedução da base, benefício municipal, exigibilidade suspensa e intermediário (sem campo nos dados).
+- 🟡 **Tributação regular de IBS e CBS (`gTribRegular`)** não é montada **nem recusada**: as tabelas importadas não dizem
+  quais classificações a exigem, e a falta só aparece na rejeição `E0965`.
+- 🟡 **Serviço com ISS do município do tomador** exige o endereço dele (`E0241`, item 1), e a tabela que diz quais são não
+  está no app. A falta só aparece na rejeição.
+- 🟡 **Alíquota do ISS fora do Simples** é exigida ou proibida conforme o convênio do município (`E0617` e `E0619`), que o app
+  não consulta. O mesmo vale para a inscrição municipal do prestador (`E0116` e `E0120`).
 - 🟡 **Boa Esperança do Norte/MT (`5101837`) é recusado:** o Anexo A v1.00 não traz o município.
 - 🟡 **A conversão dos anexos da NFS-e não roda no CI:** depende de `ANEXOS_NFSE_DIR`. O CI confere só o hash dos CSV.
 - 🟡 **A Resolução CGSN nº 191/2026 foi lida em cópia não oficial**, confirmada por notícia da Receita Federal.

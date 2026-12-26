@@ -7,7 +7,7 @@ homologado, nem que cobre todos os casos: isso está no documento de cada um e e
 
 | Pacote | Módulos | Ligados | Sem entrada |
 |---|---|---|---|
-| `fiscal/` | 106 | 101 | 5 |
+| `fiscal/` | 109 | 101 | 8 |
 | `contabil/` | 46 | 23 | 23 |
 | `folha/` | 25 | 23 | 2 |
 | `integracao/` | 111 | 109 | 2 |
@@ -42,6 +42,9 @@ homologado, nem que cobre todos os casos: isso está no documento de cada um e e
 | `contabil.reinf_r4020` | não há envio da EFD-Reinf nem retenção entre empresas | `docs/relatorios-obrigatorios.md` |
 | `fiscal.cfop_transporte` | falta o perfil do tomador no cadastro | `docs/cfop-transporte.md` |
 | `fiscal.codigos.tabelas_nfse` | a emissão da NFS-e ainda não existe | `openspec/changes/nfse-e-modais-de-transporte` |
+| `fiscal.documento.dps` | a emissão da NFS-e ainda não existe | `openspec/changes/nfse-e-modais-de-transporte` |
+| `fiscal.documento.dps_dados` | a emissão da NFS-e ainda não existe | `openspec/changes/nfse-e-modais-de-transporte` |
+| `fiscal.documento.dps_tributos` | a emissão da NFS-e ainda não existe | `openspec/changes/nfse-e-modais-de-transporte` |
 | `fiscal.documento.informacoes_adicionais` | recurso pronto sem tela; a change liga | `openspec/changes/alcance-e-conformidade-dos-modulos` |
 | `fiscal.impostos.retencoes` | não há envio da EFD-Reinf nem retenção entre empresas | `docs/relatorios-obrigatorios.md` |
 | `fiscal.precificacao` | não há relatório de margem nem de custo | `docs/precificacao-custos-rastreabilidade.md` |
@@ -90,6 +93,9 @@ homologado, nem que cobre todos os casos: isso está no documento de cada um e e
 | `documento.consulta_nfce` | URL de consulta do QR Code da NFC-e, por UF. | ligado |
 | `documento.danfe_nfce` | O que vai impresso no cupom da NFC-e (DANFE NFC-e), lido do XML da própria nota. | ligado |
 | `documento.devolucao` | A NF-e de devolução que esta empresa emite: o que ela tem de diferente e o que a impede. | ligado |
+| `documento.dps` | Monta a DPS, a declaração que o emissor nacional transforma em NFS-e. | **sem entrada** |
+| `documento.dps_dados` | Os dados de que a DPS da NFS-e nacional é feita, já lidos do cadastro. | **sem entrada** |
+| `documento.dps_tributos` | Os grupos de tributos da DPS: ISSQN, federais, carga aproximada, IBS e CBS. | **sem entrada** |
 | `documento.estado` | Ciclo de vida do documento fiscal — o agregado e suas transições guardadas. | ligado |
 | `documento.evento` | Eventos da NF-e: cancelamento (tpEvento 110111) e carta de correção (tpEvento 110110). | ligado |
 | `documento.evento_cte` | Eventos do CT-e: cancelamento (`tpEvento` 110111, `evCancCTe`), carta de correção (`tpEvento` 110110, `evCCeCTe`), comprovante de entrega (`tpEvento` 110180, `evCECTe`), EPEC (`tpEvento` 110113, `evEPECCTe`), cancelamento do comprovante de entrega (`tpEvento` 110181, `evCancCECTe`), insucesso na entrega (`tpEvento` 110190, `evIECTe`), cancelamento do insucesso na entrega (`tpEvento` 110191, `evCancIECTe`), informações da GTV (`tpEvento` 110170, `evGTV`), prestação do serviço em desacordo (`tpEvento` 610110, `evPrestDesacordo`), seu cancelamento (`tpEvento` 610111, `evCancPrestDesacordo`) e registro multimodal (`tpEvento` 110160, `evRegMultimodal`) — o último dos onze eventos do CT-e v4.00. | ligado |
