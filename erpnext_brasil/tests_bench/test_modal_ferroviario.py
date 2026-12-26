@@ -163,6 +163,33 @@ class TestCteFerroviario(_SemCaminhao, cte.FrappeTestCase):
 
 				self.assertEqual(self._ultimo_numero(), antes, "a recusa consumiu número da série")
 
+	def test_ferrovia_sem_endereco_ou_com_endereco_incompleto_e_nomeada(self):
+		endereco = frappe.db.get_value(
+			"Dynamic Link", {"link_name": FERROVIA, "parenttype": "Address"}, ["name", "parent"], as_dict=True
+		)
+		fatura = self._fatura(**FATURA)
+		antes = self._ultimo_numero()
+
+		for doctype, nome, campo, dado in (
+			("Address", endereco.parent, "br_bairro", "br_bairro"),
+			("Dynamic Link", endereco.name, "link_name", "logradouro"),
+		):
+			with self.subTest(dado):
+				valor = frappe.db.get_value(doctype, nome, campo)
+				self._trocar(endereco.parent, doctype, nome, campo, "")
+
+				try:
+					with self.assertRaisesRegex(CteInvalido, f"{dado}.*Supplier {FERROVIA}"):
+						montar_cte_do_documento(fatura, "homologacao")
+				finally:
+					self._trocar(endereco.parent, doctype, nome, campo, valor)
+
+				self.assertEqual(self._ultimo_numero(), antes, "a recusa consumiu número da série")
+
+	def _trocar(self, endereco, doctype, nome, campo, valor):
+		frappe.db.set_value(doctype, nome, campo, valor, update_modified=False)
+		frappe.clear_document_cache("Address", endereco)
+
 
 class TestMdfeFerroviario(_SemCaminhao, mdfe.FrappeTestCase):
 	def setUp(self):
