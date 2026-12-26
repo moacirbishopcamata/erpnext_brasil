@@ -93,6 +93,35 @@ class TestMetodosChamados(unittest.TestCase):
 		self.assertIn('doc.check_permission("submit")', emissao)
 
 
+class TestSoOUsuarioEmite(unittest.TestCase):
+	"""Nenhum hook, agendamento ou outra operação emite: a obrigação do MDF-e varia por UF e contribuinte."""
+
+	def _citam(self, padrao: str, extensao: str) -> set[str]:
+		return {
+			arquivo.relative_to(RAIZ).as_posix()
+			for arquivo in RAIZ.rglob(f"*.{extensao}")
+			if not arquivo.relative_to(RAIZ).parts[0].startswith("tests")
+			and re.search(padrao, arquivo.read_text(encoding="utf-8"))
+		}
+
+	def test_nenhum_python_do_app_chama_a_emissao(self):
+		"""Procura o nome no texto, e não só a chamada: hook e fila citam o método entre aspas."""
+		self.assertEqual(self._citam(r"\bemitir_mdfe\b", "py"), {"integracao/emissao_mdfe.py"})
+		self.assertEqual(
+			self._citam(r"\btransmitir_mdfe\b", "py"),
+			{"integracao/emissao_mdfe.py", "integracao/transporte_sefaz.py"},
+		)
+
+	def test_na_tela_so_o_botao_com_confirmacao_emite(self):
+		self.assertEqual(self._citam(r"emissao_mdfe\.emitir_mdfe", "js"), {"public/js/emissao_mdfe.js"})
+
+		confirmacao = re.search(r"function confirmar_e_emitir_mdfe\(.*?\n\}", _js(), re.S).group(0)
+		chamadas = re.findall(r"(?<!function )(?<![\w.])emitir_mdfe\(", _js())
+
+		self.assertEqual(len(chamadas), 1)
+		self.assertRegex(confirmacao, r"frappe\.confirm\([\s\S]*\(\) => emitir_mdfe\(frm\)")
+
+
 class TestBotoesPorEstado(unittest.TestCase):
 	def test_so_o_estado_autorizado_oferece_encerrar_e_cancelar(self):
 		"""Teste-âncora. Encerrar ou cancelar fora de "autorizado" é recusa certa da SEFAZ."""

@@ -30,6 +30,7 @@ from erpnext_brasil.fiscal.documento.porta import Autorizacao, RespostaTransmiss
 from erpnext_brasil.integracao.emissao_mdfe import emitir_mdfe
 from erpnext_brasil.tests_bench.test_cfop_sugestao import MATRIZ
 from erpnext_brasil.tests_bench.test_mdfe_documento import CONTADOR, TestMdfeDocumento, apagar_criados
+from erpnext_brasil.tests_bench.test_modal_aquaviario import EMBARQUE
 
 MODULOS_COBERTOS = ("emissao_mdfe", "guarda_de_relogio")
 """Declarados, não inferidos — ver `scripts/cobertura_de_bench.py`."""
@@ -191,6 +192,46 @@ class TestEmissaoMdfe(FrappeTestCase):
 		self.assertEqual(chave, registros[0].chave_acesso)
 		self.assertEqual(len(chave), 44)
 		self.assertEqual(protocolo, PROTOCOLO)
+
+	def test_despachar_a_carga_por_rio_nao_emite_ate_o_usuario_pedir(self):
+		"""Tarefa 9.1 de `nfse-e-modais-de-transporte`: a obrigação varia por UF, então quem decide é o usuário.
+
+		O despacho é o envio do `Shipment` e a mudança de situação dele. Pedir a emissão no fim prova que o
+		embarque era emissível: sem isso, o teste passaria com um embarque que ninguém conseguiria emitir.
+		"""
+		TransporteFalso.resposta = "autorizado"
+		shipment = self._shipment(
+			**EMBARQUE,
+			pickup_date=frappe.utils.today(),
+			pickup_from="08:00:00",
+			pickup_to="18:00:00",
+			description_of_content="Amostras e insumos de laboratório",
+			value_of_goods=250,
+			shipment_parcel=[{"weight": 12.5, "count": 2}],
+		)
+		numero = frappe.db.get_value("Numeracao Fiscal", CONTADOR, "ultimo_numero")
+
+		shipment.submit()
+		shipment.reload()
+		shipment.tracking_status = "In Progress"
+		shipment.save()
+		frappe.db.commit()
+
+		despachado = frappe.db.get_value(
+			"Shipment",
+			shipment.name,
+			["docstatus", "br_chave_acesso", "br_protocolo_autorizacao"],
+			as_dict=True,
+		)
+		self.assertEqual(despachado.docstatus, 1)
+		self.assertFalse(despachado.br_chave_acesso or despachado.br_protocolo_autorizacao)
+		self.assertEqual((TransporteFalso.chamadas, self._registros(shipment.name)), (0, []))
+		self.assertEqual(frappe.db.get_value("Numeracao Fiscal", CONTADOR, "ultimo_numero"), numero)
+
+		emitir_mdfe("Shipment", shipment.name)
+
+		self.assertEqual(TransporteFalso.chamadas, 1)
+		self.assertEqual([r.situacao for r in self._registros(shipment.name)], ["Autorizado"])
 
 	def test_a_rejeicao_deixa_o_registro_mesmo_apos_o_rollback(self):
 		shipment = self._shipment()

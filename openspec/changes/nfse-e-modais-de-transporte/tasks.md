@@ -58,6 +58,6 @@
 
 ## 9. Fechamento
 
-- [ ] 9.1 Garantir por teste que despacho de armazém não emite MDF-e (a emissão só por ação do usuário) — verificar com teste que despacha uma carga por rota fluvial e confere que nenhum MDF-e foi criado.
+- [x] 9.1 (feito em 2026-12-26: teste de bench em `test_emissao_mdfe.py`, com o `Shipment` aquaviário enviado, em PostgreSQL e MariaDB, e guarda estática em `test_botoes_mdfe.py`; o despacho do `sus_brasil` ainda não existe, ver `docs/gaps.md`) Garantir por teste que despacho de armazém não emite MDF-e (a emissão só por ação do usuário) — verificar com teste que despacha uma carga por rota fluvial e confere que nenhum MDF-e foi criado.
 - [ ] 9.2 Atualizar `docs/nfse-estado.md` (premissa de 2026-09 superada pela Resolução CGSN nº 191), `docs/mdfe-estado.md`, `docs/cte-estado.md`, `docs/gaps.md`, `docs/README.md` e `CLAUDE.md` — verificar com `ruff` limpo, suíte pura verde e links conferidos por script.
 - [ ] 9.3 Rodar `python scripts/cobertura_de_bench.py` e os testes de bench dos módulos novos, e registrar que nenhuma autorização real foi feita sem certificado A1 e ambiente de teste — verificar pela saída anexada ao documento de estado.

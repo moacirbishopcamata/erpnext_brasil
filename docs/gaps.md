@@ -934,6 +934,8 @@ certo por estado. `cte_extracao` e `mapeamento_cte` deixaram de ser órfãos na 
 - 🟡 **Ferroviário: tráfego mútuo por fonte secundária** (2026-12-26). As regras G029 a G032 vêm de transcrição do MOC, não do manual
   oficial. A chave do CT-e de origem é conferida por formato, modelo e dígito, sem consulta à SEFAZ. As siglas das estações não
   são conferidas com tabela nenhuma.
+- 🟡 **Despacho de armazém: provado só no `Shipment`** (2026-12-26). O teste envia um embarque fluvial e confere que nenhum MDF-e
+  sai. O despacho por rota do `sus_brasil` ainda não foi escrito: quando existir, precisa de teste próprio, no app dele.
 - 🟡 **Aquaviário: chave alfanumérica nos contêineres.** `cte_aquaviario.py` ainda recusa a chave de NF-e com CNPJ alfanumérico, que o
   pacote `PL_CTe_400_RTC` já aceita. Não há campo na tela para contêiner, então hoje ninguém chega a essa recusa.
 - 🟡 **CT-e e MDF-e saem sem QR Code** (visto em 2026-12-26). `infCTeSupl` e `infMDFeSupl` são opcionais no esquema, e nenhum
