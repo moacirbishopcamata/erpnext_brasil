@@ -55,7 +55,9 @@ QUEDA = DesfechoIncerto("A conexão com a Sefin caiu depois do envio")
 JUSTIFICATIVA = "Valor do serviço digitado errado"
 
 
-class TestCancelamentoNfse(emissao.ComNfse):
+class ComCancelamento(emissao.ComNfse):
+	"""A nota autorizada e o pedido de cancelamento. Serve também à situação que a tela lê."""
+
 	def setUp(self):
 		super().setUp()
 
@@ -116,6 +118,8 @@ class TestCancelamentoNfse(emissao.ComNfse):
 				"Evento Nfse", {"documento": fatura}, ["*"], order_by="creation asc, name asc"
 			)
 
+
+class TestCancelamentoNfse(ComCancelamento):
 	# ------------------------------------------------------------------ permissão
 
 	def test_sem_papel_nada_e_lido_nem_enviado(self):

@@ -48,6 +48,7 @@ SO_LEITURA = {
 	"resumo_de_pendencias",
 	"simular_split",
 	"situacao_fiscal",
+	"situacao_nfse",
 	"verificar_prontidao_efd",
 }
 """Os que não gravam nem transmitem nada, e por isso podem aceitar `GET`."""

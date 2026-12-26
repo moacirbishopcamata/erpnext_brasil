@@ -40,6 +40,7 @@ from erpnext_brasil.fiscal.documento.situacao_fiscal import (
 	situacao_do_documento,
 )
 from erpnext_brasil.integracao.fila_fiscal import esta_na_fila
+from erpnext_brasil.integracao.nfse_da_fatura import e_de_servico
 
 __all__ = ["contingencia_do_documento", "ler_situacao", "registros_do_documento", "situacao_fiscal"]
 
@@ -129,4 +130,6 @@ def situacao_fiscal(doctype: str, name: str, familia: str = FAMILIA_NFE) -> dict
 		"em_fila": esta_na_fila(doctype, name),
 		# Também não é situação fiscal: a nota off-line vale desde a emissão, e falta a autorização.
 		"contingencia": contingencia,
+		# A tela da NF-e se cala: a nota desta fatura é a NFS-e, de `situacao_nfse`.
+		"de_servico": doctype == "Sales Invoice" and e_de_servico(name),
 	}

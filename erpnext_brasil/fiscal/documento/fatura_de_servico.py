@@ -136,6 +136,15 @@ def servico_unico(linhas: Sequence[LinhaDeServico]) -> LinhaDeServico:
 	return primeira
 
 
+def so_tem_servicos(itens: Sequence[tuple[bool, str]]) -> bool:
+	"""`itens`: se é de estoque, e o código de tributação nacional.
+
+	Basta um item com o código: o que falta nos outros é dito pela emissão. Sem código nenhum não dá para saber, porque
+	o cadastro do ERPNext também tem mercadoria fora do estoque.
+	"""
+	return any(codigo for _estoque, codigo in itens) and not any(estoque for estoque, _codigo in itens)
+
+
 def discriminacao(linhas: Sequence[LinhaDeServico]) -> str:
 	"""Um item por linha, com a quantidade quando ela não é 1."""
 	return "\n".join(

@@ -27,11 +27,12 @@ jinja = {"methods": ["erpnext_brasil.integracao.cupom_nfce.cupom_da_venda"]}
 # `doctype_js` em vez de `app_include_js` para o botão de emissão: ele só faz sentido num
 # DocType, e carregar em toda página do Desk seria peso morto em 99% das telas.
 doctype_js = {
-	# Dois arquivos na mesma tela: a fatura comum emite NF-e, a de transporte (com
-	# `br_natureza_transporte`) emite CT-e. Cada um se cala na fatura do outro.
+	# Três arquivos na mesma tela: a fatura comum emite NF-e, a de transporte (com
+	# `br_natureza_transporte`) emite CT-e, e a de serviços, NFS-e. Cada um se cala na fatura do outro.
 	"Sales Invoice": [
 		"public/js/emissao_nfe.js",
 		"public/js/emissao_cte.js",
+		"public/js/emissao_nfse.js",
 		# Simulação do split payment: só consulta, em qualquer fatura salva.
 		"public/js/split_payment.js",
 	],

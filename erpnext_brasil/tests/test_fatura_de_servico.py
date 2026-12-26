@@ -28,6 +28,7 @@ from erpnext_brasil.fiscal.documento.fatura_de_servico import (
 	discriminacao,
 	edicao_do_indicador,
 	servico_unico,
+	so_tem_servicos,
 )
 
 CONSULTA = LinhaDeServico("CONS", "Consulta", D(1), "040101", "001", "123012200", "030102", "000", "000001")
@@ -60,6 +61,20 @@ class TestServicoUnico(unittest.TestCase):
 
 		with self.assertRaisesRegex(DpsInvalida, "não tem itens"):
 			servico_unico([])
+
+
+class TestSoTemServicos(unittest.TestCase):
+	def test_decide_pelo_cadastro_dos_itens(self):
+		for itens, esperado in (
+			([(False, "040101")], True),
+			([(False, "040101"), (False, "")], True),
+			([(False, "")], False),
+			([(False, "040101"), (True, "")], False),
+			([(True, "040101")], False),
+			([], False),
+		):
+			with self.subTest(itens=itens):
+				self.assertIs(so_tem_servicos(itens), esperado)
 
 
 class TestDiscriminacao(unittest.TestCase):

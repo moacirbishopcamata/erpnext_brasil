@@ -1,17 +1,41 @@
 # Copyright (c) 2026, ERPNext Brasil contributors
 # License: MIT. See license.txt
 
-"""O que acontece com a NFS-e quando a `Sales Invoice` dela é cancelada. A corrigida é de `documento_corrigido`.
+"""O que a `Sales Invoice` diz da NFS-e: se é fatura de serviços, e o aviso quando é cancelada com a nota valendo.
 
-Ligado por `hooks.py` a toda fatura. Não transmite nada, e por isso não importa a emissão nem o cancelamento.
+O aviso é ligado por `hooks.py` a toda fatura. A corrigida é de `documento_corrigido`. Não transmite nada, e por isso não importa a emissão nem o cancelamento.
 """
 
 import frappe
 from frappe import _
 
 from erpnext_brasil.fiscal.documento.desfecho_nfse import SITUACAO_AUTORIZADA, SITUACAO_PENDENTE
+from erpnext_brasil.fiscal.documento.fatura_de_servico import so_tem_servicos
 
-__all__ = ["avisar_nota_autorizada"]
+__all__ = ["avisar_nota_autorizada", "e_de_servico"]
+
+_NAO_EMITEM_NFSE = ("is_return", "is_consolidated", "br_natureza_transporte")
+
+
+def e_de_servico(name: str) -> bool:
+	"""A fatura sai em NFS-e, e não em NF-e? Só escolhe o botão; quem recusa é a emissão."""
+	fatura = frappe.db.get_value("Sales Invoice", name, _NAO_EMITEM_NFSE, as_dict=True)
+
+	if not fatura or any(fatura.values()):
+		return False
+
+	itens = frappe.get_all(
+		"Sales Invoice Item",
+		{"parenttype": "Sales Invoice", "parent": name},
+		pluck="item_code",
+		distinct=True,
+	)
+	cadastros = [
+		frappe.get_cached_value("Item", item, ("is_stock_item", "br_codigo_tributacao_nacional"))
+		for item in itens
+	]
+
+	return so_tem_servicos([(bool(estoque), codigo or "") for estoque, codigo in filter(None, cadastros)])
 
 
 def avisar_nota_autorizada(doc, method=None) -> None:

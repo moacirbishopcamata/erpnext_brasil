@@ -145,6 +145,16 @@ function montar_area_fiscal(frm, situacao) {
 		return;
 	}
 
+	// A fatura de serviços sai em NFS-e (`emissao_nfse.js`). Aqui só resta a NF-e que já existir ou puder existir.
+	if (
+		situacao.de_servico &&
+		!situacao.emitido &&
+		!situacao.em_fila &&
+		situacao.situacao !== "Pendente"
+	) {
+		return;
+	}
+
 	// Posições 21-22 da chave: o modelo. 65 é a NFC-e do caixa.
 	const nfce = (situacao.chave_acesso || "").slice(20, 22) === "65";
 

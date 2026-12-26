@@ -7,10 +7,10 @@ homologado, nem que cobre todos os casos: isso está no documento de cada um e e
 
 | Pacote | Módulos | Ligados | Sem entrada |
 |---|---|---|---|
-| `fiscal/` | 115 | 110 | 5 |
+| `fiscal/` | 116 | 112 | 4 |
 | `contabil/` | 46 | 23 | 23 |
 | `folha/` | 25 | 23 | 2 |
-| `integracao/` | 118 | 111 | 7 |
+| `integracao/` | 119 | 117 | 2 |
 | `setup/` | 14 | 13 | 1 |
 
 ## Sem entrada
@@ -42,18 +42,12 @@ homologado, nem que cobre todos os casos: isso está no documento de cada um e e
 | `contabil.reinf_r4020` | não há envio da EFD-Reinf nem retenção entre empresas | `docs/relatorios-obrigatorios.md` |
 | `fiscal.cfop_transporte` | falta o perfil do tomador no cadastro | `docs/cfop-transporte.md` |
 | `fiscal.documento.informacoes_adicionais` | recurso pronto sem tela; a change liga | `openspec/changes/alcance-e-conformidade-dos-modulos` |
-| `fiscal.documento.sefin_nacional` | a NFS-e é emitida e cancelada por método, sem botão na fatura; a tarefa 4.9 liga | `openspec/changes/nfse-e-modais-de-transporte` |
 | `fiscal.impostos.retencoes` | não há envio da EFD-Reinf nem retenção entre empresas | `docs/relatorios-obrigatorios.md` |
 | `fiscal.precificacao` | não há relatório de margem nem de custo | `docs/precificacao-custos-rastreabilidade.md` |
 | `folha.esocial_s2299` | não há tela de desligamento nem de FGTS rescisório | `docs/rh-estado-esocial.md` |
 | `folha.fgts` | não há tela de desligamento nem de FGTS rescisório | `docs/rh-estado-esocial.md` |
-| `integracao.cancelamento_nfse` | a NFS-e é emitida e cancelada por método, sem botão na fatura; a tarefa 4.9 liga | `openspec/changes/nfse-e-modais-de-transporte` |
 | `integracao.conta_bancaria` | falta o manual de um banco para o campo livre e o arquivo | `docs/boleto.md` |
-| `integracao.dps_documento` | a NFS-e é emitida e cancelada por método, sem botão na fatura; a tarefa 4.9 liga | `openspec/changes/nfse-e-modais-de-transporte` |
-| `integracao.emissao_nfse` | a NFS-e é emitida e cancelada por método, sem botão na fatura; a tarefa 4.9 liga | `openspec/changes/nfse-e-modais-de-transporte` |
 | `integracao.pix` | recurso pronto sem tela; a change liga | `openspec/changes/alcance-e-conformidade-dos-modulos` |
-| `integracao.transmissao_nfse` | a NFS-e é emitida e cancelada por método, sem botão na fatura; a tarefa 4.9 liga | `openspec/changes/nfse-e-modais-de-transporte` |
-| `integracao.transporte_nfse` | a NFS-e é emitida e cancelada por método, sem botão na fatura; a tarefa 4.9 liga | `openspec/changes/nfse-e-modais-de-transporte` |
 | `setup.leituras_do_erpnext` | só o teste de bench o lê: declara os campos do ERPNext que o app usa | `erpnext_brasil/tests_bench/test_leituras_do_erpnext.py` |
 
 ## `fiscal/`
@@ -125,11 +119,12 @@ homologado, nem que cobre todos os casos: isso está no documento de cada um e e
 | `documento.resposta_cte` | Leitura da resposta da autorização síncrona do CT-e (`retCTe`). | ligado |
 | `documento.resposta_mdfe` | Leitura das respostas do MDF-e: recibo do lote, resultado do lote e evento. | ligado |
 | `documento.resposta_sefaz` | Interpretação da resposta de autorização — os dois níveis de `cStat`. | ligado |
-| `documento.sefin_nacional` | O contrato REST da Sefin Nacional: endereços, corpo do envio e leitura das respostas. | **sem entrada** |
+| `documento.sefin_nacional` | O contrato REST da Sefin Nacional: endereços, corpo do envio e leitura das respostas. | ligado |
 | `documento.serializacao` | Converte a árvore de dicionários em XML. | ligado |
 | `documento.situacao_fiscal` | Qual é a situação fiscal de um documento, dado tudo o que já se transmitiu por ele. | ligado |
 | `documento.situacao_icms` | Qual código do ICMS vai no item: CST ou CSOSN, conforme o regime de quem emite. | ligado |
 | `documento.situacao_na_sefaz` | Consulta da situação de um documento pela chave: o pedido e a leitura da resposta, para NF-e, NFC-e, CT-e e MDF-e. | ligado |
+| `documento.situacao_nfse` | O que a tela da fatura mostra da NFS-e e a única ação que cabe em cada estado. | ligado |
 | `documento.soap` | Envelope SOAP 1.2 dos webservices da NF-e. | ligado |
 | `documento.soap_cte` | Envelope SOAP 1.2 da autorização **síncrona** do CT-e (`CTeRecepcaoSincV4`). | ligado |
 | `documento.soap_mdfe` | Envelope SOAP 1.2 do MDF-e: autorização por **lote e recibo**, consulta do recibo e evento. | ligado |
@@ -269,7 +264,7 @@ homologado, nem que cobre todos os casos: isso está no documento de cada um e e
 | `autorizacao_sefaz` | Envio de `transmitir`/`consultar` via `NFeAutorizacao4`/`NfeConsultaProtocolo4`. | ligado |
 | `autorizacao_sefaz_cte` | Envio do CT-e à SEFAZ via `CTeRecepcaoSincV4` — autorização **síncrona e unitária**. | ligado |
 | `autorizacao_sefaz_mdfe` | Envio do MDF-e à SEFAZ: **lote e recibo** (`MDFeRecepcao` + `MDFeRetRecepcao`). | ligado |
-| `cancelamento_nfse` | Cancela a NFS-e autorizada de uma `Sales Invoice` e grava cada pedido em `Evento Nfse`. | **sem entrada** |
+| `cancelamento_nfse` | Cancela a NFS-e autorizada de uma `Sales Invoice` e grava cada pedido em `Evento Nfse`. | ligado |
 | `certificado_a1` | Lê o certificado A1 e o ambiente SEFAZ configurados na `Company`, para alimentar `integracao.transporte_sefaz.TransporteSefaz`. | ligado |
 | `cfop_sugestao` | Sugestão de CFOP em Pedidos de Compra/Venda e Subcontratação. | ligado |
 | `chave_acesso_documento` | Validação do campo `br_chave_acesso` em documentos fiscais. | ligado |
@@ -292,8 +287,8 @@ homologado, nem que cobre todos os casos: isso está no documento de cada um e e
 | `difal` | Leva a alíquota interna do destino à linha da venda, para a apuração calcular o DIFAL. | ligado |
 | `disjuntor_sefaz` | Guarda entre requisições o disjuntor da NFC-e. A regra é de `fiscal/disjuntor.py`. | ligado |
 | `documento` | Aplicação da apuração fiscal aos documentos do ERPNext. | ligado |
-| `documento_corrigido` | O documento que corrige outro (o "Corrigir" do Frappe) e a nota fiscal que o original já tem. | ligado |
-| `dps_documento` | Lê a `Sales Invoice`, a empresa, o cliente e os itens, e devolve os `DadosDps` da NFS-e. | **sem entrada** |
+| `documento_corrigido` | O documento que corrige outro (o "Corrigir" do Frappe) e a nota fiscal que a operação já tem. | ligado |
+| `dps_documento` | Lê a `Sales Invoice`, a empresa, o cliente e os itens, e devolve os `DadosDps` da NFS-e. | ligado |
 | `ecf_dados_empresa` | Monta `IdentificacaoEcf`/`DadosCadastrais` (`contabil/ecf_bloco_0.py`) a partir de `Company`/`Address` — mesmo espírito de `integracao/certificado_a1.py`: dado que já existe cadastrado no ERPNext não deveria ser digitado de novo por quem chama uma função de montagem de arquivo fiscal. | ligado |
 | `ecf_geracao` | Gera o arquivo de importação da ECF de um ano-calendário e o registra no `Arquivo SPED`. | ligado |
 | `efd_apuracao` | Apura o ICMS do período a partir dos documentos e produz o Bloco E do EFD. | ligado |
@@ -307,7 +302,7 @@ homologado, nem que cobre todos os casos: isso está no documento de cada um e e
 | `emissao_mdfe` | Emissão do MDF-e: o adaptador que liga o mapeador, a assinatura e o transporte ao `Shipment`. | ligado |
 | `emissao_nfce` | Emissão on-line da NFC-e de uma venda do caixa. | ligado |
 | `emissao_nfe` | Emissão da NF-e: o método que faltava para tornar a cadeia alcançável. | ligado |
-| `emissao_nfse` | Emite a NFS-e de uma `Sales Invoice` de serviços pelo emissor nacional. | **sem entrada** |
+| `emissao_nfse` | Emite a NFS-e de uma `Sales Invoice` de serviços pelo emissor nacional. | ligado |
 | `emissao_unica` | Um documento fiscal autorizado uma vez só, mesmo que a emissão se repita: NF-e, NFC-e, CT-e e MDF-e. | ligado |
 | `empregador_esocial` | A `Company` vista pelo eSocial: inscrição, ambiente e cadastro que os eventos repetem. | ligado |
 | `ente_publico` | Leva as regras de ente público ao cadastro, à fatura e à NF-e. | ligado |
@@ -348,7 +343,7 @@ homologado, nem que cobre todos os casos: isso está no documento de cada um e e
 | `navegador_estoque` | Dados da tela de navegação pelo endereçamento do estoque. | ligado |
 | `nfce_documento` | Venda do caixa → árvore `NFe` modelo 65. Irmão de `nfe_documento`, de quem reusa emitente e itens. | ligado |
 | `nfe_documento` | Mapeia um documento do ERPNext para a árvore da NF-e. | ligado |
-| `nfse_da_fatura` | O que acontece com a NFS-e quando a `Sales Invoice` dela é cancelada. A corrigida é de `documento_corrigido`. | ligado |
+| `nfse_da_fatura` | O que a `Sales Invoice` diz da NFS-e: se é fatura de serviços, e o aviso quando é cancelada com a nota valendo. | ligado |
 | `notificacao` | Envio de aviso aos responsáveis fiscais — o mecanismo, sem nenhuma regra de negócio. | ligado |
 | `numeracao_fiscal` | Aloca o próximo número de documento fiscal com segurança sob concorrência. | ligado |
 | `partes_da_nota` | Quem está na nota: leitura do cadastro da outra parte e do endereço, dizendo onde falta o dado. | ligado |
@@ -365,14 +360,15 @@ homologado, nem que cobre todos os casos: isso está no documento de cada um e e
 | `seed_codigos` | Criação das listas de códigos normativas como Code List / Common Code. | ligado |
 | `serie_fiscal` | O que aconteceu com cada número de uma série fiscal — lido de `Transmissao Fiscal`. | ligado |
 | `situacao_fiscal` | Lê os `Transmissao Fiscal` de um documento e devolve a situação fiscal dele. | ligado |
+| `situacao_nfse` | A situação da NFS-e de uma `Sales Invoice`, para a tela decidir o botão. Só lê. | ligado |
 | `split_payment` | Lê a nota de venda e devolve a simulação do split payment. Não grava nada. | ligado |
 | `tentativa_fiscal` | A tentativa é gravada **antes** de a requisição sair, e concluída com o que a SEFAZ respondeu. | ligado |
 | `tls_certificado` | Os arquivos PEM do TLS mútuo, com ciclo de vida próprio. | ligado |
 | `transmissao_esocial` | Envio de verdade de `enviarLoteEventos`/`consultarLoteEventos` ao eSocial. | ligado |
 | `transmissao_lote_esocial` | Transmite um `Lote eSocial` do site e grava o que voltou. | ligado |
-| `transmissao_nfse` | Grava cada envio de DPS em `Transmissao Nfse` e garante uma só NFS-e por documento em cada ambiente. | **sem entrada** |
+| `transmissao_nfse` | Grava cada envio de DPS em `Transmissao Nfse` e garante uma só NFS-e por documento em cada ambiente. | ligado |
 | `transporte_esocial` | Monta o `ContextoEsocial` e fala com o eSocial — o elo que faltava na cadeia. | ligado |
-| `transporte_nfse` | Fala com a Sefin Nacional por REST, com o certificado A1 da empresa no TLS mútuo. | **sem entrada** |
+| `transporte_nfse` | Fala com a Sefin Nacional por REST, com o certificado A1 da empresa no TLS mútuo. | ligado |
 | `transporte_pagamento` | Deriva os grupos `transp` e `pag` de um documento do ERPNext. | ligado |
 | `transporte_sefaz` | Implementação de `TransporteFiscal` que fala direto com a SEFAZ. | ligado |
 | `tributacao_sugestao` | Leva à venda a tributação padrão do cadastro do item (`fiscal/tributacao_padrao.py`). | ligado |

@@ -23,7 +23,7 @@ Levantado em 2026-09-06.
 > **2026-12-26.** A DPS já é montada: `fiscal/documento/dps.py` (documento), `dps_tributos.py` (ISS, federais, carga
 > aproximada, IBS e CBS) e `dps_dados.py` (o que a integração vai preencher). Ver "A montagem da DPS", abaixo. A
 > assinatura chegou na 0.249.0 o transporte, na 0.250.0, e o registro dos desfechos, na 0.251.0 (seções abaixo).
-> A 0.252.0 trouxe a emissão pela fatura, e a 0.253.0, o cancelamento. Continua faltando a tela.
+> A 0.252.0 trouxe a emissão pela fatura, a 0.253.0, o cancelamento, e a 0.254.0, a tela.
 
 ## ⚠️ O achado que muda o desenho
 
@@ -229,6 +229,40 @@ Também é só um método do servidor, **sem botão** (tarefa 4.9). Exige a perm
 
 Provado em 2026-12-26 no bench, em PostgreSQL e em MariaDB, com a Sefin simulada e cada pedido conferido no esquema oficial
 (`tests_bench/test_cancelamento_nfse.py`). **A Sefin não foi chamada.**
+
+## A tela na fatura
+
+`public/js/emissao_nfse.js` desenha, e o servidor escolhe o botão (`integracao/situacao_nfse.py`, com a regra em
+`fiscal/documento/situacao_nfse.py`). Há uma ação por vez, no menu **Brasil**, e a situação fica na faixa do topo.
+
+| Situação | Fatura enviada | Fatura cancelada |
+|---|---|---|
+| Não emitida, Rejeitada, Não Processada | Emitir NFS-e | nenhum botão |
+| Pendente | Retomar NFS-e | Retomar NFS-e |
+| Autorizada | Cancelar NFS-e | Cancelar NFS-e |
+| Cancelada | nenhum botão: corrija a fatura | nenhum botão |
+
+- **Fatura de serviços** é a que só tem itens fora do estoque e ao menos um com o código de tributação nacional. Nela, a tela da
+  NF-e não oferece emitir.
+- **O que impede a emissão** aparece na faixa, no lugar do botão: a nota da fatura original ou uma NF-e sem resposta.
+- **O cancelamento sem resposta** reabre o diálogo com o motivo e a justificativa já enviados.
+- A tela é recarregada também quando a operação falha, e mostra o que ficou gravado.
+
+**Conferido à mão em 2026-12-26**, no navegador, com o Frappe 16 em PostgreSQL e a Sefin simulada no servidor:
+
+| Passo | O que a tela mostrou |
+|---|---|
+| Fatura de serviços aberta | só "Emitir NFS-e"; nenhum botão de NF-e |
+| Emitir, com recusa | a mensagem da Sefin, na faixa laranja; "Emitir NFS-e" de novo |
+| Emitir, com queda da conexão | "Pendente" e "Retomar NFS-e" |
+| Retomar | a pergunta avisa que consulta antes; "Autorizada" e "Cancelar NFS-e" |
+| Cancelar, com queda da conexão | pedido sem resposta na faixa; o diálogo volta preenchido |
+| Cancelar de novo | "Cancelada", só com "Ver a NFS-e" |
+| Outra fatura: autorizar e cancelar a fatura | o aviso de que a nota continua valendo, e "Cancelar NFS-e" |
+| Cancelar a nota pela fatura cancelada | "Cancelada" |
+
+A conferência mudou a tela: a situação estava nos indicadores do painel, que o Frappe 16 deixa na aba de conexões. O texto
+laranja da fatura cancelada entrou depois dela e só foi provado no Node (`tests/test_botoes_nfse.py`).
 
 ## Achados do XSD que valem registro
 

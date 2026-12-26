@@ -54,16 +54,6 @@ PENDENTES = {
 		"integracao.pix",
 	),
 	**_familia(
-		"a NFS-e é emitida e cancelada por método, sem botão na fatura; a tarefa 4.9 liga",
-		"openspec/changes/nfse-e-modais-de-transporte",
-		"fiscal.documento.sefin_nacional",
-		"integracao.cancelamento_nfse",
-		"integracao.dps_documento",
-		"integracao.emissao_nfse",
-		"integracao.transmissao_nfse",
-		"integracao.transporte_nfse",
-	),
-	**_familia(
 		"o arquivo da EFD-ICMS/IPI ainda não gera este bloco",
 		_OBRIGATORIOS,
 		"contabil.efd_bloco_d",
