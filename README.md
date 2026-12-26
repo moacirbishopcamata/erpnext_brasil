@@ -448,7 +448,7 @@ declarando o nível de confiança quando a fonte é secundária. Alguns pontos d
 | [atualizacao-do-bench-2026-10-26.md](docs/atualizacao-do-bench-2026-10-26.md) | Bench-16 atualizado para Frappe 16.53 / ERPNext 16.52: CVE, backup, como voltar e testes |
 
 O planejamento de mudanças grandes vive em `openspec/changes/` (propostas, specs, design e tarefas em pt-BR). Em
-aberto: `nfse-e-modais-de-transporte`, `emitir-nfce-do-pos`, `chantilly-monitor-de-recursos`,
+aberto: `emitir-nfce-do-pos`, `chantilly-monitor-de-recursos`,
 entre outras; `openspec list` mostra o progresso de cada uma. As concluídas, e o Laboratório SUS (suspenso), estão em
 `openspec/changes/archive/`.
 
