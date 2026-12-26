@@ -129,7 +129,16 @@ class TestBotoesFiscais(unittest.TestCase):
 	def test_so_aparece_em_documento_efetivado(self):
 		"""Rascunho não tem NF-e a emitir: o número seria consumido por algo que ainda
 		pode mudar."""
-		self.assertIn("docstatus !== 1", self._refresh())
+		self.assertIn("docstatus === 0", self._refresh())
+
+	def test_o_cancelado_so_resolve_a_nota_que_existe(self):
+		"""A nota sobrevive ao cancelamento da fatura: sem botão, não haveria onde cancelá-la. Nota nova, não."""
+		area = self._area_fiscal()
+		cancelado = area.index("docstatus === 2")
+
+		self.assertLess(cancelado, area.index("Emitir NF-e"))
+		self.assertLess(cancelado, area.index("Cancelar NF-e"))
+		self.assertIn("Retomar NF-e", area)
 
 	def _area_fiscal(self) -> str:
 		return _sem_comentarios(_bloco(self._fonte(), "function montar_area_fiscal"))
@@ -272,7 +281,7 @@ class TestBotoesFiscaisDoCte(unittest.TestCase):
 
 		self.assertIn("br_natureza_transporte", nfe)
 		self.assertIn("!frm.doc.br_natureza_transporte", self._refresh())
-		self.assertIn("docstatus !== 1", self._refresh())
+		self.assertIn("docstatus === 0", self._refresh())
 
 	def test_os_dois_arquivos_estao_ligados_na_fatura(self):
 		from erpnext_brasil import hooks

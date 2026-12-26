@@ -20,6 +20,9 @@
  *   encerrado, cancelado,
  *   denegado                → nada (a SEFAZ recusaria)
  *
+ * Do `Shipment` cancelado, o manifesto continua valendo: ele oferece os mesmos botões, menos a emissão de um novo
+ * (`ACOES_DO_CANCELADO_MDFE`).
+ *
  * O que NÃO tem botão aqui
  * ------------------------
  * Condutor, inclusão de DF-e, pagamento e confirmação de serviço existem no domínio, mas não têm
@@ -54,7 +57,13 @@ const ACOES_POR_ESTADO_MDFE = {
 	Autorizado: ["encerrar", "cancelar"],
 };
 
+const ACOES_DO_CANCELADO_MDFE = {
+	Pendente: ["retomar"],
+	Autorizado: ["encerrar", "cancelar"],
+};
+
 const BOTOES_MDFE = {
+	retomar: { rotulo: __("Retomar MDF-e"), acao: confirmar_e_emitir_mdfe },
 	emitir: { rotulo: __("Emitir MDF-e"), acao: confirmar_e_emitir_mdfe },
 	encerrar: { rotulo: __("Encerrar MDF-e"), acao: confirmar_e_encerrar_mdfe },
 	cancelar: { rotulo: __("Cancelar MDF-e"), acao: pedir_justificativa_e_cancelar_mdfe },
@@ -63,7 +72,7 @@ const BOTOES_MDFE = {
 frappe.ui.form.on("Shipment", {
 	refresh(frm) {
 		// Rascunho não tem manifesto a emitir.
-		if (frm.doc.docstatus !== 1) {
+		if (frm.doc.docstatus === 0) {
 			return;
 		}
 
@@ -92,7 +101,9 @@ function montar_area_mdfe(frm, estado) {
 		nome === "Encerrado" ? "blue" : COR_DA_SITUACAO_MDFE[estado.situacao] || "gray",
 	);
 
-	(ACOES_POR_ESTADO_MDFE[nome] || []).forEach((chave) => {
+	const acoes = frm.doc.docstatus === 2 ? ACOES_DO_CANCELADO_MDFE : ACOES_POR_ESTADO_MDFE;
+
+	(acoes[nome] || []).forEach((chave) => {
 		const botao = BOTOES_MDFE[chave];
 
 		frm.add_custom_button(botao.rotulo, () => botao.acao(frm), __("Brasil"));

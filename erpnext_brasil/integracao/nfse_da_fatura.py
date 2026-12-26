@@ -1,7 +1,7 @@
 # Copyright (c) 2026, ERPNext Brasil contributors
 # License: MIT. See license.txt
 
-"""O que acontece com a NFS-e quando a `Sales Invoice` dela é cancelada ou corrigida.
+"""O que acontece com a NFS-e quando a `Sales Invoice` dela é cancelada. A corrigida é de `documento_corrigido`.
 
 Ligado por `hooks.py` a toda fatura. Não transmite nada, e por isso não importa a emissão nem o cancelamento.
 """
@@ -11,7 +11,7 @@ from frappe import _
 
 from erpnext_brasil.fiscal.documento.desfecho_nfse import SITUACAO_AUTORIZADA, SITUACAO_PENDENTE
 
-__all__ = ["avisar_nota_autorizada", "limpar_nota_da_fatura_corrigida"]
+__all__ = ["avisar_nota_autorizada"]
 
 
 def avisar_nota_autorizada(doc, method=None) -> None:
@@ -35,10 +35,3 @@ def avisar_nota_autorizada(doc, method=None) -> None:
 			title=_("NFS-e não cancelada"),
 			indicator="orange",
 		)
-
-
-def limpar_nota_da_fatura_corrigida(doc, method=None) -> None:
-	"""`before_insert` da fatura. O "Corrigir" do Frappe copia até os campos `no_copy`, e a nota é da fatura antiga."""
-	if doc.get("amended_from"):
-		doc.br_numero_dps = ""
-		doc.br_chave_nfse = ""

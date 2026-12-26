@@ -238,9 +238,12 @@ doc_events["Journal Entry"] = {
 	"validate": "erpnext_brasil.integracao.ente_publico.conferir_naturezas_do_lancamento"
 }
 
-doc_events["Sales Invoice"]["before_insert"] = (
-	"erpnext_brasil.integracao.nfse_da_fatura.limpar_nota_da_fatura_corrigida"
-)
+# Todo documento que emite nota: o "Corrigir" copia até os campos `no_copy`.
+for _doctype in ("Sales Invoice", "POS Invoice", "Delivery Note", "Purchase Invoice", "Shipment"):
+	doc_events.setdefault(_doctype, {})["before_insert"] = (
+		"erpnext_brasil.integracao.documento_corrigido.limpar_nota_da_original"
+	)
+
 doc_events["Sales Invoice"]["on_cancel"] = "erpnext_brasil.integracao.nfse_da_fatura.avisar_nota_autorizada"
 
 for _doctype in ("Sales Order", "Purchase Order"):

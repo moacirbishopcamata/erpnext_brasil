@@ -223,7 +223,8 @@ Também é só um método do servidor, **sem botão** (tarefa 4.9). Exige a perm
   achado, o pedido fica Pendente.
 - **Repetir um pedido Pendente** consulta antes, e reenvia o **mesmo** pedido, com o motivo e a justificativa originais.
 - **Cancelar a fatura não cancela a nota**: o sistema avisa. A nota pode ser cancelada antes ou depois da fatura.
-- **A fatura corrigida** nasce sem o número e a chave da antiga, e só emite depois de a nota antiga ser cancelada.
+- **A fatura corrigida** nasce sem o número e a chave da antiga, e só emite depois de a nota antiga ser cancelada, seja
+  ela NFS-e, NF-e ou NFC-e ([a regra](idempotencia-das-emissoes.md#o-documento-corrigido)).
 - **O prazo** é de cada município, e só a Sefin o confere.
 
 Provado em 2026-12-26 no bench, em PostgreSQL e em MariaDB, com a Sefin simulada e cada pedido conferido no esquema oficial

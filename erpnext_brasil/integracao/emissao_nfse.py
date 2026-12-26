@@ -30,11 +30,13 @@ from erpnext_brasil.fiscal.documento.desfecho_nfse import (
 )
 from erpnext_brasil.fiscal.documento.dps import assinar_dps, montar_dps
 from erpnext_brasil.fiscal.documento.numeracao import MODELO_DPS
+from erpnext_brasil.fiscal.documento.situacao_fiscal import FAMILIA_NFE
 from erpnext_brasil.integracao.assinador_local import AssinadorLocal
 from erpnext_brasil.integracao.certificado_a1 import (
 	ambiente_sefaz_da_empresa,
 	carregar_certificado_da_empresa,
 )
+from erpnext_brasil.integracao.documento_corrigido import impedimento_da_original
 from erpnext_brasil.integracao.dps_documento import dados_da_dps
 from erpnext_brasil.integracao.emissao_nfe import recusar_consolidada
 from erpnext_brasil.integracao.guarda_de_relogio import garantir_relogio_confiavel
@@ -146,21 +148,10 @@ def _recusar_segunda_nota(doc, ambiente: str) -> None:
 			_("A NFS-e de {0} foi cancelada. Cancele a fatura, corrija-a e emita pela nova.").format(doc.name)
 		)
 
-	original = doc.get("amended_from")
+	impedimento = impedimento_da_original(doc, FAMILIA_NFE, ambiente)
 
-	while original:
-		anterior = frappe.get_doc(DOCTYPE, original)
-
-		if registro_da_nota(anterior, ambiente, SITUACAO_AUTORIZADA) or registro_da_nota(
-			anterior, ambiente, SITUACAO_PENDENTE
-		):
-			_nao_emite(
-				_("{0} corrige {1}, cuja NFS-e não foi cancelada. Cancele a nota de {1} antes.").format(
-					doc.name, original
-				)
-			)
-
-		original = anterior.get("amended_from")
+	if impedimento:
+		_nao_emite(impedimento)
 
 
 def _nao_emite(mensagem: str) -> None:

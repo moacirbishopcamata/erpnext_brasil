@@ -49,8 +49,9 @@ const COR_DA_SITUACAO_CTE = {
 
 frappe.ui.form.on("Sales Invoice", {
 	refresh(frm) {
-		// Rascunho não tem CT-e a emitir, e fatura comum não é de transporte.
-		if (frm.doc.docstatus !== 1 || !frm.doc.br_natureza_transporte) {
+		// Rascunho não tem CT-e a emitir, e fatura comum não é de transporte. A cancelada mostra: o CT-e dela continua
+		// valendo até ser cancelado na SEFAZ.
+		if (frm.doc.docstatus === 0 || !frm.doc.br_natureza_transporte) {
 			return;
 		}
 
@@ -81,6 +82,19 @@ function montar_area_cte(frm, situacao) {
 
 	// Denegado conta como existente: o número foi consumido e reemitir com ele é rejeição certa.
 	if (!situacao.emitido) {
+		// Cancelada, não emite CT-e novo: só se descobre o desfecho do que ficou sem resposta.
+		if (frm.doc.docstatus === 2) {
+			if (situacao.situacao === "Pendente") {
+				frm.add_custom_button(
+					__("Retomar CT-e"),
+					() => confirmar_e_emitir_cte(frm),
+					__("Brasil"),
+				);
+			}
+
+			return;
+		}
+
 		frm.add_custom_button(__("Emitir CT-e"), () => confirmar_e_emitir_cte(frm), __("Brasil"));
 
 		return;
@@ -96,6 +110,10 @@ function montar_area_cte(frm, situacao) {
 		() => pedir_justificativa_e_cancelar_cte(frm),
 		__("Brasil"),
 	);
+
+	if (frm.doc.docstatus === 2) {
+		return;
+	}
 
 	frm.add_custom_button(
 		__("Carta de Correção do CT-e"),

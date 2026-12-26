@@ -77,3 +77,27 @@ def preparar_site_novo() -> None:
 		garantir_ano_fiscal(ano)
 
 	frappe.db.commit()
+
+
+def corrigir_documento(doctype: str, nome: str):
+	"""O "Corrigir" da tela: cancela, copia tudo (inclusive os campos `no_copy`) e envia a cópia."""
+	original = frappe.get_doc(doctype, nome)
+	original.flags.ignore_permissions = True
+
+	if original.docstatus == 1:
+		original.cancel()
+
+	corrigida = frappe.copy_doc(frappe.get_doc(doctype, nome))
+	corrigida.amended_from = nome
+
+	# Em teste, `copy_doc` mantém o `docstatus` da cancelada.
+	for linha in (corrigida, *corrigida.get_all_children()):
+		linha.docstatus = 0
+
+	corrigida.flags.ignore_permissions = True
+	corrigida.flags.ignore_mandatory = True
+	corrigida.insert()
+	corrigida.submit()
+	frappe.db.commit()
+
+	return corrigida

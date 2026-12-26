@@ -10,7 +10,7 @@ homologado, nem que cobre todos os casos: isso está no documento de cada um e e
 | `fiscal/` | 115 | 110 | 5 |
 | `contabil/` | 46 | 23 | 23 |
 | `folha/` | 25 | 23 | 2 |
-| `integracao/` | 117 | 110 | 7 |
+| `integracao/` | 118 | 111 | 7 |
 | `setup/` | 14 | 13 | 1 |
 
 ## Sem entrada
@@ -292,6 +292,7 @@ homologado, nem que cobre todos os casos: isso está no documento de cada um e e
 | `difal` | Leva a alíquota interna do destino à linha da venda, para a apuração calcular o DIFAL. | ligado |
 | `disjuntor_sefaz` | Guarda entre requisições o disjuntor da NFC-e. A regra é de `fiscal/disjuntor.py`. | ligado |
 | `documento` | Aplicação da apuração fiscal aos documentos do ERPNext. | ligado |
+| `documento_corrigido` | O documento que corrige outro (o "Corrigir" do Frappe) e a nota fiscal que o original já tem. | ligado |
 | `dps_documento` | Lê a `Sales Invoice`, a empresa, o cliente e os itens, e devolve os `DadosDps` da NFS-e. | **sem entrada** |
 | `ecf_dados_empresa` | Monta `IdentificacaoEcf`/`DadosCadastrais` (`contabil/ecf_bloco_0.py`) a partir de `Company`/`Address` — mesmo espírito de `integracao/certificado_a1.py`: dado que já existe cadastrado no ERPNext não deveria ser digitado de novo por quem chama uma função de montagem de arquivo fiscal. | ligado |
 | `ecf_geracao` | Gera o arquivo de importação da ECF de um ano-calendário e o registra no `Arquivo SPED`. | ligado |
@@ -347,7 +348,7 @@ homologado, nem que cobre todos os casos: isso está no documento de cada um e e
 | `navegador_estoque` | Dados da tela de navegação pelo endereçamento do estoque. | ligado |
 | `nfce_documento` | Venda do caixa → árvore `NFe` modelo 65. Irmão de `nfe_documento`, de quem reusa emitente e itens. | ligado |
 | `nfe_documento` | Mapeia um documento do ERPNext para a árvore da NF-e. | ligado |
-| `nfse_da_fatura` | O que acontece com a NFS-e quando a `Sales Invoice` dela é cancelada ou corrigida. | ligado |
+| `nfse_da_fatura` | O que acontece com a NFS-e quando a `Sales Invoice` dela é cancelada. A corrigida é de `documento_corrigido`. | ligado |
 | `notificacao` | Envio de aviso aos responsáveis fiscais — o mecanismo, sem nenhuma regra de negócio. | ligado |
 | `numeracao_fiscal` | Aloca o próximo número de documento fiscal com segurança sob concorrência. | ligado |
 | `partes_da_nota` | Quem está na nota: leitura do cadastro da outra parte e do endereço, dizendo onde falta o dado. | ligado |

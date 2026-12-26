@@ -52,11 +52,19 @@ indicador em transferência de megabytes por clique.
 """
 
 
-def registros_do_documento(doctype: str, name: str) -> list[RegistroLido]:
-	"""Os registros de transmissão deste documento, no vocabulário do módulo puro."""
+def registros_do_documento(doctype: str, name: str, ambiente: str = "") -> list[RegistroLido]:
+	"""Os registros de transmissão deste documento, no vocabulário do módulo puro.
+
+	`ambiente` é o rótulo do DocType (`Produção`, `Homologação`); vazio traz os dois.
+	"""
+	filtros = {"documento_tipo": doctype, "documento": name}
+
+	if ambiente:
+		filtros["ambiente"] = ambiente
+
 	linhas = frappe.get_all(
 		"Transmissao Fiscal",
-		filters={"documento_tipo": doctype, "documento": name},
+		filters=filtros,
 		fields=list(CAMPOS_LIDOS),
 		order_by="creation asc",
 	)

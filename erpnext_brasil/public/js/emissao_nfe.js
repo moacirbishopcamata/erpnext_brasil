@@ -57,7 +57,9 @@ const COR_DA_SITUACAO = {
 
 const ao_abrir_a_venda = {
 	refresh(frm) {
-		if (frm.doc.docstatus !== 1) {
+		// O documento cancelado também mostra: a nota dele continua valendo até ser cancelada na SEFAZ, e a fatura que
+		// o corrige só emite depois disso.
+		if (frm.doc.docstatus === 0) {
 			return;
 		}
 
@@ -173,6 +175,19 @@ function montar_area_fiscal(frm, situacao) {
 	// o número foi consumido, e reemitir com ele é impossível — oferecer o botão ali
 	// convidaria a uma rejeição garantida.
 	if (!situacao.emitido) {
+		// Cancelado, não emite nota nova: só se descobre o desfecho da que ficou sem resposta.
+		if (frm.doc.docstatus === 2) {
+			if (situacao.situacao === "Pendente") {
+				frm.add_custom_button(
+					nfce ? __("Retomar NFC-e") : __("Retomar NF-e"),
+					() => (nfce ? confirmar_e_emitir_nfce(frm) : confirmar_e_emitir(frm)),
+					__("Brasil"),
+				);
+			}
+
+			return;
+		}
+
 		// Do contribuinte, a nota de devolução é a dele: o servidor recusaria (1208), e o botão só levaria ao erro.
 		if (frm.doc.is_return) {
 			if (frm.doctype === "Purchase Invoice" || frm.doc.br_indicador_ie !== "Contribuinte ICMS") {
@@ -212,6 +227,11 @@ function montar_area_fiscal(frm, situacao) {
 		() => pedir_justificativa_e_cancelar(frm),
 		__("Brasil"),
 	);
+
+	// Do documento cancelado, a nota só tem um destino: ser cancelada também.
+	if (frm.doc.docstatus === 2) {
+		return;
+	}
 
 	// A NFC-e não admite carta de correção (Ajuste SINIEF 19/16, cláusula décima terceira).
 	if (nfce) {

@@ -61,6 +61,7 @@ from erpnext_brasil.fiscal.codigos_de_erro import (
 from erpnext_brasil.fiscal.documento.chave_acesso import ler_chave
 from erpnext_brasil.fiscal.documento.devolucao import pagamento_da_devolucao
 from erpnext_brasil.fiscal.documento.nfe import MODELO_NFE, assinar_nfe
+from erpnext_brasil.fiscal.documento.situacao_fiscal import FAMILIA_NFE
 from erpnext_brasil.fiscal.documento.transmissao_registro import SITUACAO_AUTORIZADO
 from erpnext_brasil.integracao.assinador_local import AssinadorLocal
 from erpnext_brasil.integracao.certificado_a1 import (
@@ -71,6 +72,7 @@ from erpnext_brasil.integracao.cobranca_documento import montar_cobranca_do_docu
 from erpnext_brasil.integracao.configuracao_fiscal import serie_padrao
 from erpnext_brasil.integracao.consumo_indevido import garantir_liberado, registrar_resposta
 from erpnext_brasil.integracao.devolucao_nfe import em_valores_positivos, nota_devolvida
+from erpnext_brasil.integracao.documento_corrigido import recusar_segunda_nota
 from erpnext_brasil.integracao.emissao_unica import Emissao, Transmitida, retomar, transmitir_uma_vez
 from erpnext_brasil.integracao.guarda_de_relogio import garantir_relogio_confiavel
 from erpnext_brasil.integracao.instante_de_emissao import instante_de_emissao
@@ -155,6 +157,8 @@ def emitir_nfe(
 
 	if anterior:
 		return gravar_desfecho(doc, anterior, "NF-e")
+
+	recusar_segunda_nota(doc, FAMILIA_NFE, ambiente)
 
 	serie = serie_padrao(doc.company, MODELO_NFE)
 	instante = instante_de_emissao()

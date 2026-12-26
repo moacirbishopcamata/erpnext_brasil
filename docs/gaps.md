@@ -1087,8 +1087,12 @@ Ver [`nfse-estado.md`](nfse-estado.md) e [`nfse-fontes.md`](nfse-fontes.md).
   estão embarcadas, e falta fonte para decidir qual vale em cada data. Os anexos I e VII também discordam em `050201` e
   `080101`.
 - 🟡 **A NFS-e ainda não tem botão:** `emitir_nfse` e `cancelar_nfse` só são chamados por método (tarefa 4.9).
-- 🟡 **A fatura corrigida leva o número e a chave da NF-e antiga:** o "Corrigir" do Frappe copia até os campos `no_copy`. Na
-  NFS-e isso foi resolvido na 0.253.0; na NF-e, na NFC-e e no CT-e, visto só no código, ainda não testado.
+- 🟡 **Fatura corrigida antes da 0.253.1 pode ter o número e a chave da nota antiga.** A atualização não mexe nela. Cancelar e
+  corrigir de novo limpa os campos ([idempotencia-das-emissoes.md](idempotencia-das-emissoes.md#o-documento-corrigido)).
+- 🟡 **Cancelar a fatura só avisa da NFS-e que continua valendo.** Para NF-e, NFC-e, CT-e e MDF-e, a tela mostra a situação e o
+  botão de cancelar, sem aviso na hora.
+- 🟡 **A corrigida com o prazo de cancelamento vencido fica sem nota própria**, e a EFD do período é recusada até isso se
+  resolver (`CHV_NFE` é obrigatória). O caminho fiscal, como a nota de devolução, não é sugerido pelo app.
 - 🟡 **A emissão da NFS-e recusa** fatura com itens de serviços diferentes, com retenção de tributos federais, com cobrança
   na tabela de impostos fora do preço, de cliente sem CPF ou CNPJ ou com endereço no exterior.
 - 🟡 **PIS e COFINS próprios não vão na NFS-e:** o grupo é montado pela DPS, mas a fatura não o preenche. Também não há aviso.

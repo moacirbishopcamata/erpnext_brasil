@@ -8,16 +8,21 @@ A Sefin é um roteiro, e nenhum byte sai. O que se confere é relido por outra c
 Testes-âncora: `test_cancela_e_grava_a_prova` e `test_banco_que_falha_depois_da_resposta_nao_perde_o_cancelamento`.
 """
 
+from datetime import datetime
 from unittest import mock
 
 import frappe
 
+from erpnext_brasil.fiscal.documento.porta import Autorizacao, RespostaTransmissao
 from erpnext_brasil.fiscal.documento.porta_nfse import DesfechoIncerto, RespostaDps
 from erpnext_brasil.fiscal.documento.serializacao import para_xml
+from erpnext_brasil.fiscal.documento.transmissao_registro import SITUACAO_AUTORIZADO, TIPO_AUTORIZACAO
 from erpnext_brasil.integracao import cancelamento_nfse, emissao_nfse
 from erpnext_brasil.integracao.cancelamento_nfse import cancelar_nfse
 from erpnext_brasil.integracao.certificado_a1 import CertificadoA1Ausente
+from erpnext_brasil.integracao.emissao_nfe import emitir_nfe
 from erpnext_brasil.integracao.emissao_nfse import emitir_nfse
+from erpnext_brasil.integracao.registro_de_transmissao import registrar_evento
 from erpnext_brasil.registros_fiscais.doctype.transmissao_nfse.transmissao_nfse import TransmissaoNfse
 from erpnext_brasil.tests.test_cancelamento_nfse import (
 	EVENTO,
@@ -31,6 +36,8 @@ from erpnext_brasil.tests.test_dps import tem_esquemas
 from erpnext_brasil.tests.test_evento_nfse import erros_no_esquema
 from erpnext_brasil.tests.test_sefin_nacional import CHAVE
 from erpnext_brasil.tests_bench import test_emissao_nfse as emissao
+from erpnext_brasil.tests_bench._cadastros import corrigir_documento
+from erpnext_brasil.tests_bench.test_mdfe_documento import CHAVE_NFE
 from erpnext_brasil.tests_bench.test_registro_de_transmissao import (
 	conexao_consegue_travar,
 	outra_conexao,
@@ -302,17 +309,8 @@ class TestCancelamentoNfse(emissao.ComNfse):
 
 	def corrigir(self, fatura):
 		"""Como o "Corrigir" do Frappe: copia tudo, inclusive os campos `no_copy`."""
-		doc = frappe.copy_doc(frappe.get_doc("Sales Invoice", fatura))
-		doc.amended_from = fatura
-
-		# Em teste, `copy_doc` mantém o `docstatus` da cancelada.
-		for linha in (doc, *doc.get_all_children()):
-			linha.docstatus = 0
-
-		self.assertEqual(doc.br_chave_nfse, CHAVE)
-		doc.flags.ignore_permissions = True
-		doc.insert()
-		doc.submit()
+		self.assertTrue(frappe.db.get_value("Sales Invoice", fatura, "br_numero_dps"))
+		doc = corrigir_documento("Sales Invoice", fatura)
 		self.faturas.insert(0, doc.name)
 		frappe.db.commit()
 
@@ -363,6 +361,35 @@ class TestCancelamentoNfse(emissao.ComNfse):
 			frappe.db.get_value("Sales Invoice", fatura, "br_numero_dps") for fatura in (antiga, nova)
 		)
 		self.assertNotEqual(numero_antigo, numero_novo)
+
+	def test_a_nota_da_original_impede_a_de_outro_tipo_na_corrigida(self):
+		com_nfse = self.autorizada()
+		corrigida = self.corrigir(com_nfse)
+
+		with self.assertRaisesRegex(
+			frappe.ValidationError, f"{com_nfse}, cuja nota fiscal não foi cancelada"
+		):
+			emitir_nfe("Sales Invoice", corrigida)
+
+		com_nfe = self.fatura()
+		frappe.db.set_value("Sales Invoice", com_nfe, "br_numero_dps", "9")
+		prova = Autorizacao("111260000000777", datetime.now().astimezone(), CHAVE_NFE)
+		registrar_evento(
+			frappe.get_doc("Sales Invoice", com_nfe),
+			TIPO_AUTORIZACAO,
+			RespostaTransmissao("100", "Autorizado", prova),
+			"homologacao",
+			CHAVE_NFE,
+			SITUACAO_AUTORIZADO,
+		)
+		self.addCleanup(frappe.db.commit)
+		self.addCleanup(frappe.db.delete, "Transmissao Fiscal", {"documento": com_nfe})
+		corrigida = self.corrigir(com_nfe)
+
+		with self.assertRaisesRegex(frappe.ValidationError, f"(?s)1209.*{com_nfe}, cuja nota fiscal"):
+			self.emitir(corrigida)
+
+		self.assertEqual(self.sefin.chamadas, [])
 
 	def test_o_registro_da_nota_cancelada_nao_volta_atras(self):
 		fatura = self.autorizada()

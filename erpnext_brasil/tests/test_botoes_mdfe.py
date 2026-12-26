@@ -50,6 +50,14 @@ def _tabela(nome: str) -> dict[str, list[str]]:
 	}
 
 
+class TestShipmentCancelado(unittest.TestCase):
+	def test_resolve_o_manifesto_que_existe_e_nao_oferece_emitir_outro(self):
+		"""Sem estes botões, quem cancelou o `Shipment` não teria como cancelar o MDF-e, e o corrigido não emitiria."""
+		tabela = _tabela("ACOES_DO_CANCELADO_MDFE")
+
+		self.assertEqual(tabela, {"Pendente": ["retomar"], "Autorizado": ["encerrar", "cancelar"]})
+
+
 class TestMetodosChamados(unittest.TestCase):
 	def test_os_metodos_do_js_sao_os_esperados(self):
 		self.assertEqual(set(re.findall(r'method: "([\w.]+)"', _js())), METODOS_ESPERADOS)
@@ -112,7 +120,8 @@ class TestBotoesPorEstado(unittest.TestCase):
 
 	def test_todo_botao_da_tabela_existe(self):
 		botoes = set(re.findall(r"^\t(\w+): \{ rotulo", _js(), re.M))
-		usados = {b for lista in _tabela("ACOES_POR_ESTADO_MDFE").values() for b in lista}
+		tabelas = ("ACOES_POR_ESTADO_MDFE", "ACOES_DO_CANCELADO_MDFE")
+		usados = {b for tabela in tabelas for lista in _tabela(tabela).values() for b in lista}
 
 		self.assertEqual(usados, botoes)
 
