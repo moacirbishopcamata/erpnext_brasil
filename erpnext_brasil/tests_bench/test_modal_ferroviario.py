@@ -186,6 +186,17 @@ class TestCteFerroviario(_SemCaminhao, cte.FrappeTestCase):
 
 				self.assertEqual(self._ultimo_numero(), antes, "a recusa consumiu número da série")
 
+	def test_ferrovia_apagada_do_cadastro_para_a_montagem(self):
+		"""O Frappe confere o link ao salvar; se o cadastro sumir depois, a montagem para e diz qual era."""
+		fatura = self._fatura(**FATURA)
+		fatura.br_ferrovias[0].ferrovia = "Ferrovia Apagada"
+		antes = self._ultimo_numero()
+
+		with self.assertRaisesRegex(frappe.DoesNotExistError, "Ferrovia Apagada"):
+			montar_cte_do_documento(fatura, "homologacao")
+
+		self.assertEqual(self._ultimo_numero(), antes, "a recusa consumiu número da série")
+
 	def _trocar(self, endereco, doctype, nome, campo, valor):
 		frappe.db.set_value(doctype, nome, campo, valor, update_modified=False)
 		frappe.clear_document_cache("Address", endereco)
