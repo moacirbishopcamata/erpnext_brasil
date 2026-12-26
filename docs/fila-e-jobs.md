@@ -94,7 +94,7 @@ grava —, e alguém teria de conciliá-los.
 situação perante o Fisco; tem uma tarefa pendente. Ele pertence à fila, e é dela que se
 pergunta (`is_job_enqueued`).
 
-Na tela, isso aparece como **indicador separado** — não como uma sexta cor na tabela de
+Na tela, isso aparece como **linha própria na faixa do topo** — não como mais uma cor na tabela de
 situações. Misturá-los faria "em transmissão" parecer uma situação fiscal, que não é.
 
 ### Não se mudou `emissao_nfe.emitir_nfe`

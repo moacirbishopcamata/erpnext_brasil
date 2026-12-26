@@ -29,7 +29,9 @@ jinja = {"methods": ["erpnext_brasil.integracao.cupom_nfce.cupom_da_venda"]}
 doctype_js = {
 	# Três arquivos na mesma tela: a fatura comum emite NF-e, a de transporte (com
 	# `br_natureza_transporte`) emite CT-e, e a de serviços, NFS-e. Cada um se cala na fatura do outro.
+	# `faixa_fiscal.js` é a função comum que mostra a situação no topo; vai em todo formulário que emite.
 	"Sales Invoice": [
+		"public/js/faixa_fiscal.js",
 		"public/js/emissao_nfe.js",
 		"public/js/emissao_cte.js",
 		"public/js/emissao_nfse.js",
@@ -37,14 +39,18 @@ doctype_js = {
 		"public/js/split_payment.js",
 	],
 	# O caixa no modo opcional, que grava `POS Invoice` em vez de `Sales Invoice`.
-	"POS Invoice": "public/js/emissao_nfe.js",
+	"POS Invoice": ["public/js/faixa_fiscal.js", "public/js/emissao_nfe.js"],
 	# O manifesto é do `Shipment` (a viagem), não da fatura: emitir, encerrar e cancelar, conforme o estado.
-	"Shipment": "public/js/emissao_mdfe.js",
+	"Shipment": ["public/js/faixa_fiscal.js", "public/js/emissao_mdfe.js"],
 	# A entrada fica no `Purchase Invoice` porque é ali que a nota do fornecedor vira
 	# escrituração. O botão só aparece em rascunho: depois do submit o documento já foi
 	# escriturado com o que tem.
 	# A devolução ao fornecedor é nota nossa, e usa os mesmos botões da venda.
-	"Purchase Invoice": ["public/js/entrada_nfe.js", "public/js/emissao_nfe.js"],
+	"Purchase Invoice": [
+		"public/js/entrada_nfe.js",
+		"public/js/faixa_fiscal.js",
+		"public/js/emissao_nfe.js",
+	],
 	# Transmitir e reconsultar ficam no **próprio lote**: é ele que tem o protocolo, e é o
 	# protocolo que decide qual das duas ações faz sentido.
 	"Lote eSocial": "public/js/lote_esocial.js",

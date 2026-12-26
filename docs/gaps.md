@@ -1086,11 +1086,14 @@ Ver [`nfse-estado.md`](nfse-estado.md) e [`nfse-fontes.md`](nfse-fontes.md).
   (Anexo C) para "local da prestação" (Anexo VII), e o Anexo I v1.02 deixa a data da troca em branco. As duas edições
   estão embarcadas, e falta fonte para decidir qual vale em cada data. Os anexos I e VII também discordam em `050201` e
   `080101`.
-- 🟡 **A situação da NF-e, da NFC-e, do CT-e e do MDF-e fica escondida no Frappe 16:** as telas usam os indicadores do painel,
-  que na fatura ficam na aba de conexões (visto no navegador em 2026-12-26). A NFS-e usa a faixa do topo.
+- ✅ **A situação da NF-e, da NFC-e, do CT-e e do MDF-e ficava escondida no Frappe 16**, nos indicadores da aba de conexões.
+  Desde a 0.254.1 fica na faixa do topo, como a da NFS-e (`public/js/faixa_fiscal.js`). Na recusa, a faixa aponta o registro, e
+  não repete o motivo: a consulta de situação devolve só o nome dele.
 - 🟡 **O botão da NFS-e depende do código de tributação nacional no item.** Sem ele em item nenhum, a fatura é tratada como venda
   comum e oferece NF-e. Fatura com mercadoria e serviço também: a NFS-e a recusaria, e é preciso faturar em separado.
 - 🟡 **A emissão em massa da lista de faturas ainda oferece NF-e para fatura de serviços.** Só o botão do formulário se cala.
+- 🟡 **O servidor aceita emitir NF-e de fatura de transporte.** Só o botão do formulário se cala: `emitir_nfe`, chamado de outro
+  lugar, transmite a NF-e (visto no bench em 2026-12-26, com a SEFAZ simulada). A NFS-e já recusa essa fatura.
 - 🟡 **Fatura corrigida antes da 0.253.1 pode ter o número e a chave da nota antiga.** A atualização não mexe nela. Cancelar e
   corrigir de novo limpa os campos ([idempotencia-das-emissoes.md](idempotencia-das-emissoes.md#o-documento-corrigido)).
 - 🟡 **Cancelar a fatura só avisa da NFS-e que continua valendo.** Para NF-e, NFC-e, CT-e e MDF-e, a tela mostra a situação e o

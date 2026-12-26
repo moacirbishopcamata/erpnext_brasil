@@ -169,7 +169,7 @@ class TestRegistroNoHooks(unittest.TestCase):
 		)
 		mapa = {ast.literal_eval(k): v for k, v in zip(doctype_js.keys, doctype_js.values, strict=True)}
 
-		self.assertEqual(ast.literal_eval(mapa["Shipment"]), "public/js/emissao_mdfe.js")
+		self.assertIn("public/js/emissao_mdfe.js", ast.literal_eval(mapa["Shipment"]))
 		self.assertTrue(JS.exists())
 
 

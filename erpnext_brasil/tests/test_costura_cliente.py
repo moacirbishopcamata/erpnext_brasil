@@ -169,7 +169,7 @@ class TestBotoesFiscais(unittest.TestCase):
 		"""O cupom já saiu, e a situação fiscal ainda é "Não emitido": sem a saída antecipada, haveria duas notas."""
 		area = self._area_fiscal()
 
-		self.assertLess(area.index("mostrar_contingencia"), area.index("return"))
+		self.assertLess(area.index("oferecer_contingencia("), area.index("return"))
 		self.assertLess(area.index("return"), area.index("Emitir NF-e"))
 
 	def test_a_tela_conhece_as_situacoes_da_contingencia(self):
@@ -194,21 +194,6 @@ class TestBotoesFiscais(unittest.TestCase):
 		for rotulo in ("Cancelar NF-e", "Carta de Correção"):
 			with self.subTest(botao=rotulo):
 				self.assertLess(guarda, area.index(rotulo))
-
-	def test_a_situacao_aparece_como_indicador(self):
-		"""Sem isto o usuário não tem como saber que a nota deixou de valer."""
-		self.assertIn("add_indicator", self._area_fiscal())
-
-	def test_toda_situacao_do_dominio_tem_cor_declarada(self):
-		"""Situação sem cor cai no cinza — aceitável —, mas uma que o domínio produz e a
-		tela não conhece seria um estado invisível."""
-		from erpnext_brasil.fiscal.documento.situacao_fiscal import SITUACOES_DO_DOCUMENTO
-
-		cores = _bloco(self._fonte(), "const COR_DA_SITUACAO")
-
-		for situacao in SITUACOES_DO_DOCUMENTO:
-			with self.subTest(situacao=situacao):
-				self.assertIn(situacao, cores)
 
 	def test_pede_confirmacao_antes_de_emitir(self):
 		"""Emitir é irreversível: o número é consumido mesmo se a SEFAZ recusar."""
@@ -308,15 +293,6 @@ class TestBotoesFiscaisDoCte(unittest.TestCase):
 		for rotulo in ("Cancelar CT-e", "Carta de Correção do CT-e"):
 			with self.subTest(botao=rotulo):
 				self.assertLess(guarda, area.index(rotulo))
-
-	def test_toda_situacao_do_dominio_tem_cor_declarada(self):
-		from erpnext_brasil.fiscal.documento.situacao_fiscal import SITUACOES_DO_DOCUMENTO
-
-		cores = _bloco(self._fonte(), "const COR_DA_SITUACAO_CTE")
-
-		for situacao in SITUACOES_DO_DOCUMENTO:
-			with self.subTest(situacao=situacao):
-				self.assertIn(situacao, cores)
 
 	def test_pede_confirmacao_antes_de_emitir_e_diz_o_ambiente(self):
 		bloco = _bloco(self._fonte(), "function confirmar_e_emitir_cte")

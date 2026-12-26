@@ -78,8 +78,6 @@ function montar_area_nfse(frm, situacao) {
 	}
 }
 
-// Na faixa do topo, e não em `dashboard.add_indicator`: no Frappe 16 os indicadores ficam na aba de conexões, fora da
-// vista de quem abre a fatura. O formulário limpa a faixa a cada atualização.
 function mostrar_situacao_nfse(frm, situacao) {
 	const linhas = [];
 	const sobrevive = frm.doc.docstatus === 2 && situacao.situacao === "Autorizada";
@@ -105,13 +103,11 @@ function mostrar_situacao_nfse(frm, situacao) {
 		linhas.push(__("NFS-e: {0}", [situacao.impedimento]));
 	}
 
-	if (linhas.length) {
-		frm.dashboard.set_headline_alert(
-			linhas.map((linha) => frappe.utils.escape_html(linha)).join("<br>"),
-			sobrevive || situacao.cancelamento_pendente ? "orange" : COR_DA_SITUACAO_NFSE[situacao.situacao],
-			true,
-		);
-	}
+	mostrar_faixa_fiscal(
+		frm,
+		linhas,
+		sobrevive || situacao.cancelamento_pendente ? "orange" : COR_DA_SITUACAO_NFSE[situacao.situacao],
+	);
 }
 
 function confirmar_e_emitir_nfse(frm, situacao) {

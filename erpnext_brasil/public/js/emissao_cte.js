@@ -37,16 +37,6 @@
 const JUSTIFICATIVA_MINIMA_CTE = 15;
 const JUSTIFICATIVA_MAXIMA_CTE = 255;
 
-// Mesmo vocabulário de `fiscal/documento/situacao_fiscal.py`; o que não estiver aqui cai no cinza.
-const COR_DA_SITUACAO_CTE = {
-	"Não emitido": "gray",
-	Rejeitado: "orange",
-	Pendente: "orange",
-	Autorizado: "green",
-	Denegado: "red",
-	Cancelado: "red",
-};
-
 frappe.ui.form.on("Sales Invoice", {
 	refresh(frm) {
 		// Rascunho não tem CT-e a emitir, e fatura comum não é de transporte. A cancelada mostra: o CT-e dela continua
@@ -68,17 +58,7 @@ frappe.ui.form.on("Sales Invoice", {
 });
 
 function montar_area_cte(frm, situacao) {
-	frm.dashboard.add_indicator(
-		__("CT-e: {0}", [__(situacao.situacao)]),
-		COR_DA_SITUACAO_CTE[situacao.situacao] || "gray",
-	);
-
-	if (situacao.cartas_de_correcao > 0) {
-		frm.dashboard.add_indicator(
-			__("Cartas de correção: {0}", [situacao.cartas_de_correcao]),
-			"blue",
-		);
-	}
+	mostrar_situacao_fiscal(frm, "CT-e", situacao);
 
 	// Denegado conta como existente: o número foi consumido e reemitir com ele é rejeição certa.
 	if (!situacao.emitido) {

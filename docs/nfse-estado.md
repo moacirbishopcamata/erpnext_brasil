@@ -233,7 +233,8 @@ Provado em 2026-12-26 no bench, em PostgreSQL e em MariaDB, com a Sefin simulada
 ## A tela na fatura
 
 `public/js/emissao_nfse.js` desenha, e o servidor escolhe o botão (`integracao/situacao_nfse.py`, com a regra em
-`fiscal/documento/situacao_nfse.py`). Há uma ação por vez, no menu **Brasil**, e a situação fica na faixa do topo.
+`fiscal/documento/situacao_nfse.py`). Há uma ação por vez, no menu **Brasil**, e a situação fica na faixa do topo
+(`public/js/faixa_fiscal.js`, a mesma da NF-e, da NFC-e, do CT-e e do MDF-e).
 
 | Situação | Fatura enviada | Fatura cancelada |
 |---|---|---|

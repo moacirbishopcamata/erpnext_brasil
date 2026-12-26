@@ -11,53 +11,15 @@ Teste-âncora: `test_uma_acao_por_vez`.
 import json
 import re
 import shutil
-import subprocess
 import unittest
-from pathlib import Path
 
 from erpnext_brasil.fiscal.documento import evento_nfse
 from erpnext_brasil.fiscal.documento.situacao_nfse import SITUACAO_NAO_EMITIDA, AcaoNfse
+from erpnext_brasil.tests.ajudantes import TELAS, abrir_tela
 
-RAIZ = Path(__file__).resolve().parent.parent
-TELAS = RAIZ / "public" / "js"
+ARQUIVOS = ("faixa_fiscal.js", "emissao_nfse.js")
 JS = (TELAS / "emissao_nfse.js").read_text(encoding="utf-8")
-REGISTRO = RAIZ / "registros_fiscais" / "doctype" / "transmissao_nfse" / "transmissao_nfse.json"
-
-_NAVEGADOR = """
-const telas = [];
-globalThis.__ = (texto, valores) => (valores || []).reduce((t, v, i) => t.replace(`{${i}}`, v), texto);
-const visto = { faixas: [], botoes: {}, avisos: [], chamadas: [], perguntas: [], dialogos: [], recargas: 0, rota: null };
-const entrada = JSON.parse(process.argv[1]);
-globalThis.frappe = {
-	realtime: { on() {} },
-	utils: { escape_html: (t) => t.replace(/</g, "&lt;") },
-	set_route: (...rota) => (visto.rota = rota),
-	show_alert() {},
-	msgprint: (texto) => visto.avisos.push(texto),
-	confirm: (texto, sim) => { visto.perguntas.push(texto); sim(); },
-	prompt: (campos, enviar) => { visto.dialogos.push(campos); enviar(entrada.valores); },
-	ui: { form: { on: (doctype, eventos) => doctype === "Sales Invoice" && telas.push(eventos) } },
-	call(pedido) {
-		visto.chamadas.push([pedido.method, pedido.args, !!pedido.freeze]);
-		if (/situacao_/.test(pedido.method)) pedido.callback({ message: entrada.situacao });
-		else pedido.always();
-	},
-};
-const frm = {
-	doctype: "Sales Invoice", docname: "F-1", doc: entrada.doc,
-	reload_doc: () => (visto.recargas += 1),
-	add_custom_button: (rotulo, clicar) => (visto.botoes[rotulo] = clicar),
-	dashboard: {
-		add_indicator() {},
-		set_headline_alert: (texto, cor) => visto.faixas.push([texto, cor]),
-	},
-};
-"""
-_ABRIR = """
-telas.forEach((tela) => tela.refresh(frm));
-if (entrada.clicar) visto.botoes[entrada.clicar]();
-console.log(JSON.stringify({ ...visto, botoes: Object.keys(visto.botoes) }));
-"""
+REGISTRO = TELAS.parents[1] / "registros_fiscais" / "doctype" / "transmissao_nfse" / "transmissao_nfse.json"
 
 AUTORIZADA = {"situacao": "Autorizada", "acao": "cancelar", "registro": "TRS-1"}
 PENDENTE = {"situacao": "Pendente", "acao": "retomar", "registro": "TRS-1", "mensagem": "caiu"}
@@ -66,12 +28,12 @@ VALORES = {"motivo": "1", "justificativa": "Valor digitado errado"}
 
 @unittest.skipUnless(shutil.which("node"), "requer node, para executar a tela")
 class TestTela(unittest.TestCase):
-	def abrir(self, situacao=None, doc=None, clicar="", valores=None, arquivo=JS) -> dict:
-		entrada = {
-			"doc": {"docstatus": 1, **(doc or {})},
-			"clicar": clicar,
-			"valores": valores or VALORES,
-			"situacao": {
+	def abrir(self, situacao=None, doc=None, clicar="", valores=None, arquivos=ARQUIVOS) -> dict:
+		return abrir_tela(
+			arquivos,
+			"Sales Invoice",
+			{"docstatus": 1, **(doc or {})},
+			{
 				"situacao": SITUACAO_NAO_EMITIDA,
 				"acao": "",
 				"ambiente": "Homologação",
@@ -82,17 +44,9 @@ class TestTela(unittest.TestCase):
 				"cancelamento_pendente": None,
 				**(situacao or {}),
 			},
-		}
-		saida = subprocess.run(
-			["node", "-e", _NAVEGADOR + arquivo + _ABRIR, json.dumps(entrada)],
-			capture_output=True,
-			text=True,
-			encoding="utf-8",
-			check=True,
-			timeout=30,
+			clicar,
+			valores or VALORES,
 		)
-
-		return json.loads(saida.stdout)
 
 	def test_uma_acao_por_vez(self):
 		for situacao, botoes in (
@@ -180,18 +134,18 @@ class TestTela(unittest.TestCase):
 		self.assertIn("cancelamento ficou sem resposta", visto["faixas"][0][0])
 
 	def test_a_tela_da_nfe_se_cala_na_fatura_de_servicos(self):
-		nfe = (TELAS / "emissao_nfe.js").read_text(encoding="utf-8")
+		nfe = ("faixa_fiscal.js", "emissao_nfe.js")
 		nota = {"situacao": "Não emitido", "emitido": False, "vale": False, "em_fila": False}
 
-		self.assertEqual(self.abrir(nota, arquivo=nfe)["botoes"], ["Emitir NF-e"])
-		self.assertEqual(self.abrir({**nota, "de_servico": True}, arquivo=nfe)["botoes"], [])
+		self.assertEqual(self.abrir(nota, arquivos=nfe)["botoes"], ["Emitir NF-e"])
+		self.assertEqual(self.abrir({**nota, "de_servico": True}, arquivos=nfe)["botoes"], [])
 
 		for existente in (
 			{"situacao": "Pendente"},
 			{"situacao": "Autorizado", "emitido": True, "vale": True},
 		):
 			with self.subTest(existente=existente):
-				visto = self.abrir({**nota, "de_servico": True, **existente}, arquivo=nfe)
+				visto = self.abrir({**nota, "de_servico": True, **existente}, arquivos=nfe)
 				self.assertTrue(visto["botoes"])
 
 
