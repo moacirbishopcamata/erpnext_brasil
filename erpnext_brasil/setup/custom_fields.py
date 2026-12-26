@@ -1182,7 +1182,7 @@ def get_custom_fields() -> dict[str, list[dict]]:
 				"fieldtype": "Data",
 				"insert_after": "br_atividade_sn",
 				"depends_on": "eval:!doc.is_stock_item",
-				"description": "Usado na NFS-e. Só se aplica a itens de serviço.",
+				"description": "Usado na EFD. O código da NFS-e é outro, na seção própria. Só se aplica a itens de serviço.",
 			},
 			{
 				"fieldname": "br_producao_propria",

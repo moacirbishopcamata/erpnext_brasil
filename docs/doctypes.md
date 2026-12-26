@@ -28,7 +28,7 @@ primeira, e o histórico — que é justamente o que o Fisco pode pedir — desa
 ## `Transmissao Nfse`
 
 Um registro por envio de DPS da NFS-e nacional. Situações, regras e o motivo de ser separado:
-[nfse-estado.md](nfse-estado.md#o-registro-de-cada-envio).
+[nfse-estado.md](nfse-estado.md#o-registro-de-cada-envio). Quem o cria é a emissão da NFS-e pela fatura.
 
 ## `Transmissao Fiscal`
 

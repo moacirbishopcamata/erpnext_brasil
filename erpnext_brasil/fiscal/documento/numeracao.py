@@ -43,13 +43,17 @@ Funções puras: nenhuma dependência do Frappe.
 
 import re
 
+from erpnext_brasil.fiscal.documento.identificador_nfse import IdentificadorInvalido, serie_do_aplicativo
+
 __all__ = [
+	"MODELO_DPS",
 	"NUMERO_MAXIMO",
 	"NUMERO_MINIMO",
 	"SERIE_MAXIMA",
 	"NumeracaoInvalida",
 	"primeiro_numero",
 	"proximo_numero",
+	"serie_do_contador",
 	"validar_numero",
 	"validar_serie",
 ]
@@ -57,6 +61,9 @@ __all__ = [
 NUMERO_MINIMO = 1
 NUMERO_MAXIMO = 999_999_999
 SERIE_MAXIMA = 999
+
+MODELO_DPS = "DPS"
+"""A DPS da NFS-e não tem código de modelo, como o 55 da NF-e. Este rótulo é do app, só para o contador."""
 
 _PADRAO_NUMERO = re.compile(r"^[1-9][0-9]{0,8}$")
 _PADRAO_SERIE = re.compile(r"^(0|[1-9][0-9]{0,2})$")
@@ -100,6 +107,17 @@ def validar_serie(serie) -> str:
 		)
 
 	return texto
+
+
+def serie_do_contador(modelo: str, serie) -> str:
+	"""A série normalizada pela regra do modelo: a da DPS vai de 1 a 49999 (`E0010`), e as demais, até 999."""
+	if modelo != MODELO_DPS:
+		return validar_serie(serie)
+
+	try:
+		return serie_do_aplicativo(str(serie))
+	except IdentificadorInvalido as erro:
+		raise NumeracaoInvalida(str(erro)) from erro
 
 
 def primeiro_numero() -> str:

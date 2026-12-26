@@ -7,11 +7,11 @@ homologado, nem que cobre todos os casos: isso está no documento de cada um e e
 
 | Pacote | Módulos | Ligados | Sem entrada |
 |---|---|---|---|
-| `fiscal/` | 112 | 107 | 5 |
+| `fiscal/` | 113 | 108 | 5 |
 | `contabil/` | 46 | 23 | 23 |
 | `folha/` | 25 | 23 | 2 |
-| `integracao/` | 113 | 109 | 4 |
-| `setup/` | 13 | 12 | 1 |
+| `integracao/` | 115 | 109 | 6 |
+| `setup/` | 14 | 13 | 1 |
 
 ## Sem entrada
 
@@ -42,15 +42,17 @@ homologado, nem que cobre todos os casos: isso está no documento de cada um e e
 | `contabil.reinf_r4020` | não há envio da EFD-Reinf nem retenção entre empresas | `docs/relatorios-obrigatorios.md` |
 | `fiscal.cfop_transporte` | falta o perfil do tomador no cadastro | `docs/cfop-transporte.md` |
 | `fiscal.documento.informacoes_adicionais` | recurso pronto sem tela; a change liga | `openspec/changes/alcance-e-conformidade-dos-modulos` |
-| `fiscal.documento.sefin_nacional` | a emissão da NFS-e ainda não existe | `openspec/changes/nfse-e-modais-de-transporte` |
+| `fiscal.documento.sefin_nacional` | a NFS-e é emitida por método, sem botão na fatura; a tarefa 4.9 liga | `openspec/changes/nfse-e-modais-de-transporte` |
 | `fiscal.impostos.retencoes` | não há envio da EFD-Reinf nem retenção entre empresas | `docs/relatorios-obrigatorios.md` |
 | `fiscal.precificacao` | não há relatório de margem nem de custo | `docs/precificacao-custos-rastreabilidade.md` |
 | `folha.esocial_s2299` | não há tela de desligamento nem de FGTS rescisório | `docs/rh-estado-esocial.md` |
 | `folha.fgts` | não há tela de desligamento nem de FGTS rescisório | `docs/rh-estado-esocial.md` |
 | `integracao.conta_bancaria` | falta o manual de um banco para o campo livre e o arquivo | `docs/boleto.md` |
+| `integracao.dps_documento` | a NFS-e é emitida por método, sem botão na fatura; a tarefa 4.9 liga | `openspec/changes/nfse-e-modais-de-transporte` |
+| `integracao.emissao_nfse` | a NFS-e é emitida por método, sem botão na fatura; a tarefa 4.9 liga | `openspec/changes/nfse-e-modais-de-transporte` |
 | `integracao.pix` | recurso pronto sem tela; a change liga | `openspec/changes/alcance-e-conformidade-dos-modulos` |
-| `integracao.transmissao_nfse` | a emissão da NFS-e ainda não existe | `openspec/changes/nfse-e-modais-de-transporte` |
-| `integracao.transporte_nfse` | a emissão da NFS-e ainda não existe | `openspec/changes/nfse-e-modais-de-transporte` |
+| `integracao.transmissao_nfse` | a NFS-e é emitida por método, sem botão na fatura; a tarefa 4.9 liga | `openspec/changes/nfse-e-modais-de-transporte` |
+| `integracao.transporte_nfse` | a NFS-e é emitida por método, sem botão na fatura; a tarefa 4.9 liga | `openspec/changes/nfse-e-modais-de-transporte` |
 | `setup.leituras_do_erpnext` | só o teste de bench o lê: declara os campos do ERPNext que o app usa | `erpnext_brasil/tests_bench/test_leituras_do_erpnext.py` |
 
 ## `fiscal/`
@@ -100,6 +102,7 @@ homologado, nem que cobre todos os casos: isso está no documento de cada um e e
 | `documento.evento` | Eventos da NF-e: cancelamento (tpEvento 110111) e carta de correção (tpEvento 110110). | ligado |
 | `documento.evento_cte` | Eventos do CT-e: cancelamento (`tpEvento` 110111, `evCancCTe`), carta de correção (`tpEvento` 110110, `evCCeCTe`), comprovante de entrega (`tpEvento` 110180, `evCECTe`), EPEC (`tpEvento` 110113, `evEPECCTe`), cancelamento do comprovante de entrega (`tpEvento` 110181, `evCancCECTe`), insucesso na entrega (`tpEvento` 110190, `evIECTe`), cancelamento do insucesso na entrega (`tpEvento` 110191, `evCancIECTe`), informações da GTV (`tpEvento` 110170, `evGTV`), prestação do serviço em desacordo (`tpEvento` 610110, `evPrestDesacordo`), seu cancelamento (`tpEvento` 610111, `evCancPrestDesacordo`) e registro multimodal (`tpEvento` 110160, `evRegMultimodal`) — o último dos onze eventos do CT-e v4.00. | ligado |
 | `documento.evento_mdfe` | Eventos do MDF-e: cancelamento (`tpEvento` 110111, `evCancMDFe`), encerramento (`tpEvento` 110112, `evEncMDFe`), inclusão de condutor (`tpEvento` 110114, `evIncCondutorMDFe`), inclusão de DF-e (`tpEvento` 110115, `evIncDFeMDFe`) e confirmação do serviço de transporte (`tpEvento` 110117, `evConfirmaServMDFe`). | ligado |
+| `documento.fatura_de_servico` | Do que o usuário preenche (rótulos, várias linhas) ao que a DPS aceita (códigos, um serviço só). | ligado |
 | `documento.ibs_cbs_xml` | Grupos de IBS/CBS do layout da NF-e (NT 2025.002). | ligado |
 | `documento.identificador_nfse` | Identificadores da NFS-e nacional: o da DPS (45) e o da própria NFS-e (53). | ligado |
 | `documento.imposto_item` | Grupo `imposto` do item: ICMS, IPI, PIS, COFINS, ISSQN, e o encaixe do IBS/CBS. | ligado |
@@ -285,6 +288,7 @@ homologado, nem que cobre todos os casos: isso está no documento de cada um e e
 | `difal` | Leva a alíquota interna do destino à linha da venda, para a apuração calcular o DIFAL. | ligado |
 | `disjuntor_sefaz` | Guarda entre requisições o disjuntor da NFC-e. A regra é de `fiscal/disjuntor.py`. | ligado |
 | `documento` | Aplicação da apuração fiscal aos documentos do ERPNext. | ligado |
+| `dps_documento` | Lê a `Sales Invoice`, a empresa, o cliente e os itens, e devolve os `DadosDps` da NFS-e. | **sem entrada** |
 | `ecf_dados_empresa` | Monta `IdentificacaoEcf`/`DadosCadastrais` (`contabil/ecf_bloco_0.py`) a partir de `Company`/`Address` — mesmo espírito de `integracao/certificado_a1.py`: dado que já existe cadastrado no ERPNext não deveria ser digitado de novo por quem chama uma função de montagem de arquivo fiscal. | ligado |
 | `ecf_geracao` | Gera o arquivo de importação da ECF de um ano-calendário e o registra no `Arquivo SPED`. | ligado |
 | `efd_apuracao` | Apura o ICMS do período a partir dos documentos e produz o Bloco E do EFD. | ligado |
@@ -298,6 +302,7 @@ homologado, nem que cobre todos os casos: isso está no documento de cada um e e
 | `emissao_mdfe` | Emissão do MDF-e: o adaptador que liga o mapeador, a assinatura e o transporte ao `Shipment`. | ligado |
 | `emissao_nfce` | Emissão on-line da NFC-e de uma venda do caixa. | ligado |
 | `emissao_nfe` | Emissão da NF-e: o método que faltava para tornar a cadeia alcançável. | ligado |
+| `emissao_nfse` | Emite a NFS-e de uma `Sales Invoice` de serviços pelo emissor nacional. | **sem entrada** |
 | `emissao_unica` | Um documento fiscal autorizado uma vez só, mesmo que a emissão se repita: NF-e, NFC-e, CT-e e MDF-e. | ligado |
 | `empregador_esocial` | A `Company` vista pelo eSocial: inscrição, ambiente e cadastro que os eventos repetem. | ligado |
 | `ente_publico` | Leva as regras de ente público ao cadastro, à fatura e à NF-e. | ligado |
@@ -378,6 +383,7 @@ homologado, nem que cobre todos os casos: isso está no documento de cada um e e
 | `campos_ente_publico` | Campos de ente público: classificação no cadastro, destaque nas telas, empenho e retenção. | ligado |
 | `campos_estoque` | Campos que a baixa de estoque precisa para dizer se houve perda — e qual. | ligado |
 | `campos_folha` | Campos que o eSocial exige e o ERPNext/hrms não têm. | ligado |
+| `campos_nfse` | Os campos que a NFS-e lê: do serviço (`Item`), do prestador (`Company`) e da operação (`Sales Invoice`). | ligado |
 | `campos_tributacao_do_item` | Os campos do `Item` com a tributação padrão da venda dentro do estado. Ver `fiscal/tributacao_padrao.py`. | ligado |
 | `comentarios_do_banco` | Grava a descrição de cada campo do app como comentário da coluna, no PostgreSQL. | ligado |
 | `custom_fields` | Campos fiscais brasileiros adicionados aos DocTypes do ERPNext. | ligado |

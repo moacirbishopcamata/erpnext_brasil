@@ -1083,7 +1083,15 @@ Ver [`nfse-estado.md`](nfse-estado.md) e [`nfse-fontes.md`](nfse-fontes.md).
   (Anexo C) para "local da prestação" (Anexo VII), e o Anexo I v1.02 deixa a data da troca em branco. As duas edições
   estão embarcadas, e falta fonte para decidir qual vale em cada data. Os anexos I e VII também discordam em `050201` e
   `080101`.
-- 🟡 **O emissor e a série da DPS já são conferidos no cadastro da empresa, mas nada os usa para emitir** (tarefa 4.7).
+- 🟡 **A NFS-e ainda não tem botão nem cancelamento:** `emitir_nfse` só é chamado por método (tarefas 4.8 e 4.9). Cancelar a
+  fatura no ERPNext **não** cancela a nota autorizada, nem avisa.
+- 🟡 **A emissão da NFS-e recusa** fatura com itens de serviços diferentes, com retenção de tributos federais, com cobrança
+  na tabela de impostos fora do preço, de cliente sem CPF ou CNPJ ou com endereço no exterior.
+- 🟡 **PIS e COFINS próprios não vão na NFS-e:** o grupo é montado pela DPS, mas a fatura não o preenche. Também não há aviso.
+- 🟡 **A carga tributária aproximada é uma só por empresa**, e não por serviço. Empresa com carga zero de verdade é tratada
+  como não preenchida.
+- 🟡 **O indicador da operação é conferido no Anexo C**, e no Anexo VII só se o Anexo C não o tem. É escolha do projeto,
+  enquanto não há fonte para a data da troca.
 - 🟡 **A DPS não monta** exportação, obra, evento, imóvel, item 99, diferimento de IBS e CBS (recusados com mensagem), nem
   substituição, dedução da base, benefício municipal, exigibilidade suspensa e intermediário (sem campo nos dados).
 - 🟡 **Tributação regular de IBS e CBS (`gTribRegular`)** não é montada **nem recusada**: as tabelas importadas não dizem

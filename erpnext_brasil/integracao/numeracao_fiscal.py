@@ -46,7 +46,7 @@ from erpnext_brasil.fiscal.documento.numeracao import (
 	NumeracaoInvalida,
 	primeiro_numero,
 	proximo_numero,
-	validar_serie,
+	serie_do_contador,
 )
 
 __all__ = ["DOCTYPE", "alocar_numero", "numero_do_documento", "ultimo_numero"]
@@ -66,7 +66,7 @@ def ultimo_numero(company: str, modelo: str, serie: str) -> int:
 	`alocar_numero`, e ler aqui para somar um lá fora recriaria exatamente a corrida que
 	este módulo existe para evitar.
 	"""
-	nome = _nome(company, modelo, validar_serie(serie))
+	nome = _nome(company, modelo, serie_do_contador(modelo, serie))
 
 	return frappe.db.get_value(DOCTYPE, nome, "ultimo_numero") or 0
 
@@ -77,7 +77,7 @@ def alocar_numero(company: str, modelo: str, serie: str) -> str:
 	Não faz `commit`: a alocação precisa viver na mesma transação que grava o documento —
 	ver docstring do módulo.
 	"""
-	serie = validar_serie(serie)
+	serie = serie_do_contador(modelo, serie)
 	nome = _nome(company, modelo, serie)
 
 	atual = frappe.db.get_value(DOCTYPE, nome, "ultimo_numero", for_update=True)

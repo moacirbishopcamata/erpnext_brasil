@@ -14,7 +14,7 @@ from frappe.model.document import Document
 from erpnext_brasil.fiscal.documento.numeracao import (
 	NUMERO_MAXIMO,
 	NumeracaoInvalida,
-	validar_serie,
+	serie_do_contador,
 )
 
 
@@ -28,7 +28,7 @@ class NumeracaoFiscal(Document):
 		porque a alocação sempre soma um antes de devolver.
 		"""
 		try:
-			self.serie = validar_serie(self.serie)
+			self.serie = serie_do_contador(self.modelo, self.serie)
 		except NumeracaoInvalida as erro:
 			frappe.throw(str(erro), title="Série inválida")
 

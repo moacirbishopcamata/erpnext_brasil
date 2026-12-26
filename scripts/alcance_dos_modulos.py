@@ -54,9 +54,11 @@ PENDENTES = {
 		"integracao.pix",
 	),
 	**_familia(
-		"a emissão da NFS-e ainda não existe",
+		"a NFS-e é emitida por método, sem botão na fatura; a tarefa 4.9 liga",
 		"openspec/changes/nfse-e-modais-de-transporte",
 		"fiscal.documento.sefin_nacional",
+		"integracao.dps_documento",
+		"integracao.emissao_nfse",
 		"integracao.transmissao_nfse",
 		"integracao.transporte_nfse",
 	),

@@ -14,14 +14,33 @@ em `docs/gaps.md`.
 import unittest
 
 from erpnext_brasil.fiscal.documento.numeracao import (
+	MODELO_DPS,
 	NUMERO_MAXIMO,
 	NUMERO_MINIMO,
 	NumeracaoInvalida,
 	primeiro_numero,
 	proximo_numero,
+	serie_do_contador,
 	validar_numero,
 	validar_serie,
 )
+
+
+class TestSerieDoContador(unittest.TestCase):
+	def test_a_dps_tem_faixa_propria(self):
+		self.assertEqual(serie_do_contador(MODELO_DPS, "49999"), "49999")
+		self.assertEqual(serie_do_contador(MODELO_DPS, "00007"), "7")
+
+		for fora in ("0", "50000", "A"):
+			with self.subTest(fora), self.assertRaises(NumeracaoInvalida):
+				serie_do_contador(MODELO_DPS, fora)
+
+	def test_os_demais_seguem_a_regra_da_nota(self):
+		self.assertEqual(serie_do_contador("55", "0"), "0")
+
+		for fora in ("1000", "007"):
+			with self.subTest(fora), self.assertRaises(NumeracaoInvalida):
+				serie_do_contador("55", fora)
 
 
 class TestNumero(unittest.TestCase):

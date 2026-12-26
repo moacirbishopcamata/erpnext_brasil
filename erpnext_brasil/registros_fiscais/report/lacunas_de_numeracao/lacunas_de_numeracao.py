@@ -7,6 +7,7 @@
 import frappe
 from frappe import _
 
+from erpnext_brasil.fiscal.documento.numeracao import MODELO_DPS
 from erpnext_brasil.fiscal.relatorio_numeracao import faixas_sem_desfecho
 from erpnext_brasil.integracao.filtro_de_relatorio import empresa_do_relatorio
 from erpnext_brasil.integracao.serie_fiscal import faixas_inutilizadas, faixas_pendentes, situacoes_por_serie
@@ -31,7 +32,9 @@ def execute(filters=None):
 	primeiro = max(frappe.utils.cint(filtros.get("primeiro_numero")), 1)
 	series = frappe.get_all(
 		"Numeracao Fiscal",
-		filters={"company": company},
+		# A inutilização de faixa é da SEFAZ. O desfecho da DPS está em `Transmissao Nfse`, que este relatório não lê, e
+		# toda NFS-e apareceria como número perdido.
+		filters={"company": company, "modelo": ["!=", MODELO_DPS]},
 		fields=["name", "modelo", "serie", "ultimo_numero"],
 		order_by="modelo, serie",
 		limit_page_length=0,

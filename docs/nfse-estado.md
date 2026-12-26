@@ -23,7 +23,7 @@ Levantado em 2026-09-06.
 > **2026-12-26.** A DPS já é montada: `fiscal/documento/dps.py` (documento), `dps_tributos.py` (ISS, federais, carga
 > aproximada, IBS e CBS) e `dps_dados.py` (o que a integração vai preencher). Ver "A montagem da DPS", abaixo. A
 > assinatura chegou na 0.249.0 o transporte, na 0.250.0, e o registro dos desfechos, na 0.251.0 (seções abaixo).
-> Continuam faltando a emissão pela fatura, o cancelamento e a tela.
+> A 0.252.0 trouxe a emissão pela fatura. Continuam faltando o cancelamento e a tela.
 
 ## ⚠️ O achado que muda o desenho
 
@@ -131,7 +131,7 @@ mudar um valor depois de assinar é acusado. A aceitação pela Sefin exige cert
 
 `TransporteSefinNacional` (`integracao/transporte_nfse.py`) implementa a porta `TransporteNfse` (`fiscal/documento/porta_nfse.py`):
 envia a DPS e o evento assinados, e consulta pela chave ou pelo identificador da DPS. O contrato está em
-`fiscal/documento/sefin_nacional.py`. **Nada no app o chama ainda** (tarefa 4.7).
+`fiscal/documento/sefin_nacional.py`. Quem o chama é `emitir_nfse`.
 
 | Desfecho | Quando | O que fazer |
 |---|---|---|
@@ -150,8 +150,8 @@ certificado.** O que falta confirmar na homologação está em [gaps.md](gaps.md
 ## O registro de cada envio
 
 `emitir_dps_uma_vez` (`integracao/transmissao_nfse.py`) grava cada envio no DocType `Transmissao Nfse`; a decisão está em
-`fiscal/documento/desfecho_nfse.py`. O DocType é separado de `Transmissao Fiscal` porque a NFS-e não tem protocolo, a
-chave dela tem 50 posições e uma fatura pode ter NF-e e NFS-e.
+`fiscal/documento/desfecho_nfse.py`. O DocType é separado de `Transmissao Fiscal` porque a NFS-e não tem protocolo e
+a chave dela tem 50 posições.
 
 | Situação | O que afirma | Ao pedir a emissão de novo |
 |---|---|---|
@@ -168,6 +168,37 @@ chave dela tem 50 posições e uma fatura pode ter NF-e e NFS-e.
 
 Provado em 2026-12-26 no bench, em PostgreSQL e em MariaDB, com a Sefin simulada e releitura por outra conexão
 (`tests_bench/test_transmissao_nfse.py`).
+
+## A emissão a partir da fatura
+
+`emitir_nfse(name)` (`integracao/emissao_nfse.py`) emite a NFS-e de uma `Sales Invoice` enviada. É um método do servidor:
+**ainda não há botão** (tarefa 4.9). A permissão de enviar a fatura é conferida antes de qualquer leitura.
+
+O que preencher (declarado em `setup/campos_nfse.py`):
+
+| Onde | Campo | Quando é obrigatório |
+|---|---|---|
+| Item | Código de tributação nacional (6 dígitos) | sempre |
+| Item | Código NBS e Indicador da operação | quando a nota leva IBS e CBS |
+| Item | Código de tributação municipal | se o município tem código próprio |
+| Empresa | Série da DPS | sempre |
+| Empresa | Apuração do ISS no Simples | ME e EPP |
+| Empresa | Alíquota efetiva do Simples, ou carga federal, estadual e municipal | todos, menos o MEI (Lei nº 12.741/2012) |
+| Empresa | Regime especial do ISS; Informar a inscrição municipal | conforme a prefeitura |
+| Fatura | Data da prestação; Município da prestação | em branco, valem a data da fatura e o município da empresa |
+| Fatura | Tributação do ISS, tipo de imunidade, ISS retido e alíquota | conforme a operação |
+
+- **Um serviço por nota.** Itens com códigos diferentes são recusados, com o pedido de faturar em separado.
+- **A discriminação** é o nome do item e a quantidade. A descrição livre da linha não vai, porque pode ter dado de paciente.
+- **IBS e CBS** só vão quando a competência os exige.
+- **Recusas** saem com o código 1209 e dizem qual dado falta. Nada é enviado, e o número não é consumido.
+- **O número da DPS** (`br_numero_dps`) sai do mesmo contador das outras notas, no modelo `DPS`. Repetir a emissão usa o
+  mesmo número. O relatório de lacunas ignora esse modelo, porque a inutilização de faixa é da SEFAZ.
+- **A chave** fica em `br_chave_nfse`. A fatura com NFS-e não emite NF-e nem NFC-e, e a que tem outra chave não emite NFS-e.
+- **O fuso do site** tem de ser de hora cheia. O de fábrica do Frappe, o da Índia (+05:30), é recusado.
+
+Provado em 2026-12-26 no bench, em PostgreSQL e em MariaDB, com certificado de teste, a Sefin simulada e cada DPS conferida
+no esquema oficial (`tests_bench/test_emissao_nfse.py`). **A Sefin não foi chamada.**
 
 ## Achados do XSD que valem registro
 

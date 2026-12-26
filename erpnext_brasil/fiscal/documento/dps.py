@@ -186,7 +186,7 @@ def _conferir_datas(dados: DadosDps) -> None:
 	exigir(fuso is not None, "A data de emissão precisa trazer o fuso horário", "emissao")
 	exigir(
 		timedelta(hours=-11) <= fuso <= timedelta(hours=12) and not fuso % timedelta(hours=1),
-		f"O leiaute só aceita fuso de hora cheia, de -11:00 a +12:00; recebido {fuso}",
+		f"O leiaute só aceita fuso de hora cheia, de -11:00 a +12:00; recebido {fuso}. Confira o fuso horário nas configurações do sistema",
 		"emissao",
 	)
 	# `datetime` é subclasse de `date`, e a hora sairia escrita em `dCompet`.

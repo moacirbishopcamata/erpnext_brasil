@@ -114,11 +114,11 @@ def _recusar_venda_publica_do_caixa(doc) -> None:
 
 
 def recusar_ja_emitido(doc) -> None:
-	"""Uma venda tem um documento fiscal só: NF-e **ou** NFC-e. A SEFAZ aceitaria as duas, e o imposto dobraria."""
-	if doc.get("br_chave_acesso"):
-		frappe.throw(
-			_("{0} já tem documento fiscal emitido, com a chave {1}.").format(doc.name, doc.br_chave_acesso)
-		)
+	"""Uma venda tem um documento fiscal só: NF-e, NFC-e **ou** NFS-e. A SEFAZ aceitaria as duas, e o imposto dobraria."""
+	chave = doc.get("br_chave_acesso") or doc.get("br_chave_nfse")
+
+	if chave:
+		frappe.throw(_("{0} já tem documento fiscal emitido, com a chave {1}.").format(doc.name, chave))
 
 
 @frappe.whitelist(methods=["POST"])

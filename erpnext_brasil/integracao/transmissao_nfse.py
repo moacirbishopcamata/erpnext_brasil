@@ -11,7 +11,7 @@ A ordem é a garantia: gravar como Pendente, `commit`, travar de novo, enviar, g
 Homologação e produção não se misturam: a nota da Produção Restrita não tem valor fiscal, e devolvê-la como se fosse a
 nota da venda seria mentira.
 
-Ninguém chama este módulo ainda: a emissão a partir da fatura é a tarefa 4.7 da change `nfse-e-modais-de-transporte`.
+Quem chama é `emissao_nfse.py`.
 """
 
 from collections.abc import Callable
@@ -34,11 +34,11 @@ from erpnext_brasil.integracao.configuracao_fiscal import no_fuso_do_site
 from erpnext_brasil.integracao.registro_de_transmissao import AMBIENTE_POR_CHAVE
 from erpnext_brasil.integracao.tentativa_fiscal import conferir_que_ainda_e_minha, travar_documento
 
-__all__ = ["emitir_dps_uma_vez"]
+__all__ = ["TP_AMB", "emitir_dps_uma_vez"]
 
 DOCTYPE = "Transmissao Nfse"
 
-_TP_AMB = {"producao": PRODUCAO, "homologacao": HOMOLOGACAO}
+TP_AMB = {"producao": PRODUCAO, "homologacao": HOMOLOGACAO}
 
 
 def emitir_dps_uma_vez(
@@ -101,7 +101,7 @@ def _abrir(doc, ambiente: str, assinada: dict):
 	"""Confirma no banco, antes do envio, que esta DPS pode vir a existir na Sefin."""
 	informacoes = assinada["DPS"]["infDPS"]
 
-	if informacoes["tpAmb"] != _TP_AMB[ambiente]:
+	if informacoes["tpAmb"] != TP_AMB[ambiente]:
 		frappe.throw(_("A DPS foi montada para um ambiente diferente do pedido ({0}).").format(ambiente))
 
 	registro = frappe.get_doc(
