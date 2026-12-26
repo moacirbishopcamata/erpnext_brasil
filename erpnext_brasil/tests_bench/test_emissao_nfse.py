@@ -19,6 +19,7 @@ from frappe.tests.utils import FrappeTestCase
 from erpnext_brasil.fiscal.documento.porta_nfse import DesfechoIncerto, RespostaDps
 from erpnext_brasil.fiscal.documento.serializacao import para_xml
 from erpnext_brasil.integracao import emissao_nfse
+from erpnext_brasil.integracao.certificado_a1 import CertificadoA1Ausente
 from erpnext_brasil.integracao.emissao_nfe import recusar_ja_emitido
 from erpnext_brasil.integracao.emissao_nfse import emitir_nfse
 from erpnext_brasil.integracao.instante_de_emissao import InstanteDeEmissao
@@ -415,6 +416,31 @@ class TestEmissaoNfse(FrappeTestCase):
 		self.assertEqual([operacao for operacao, _ in self.sefin.chamadas], ["dps", "envio"])
 		self.assertEqual(self.sefin.chamadas[1][1], enviada)
 		self.assertEqual([r.situacao for r in self.registros(fatura)], ["Autorizada"])
+
+	def test_certificado_com_problema_vira_recusa_e_nao_erro_interno(self):
+		"""Na primeira emissão e na retomada, em que o envio pendente continua registrado."""
+		nova, pendente = self.fatura(), self.fatura()
+
+		with self.assertRaises(frappe.ValidationError):
+			self.emitir(pendente, envio=[DesfechoIncerto("caiu")])
+
+		frappe.db.commit()
+
+		for falha, mensagem in (
+			(CertificadoA1Ausente("não tem certificado A1"), "não tem certificado A1"),
+			(FileNotFoundError(2, "sumiu", "/caminho/do/servidor.pfx"), "não pôde ser lido"),
+		):
+			for fatura, situacoes in ((nova, []), (pendente, ["Pendente"])):
+				with (
+					self.subTest(mensagem, situacoes=situacoes),
+					mock.patch.object(emissao_nfse, "carregar_certificado_da_empresa", side_effect=falha),
+				):
+					with self.assertRaisesRegex(frappe.ValidationError, f"1209.*{mensagem}") as erro:
+						self.emitir(fatura)
+
+					self.assertNotIn("/caminho", str(erro.exception))
+					self.assertEqual(self.sefin.chamadas, [])
+					self.assertEqual([r.situacao for r in self.registros(fatura)], situacoes)
 
 	def test_duas_faturas_tem_numeros_seguidos(self):
 		numeros = []

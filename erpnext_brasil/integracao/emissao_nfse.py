@@ -17,6 +17,8 @@ Estado de verificação: exercitada por `tests_bench/test_emissao_nfse.py`, com 
 testada contra a Sefin: depende do certificado do cliente.
 """
 
+from collections.abc import Callable
+
 import frappe
 from frappe import _
 
@@ -54,7 +56,9 @@ def emitir_nfse(name: str) -> dict:
 	registro = emitir_dps_uma_vez(
 		doc,
 		ambiente,
-		lambda: TransporteSefinNacional(*carregar_certificado_da_empresa(doc.company), TP_AMB[ambiente]),
+		lambda: _com_certificado(
+			doc.company, lambda pfx, senha: TransporteSefinNacional(pfx, senha, TP_AMB[ambiente])
+		),
 		lambda: _montar_assinada(doc, ambiente),
 	)
 
@@ -71,12 +75,29 @@ def emitir_nfse(name: str) -> dict:
 	}
 
 
+def _com_certificado(company: str, criar: Callable):
+	"""`criar(pfx, senha)`. Certificado ausente, vencido ou ilegível vira recusa, também ao retomar um envio pendente."""
+	try:
+		return criar(*carregar_certificado_da_empresa(company))
+	except ValueError as erro:
+		_nao_emite(str(erro))
+	except OSError as erro:
+		# O texto do erro traz o caminho no servidor: fica no log, e não na tela.
+		frappe.logger("erpnext_brasil").error(f"certificado A1 de {company}: {erro}")
+		_nao_emite(
+			_("O arquivo do certificado A1 de {0} não pôde ser lido. Anexe-o de novo na empresa.").format(
+				company
+			)
+		)
+
+
 def _montar_assinada(doc, ambiente: str) -> dict:
 	_conferir_fatura(doc)
 
-	# As recusas da montagem, do cadastro e do certificado são todas `ValueError`, com texto para o usuário.
+	assinador = _com_certificado(doc.company, AssinadorLocal)
+
+	# As recusas da montagem e do cadastro são todas `ValueError`, com texto para o usuário.
 	try:
-		assinador = AssinadorLocal(*carregar_certificado_da_empresa(doc.company))
 		dados = dados_da_dps(doc, TP_AMB[ambiente], instante_de_emissao().momento)
 		numero = numero_do_documento(doc, MODELO_DPS, dados.serie, campo="br_numero_dps")
 		dps, _identificador = montar_dps(dados, numero)
