@@ -25,7 +25,8 @@ justificativa inválida, bloqueio por consumo indevido), a tentativa é apagada.
 - A nota reenviada tem de ser a mesma: a chave leva um código sorteado, e montar de novo produz outra.
 - Reenviada e recusada, a nota antiga fica Rejeitada, e a emissão segue com uma nota nova e o mesmo número.
 - Autorizada e já cancelada por fora: os dois fatos são registrados, e nada é emitido.
-- A mesma venda com NFC-e pendente não emite NF-e, nem o contrário.
+- A mesma venda com NFC-e pendente não emite NF-e, nem o contrário. Desde a 0.253.2, o mesmo vale entre a NFS-e e as duas:
+  a nota sem resposta ainda não gravou a chave na fatura, e antes disso só a chave impedia a segunda.
 - Uma carta com o mesmo texto da última aceita é recusada.
 - A inutilização solta a trava da série durante o envio, para não parar os caixas; a tentativa gravada protege a faixa.
 
@@ -58,7 +59,7 @@ recusada como já emitida; se a nota da original estivesse sem resposta, saía u
 |---|---|
 | `integracao/tentativa_fiscal.py` | Travar, gravar antes, concluir depois |
 | `integracao/emissao_unica.py` | Emissão e retomada dos quatro documentos |
-| `integracao/documento_corrigido.py` | O documento que corrige outro: o que não herda e quando pode emitir |
+| `integracao/documento_corrigido.py` | A nota que impede outra: na própria fatura e na que ela corrige |
 | `integracao/evento_unico.py` | Cancelamento, carta de correção e encerramento |
 | `integracao/inutilizacao_fiscal.py` | Faixa de numeração |
 | `fiscal/retomada.py` | O que a consulta quer dizer, sem rede nem Frappe |

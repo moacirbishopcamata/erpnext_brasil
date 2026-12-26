@@ -1,14 +1,15 @@
 # Copyright (c) 2026, ERPNext Brasil contributors
 # License: MIT. See license.txt
 
-"""O documento que corrige outro (o "Corrigir" do Frappe) e a nota fiscal que o original já tem.
+"""O documento que corrige outro (o "Corrigir" do Frappe) e a nota fiscal que a operação já tem.
 
-Duas garantias:
+Três garantias:
 
 - a corrigida não herda o número nem a chave da original. A tela copia até os campos `no_copy`
   (`frappe/public/js/frappe/model/create_new.js`, `copy_doc` com `from_amend`);
 - a corrigida só emite quando nenhuma nota da original puder valer. Cancelar o documento no ERPNext não cancela a nota, e
-  as duas juntas tributariam a mesma operação duas vezes.
+  as duas juntas tributariam a mesma operação duas vezes;
+- NF-e ou NFC-e e NFS-e não saem do mesmo documento, nem quando a primeira ainda está sem resposta e não gravou a chave.
 
 O número da original não é reaproveitado, nem quando a SEFAZ recusou a nota: ele pode já ter sido inutilizado. Isso é uma
 escolha deste app, e o número que sobra aparece no relatório `Lacunas de Numeracao`.
@@ -38,7 +39,7 @@ from erpnext_brasil.fiscal.documento.transmissao_registro import (
 from erpnext_brasil.integracao.registro_de_transmissao import AMBIENTE_POR_CHAVE
 from erpnext_brasil.integracao.situacao_fiscal import registros_do_documento
 
-__all__ = ["impedimento_da_original", "limpar_nota_da_original", "recusar_segunda_nota"]
+__all__ = ["impedimento_da_nfse", "limpar_nota_da_original", "recusar_segunda_nota"]
 
 SO_DESTE_APP = ("br_numero_nfce", "br_numero_cte", "br_numero_mdfe", "br_numero_dps", "br_chave_nfse")
 """Só a emissão os preenche: na corrigida, são sempre da nota antiga."""
@@ -64,17 +65,24 @@ def recusar_segunda_nota(doc, familia: str, ambiente: str) -> None:
 	if doc.docstatus == 2:
 		frappe.throw(_("{0} está cancelado: não emite nota nova.").format(doc.name))
 
-	impedimento = impedimento_da_original(doc, familia, ambiente)
+	impedimento = _nfse_impede(doc, doc.name, ambiente) if familia == FAMILIA_NFE else ""
+	impedimento = impedimento or _impedimento_da_original(doc, familia, ambiente)
 
 	if impedimento:
 		frappe.throw(impedimento)
 
 
-def impedimento_da_original(doc, familia: str, ambiente: str) -> str:
-	"""Por que `doc` ainda não pode emitir, com o que fazer; vazio quando pode."""
+def impedimento_da_nfse(doc, ambiente: str) -> str:
+	"""Por que a fatura ainda não pode emitir NFS-e, com o que fazer; vazio quando pode."""
+	return _nota_impede(doc, doc.name, FAMILIA_NFE, ambiente) or _impedimento_da_original(
+		doc, FAMILIA_NFE, ambiente
+	)
+
+
+def _impedimento_da_original(doc, familia: str, ambiente: str) -> str:
 	for original in _originais(doc):
-		impedimento = _nfse_da_original(doc, original, ambiente) if familia == FAMILIA_NFE else ""
-		impedimento = impedimento or _nota_da_original(doc, original, familia, ambiente)
+		impedimento = _nfse_impede(doc, original, ambiente) if familia == FAMILIA_NFE else ""
+		impedimento = impedimento or _nota_impede(doc, original, familia, ambiente)
 
 		if impedimento:
 			return impedimento
@@ -113,12 +121,13 @@ def _tem_nota_de_fora(doc) -> bool:
 	)
 
 
-def _nfse_da_original(doc, original: str, ambiente: str) -> str:
+def _nfse_impede(doc, nome: str, ambiente: str) -> str:
+	"""`nome` é o próprio `doc` ou um dos que ele corrige."""
 	situacoes = frappe.get_all(
 		"Transmissao Nfse",
 		{
 			"documento_tipo": doc.doctype,
-			"documento": original,
+			"documento": nome,
 			"ambiente": AMBIENTE_POR_CHAVE[ambiente],
 			"situacao": ["in", [NFSE_AUTORIZADA, NFSE_PENDENTE]],
 		},
@@ -128,13 +137,14 @@ def _nfse_da_original(doc, original: str, ambiente: str) -> str:
 	if not situacoes:
 		return ""
 
-	return _sem_resposta(doc, original) if NFSE_PENDENTE in situacoes else _nao_cancelada(doc, original)
+	return _sem_resposta(doc, nome) if NFSE_PENDENTE in situacoes else _nao_cancelada(doc, nome)
 
 
-def _nota_da_original(doc, original: str, familia: str, ambiente: str) -> str:
+def _nota_impede(doc, nome: str, familia: str, ambiente: str) -> str:
+	"""`nome` é o próprio `doc` ou um dos que ele corrige."""
 	pendencias = frappe.get_all(
 		"Pendencia Nfce",
-		{"tipo_documento": doc.doctype, "documento": original, "ambiente": ambiente},
+		{"tipo_documento": doc.doctype, "documento": nome, "ambiente": ambiente},
 		["name", "situacao", "primeira_nota", "chave_primeira"],
 	)
 
@@ -142,23 +152,19 @@ def _nota_da_original(doc, original: str, familia: str, ambiente: str) -> str:
 		if contingencia_ocupa_a_venda(
 			SituacaoDaPendencia(pendencia.situacao), SituacaoDaPrimeiraNota(pendencia.primeira_nota)
 		):
-			return _(
-				"{0} corrige {1}, que tem NFC-e em contingência por resolver. Resolva antes a Pendencia Nfce {2}."
-			).format(doc.name, original, pendencia.name)
+			return _em_contingencia(doc, nome, pendencia.name)
 
-	registros = da_familia(
-		registros_do_documento(doc.doctype, original, AMBIENTE_POR_CHAVE[ambiente]), familia
-	)
+	registros = da_familia(registros_do_documento(doc.doctype, nome, AMBIENTE_POR_CHAVE[ambiente]), familia)
 	situacao = situacao_do_documento(sem_as_substituidas(registros, [p.chave_primeira for p in pendencias]))
 
 	if situacao.sem_desfecho:
-		return _sem_resposta(doc, original)
+		return _sem_resposta(doc, nome)
 
 	# O manifesto encerrado cumpriu a viagem dele, e a SEFAZ não aceita mais cancelá-lo.
-	if not situacao.vale or _encerrado(doc.doctype, original):
+	if not situacao.vale or _encerrado(doc.doctype, nome):
 		return ""
 
-	return _nao_cancelada(doc, original)
+	return _nao_cancelada(doc, nome)
 
 
 def _encerrado(doctype: str, nome: str) -> bool:
@@ -169,13 +175,32 @@ def _encerrado(doctype: str, nome: str) -> bool:
 	)
 
 
-def _nao_cancelada(doc, original: str) -> str:
+def _em_contingencia(doc, nome: str, pendencia: str) -> str:
+	if nome == doc.name:
+		return _("{0} tem NFC-e em contingência por resolver. Resolva antes a Pendencia Nfce {1}.").format(
+			nome, pendencia
+		)
+
+	return _(
+		"{0} corrige {1}, que tem NFC-e em contingência por resolver. Resolva antes a Pendencia Nfce {2}."
+	).format(doc.name, nome, pendencia)
+
+
+def _nao_cancelada(doc, nome: str) -> str:
+	if nome == doc.name:
+		return _("{0} já tem uma nota fiscal autorizada, de outro tipo.").format(nome)
+
 	return _("{0} corrige {1}, cuja nota fiscal não foi cancelada. Cancele antes a nota, em {1}.").format(
-		doc.name, original
+		doc.name, nome
 	)
 
 
-def _sem_resposta(doc, original: str) -> str:
+def _sem_resposta(doc, nome: str) -> str:
+	if nome == doc.name:
+		return _(
+			"{0} tem uma nota de outro tipo sem resposta, que pode ter sido autorizada. Retome antes a emissão dela."
+		).format(nome)
+
 	return _(
 		"{0} corrige {1}, cuja nota ficou sem resposta e pode ter sido autorizada. Retome antes a emissão, em {1}."
-	).format(doc.name, original)
+	).format(doc.name, nome)

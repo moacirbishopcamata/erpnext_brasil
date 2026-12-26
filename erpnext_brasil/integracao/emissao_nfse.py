@@ -30,13 +30,12 @@ from erpnext_brasil.fiscal.documento.desfecho_nfse import (
 )
 from erpnext_brasil.fiscal.documento.dps import assinar_dps, montar_dps
 from erpnext_brasil.fiscal.documento.numeracao import MODELO_DPS
-from erpnext_brasil.fiscal.documento.situacao_fiscal import FAMILIA_NFE
 from erpnext_brasil.integracao.assinador_local import AssinadorLocal
 from erpnext_brasil.integracao.certificado_a1 import (
 	ambiente_sefaz_da_empresa,
 	carregar_certificado_da_empresa,
 )
-from erpnext_brasil.integracao.documento_corrigido import impedimento_da_original
+from erpnext_brasil.integracao.documento_corrigido import impedimento_da_nfse
 from erpnext_brasil.integracao.dps_documento import dados_da_dps
 from erpnext_brasil.integracao.emissao_nfe import recusar_consolidada
 from erpnext_brasil.integracao.guarda_de_relogio import garantir_relogio_confiavel
@@ -142,13 +141,13 @@ def _conferir_fatura(doc) -> None:
 
 
 def _recusar_segunda_nota(doc, ambiente: str) -> None:
-	"""A nota cancelada não é refeita na mesma fatura, e a corrigida espera o cancelamento da nota da original."""
+	"""A cancelada não é refeita na mesma fatura, e a nota que já existe, daqui ou da original, vem antes."""
 	if registro_da_nota(doc, ambiente, SITUACAO_CANCELADA):
 		_nao_emite(
 			_("A NFS-e de {0} foi cancelada. Cancele a fatura, corrija-a e emita pela nova.").format(doc.name)
 		)
 
-	impedimento = impedimento_da_original(doc, FAMILIA_NFE, ambiente)
+	impedimento = impedimento_da_nfse(doc, ambiente)
 
 	if impedimento:
 		_nao_emite(impedimento)

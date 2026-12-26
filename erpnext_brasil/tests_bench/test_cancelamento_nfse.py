@@ -16,7 +16,11 @@ import frappe
 from erpnext_brasil.fiscal.documento.porta import Autorizacao, RespostaTransmissao
 from erpnext_brasil.fiscal.documento.porta_nfse import DesfechoIncerto, RespostaDps
 from erpnext_brasil.fiscal.documento.serializacao import para_xml
-from erpnext_brasil.fiscal.documento.transmissao_registro import SITUACAO_AUTORIZADO, TIPO_AUTORIZACAO
+from erpnext_brasil.fiscal.documento.transmissao_registro import (
+	SITUACAO_AUTORIZADO,
+	SITUACAO_PENDENTE,
+	TIPO_AUTORIZACAO,
+)
 from erpnext_brasil.integracao import cancelamento_nfse, emissao_nfse
 from erpnext_brasil.integracao.cancelamento_nfse import cancelar_nfse
 from erpnext_brasil.integracao.certificado_a1 import CertificadoA1Ausente
@@ -388,6 +392,38 @@ class TestCancelamentoNfse(emissao.ComNfse):
 
 		with self.assertRaisesRegex(frappe.ValidationError, f"(?s)1209.*{com_nfe}, cuja nota fiscal"):
 			self.emitir(corrigida)
+
+		self.assertEqual(self.sefin.chamadas, [])
+
+	def test_a_nota_sem_resposta_impede_a_de_outro_tipo_na_mesma_fatura(self):
+		"""Sem resposta não há chave gravada na fatura, e as duas notas podiam sair."""
+		com_nfse = self.fatura()
+
+		with self.assertRaises(frappe.ValidationError):
+			self.emitir(com_nfse, envio=[QUEDA])
+
+		self.assertEqual(self.nota(com_nfse).situacao, "Pendente")
+
+		with self.assertRaisesRegex(frappe.ValidationError, f"{com_nfse} tem uma nota de outro tipo sem"):
+			emitir_nfe("Sales Invoice", com_nfse)
+
+		com_nfe = self.fatura()
+		registrar_evento(
+			frappe.get_doc("Sales Invoice", com_nfe),
+			TIPO_AUTORIZACAO,
+			RespostaTransmissao("", "Sem resposta"),
+			"homologacao",
+			CHAVE_NFE,
+			SITUACAO_PENDENTE,
+		)
+		frappe.db.commit()
+		self.addCleanup(frappe.db.commit)
+		self.addCleanup(frappe.db.delete, "Transmissao Fiscal", {"documento": com_nfe})
+
+		with self.assertRaisesRegex(
+			frappe.ValidationError, f"(?s)1209.*{com_nfe} tem uma nota de outro tipo sem"
+		):
+			self.emitir(com_nfe)
 
 		self.assertEqual(self.sefin.chamadas, [])
 
