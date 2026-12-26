@@ -27,7 +27,7 @@ imprensa jurídica (a homologação); a decisão não foi lida. No código: `tra
 | 01/03/2027 (na lei, 2027) | retenção de 4,65% sobre serviços cai para 1%, só CSLL, pela data do pagamento | LC 214/2025, art. 509 | oficial (alíquota); o adiamento é leitura nossa | cálculo, sem documento ligado |
 | 01/01/2027 | lucro presumido: acréscimo de 20% nos percentuais, para o **IRPJ** | LC 239/2026, arts. 4º e 15, II | oficial | não |
 | 01/03/2027 | o mesmo para a **CSLL** (anterioridade de 90 dias) | LC 239/2026, art. 15, I | oficial (artigo); o dia é cálculo nosso | não |
-| 01/11/2026 | NFS-e nacional obrigatória para ME e EPP do Simples que prestam serviço | Res. CGSN 191/2026 | secundária; não confirmado se houve novo adiamento | não |
+| 01/11/2026 | NFS-e nacional obrigatória para ME e EPP do Simples que prestam serviço | Res. CGSN 191/2026, arts. 1º e 3º, I | oficial (DOU de 10/08/2026); sem adiamento no DOU até 26/12/2026 | sim, sem homologação |
 
 ## RH
 

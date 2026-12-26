@@ -26,8 +26,7 @@ Cada recusa é um `MdfeInvalido` cujo `campo` e mensagem **nomeiam o dado faltan
 - emitente com CPF: a chave de acesso leva **CNPJ** (posições 7-20), então um MDF-e de
   transportador autônomo pessoa física não pode ser numerado por este caminho;
 - data de emissão sem fuso — o XSD recusa `dhEmi` sem deslocamento;
-- modal sem montagem (aéreo e ferroviário) e dados de um modal informados para outro; o rodoviário e o
-  aquaviário estão implementados.
+- modal desconhecido e dados de um modal informados para outro.
 
 Escolhas que não vêm do XSD, e por isso ficam declaradas
 --------------------------------------------------------
@@ -53,7 +52,9 @@ from erpnext_brasil.fiscal.documento.numeracao import NumeracaoInvalida, validar
 from erpnext_brasil.fiscal.mdfe import (
 	AMBIENTE_HOMOLOGACAO,
 	EMITENTE_TRANSPORTADOR_CARGA_PROPRIA,
+	MODAL_AEREO,
 	MODAL_AQUAVIARIO,
+	MODAL_FERROVIARIO,
 	MODAL_RODOVIARIO,
 	UNIDADE_PESO_KG,
 	Emitente,
@@ -69,10 +70,11 @@ from erpnext_brasil.fiscal.mdfe import (
 	montar_mdfe,
 	montar_tot,
 )
-from erpnext_brasil.fiscal.mdfe_aquaviario import AquaviarioMdfe
-from erpnext_brasil.fiscal.mdfe_aquaviario import montar_aquav as montar_aquaviario
+from erpnext_brasil.fiscal.mdfe_aereo import AereoMdfe, montar_aereo
+from erpnext_brasil.fiscal.mdfe_aquaviario import AquaviarioMdfe, montar_aquav
+from erpnext_brasil.fiscal.mdfe_ferroviario import FerroviarioMdfe, montar_ferrov
 from erpnext_brasil.fiscal.mdfe_rodoviario import MdfeRodoviarioInvalido, Veiculo, montar_rodo
-from erpnext_brasil.fiscal.modal_comum import ModalInvalido
+from erpnext_brasil.fiscal.modal_comum import GrupoDeModal, ModalInvalido
 
 __all__ = [
 	"VERSAO_MODAL",
@@ -116,10 +118,32 @@ class DadosMdfe:
 	modal: str = MODAL_RODOVIARIO
 	aquaviario: AquaviarioMdfe | None = None
 	"""Modal aquaviário: embarcação e viagem. Só com `modal` aquaviário."""
+	aereo: AereoMdfe | None = None
+	"""Modal aéreo: aeronave e voo. Só com `modal` aéreo."""
+	ferroviario: FerroviarioMdfe | None = None
+	"""Modal ferroviário: trem e vagões. Só com `modal` ferroviário."""
 
 
-MODAIS_IMPLEMENTADOS = {MODAL_RODOVIARIO: "rodoviário", MODAL_AQUAVIARIO: "aquaviário"}
-"""Modais do MDF-e com montagem pronta. Aéreo e ferroviário seguem recusados (o MDF-e não tem dutoviário)."""
+GRUPOS_DE_MODAL = {
+	MODAL_AEREO: GrupoDeModal(
+		"aéreo", "aereo", "aereo", montar_aereo, "os dados da aeronave, do voo e dos aeródromos"
+	),
+	MODAL_AQUAVIARIO: GrupoDeModal(
+		"aquaviário",
+		"aquaviario",
+		"aquav",
+		montar_aquav,
+		"os dados da embarcação e da viagem (IRIN, tipo e nome da embarcação, número da viagem e portos)",
+	),
+	MODAL_FERROVIARIO: GrupoDeModal(
+		"ferroviário", "ferroviario", "ferrov", montar_ferrov, "os dados do trem e dos vagões"
+	),
+}
+MODAIS_IMPLEMENTADOS = {
+	MODAL_RODOVIARIO: "rodoviário",
+	**{codigo: grupo.nome for codigo, grupo in GRUPOS_DE_MODAL.items()},
+}
+"""Os quatro modais do leiaute do MDF-e, que não tem dutoviário nem multimodal."""
 
 
 def _exigir_endereco(emitente: Emitente) -> None:
@@ -170,12 +194,11 @@ def _exigir_modal_implementado(dados: DadosMdfe) -> None:
 			f"o modal {dados.modal!r} ainda não está implementado; implementados: {implementados}", "modal"
 		)
 
-	if dados.modal != MODAL_AQUAVIARIO and dados.aquaviario is not None:
-		raise MdfeInvalido(
-			f"há dados do modal aquaviário, mas o modal do MDF-e é {dados.modal!r}; corrija o modal ou "
-			"retire os dados do modal aquaviário",
-			"aquaviario",
-		)
+	try:
+		for codigo, grupo in GRUPOS_DE_MODAL.items():
+			grupo.conferir_modal(dados, "MDF-e", codigo == dados.modal)
+	except ModalInvalido as e:
+		raise MdfeInvalido(str(e), e.campo) from e
 
 
 def _modal_rodoviario(dados: DadosMdfe) -> dict:
@@ -194,24 +217,14 @@ def _modal_rodoviario(dados: DadosMdfe) -> dict:
 	return montar_infmodal(VERSAO_MODAL, conteudo)
 
 
-def _modal_aquaviario(dados: DadosMdfe) -> dict:
-	if dados.aquaviario is None:
-		raise MdfeInvalido(
-			"o modal aquaviário exige os dados da embarcação e da viagem (IRIN, tipo e nome da embarcação, "
-			"número da viagem e portos); nenhum foi informado",
-			"aquaviario",
-		)
+def _infmodal(dados: DadosMdfe) -> dict:
+	if dados.modal == MODAL_RODOVIARIO:
+		return _modal_rodoviario(dados)
 
 	try:
-		conteudo = {"aquav": montar_aquaviario(dados.aquaviario)}
+		return montar_infmodal(VERSAO_MODAL, GRUPOS_DE_MODAL[dados.modal].conteudo(dados))
 	except ModalInvalido as e:
-		raise MdfeInvalido(str(e), f"aquaviario.{e.campo}") from e
-
-	return montar_infmodal(VERSAO_MODAL, conteudo)
-
-
-def _infmodal(dados: DadosMdfe) -> dict:
-	return _modal_aquaviario(dados) if dados.modal == MODAL_AQUAVIARIO else _modal_rodoviario(dados)
+		raise MdfeInvalido(str(e), e.campo) from e
 
 
 def _identificacao(dados: DadosMdfe, numero: str, codigo_numerico: str) -> IdentificacaoMdfe:

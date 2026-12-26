@@ -56,7 +56,7 @@ Cada modal é um elemento raiz próprio (`aquav`, `aereo`, `ferrov`) que entra d
 | `trafMut` | não (pelo leiaute) | `respFat` (`1` origem, `2` destino), `ferrEmi` (`1`/`2`), `vFrete` (`TDec_1302`), `chCTeFerroOrigem` (chave de 44, opcional), `ferroEnv` 0..n com `CNPJ` (zeros se a ferrovia não tem CNPJ), `cInt`, `IE`, `xNome` e `enderFerro` (`TEnderFer`: logradouro, número, complemento, bairro, `cMun`, `xMun`, `CEP`, `UF`) |
 | `fluxo` | sim | texto, 1 a 10, número identificador do contrato com o cliente |
 
-A obrigatoriedade condicional de `trafMut` quando `tpTraf = 1` (tráfego mútuo) **não está no XSD**: é regra de validação do MOC, que ainda não foi lido. Não codificar a condição sem a fonte.
+A obrigatoriedade condicional de `trafMut` quando `tpTraf = 1` (tráfego mútuo) **não está no XSD**: é regra de validação do MOC. As regras G029 a G032 (rejeições 582, 583, 584 e 842) foram lidas em 2026-12-26 na transcrição de `buscadorncm.com.br/cte/rejeicoes`, fonte **secundária**; o manual oficial não foi lido. Estão em `fiscal/cte_ferroviario.py`.
 
 ## MDF-e 3.00b
 
@@ -86,6 +86,63 @@ A obrigatoriedade condicional de `trafMut` quando `tpTraf = 1` (tráfego mútuo)
 ### Ferroviário (`ferrov`)
 
 `trem` obrigatório: `xPref` (prefixo, 1 a 10), `dhTrem` (UTC, opcional), `xOri` e `xDest` (sigla da estação, 1 a 3), `qVag` (`[1-9][0-9]{0,2}`). `vag` 1..n: `pesoBC` e `pesoR` (`TDec_0303`, toneladas), `tpVag` (3, opcional), `serie` (3), `nVag` (`[1-9][0-9]{0,7}`), `nSeq` (`[1-9][0-9]{0,2}`, opcional), `TU` (`TDec_0302_0303`, tonelada útil).
+
+## De onde vêm os dados do aquaviário (0.259.0)
+
+A seção "Transporte aquaviário" aparece na fatura de transporte e no `Shipment` quando o modal é Aquaviário
+(`setup/campos_aquaviario.py`, lidos por `integracao/modal_aquaviario.py`). No `Shipment`, o modal é um campo novo; vazio
+continua rodoviário. O RNTRC, o veículo e o motorista não são pedidos no aquaviário.
+
+- **AFRMM**: a base e o valor são informados, e não calculados. Zero só vai ao CT-e com "Sem AFRMM" marcado, para o campo
+  esquecido não virar declaração de zero. É escolha do projeto: o leiaute aceita zero.
+- **Balsas**: a tabela `Balsa do Comboio` serve aos dois documentos. O CT-e leva até 3, só com o nome; o MDF-e, até 30, com o
+  código.
+- **Troca de modal**: o que ficou preenchido do outro modal não é lido nem enviado.
+
+## De onde vêm os dados do aéreo (0.261.0)
+
+A seção "Transporte aéreo" segue o molde do aquaviário (`setup/campos_aereo.py`, `integracao/modal_aereo.py`). Aeronave, veículo
+e RNTRC do rodoviário não se misturam.
+
+- **Dimensões ou cubagem**: sem `xDime`, a carga tem de estar em m³. É regra da documentação do XSD, que o esquema não cobra. A
+  fatura tem uma quantidade só, então quem informa a cubagem não informa o peso.
+- **Conhecimento aéreo**: o verificador do `nOCA` é conferido (resto da série por 7).
+- **Tarifa zero** só passa na tarifa mínima. É escolha do projeto.
+- **Manuseio**: os códigos 06, 07, 08, 09 e 99 mandam detalhar em observações (`compl/xObs`), que o app não gera. São recusados
+  com o motivo, e a tela não os oferece.
+- **Artigos perigosos**: a tabela não substitui a declaração do expedidor nem os outros documentos exigidos.
+
+## De onde vêm os dados do ferroviário (0.262.0)
+
+A seção "Transporte ferroviário" segue o mesmo molde (`setup/campos_ferroviario.py`, `integracao/modal_ferroviario.py`).
+
+- **Tráfego mútuo**: os campos só aparecem, e só são lidos, com esse tipo de tráfego. A ferrovia de origem que fatura também
+  emite; quando a de destino fatura, a chave do CT-e da origem é obrigatória.
+- **Ferrovias envolvidas**: nome, CNPJ, inscrição estadual e endereço vêm do `Supplier`. Ferrovia sem CNPJ vai com zeros, só
+  quando marcada na linha.
+- **Vagões**: a tabela traz só os carregados, e `qVag` é o tamanho dela. É leitura do projeto da documentação do XSD. Pesos em
+  toneladas; abaixo de 1, o MDF-e aceita 2 casas.
+- **Liberação do trem**: sai com o fuso do site, que tem de ser de hora cheia. O fuso padrão do Frappe (`Asia/Kolkata`) é
+  recusado.
+
+## Conformidade ao esquema
+
+`python -X utf8 scripts/conferir_transporte_no_xsd.py` monta, assina com um certificado autoassinado e valida o **documento
+inteiro** no esquema geral e o grupo do modal no esquema dele, sem ignorar erro nenhum. Os casos são os de
+`tests/test_transporte_assinado.py`; a suíte e o bench conferem a assinatura, e o esquema depende de rede. O CT-e é conferido no
+pacote `PL_CTe_400_RTC` e o MDF-e no `PL_MDFe_300b`, do mesmo espelho.
+
+| Data | Modal | CT-e | MDF-e |
+|---|---|---|---|
+| 2026-12-26 | rodoviário | válido | válido |
+| 2026-12-26 | aquaviário | válido, com e sem AFRMM | válido |
+| 2026-12-26 | aéreo | válido, com dimensões e só com cubagem | válido |
+| 2026-12-26 | ferroviário | válido, com tráfego próprio e mútuo | válido |
+
+O certificado autoassinado prova o mecanismo da assinatura. A aceitação pela SEFAZ exige certificado A1 e homologação.
+
+Os testes de bench do transporte e a contagem por banco estão em
+[nfse-estado.md](nfse-estado.md#a-prova-no-bench-tarefa-93-2026-12-26).
 
 ## Diferenças que o código não pode ignorar
 

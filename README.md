@@ -71,7 +71,8 @@ quando a fonte é secundária.
 | **Soda** — várias instâncias do ERP em portas diferentes, cada uma com UUID único | núcleo puro pronto (`erpnext_brasil/soda/`); ciclo de vida e interface em proposta; ver `docs/soda.md` |
 | **Chantilly** — monitor de RAM, CPU e armazenamento em segundo plano, com parar/iniciar o ERP | proposta (OpenSpec), sem código; ver `docs/chantilly.md` |
 | Transmissão real ao SEFAZ (certificado A1 de verdade) | bloqueado — sem certificado/homologação disponível para testar |
-| **NFS-e**, modais aquaviário/aéreo/ferroviário de CT-e/MDF-e | da NFS-e, só a base: identificadores dos leiautes 1.01 e 1.02, a escolha do emissor por município, regime e competência e as tabelas oficiais (município, país, serviço, NBS e indicador de operação); **não emite**. Emissão e modais em andamento (change `nfse-e-modais-de-transporte`). A NFS-e nacional é obrigatória para ME/EPP do Simples desde a competência de 01/11/2026 (Resolução CGSN 191/2026); ver `docs/nfse-estado.md` |
+| **NFS-e** (emissor nacional) | emite e cancela pela fatura de serviços, provada com a Sefin simulada; sem homologação. Obrigatória para ME/EPP do Simples desde a competência de 01/11/2026 (Resolução CGSN 191/2026). O emissor próprio de Porto Velho, para quem não é do Simples, está bloqueado: manual não obtido. Ver `docs/nfse-estado.md` |
+| Modais aquaviário, aéreo e ferroviário de CT-e/MDF-e | prontos: assinados e válidos no esquema; sem homologação. Ver `docs/cte-modais.md` |
 | **Saúde** — Marley Health verificado em site de teste; laboratório SUS (exames, farmácia, armazém, LGPD) como módulo avulso | `sus_brasil` e as extensões `*_Brasil` vivem em **repositórios próprios**; ver `docs/healthcare-estado.md`, `docs/laboratorio-sus.md` e `docs/como-subir-os-modulos.md` |
 | **Bench de teste** (WSL2) | `version-16`: Frappe 16.68.0, ERPNext 16.64.0, HRMS 16.61.0 (atualizado em 2026-12-22); os sites `v16` (MariaDB) e `v16pg` (PostgreSQL) estão migrados para a 0.234.0 — ver `docs/atualizacao-do-bench-2026-12-22.md` |
 
@@ -439,7 +440,7 @@ declarando o nível de confiança quando a fonte é secundária. Alguns pontos d
 | [ecf-estado.md](docs/ecf-estado.md) | Estado da ECF — arquivo de importação (Bloco 0, ficha de respostas, geração), o que fica no PVA e o que falta verificar |
 | [ecf-fontes.md](docs/ecf-fontes.md) | Fontes primárias da ECF (Manual do Leiaute 12 e tabelas), com hash, achados e defeitos do código antigo |
 | [rh-estado-esocial.md](docs/rh-estado-esocial.md) | Estado do eSocial/folha — INSS, FGTS, IRRF |
-| [nfse-estado.md](docs/nfse-estado.md) | NFS-e: dois caminhos (nacional e municipal), o que está verificado e a decisão de escopo |
+| [nfse-estado.md](docs/nfse-estado.md) | NFS-e: o que emite, por qual emissor, o que falta e o que nunca foi homologado |
 | [revisao-total.md](docs/revisao-total.md) · [reanalise/](docs/reanalise/linha-de-base.md) | Revisão total de 2026-10-11 e reanálise incremental de 2026-10-26: achados, situação de cada um e o que não foi executado |
 | [gaps.md](docs/gaps.md) | Inventário de gaps: o que falta, o que ninguém declarou e o que depende de ambiente |
 | [ambiente-dev-bench.md](docs/ambiente-dev-bench.md) | Bench Frappe local (Windows 11 + WSL2 + Docker; nativo no Windows não funciona) |
@@ -447,7 +448,7 @@ declarando o nível de confiança quando a fonte é secundária. Alguns pontos d
 | [atualizacao-do-bench-2026-10-26.md](docs/atualizacao-do-bench-2026-10-26.md) | Bench-16 atualizado para Frappe 16.53 / ERPNext 16.52: CVE, backup, como voltar e testes |
 
 O planejamento de mudanças grandes vive em `openspec/changes/` (propostas, specs, design e tarefas em pt-BR). Em
-aberto: `nfse-e-modais-de-transporte`, `emitir-nfce-do-pos`, `chantilly-monitor-de-recursos`,
+aberto: `emitir-nfce-do-pos`, `chantilly-monitor-de-recursos`,
 entre outras; `openspec list` mostra o progresso de cada uma. As concluídas, e o Laboratório SUS (suspenso), estão em
 `openspec/changes/archive/`.
 

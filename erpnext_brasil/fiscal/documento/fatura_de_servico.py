@@ -9,15 +9,17 @@ Fonte dos rótulos: `tiposSimples_v1.02.xsd` da NFS-e nacional, tipos `TSRegimeA
 **Um serviço por nota.** O grupo `serv` da DPS é único: um código de tributação, uma NBS e um indicador. Itens com
 códigos diferentes são recusados, porque escolher um deles tributaria os outros errado.
 
-**A discriminação** sai do nome do item e da quantidade. A descrição livre da linha fica de fora: numa clínica ela pode
-trazer dado do paciente, e a nota vai para a Receita e para a prefeitura. Escolha do projeto; a seção 5 da change
-`nfse-e-modais-de-transporte` trata da saúde.
+**A discriminação** segue um modelo fixo: quantidade, nome do item no cadastro e competência. Nada do que se digita na
+fatura entra nela, nem o nome nem a descrição da linha: numa clínica eles podem trazer diagnóstico ou resultado, dado
+sensível (LGPD, Lei nº 13.709/2018, art. 5º, II), e a nota vai para a Receita e para a prefeitura. Vale para todo serviço,
+e não só para a saúde, porque a fatura não diz com certeza qual é qual. O modelo é escolha do projeto.
 
 Funções puras: nenhuma dependência do Frappe.
 """
 
 from collections.abc import Sequence
 from dataclasses import dataclass
+from datetime import date
 from decimal import Decimal
 
 from erpnext_brasil.fiscal.codigos.tabelas_nfse import CodigoForaDaTabela, TabelaNfse, consultar
@@ -40,6 +42,7 @@ __all__ = [
 	"carga_da_empresa",
 	"discriminacao",
 	"edicao_do_indicador",
+	"recusa_sem_cobranca",
 	"servico_unico",
 ]
 
@@ -88,6 +91,7 @@ TIPOS_DE_IMUNIDADE = {
 class LinhaDeServico:
 	item: str
 	nome: str
+	"""O do cadastro do item, e não o da linha da fatura, que é livre."""
 	quantidade: Decimal
 	codigo_nacional: str
 	codigo_municipal: str = ""
@@ -145,12 +149,28 @@ def so_tem_servicos(itens: Sequence[tuple[bool, str]]) -> bool:
 	return any(codigo for _estoque, codigo in itens) and not any(estoque for estoque, _codigo in itens)
 
 
-def discriminacao(linhas: Sequence[LinhaDeServico]) -> str:
-	"""Um item por linha, com a quantidade quando ela não é 1."""
-	return "\n".join(
+def recusa_sem_cobranca(fatura: str, total: Decimal) -> str:
+	"""Por que a fatura sem valor a pagar não gera nota, ou vazio se ela tem cobrança.
+
+	`total` é o da fatura, já com desconto. O que o convênio paga continua nele: isso é cobrança, e não gratuidade.
+	"""
+	if total > 0:
+		return ""
+
+	return (
+		f"{fatura} não tem cobrança, como o atendimento pelo SUS ou a dispensação gratuita: não há operação tributável a "
+		"documentar em NFS-e"
+	)
+
+
+def discriminacao(linhas: Sequence[LinhaDeServico], competencia: date) -> str:
+	"""Os serviços, com a quantidade quando ela não é 1, e o mês da competência. O dia já vai em `dCompet`."""
+	servicos = "; ".join(
 		linha.nome if linha.quantidade == 1 else f"{_quantidade(linha.quantidade)} x {linha.nome}"
 		for linha in linhas
 	)
+
+	return f"{servicos} - Competência {competencia:%m/%Y}"
 
 
 def _quantidade(valor: Decimal) -> str:

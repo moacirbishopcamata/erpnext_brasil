@@ -59,10 +59,23 @@ EMPRESA = {
 }
 SERVICO = {
 	"br_codigo_tributacao_nacional": "040101",
+	"br_servico_nacional": "",
 	"br_codigo_tributacao_municipal": "",
 	"br_codigo_nbs": "",
 	"br_indicador_operacao": "",
 }
+
+
+LINHA_GRATUITA = {
+	"item_code": ITEM,
+	"qty": 1,
+	"price_list_rate": 100,
+	"discount_percentage": 100,
+	"rate": 0,
+	"uom": "Unidade",
+}
+"""Só `rate` zero não basta: o ERPNext poria o preço de tabela no lugar."""
+DESCONTO_TOTAL = {"apply_discount_on": "Net Total", "additional_discount_percentage": 100}
 
 
 class ComNfse(FrappeTestCase):
@@ -131,8 +144,12 @@ class ComNfse(FrappeTestCase):
 	def fatura(self, enviar=True, **extras):
 		doc = TestCteDocumento._fatura(
 			self,
-			customer=CLIENTE,
-			**{"br_natureza_transporte": "", "br_competencia_nfse": "2026-12-20", **extras},
+			**{
+				"customer": CLIENTE,
+				"br_natureza_transporte": "",
+				"br_competencia_nfse": "2026-12-20",
+				**extras,
+			},
 		)
 
 		if enviar:
@@ -177,8 +194,6 @@ class ComNfse(FrappeTestCase):
 				order_by="creation asc, name asc",
 			)
 
-
-class TestEmissaoNfse(ComNfse):
 	def recusa(self, mensagem, fatura=None):
 		"""Recusada antes do envio, com o código do app, e sem número nem registro depois do `rollback` da requisição."""
 		fatura = fatura or self.fatura()
@@ -196,6 +211,8 @@ class TestEmissaoNfse(ComNfse):
 
 		return dps["DPS"]["infDPS"]
 
+
+class TestEmissaoNfse(ComNfse):
 	# ------------------------------------------------------------------ permissão
 
 	def test_sem_papel_nada_e_lido(self):
@@ -261,6 +278,40 @@ class TestEmissaoNfse(ComNfse):
 		self.assertEqual(enviada["valores"]["vServPrest"]["vServ"], "100.00")
 		self.assertEqual(enviada["valores"]["trib"]["totTrib"], {"pTotTribSN": "6.00"})
 		self.assertIsNone(enviada["IBSCBS"])
+
+	def test_dado_clinico_da_fatura_nao_chega_a_nota(self):
+		"""O nome e a descrição da linha são livres, e quem fatura um atendimento pode escrever ali o que quiser."""
+		diagnostico, resultado = "CID C91.0 leucemia", "blastos 87%"
+		linha = {
+			"item_code": ITEM,
+			"item_name": f"Hemograma - {diagnostico}",
+			"description": f"Resultado: {resultado}",
+			"qty": 2,
+			"rate": 100,
+			"uom": "Unidade",
+			"br_cst_ibs_cbs": "000",
+			"br_cclasstrib": "000001",
+		}
+		fatura = self.fatura(
+			items=[linha], remarks=f"{diagnostico}, {resultado}", terms=f"{diagnostico}, {resultado}"
+		)
+		# Sem isto o teste passaria mesmo que o ERPNext trocasse os textos ao salvar.
+		gravada = frappe.db.get_value(
+			"Sales Invoice Item", {"parent": fatura}, ["item_name", "description"], as_dict=True
+		)
+		self.assertIn(diagnostico, gravada.item_name)
+		self.assertIn(resultado, gravada.description)
+
+		self.emitir(fatura, envio=[AUTORIZA])
+		nome = frappe.db.get_value("Item", ITEM, "item_name")
+		self.assertEqual(self.enviada()["serv"]["cServ"]["xDescServ"], f"2 x {nome} - Competência 12/2026")
+
+		enviado = frappe.db.get_value("Transmissao Nfse", {"documento": fatura}, "xml_enviado")
+		self.assertIn(nome, enviado)
+
+		for texto in (diagnostico, resultado, "C91", "leucemia", "blastos", "Hemograma"):
+			with self.subTest(texto):
+				self.assertNotIn(texto, enviado)
 
 	def test_o_que_se_declara_na_fatura_chega_a_dps(self):
 		self.gravar(
@@ -369,7 +420,7 @@ class TestEmissaoNfse(ComNfse):
 
 	def test_cliente_sem_endereco_sai_sem_ele(self):
 		with mock.patch(
-			"erpnext_brasil.integracao.dps_documento.endereco_vinculado",
+			"erpnext_brasil.integracao.tomador_da_nfse.endereco_vinculado",
 			side_effect=lambda doctype, nome: (
 				{}
 				if doctype == "Customer"
@@ -518,6 +569,40 @@ class TestEmissaoNfse(ComNfse):
 				finally:
 					self.gravar(doctype, nome, {campo: antes})
 					frappe.db.commit()
+
+	def test_atendimento_sem_cobranca_nao_gera_nota(self):
+		"""Como o do SUS ou a dispensação gratuita. Nada mais é pedido: nem CPF, nem certificado."""
+		faturas = (self.fatura(items=[dict(LINHA_GRATUITA)]), self.fatura(**DESCONTO_TOTAL))
+		documento = frappe.db.get_value("Customer", CLIENTE, "tax_id")
+		self.addCleanup(frappe.db.commit)
+		self.addCleanup(self.gravar, "Customer", CLIENTE, {"tax_id": documento})
+		self.gravar("Customer", CLIENTE, {"tax_id": ""})
+		frappe.db.commit()
+
+		def sem_certificado(company):
+			raise CertificadoA1Ausente("sem certificado")
+
+		with mock.patch.object(emissao_nfse, "carregar_certificado_da_empresa", sem_certificado):
+			for fatura in faturas:
+				with self.subTest(fatura):
+					self.assertEqual(frappe.db.get_value("Sales Invoice", fatura, "base_grand_total"), 0)
+					self.recusa("não tem cobrança.*não há operação tributável", fatura)
+
+	def test_cobranca_so_na_tabela_de_impostos_nao_e_gratuidade(self):
+		conta = frappe.db.get_value(
+			"Account", {"company": MATRIZ, "is_group": 0, "root_type": "Expense"}, "name"
+		)
+		taxa = {
+			"charge_type": "Actual",
+			"account_head": conta,
+			"description": "Taxa",
+			"tax_amount": 7,
+			"cost_center": frappe.db.get_value("Company", MATRIZ, "cost_center"),
+		}
+
+		fatura = self.fatura(items=[dict(LINHA_GRATUITA)], taxes=[taxa])
+		self.assertEqual(frappe.db.get_value("Sales Invoice", fatura, "base_total"), 0)
+		self.recusa("fora dos itens", fatura)
 
 	def test_inscricao_municipal_vai_so_quando_a_empresa_manda(self):
 		antes = frappe.db.get_value("Company", MATRIZ, "br_inscricao_municipal")

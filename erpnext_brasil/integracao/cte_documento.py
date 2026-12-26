@@ -60,6 +60,7 @@ from erpnext_brasil.integracao.mapeamento import (
 	item_fiscal_de_linha,
 	operacao_de_documento,
 )
+from erpnext_brasil.integracao.modais import dados_do_modal_cte
 from erpnext_brasil.integracao.nfe_documento import (
 	DadosInsuficientes,
 	_exigir,
@@ -258,6 +259,8 @@ def _montar(doc, ambiente: str, agora: datetime | None) -> tuple[dict, str]:
 	papel, outros, indicador = _tomador(doc, indicador_rem, indicador_dest)
 	company = _exigir(doc.get("company"), "empresa", onde)
 	empresa = frappe.get_cached_doc("Company", company)
+	modal = _traduzir(doc.get("br_modal_cte"), MODAL_CTE_POR_ROTULO, "modal do CT-e", onde)
+	do_modal = dados_do_modal_cte(doc, modal)
 	serie = _exigir(serie_padrao(company, MODELO_CTE), "série do CT-e (br_serie_cte)", f"Company {company}")
 
 	dados = DadosCte(
@@ -272,7 +275,7 @@ def _montar(doc, ambiente: str, agora: datetime | None) -> tuple[dict, str]:
 		serie=serie,
 		emissao=agora or agora_da_emissao(),
 		ambiente="1" if ambiente == "producao" else "2",
-		modal=_traduzir(doc.get("br_modal_cte"), MODAL_CTE_POR_ROTULO, "modal do CT-e", onde),
+		modal=modal,
 		tipo_servico=_traduzir(
 			doc.get("br_tipo_servico_cte"), TIPO_SERVICO_CTE_POR_ROTULO, "tipo de serviço", onde
 		),
@@ -282,7 +285,8 @@ def _montar(doc, ambiente: str, agora: datetime | None) -> tuple[dict, str]:
 		icms=_icms(doc),
 		ibs_cbs=_ibs_cbs(doc),
 		carga=_carga(doc),
-		rntrc=_exigir(empresa.get("br_rntrc"), "RNTRC", f"Company {company}"),
+		rntrc="" if do_modal else _exigir(empresa.get("br_rntrc"), "RNTRC", f"Company {company}"),
+		**do_modal,
 	)
 
 	return montar_cte_alocando_numero(

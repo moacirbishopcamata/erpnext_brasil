@@ -925,6 +925,26 @@ certo por estado. `cte_extracao` e `mapeamento_cte` deixaram de ser órfãos na 
   e do XSD (fonte secundária); o `cUF` do cabeçalho SOAP do MDF-e é herdado do CT-e por analogia.
 - **Códigos do MDF-e não lidos no MOC**: `103`, `105`, `100` e `135` vêm do `sped-mdfe` e da tabela comum. A leitura só aceita o
   `100` como autorizado e o `135` como evento registrado; não há tabela de denegação do MDF-e.
+- 🟡 **Aquaviário: grupos opcionais sem campo** (2026-12-26). Contêineres do CT-e e, no MDF-e, terminais de carga e descarga e
+  unidades vazias têm montagem testada, e a tela não os oferece. Quem precisar deles não emite por aqui.
+- 🟡 **Aéreo: manuseio que pede observação não emite** (2026-12-26). Gelo seco (06), não restrito (07), carga consolidada (08),
+  autorização anexa (09) e outro (99) exigem detalhe em `compl/xObs`, que o CT-e do app não leva. São recusados com o motivo.
+- 🟡 **Aéreo: aeródromos não conferidos.** O app confere só o formato IATA ou OACI. Peso e cubagem não vão juntos, porque a fatura
+  tem uma só quantidade de carga.
+- 🟡 **Ferroviário: tráfego mútuo por fonte secundária** (2026-12-26). As regras G029 a G032 vêm de transcrição do MOC, não do manual
+  oficial. A chave do CT-e de origem é conferida por formato, modelo e dígito, sem consulta à SEFAZ. As siglas das estações não
+  são conferidas com tabela nenhuma.
+- 🟡 **Despacho de armazém: provado só no `Shipment`** (2026-12-26). O teste envia um embarque fluvial e confere que nenhum MDF-e
+  sai. O despacho por rota do `sus_brasil` ainda não foi escrito: quando existir, precisa de teste próprio, no app dele.
+- 🟡 **Aquaviário: chave alfanumérica nos contêineres.** `cte_aquaviario.py` ainda recusa a chave de NF-e com CNPJ alfanumérico, que o
+  pacote `PL_CTe_400_RTC` já aceita. Não há campo na tela para contêiner, então hoje ninguém chega a essa recusa.
+- 🟡 **CT-e e MDF-e saem sem QR Code** (visto em 2026-12-26). `infCTeSupl` e `infMDFeSupl` são opcionais no esquema, e nenhum
+  código os gera. O comentário do conferidor dizia que entravam na transmissão, e não entram. Falta ler no MOC se a SEFAZ
+  rejeita o documento sem eles; conferir na homologação.
+- 🟡 **Aquaviário: tabelas não conferidas.** Tipo de embarcação e portos são do Ministério dos Transportes; o app confere só o
+  formato. Embarcação sem IRIN não emite, porque o leiaute o exige sempre.
+- 🟡 **O MDF-e emitido não leva o produto predominante (`prodPred`) nem as UFs do percurso (`infPercurso`).** Os dois têm
+  montador, e o `Shipment` não pede os dados. Falta conferir no MOC em que viagem a SEFAZ os exige.
 - **Cancelar MDF-e encerrado**: a recusa local é conservadora (regra do MOC não lida no texto oficial).
 - **Cinco montadores de evento do MDF-e ainda têm a forma da NF-e** (raiz `evento`, campos soltos em `detEvento`): condutor, inclusão de
   DF-e, pagamento da operação, confirmação de serviço e alteração de pagamento. A SEFAZ os recusaria. Cancelamento e encerramento foram
@@ -1056,12 +1076,12 @@ Ver [`tributacao-do-item.md`](tributacao-do-item.md).
 - 🟡 **ICMS, PIS e COFINS da compra** não são lançados no razão: falta decidir o direito ao crédito.
 - 🟡 **Alíquota interestadual** não tem padrão no item; é digitada na linha.
 
-## NFS-e nacional — 2026-12-23
+## NFS-e nacional — 2026-12-23, revista em 2026-12-26
 
 Ver [`nfse-estado.md`](nfse-estado.md) e [`nfse-fontes.md`](nfse-fontes.md).
 
-- 🔴 **Nunca falou com a Sefin.** A emissão (0.252.0) e o cancelamento (0.253.0) existem e foram provados com a Sefin
-  simulada; faltam a tela (tarefa 4.9) e a homologação, com o certificado do cliente.
+- 🔴 **Nunca falou com a Sefin.** A emissão (0.252.0), o cancelamento (0.253.0) e a tela (0.254.0) existem e foram provados com
+  a Sefin simulada; falta a homologação, com o certificado do cliente.
 - 🟡 **A NFS-e cancelada por fora continua Autorizada aqui** até alguém pedir o cancelamento dela: só então os eventos são
   consultados. Não há verificação periódica.
 - 🟡 **Só o cancelamento direto é montado:** não há substituição, nem pedido de análise fiscal, que é o caminho quando o
@@ -1078,7 +1098,8 @@ Ver [`nfse-estado.md`](nfse-estado.md) e [`nfse-fontes.md`](nfse-fontes.md).
   `E0718`.
 - 🟡 **O CI da suíte pura não verifica a assinatura com certificado:** `cryptography` não é instalada lá, e esses testes são
   pulados. A canonicalização é verificada.
-- 🔴 **Porto Velho, fora do Simples:** o caminho é o municipal, sem manual obtido; a emissão será recusada.
+- 🔴 **Porto Velho, fora do Simples:** o caminho é o municipal, **bloqueado: manual não obtido**. A emissão é recusada
+  com o motivo.
 - 🟡 **Só Porto Velho está mapeado** como município de emissor próprio. Nos outros, quem não é do Simples recebe
   "desconhecido", até a empresa preencher o Emissor da NFS-e.
 - 🟡 **O dígito verificador da chave da NFS-e não é conferido:** a documentação diz "módulo 11", sem os pesos.
@@ -1089,6 +1110,20 @@ Ver [`nfse-estado.md`](nfse-estado.md) e [`nfse-fontes.md`](nfse-fontes.md).
 - ✅ **A situação da NF-e, da NFC-e, do CT-e e do MDF-e ficava escondida no Frappe 16**, nos indicadores da aba de conexões.
   Desde a 0.254.1 fica na faixa do topo, como a da NFS-e (`public/js/faixa_fiscal.js`). Na recusa, a faixa aponta o registro, e
   não repete o motivo: a consulta de situação devolve só o nome dele.
+- 🟡 **Conta dividida entre paciente e operadora não emite NFS-e.** É preciso faturar a parte de cada um em separado, e o app não
+  faz essa divisão. A recusa é escolha do projeto: falta fonte que diga como documentar a coparticipação.
+- 🟡 **O convênio do Marley Health foi lido no código dele (16.6.1), e não testado com ele instalado.** Os testes simulam os
+  campos `insurance_payor` e `insurance_coverage_amount` da linha e o cliente vinculado à operadora. A glosa, quando a
+  operadora recusa pagar depois da nota, não muda a nota. Se o Marley Health for desinstalado, a fatura que guarda a operadora
+  mostra erro do banco na tela e não emite (conferido em 2026-12-26, nos dois bancos).
+- 🟡 **A fatura gratuita é reconhecida só pelo total zero.** O app não sabe que um atendimento é do SUS: se alguém o faturar com
+  valor, a nota sai.
+- 🟡 **A discriminação da NFS-e confia no nome do cadastro do item.** Se o próprio item se chamar "Exame de fulano" ou trouxer um
+  diagnóstico, isso vai para a nota: o app não procura dado clínico no nome. O nome do serviço também pode, por si só, sugerir
+  uma condição de saúde ("Quimioterapia"), e a nota precisa dizer que serviço foi prestado.
+- 🟡 **O nome oficial do serviço só aparece no item depois de salvo.** Item cadastrado antes da 0.255.0 fica sem ele até a
+  próxima gravação, e um código antigo errado só é recusado na emissão. O app não confere se o código nacional combina com o
+  Código do serviço (LC 116), que vai na EFD.
 - 🟡 **O botão da NFS-e depende do código de tributação nacional no item.** Sem ele em item nenhum, a fatura é tratada como venda
   comum e oferece NF-e. Fatura com mercadoria e serviço também: a NFS-e a recusaria, e é preciso faturar em separado.
 - 🟡 **A emissão em massa da lista de faturas ainda oferece NF-e para fatura de serviços.** Só o botão do formulário se cala.
@@ -1118,5 +1153,6 @@ Ver [`nfse-estado.md`](nfse-estado.md) e [`nfse-fontes.md`](nfse-fontes.md).
   não consulta. O mesmo vale para a inscrição municipal do prestador (`E0116` e `E0120`).
 - 🟡 **Boa Esperança do Norte/MT (`5101837`) é recusado:** o Anexo A v1.00 não traz o município.
 - 🟡 **A conversão dos anexos da NFS-e não roda no CI:** depende de `ANEXOS_NFSE_DIR`. O CI confere só o hash dos CSV.
-- 🟡 **A Resolução CGSN nº 191/2026 foi lida em cópia não oficial**, confirmada por notícia da Receita Federal.
+- 🟡 **Não se sabe se Porto Velho está parametrizado na Produção Restrita** da NFS-e. Sem isso, o teste pode ser recusado por
+  convênio ou cadastro, sem erro do app. A API que responde exige certificado digital.
 - 🟡 **A conformidade ao XSD não roda no CI:** depende de `XSD_NFSE_DIR`.

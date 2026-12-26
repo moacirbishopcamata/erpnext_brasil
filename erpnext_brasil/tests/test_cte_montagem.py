@@ -571,8 +571,8 @@ class TestModalAquaviario(unittest.TestCase):
 
 
 class TestModaisNaoImplementados(unittest.TestCase):
-	def test_aereo_ferroviario_dutoviario_e_multimodal_recusam_com_mensagem(self):
-		for modal in ("02", "04", "05", "06"):
+	def test_modal_sem_montagem_recusa_com_mensagem(self):
+		for modal in ("05", "06"):
 			with self.subTest(modal=modal), self.assertRaises(CteInvalido) as erro:
 				_montar(modal=modal)
 

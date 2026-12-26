@@ -48,7 +48,12 @@ o código, e o teste confere se o código a respeita.
 Sem dependência do Frappe: é dado.
 """
 
-__all__ = ["LEITURAS", "NOMES_USADOS_COMO_CHAVE", "todos_os_doctypes_lidos"]
+__all__ = [
+	"LEITURAS",
+	"LEITURAS_DE_APPS_OPCIONAIS",
+	"NOMES_USADOS_COMO_CHAVE",
+	"todos_os_doctypes_lidos",
+]
 
 LEITURAS: dict[str, tuple[str, ...]] = {
 	# ------------------------------------------------------------------ assets
@@ -117,6 +122,16 @@ nome do módulo é histórico — a fragilidade é a mesma, e separá-los em dua
 alguém conferir uma e esquecer a outra. O núcleo do Frappe muda menos, o que reduz a
 probabilidade, não a consequência.
 """
+
+LEITURAS_DE_APPS_OPCIONAIS: dict[str, dict[str, tuple[str, ...]]] = {
+	# Marley Health: quem paga a fatura do atendimento, e portanto o tomador da NFS-e. Renomeado, a nota do convênio
+	# sairia no nome do paciente, sem erro.
+	"healthcare": {
+		"Insurance Payor": ("customer",),
+		"Sales Invoice Item": ("insurance_coverage_amount", "insurance_payor"),
+	},
+}
+"""`{app: {DocType: campos que lemos}}`. O app funciona sem eles, e o bench só os confere onde estiverem instalados."""
 
 NOMES_USADOS_COMO_CHAVE: frozenset[str] = frozenset()
 """DocTypes citados só como **chave de decisão**, sem leitura de campo.

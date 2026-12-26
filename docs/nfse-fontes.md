@@ -1,6 +1,6 @@
 # NFS-e nacional — fontes lidas e o que elas dizem
 
-Levantamento de **2026-10-26** para a change `nfse-e-modais-de-transporte` (tarefa 1.1), **atualizado em 2026-12-23** (tarefa 4.1). Cada arquivo foi baixado de `gov.br/nfse` para um diretório novo e vazio, fora do repositório, e o ZIP foi extraído recusando caminho suspeito. O texto lido é o do disco, não resumo de busca.
+Levantamento de **2026-10-26** para a change `nfse-e-modais-de-transporte` (tarefa 1.1), **atualizado em 2026-12-23** (tarefa 4.1) **e em 2026-12-26** (tarefas 1.2 e 1.7). Cada arquivo foi baixado de `gov.br/nfse` para um diretório novo e vazio, fora do repositório, e o ZIP foi extraído recusando caminho suspeito. O texto lido é o do disco, não resumo de busca.
 
 ## Decisão de 2026-12-23: o alvo é o leiaute 1.02 (tarefa 4.1)
 
@@ -154,18 +154,80 @@ Aba `LISTA.SERV.NAC.` do Anexo B v1.01 (2026-01-22), lida do disco. O código de
 
 Um laboratório de análises clínicas cabe, pela lista, em **4.02.01** ou em **4.03.02**; a lista não diz qual escolher. A escolha depende do caso e da legislação do município, e por isso o código é configurado por item de serviço, sem inferência. O texto da LC 116/2003 no Planalto **não pôde ser baixado** (o site não responde a `curl`); a tabela acima é a do portal da NFS-e, que reproduz a lista anexa à lei.
 
+## As Resoluções do Simples (tarefa 1.2, 2026-12-26)
+
+Lidas nas páginas da Imprensa Nacional (`in.gov.br/web/dou/-/…`). Cada página avisa que não substitui a versão certificada do
+DOU, que não foi aberta. Confiança alta.
+
+| Resolução CGSN | DOU | Página | O que interessa à NFS-e |
+|---|---|---|---|
+| nº 190, de 04/08/2026 | 10/08/2026, ed. 149-A, seção 1 Extra A, p. 1 | `resolucao-cgsn-n-190-de-4-de-agosto-de-2026-724454118` | MEI (arts. 106 e 106-A) e IBS/CBS no Simples |
+| nº 191, de 04/08/2026 | 10/08/2026, ed. 149-A, seção 1 Extra A, p. 8 | `resolucao-cgsn-n-191-de-4-de-agosto-de-2026-724399487` | quem emite pelo emissor nacional |
+| nº 196, de 16/11/2026 | 24/11/2026, ed. 220, seção 1, p. 38 | `resolucao-cgsn-n-196-de-16-de-novembro-de-2026-745832719` | novo art. 59, § 4º, e art. 59-A, para 2027 |
+
+A 191 foi lida inteira. Na 190 e na 196, leram-se os artigos sobre documento fiscal e os de vigência e revogação, não os anexos.
+
+**A quem obriga e desde quando (191, art. 1º, nova redação do art. 59 da Resolução nº 140/2018):**
+
+- § 1º: ME e EPP optantes usam obrigatoriamente a NFS-e nacional, pelo emissor web ou pela API.
+- § 1º-A: também quem tem a opção pendente (I) ou está impedido pelo sublimite do art. 12 (II).
+- **O que exclui**, § 1º-B: é vedada a NFS-e em operação sujeita só ao ICMS.
+- Art. 2º: revoga a Resolução nº 189/2026. Art. 3º, I: o art. 1º produz efeitos a partir de **01/11/2026**.
+- **O corte é pela data de competência** (notícia do CGNFS-e de 29/10/2026): competência a partir de 01/11/2026 só pelo emissor
+  nacional, tenha ou não o município sistema próprio, e o ADN rejeita a que vier da prefeitura; a anterior continua no sistema
+  municipal, quando existe.
+- O texto do DOU confere com a cópia do governo do DF lida em 2026-12-23 e com a notícia da Receita Federal de 14/08/2026. As
+  fontes secundárias não divergem na data de efeito.
+
+**IBS e CBS no Simples: 01/01/2027.**
+
+- O art. 9º da 190, na redação do art. 4º da 196, dá efeito em 01/01/2027 às alterações da Resolução nº 140, menos às dos arts.
+  144-D e 144-E, que são imediatas.
+- O novo art. 59, § 4º (196, art. 2º, com efeito em 01/01/2027 pelo art. 8º, II) manda o documento identificar o optante, o
+  regime de apuração e o direito a crédito de ICMS, IBS e CBS, com percentuais e valores.
+- O FAQ do portal (20.4) diz o mesmo da NFS-e: os grupos só são obrigatórios ao Simples em 2027. O app já usa essa data
+  (`INICIO_IBS_CBS_SIMPLES`). O adiamento de alguns subitens para 01/03/2027 continua só na notícia de 13/11/2026.
+- **MEI**: o art. 106, § 1º, V, na redação da 190, está na lista do que o MEI é dispensado de fazer, e trata de destacar IBS e
+  CBS. O caput desse parágrafo não foi transcrito na 190, e "dispensa" é leitura nossa.
+
+**Depois dela:** a busca do DOU entre 10/08 e 26/12/2026 trouxe as Resoluções nº 192 a 199. Fora a 196, nenhuma cita o art. 59
+nem a NFS-e (procurados no texto de cada página). A 196 não adia a data de 01/11/2026.
+
+## O ambiente de teste e o que ele exige (tarefa 1.7, 2026-12-26)
+
+| O quê | Resposta | Fonte |
+|---|---|---|
+| API de teste | `https://sefin.producaorestrita.nfse.gov.br/API/SefinNacional` (documentação em `/docs/index`) | página `…/documentacao-tecnica/apis-prod-restrita-e-producao`, modificada em 18/12/2026 |
+| Parâmetros do município, em teste | `https://adn.producaorestrita.nfse.gov.br/parametrizacao/docs/index.html` | a mesma página |
+| Validade | os dados não têm validade jurídica; a versão é a mesma que vai para a produção | Guia do Painel Municipal v1.4, item 1.2 |
+| Certificado | ICP-Brasil, A1 ou A3, com o CNPJ ou o CPF no `otherName`, tanto na conexão quanto na assinatura | Manual Integrado (2022), item 6.1.3; FAQ, 17.1; Anexo I v1.02, regras `E1200` a `E1209` |
+| De quem é o certificado | do emitente, ou de quem tem procuração eletrônica ou representação legal dele. **Vale igual em Produção Restrita** | FAQ, 17.2 e 17.7 (`E0718`) |
+| Credenciamento | nenhuma fonte lida cita um pedido do contribuinte para usar a API; quem habilita é o município (abaixo) | FAQ, 2.2, 5.2 e 19.6 |
+
+**Como o município habilita.** O convênio dele precisa estar ativo (`E0038`, com exceção que envolve o Simples e os códigos do
+item 99, de redação ambígua). Se a situação padrão for "Habilitado", toda empresa da base do CNPJ já emite. Se for "Não
+Habilitado", só emite quem o município cadastrou no CNC, com data de autorização.
+
+**Em teste, isso é parametrizado à parte.** Cada ambiente tem o seu Painel Municipal, e o guia diz que os dois "devem estar
+idênticos" depois da parametrização: é orientação ao município, não garantia. Daí a nossa conclusão: uma recusa por convênio ou
+cadastro na Produção Restrita pode ser falta de parametrização do município, e não erro do app. **Não se sabe** como Porto Velho
+está lá: a API que responde não foi consultada, por falta de certificado digital.
+
+Documentos lidos em memória, sem gravar em disco:
+
+| Documento | SHA-256 |
+|---|---|
+| Guia do Painel Administrativo Municipal v1.4, 23/11/2026 | `c3a366db606ad7b2d16d47826f1e0376191561026cae1e60c66f6d8dccf30e99` |
+| Guia do Emissor Público Nacional Web v1.5, 09/12/2026 (por busca de termos) | `680122341c3a94895ce2996586e44eaa65e2b63075d3b77f57600aa5e2015eb9` |
+| Anexo I de Produção Restrita v1.02, 10/12/2026: **o mesmo arquivo** do de Produção | `8cfdca673129cba16ec570a6cc87a13251b367f14947f7e6c11e6f82ca068f6a` |
+
+O FAQ é a página `gov.br/nfse/pt-br/biblioteca/perguntas-frequentes`, versão 1.5, de 23/11/2026. É oficial, mas ela mesma diz que
+foi feita com auxílio de inteligência artificial e revisada: confiança média quando é a única fonte.
+
 ## O que ainda não foi confirmado
 
-- **Resolução CGSN nº 191/2026** (atualizado em 2026-12-23): o **texto integral foi lido** numa cópia do sistema Normas da Receita, hospedada pelo governo do DF (`https://economia.df.gov.br/documents/d/seec/resol-cgsn-n-191-2026-pdf`, SHA-256 `cab54b315884d9009d0b71aebea4884c701470eb0fa81ba2e86825575b4df5bb`). A cópia avisa que não substitui o publicado oficialmente, e o **original no DOU de 10/08/2026 (seção 1E, página 8) não foi aberto**. A resolução é de 4 de agosto de 2026, o que resolve a divergência de data das fontes secundárias.
-  - Art. 1º, nova redação do art. 59 da Resolução CGSN nº 140/2018: § 1º, ME e EPP optantes usam obrigatoriamente a NFS-e nacional, pelo emissor web ou pela API; § 1º-A, também quem tem a opção pendente ou está impedido pelo sublimite (art. 12); § 1º-B, vedada a NFS-e em operação sujeita só ao ICMS.
-  - Art. 2º: revoga a Resolução CGSN nº 189/2026. Art. 3º, I: o art. 1º produz efeitos a partir de 01/11/2026.
-  - Confirmação em fonte primária: notícia da Receita Federal de 14/08/2026 (`gov.br/receitafederal`, "Simples Nacional: NFS-e Nacional será obrigatória para ME e EPP a partir de 1º de novembro de 2026"), que também diz que IBS e CBS só alcançam o Simples a partir de 01/01/2027.
-  - **O corte é pela data de competência** (notícia do CGNFS-e de 29/10/2026): competência a partir de 01/11/2026 só pelo emissor nacional, tenha ou não o município sistema próprio, e o ADN rejeita a que vier da prefeitura; competência anterior continua no sistema municipal, quando existe.
-  - Nenhuma prorrogação posterior foi encontrada nas notícias do portal até 19/12/2026.
-  - A tarefa 1.2 continua aberta só pela Resolução CGSN nº 190, não lida, e pela conferência com o DOU.
 - **MEI**: emissão nacional obrigatória desde 01/09/2023, independentemente do município (Nota Técnica SE/CGNFS-e 2023.001, SHA-256 `b78d4b50f222843ba3986becd62d9d189d4ee8d925e3319115339be895aa036b`, sobre a Resolução CGSN nº 169/2022).
 - **Porto Velho**: a prefeitura informa, segundo reproduções em sites de terceiros, que mantém emissor próprio e que a documentação do layout de integração por web service fica no Portal da NFS-e do município, **atrás de login de contribuinte** (menu "Layout de integração Web Service"). Sem login, o documento **não foi obtido**; o caminho municipal fica bloqueado, como previsto na tarefa 1.3. Suporte indicado: Secretaria Executiva da Receita Municipal.
-- **Produção Restrita**: o emissor web é `https://www.producaorestrita.nfse.gov.br/EmissorNacional/Login`; notas de teste saem com `tpAmb = 2` e a expressão "NFS-e SEM VALIDADE JURÍDICA" no DANFSe (fonte secundária). A URL da API de Produção Restrita, a exigência de e-CNPJ e o **credenciamento municipal** (um relato de fórum diz que o ambiente rejeita nota de teste quando a prefeitura não credenciou o contribuinte) não foram confirmados em fonte oficial.
 - **Datas de promoção** do CNPJ alfanumérico e do leiaute de IBS/CBS (acima).
 
 ## Consequências para a change `nfse-e-modais-de-transporte`
@@ -175,4 +237,4 @@ Um laboratório de análises clínicas cabe, pela lista, em **4.02.01** ou em **
 1. O `identificador_nfse.py` existente foi escrito contra o pacote de fevereiro e **precisa aceitar** o CNPJ alfanumérico (tipo de inscrição `2` com letras, chave e identificadores com letras) e a série como o pacote novo a define. Tarefa nova no grupo 4.
 2. A DPS não pode ser montada contra "o XSD" sem dizer qual: o leiaute alvo passa a ser um **parâmetro explícito** (`versao` + pacote), com a decisão de qual vale em produção registrada aqui quando o portal a resolver. Enquanto isso, os testes de conformidade rodam contra os dois pacotes.
 3. `finNFSe` e o grupo de ajuste da base de cálculo mudam o que o serviço de saúde precisa informar; a leitura da Nota Técnica nº 009 vira pré-requisito da tarefa 4.1.
-4. A tarefa 1.1 conclui aqui; as tarefas 1.2 e 1.7 permanecem abertas por falta de fonte oficial.
+4. A tarefa 1.1 conclui aqui; as tarefas 1.2 e 1.7 foram concluídas em 2026-12-26 (seções acima).

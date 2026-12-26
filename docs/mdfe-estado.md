@@ -4,6 +4,19 @@ Mesma disciplina de `docs/cte-estado.md` — levantar antes de implementar. Pré
 cumprido: **CT-e agora existe** neste projeto (ver `docs/cte-*.md`), o que desbloqueia o MDF-e —
 ele referencia CT-e/NF-e por chave de acesso, nunca os substitui.
 
+## Onde estamos (2026-12-26)
+
+Este documento é o levantamento de 2026-08-31, com os achados na ordem em que apareceram. O estado de hoje:
+
+| Parte | Estado | Onde |
+|---|---|---|
+| Emitir, encerrar e cancelar, pelo `Shipment` | pronto, com botões | [mdfe-operacional.md](mdfe-operacional.md) |
+| Os quatro modais do leiaute | prontos; válidos no esquema, assinados | [cte-modais.md](cte-modais.md) |
+| Emissão automática | não existe, de propósito: só o usuário emite, e um teste cobra isso | `tests/test_botoes_mdfe.py` |
+| Os outros cinco eventos | montados com a forma da NF-e; a SEFAZ os recusaria; sem envio nem botão | [gaps.md](gaps.md) |
+| Produto predominante, UFs do percurso e QR Code | não vão no documento emitido | [gaps.md](gaps.md) |
+| Autorização real | **nenhuma**: exige certificado A1 e homologação | [gaps.md](gaps.md) |
+
 ## Método: download local + grep, desde o início
 
 Nenhum obstáculo de extração desta vez — aplicado desde o primeiro passo o método que só foi
@@ -97,16 +110,10 @@ física, não o CT-e (que é só o contrato de uma prestação).
 - `veicReboque` (até 3 — reboques/carretas adicionais): estrutura semelhante a `veicTracao`
   (sem `condutor`, cada reboque não tem motorista próprio).
 
-## O que ainda falta investigar antes de implementar
+## O que faltava investigar em agosto
 
-- Chave de acesso e assinatura do MDF-e — hipótese de trabalho, não verificada ainda: mesmo
-  padrão da família (SHA-1, 44 posições, `Id="MDFe" + chave`), pelo mesmo tipo de raciocínio já
-  aplicado ao CT-e (`docs/cte-assinatura.md`) — **precisa da mesma corroboração antes de
-  reaproveitar `assinatura.py`**, não presumir só porque "é da mesma família de documentos".
-- Autorizador/webservice por UF.
-- Eventos do MDF-e (encerramento, cancelamento, inclusão de condutor, inclusão de DF-e
-  posterior — mencionados nos arquivos `ev*MDFe_v3.00.xsd` do repositório, não abertos ainda).
-- `emit`, `seg`, `tot`, `lacres` — grupos vistos na listagem de `infMDFe` mas não lidos a fundo.
+Chave e assinatura, autorizador, eventos e os grupos `emit`, `seg`, `tot` e `lacres`: tudo foi investigado e implementado em
+seguida, como contam as seções abaixo.
 
 ## Implementado até agora
 
@@ -121,8 +128,8 @@ vez), `montar_tot`/`montar_lacres` (ver `docs/mdfe-tot-lacres.md`) e `montar_emi
 (orquestrador de nível mais alto, ver `docs/mdfe-infmdfe.md`). Todos os grupos de conteúdo de
 `infMDFe` mapeados neste levantamento estão implementados e compostos num `infMDFe` completo,
 com prova de ponta a ponta (`montar_infmdfe` → `montar_mdfe` → `assinar_mdfe`). Ainda falta:
-`prodPred` e `infPercurso` na emissão pelo Shipment (só existem as funções), `infLotacao` (dentro de `prodPred`), modais aéreo/aquaviário/ferroviário (só o rodoviário
-está implementado). ~~Autorizador por UF~~ — **fechado**, ver
+`prodPred` e `infPercurso` na emissão pelo Shipment (só existem as funções), `infLotacao` (dentro de `prodPred`). Os quatro modais
+estão implementados, ver `docs/cte-modais.md`. ~~Autorizador por UF~~ — **fechado**, ver
 `docs/cte-mdfe-autorizadores.md`: achado real, o MDF-e tem um único autorizador nacional
 (diferente do CT-e, que tem 4 grupos, e da NF-e, que tem 12) — todas as 27 UFs mapeiam
 para a mesma infraestrutura, hospedada em `svrs.rs.gov.br`.
@@ -193,7 +200,8 @@ são compartilhadas entre os dois eventos, só faltando `infViagens` neste.
 `evConfirmaServMDFe`, `evAlteracaoPagtoServMDFe` — todos modelados, testados e
 serializáveis em `fiscal/documento/evento_mdfe.py`. Combinado com os onze eventos do
 CT-e já concluídos (`docs/cte-estado.md`), a frente de eventos dos dois documentos de
-transporte está fechada. Pendente fora do conteúdo de eventos (à época): autorizador/
+transporte está fechada (depois se viu que cinco deles têm a forma errada: ver "Onde estamos").
+Pendente fora do conteúdo de eventos (à época): autorizador/
 webservice por UF (MDF-e e CT-e) e a camada `integracao/` que liga tudo a doctypes reais
 do ERPNext — os dois fechados em seguida (ver `docs/cte-mdfe-autorizadores.md` e
 `docs/integracao-cte-frete.md`). Só falta mesmo a transmissão de verdade, bloqueada por
@@ -303,4 +311,5 @@ não pela conferência de leitura.
 O manifesto inteiro nunca tinha sido validado contra o `PL_MDFe_300b`. Faltavam a versão em `infMDFe`, a carroceria (`tpCar`,
 obrigatória na tração e no reboque) e a capacidade do reboque. O endereço saía com a UF antes do CEP, que é a ordem da NF-e.
 O `Shipment` ganhou três campos: carroceria do veículo, carroceria e capacidade do reboque. Quem já emitia precisa preenchê-los.
-`scripts/conferir_transporte_no_xsd.py` valida 12 casos de CT-e e MDF-e.
+`scripts/conferir_transporte_no_xsd.py` valida os casos de CT-e e MDF-e; o resultado por modal está em
+[cte-modais.md](cte-modais.md).

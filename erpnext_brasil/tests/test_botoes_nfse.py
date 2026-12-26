@@ -40,6 +40,7 @@ class TestTela(unittest.TestCase):
 				"registro": "",
 				"mensagem": "",
 				"impedimento": "",
+				"tomador": "Maria",
 				"motivos": [{"value": "1", "label": "Erro na emissão"}],
 				"cancelamento_pendente": None,
 				**(situacao or {}),
@@ -59,6 +60,12 @@ class TestTela(unittest.TestCase):
 			with self.subTest(situacao=situacao):
 				visto = self.abrir(situacao)
 				self.assertEqual(visto["botoes"], botoes)
+
+	def test_a_confirmacao_diz_em_nome_de_quem_a_nota_sai(self):
+		"""Com convênio, pode não ser o cliente da fatura."""
+		visto = self.abrir({"acao": "emitir", "tomador": "Saúde <b>SA"}, clicar="Emitir NFS-e")
+
+		self.assertIn("em nome de <b>Saúde &lt;b>SA</b>", visto["perguntas"][0])
 
 	def test_fatura_que_nao_e_de_servicos_nao_ganha_nada(self):
 		visto = self.abrir()

@@ -54,6 +54,25 @@ class TestGrupoMinimo(unittest.TestCase):
 			self.assertNotIn(ausente, grupo)
 
 
+class TestAfrmm(unittest.TestCase):
+	def test_zero_esquecido_e_recusado_e_zero_declarado_sai(self):
+		zeros = {"valor_base_afrmm": Decimal(0), "afrmm": Decimal(0)}
+
+		with self.assertRaisesRegex(ModalInvalido, "marque 'Sem AFRMM'") as erro:
+			montar_aquav(_dados(**zeros))
+
+		self.assertTrue(erro.exception.ausente)
+		grupo = montar_aquav(_dados(**zeros, sem_afrmm=True))
+		self.assertEqual((grupo["vPrest"], grupo["vAFRMM"]), ("0.00", "0.00"))
+
+	def test_sem_afrmm_com_valor_se_contradiz(self):
+		for valores in ({"afrmm": Decimal(0)}, {"valor_base_afrmm": Decimal(0)}):
+			with self.subTest(valores), self.assertRaisesRegex(ModalInvalido, "sem AFRMM") as erro:
+				montar_aquav(_dados(**valores, sem_afrmm=True))
+
+			self.assertFalse(erro.exception.ausente)
+
+
 class TestGrupoCompleto(unittest.TestCase):
 	def _completo(self):
 		return _dados(

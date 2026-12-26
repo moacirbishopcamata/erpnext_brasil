@@ -93,25 +93,11 @@ foram declarados; o que continua faltando é o campo livre por banco (ver abaixo
 
 # Os gaps, em ordem de tamanho
 
-## 🔴 1. NFS-e — nota fiscal de serviço
+## ~~🔴 1. NFS-e — nota fiscal de serviço~~ — feita pelo emissor nacional, sem homologação
 
-**O maior gap de todos, e o mais fácil de não perceber**, porque tudo em volta está pronto.
-
-O app emite NF-e (mercadoria), NFC-e (consumidor), CT-e (transporte) e MDF-e (manifesto).
-**Não emite NFS-e** — e é ela que uma empresa de serviço precisa para faturar.
-
-Já existe o preparo: o campo `codigo_servico_lc116` está declarado no `Item`, e
-`fiscal/codigos/` conhece a Lei Complementar 116. O que falta é a emissão.
-
-Por que é grande: **NFS-e é municipal**. Cada município teve o seu leiaute e o seu
-webservice por duas décadas. O padrão nacional (ADN/Sefin Nacional) mudou isso, mas a
-adesão é gradual.
-
-✅ **Levantado** em [nfse-estado.md](nfse-estado.md), e o primeiro passo confirmou o que se
-temia: **Porto Velho mantém emissor próprio** (SOAP/ABRASF); o nacional (REST/DPS) atende
-lá só o MEI. São dois caminhos incompatíveis, e chamar qualquer um deles de "a NFS-e" seria
-o erro estrutural do bloco. Os identificadores já estão implementados a partir dos XSD
-oficiais; a emissão está **declarada fora de escopo por ora**, com o motivo escrito.
+Era o maior gap desta varredura. Desde a 0.254.0 o app emite e cancela a NFS-e pela fatura, no emissor nacional, que é
+obrigatório para ME e EPP do Simples desde a competência de 01/11/2026. Falta a homologação. Quem não é do Simples em Porto
+Velho emite pela prefeitura, e esse caminho está bloqueado por falta do manual. Ver [nfse-estado.md](nfse-estado.md).
 
 ## 🔴 2. Boleto sem conta bancária — código pronto e sem costura
 
@@ -198,8 +184,7 @@ Anotar o que já está resolvido evita reabrir frente por engano:
 
 1. ~~**Campos brasileiros no `Bank Account`**~~ — **feito**.
 2. ~~**Leitura do XML da NF-e de entrada**~~ — **feito**.
-3. **NFS-e** — levantada; o que falta é o manual de integração do emissor municipal de
-   Porto Velho, que a Semec anunciou. Enquanto ele não vem, seguem as peças puras comuns
-   aos dois caminhos (tabelas oficiais, tipos do leiaute).
+3. ~~**NFS-e**~~ — **feita** pelo emissor nacional; faltam a homologação e o manual do emissor
+   municipal de Porto Velho.
 4. ~~**Depreciação fiscal**~~ — cálculo **feito**; o que sobra é a costura com o `Asset` e
    o LALUR, que depende do controle de Parte B.

@@ -4,6 +4,19 @@ Mesma disciplina de `docs/rh-estado-esocial.md`/`docs/pcp-estado.md` — levanta
 implementar. Pré-requisito do MDF-e (ver "Analise para implementação, manifesto de carga"),
 que referencia CT-e/NF-e transportados, nunca os substitui.
 
+## Onde estamos (2026-12-26)
+
+Este documento é o levantamento de 2026-08-31, com os achados na ordem em que apareceram. O estado de hoje:
+
+| Parte | Estado | Onde |
+|---|---|---|
+| Emitir, cancelar e carta de correção, pela fatura | pronto, com botões | [cte-operacional.md](cte-operacional.md) |
+| Modais rodoviário, aéreo, aquaviário e ferroviário | prontos; válidos no esquema, assinados | [cte-modais.md](cte-modais.md) |
+| Dutoviário e multimodal | recusados com mensagem | `fiscal/cte_montagem.py` |
+| Os outros nove eventos | só a montagem, sem envio nem botão | [gaps.md](gaps.md) |
+| NF-e transportadas (`infDoc`), partilha do ICMS (`ICMSUFFim`) e QR Code | não vão no documento emitido | [gaps.md](gaps.md) |
+| Autorização real | **nenhuma**: exige certificado A1 e homologação | [gaps.md](gaps.md) |
+
 ## Obstáculo de investigação (registrado e agora superado)
 
 As três primeiras tentativas de ler `cteTiposBasico_v4.00.xsd` via busca de página (resumo por
@@ -89,9 +102,8 @@ complementar, que carrega só `chCTe` do CT-e complementado (até 10) — mais s
 
 `infModal` é um `xs:any`/extensão para um dos arquivos de modal específico já catalogados
 (`cteModalRodoviario_v4.00.xsd`, `cteModalAereo_v4.00.xsd`, `cteModalAquaviario_v4.00.xsd`,
-`cteModalDutoviario_v4.00.xsd`, `cteModalFerroviario_v4.00.xsd`) — **não investigado ainda qual
-desses é prioritário**; rodoviário é o candidato natural para o primeiro incremento (mais comum
-no Brasil), mas isso é suposição, não verificação.
+`cteModalDutoviario_v4.00.xsd`, `cteModalFerroviario_v4.00.xsd`). O rodoviário veio
+primeiro; o aéreo, o aquaviário e o ferroviário, em 2026-12-26 (ver `docs/cte-modais.md`).
 
 **`infDoc` é opcional — confirmado no XSD, não suposto** (linha 4119: `minOccurs="0"`). A decisão
 da frente operacional (`docs/cte-operacional.md`/`openspec/changes/fechar-laco-cte-mdfe`) de
@@ -240,12 +252,8 @@ digital, ver `docs/cte-assinatura.md`, reuso total de `assinatura.py`), `montar_
 prestação de serviço de transporte (ver `docs/cfop-transporte.md`). `fiscal/cte_rodoviario.py`:
 modal rodoviário — `RNTRC`/`occ` (ver `docs/cte-modal-rodoviario.md`).
 
-O CT-e rodoviário básico está funcionalmente completo do lado puro (Python, sem Frappe): dá para
-montar, assinar e serializar um CT-e de ponta a ponta. O que falta é o que nenhum módulo puro
-resolve sozinho: autorizador/webservice por UF (não investigado — provavelmente segue o mesmo
-SVRS/SVSP já mapeado para NF-e, mas não verificado), transmissão de verdade, e a integração com
-Frappe (`integracao/`, doctypes) para gerar `IdentificacaoCte`/`TomadorOutros` a partir de um
-documento de transporte real do ERPNext.
+O autorizador por UF, a integração com a `Sales Invoice` e a transmissão vieram depois: ver "Onde estamos",
+no começo.
 
 ## O campo `br_natureza_transporte` mora no cabeçalho da `Sales Invoice` — decidido
 
@@ -264,7 +272,8 @@ o módulo existir (tarefa 2.1).
 
 Fonte: `autorizadores_cte.py` (lido de `nfephp-org/sped-cte`, `storage/wscte_4.00_mod57.xml`
 e `storage/autorizadores.json` — consultados em 2026-09-03). A tabela de endpoints por UF já
-está implementada (ver `docs/cte-mdfe-autorizadores.md`); o que falta é a transmissão em si.
+está implementada (ver `docs/cte-mdfe-autorizadores.md`), e a transmissão também
+(ver `docs/cte-operacional.md`); falta a prova em homologação.
 
 **Achado real que corrige o planejamento**: o CT-e 4.00 **não tem lote + recibo**. A
 autorização é **síncrona por documento único** (`CTeRecepcaoSincV4`), resposta na própria

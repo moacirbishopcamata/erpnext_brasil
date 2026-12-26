@@ -1,0 +1,45 @@
+{
+ "actions": [],
+ "autoname": "hash",
+ "creation": "2026-12-26 00:00:00.000000",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "balsa",
+  "codigo"
+ ],
+ "fields": [
+  {
+   "description": "Nome ou identificação da balsa.",
+   "fieldname": "balsa",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Balsa",
+   "length": 60,
+   "reqd": 1
+  },
+  {
+   "description": "Código da embarcação. Obrigatório no MDF-e; o CT-e não o leva.",
+   "fieldname": "codigo",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Código",
+   "length": 10
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "istable": 1,
+ "links": [],
+ "modified": "2026-12-26 00:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Registros Fiscais",
+ "name": "Balsa do Comboio",
+ "naming_rule": "Random",
+ "owner": "Administrator",
+ "permissions": [],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 0
+}

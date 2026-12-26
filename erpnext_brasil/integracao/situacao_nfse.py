@@ -10,6 +10,7 @@ homologação não é a nota da venda.
 import frappe
 
 from erpnext_brasil.fiscal.documento.cancelamento_nfse import SITUACAO_PENDENTE
+from erpnext_brasil.fiscal.documento.dps_dados import DpsInvalida
 from erpnext_brasil.fiscal.documento.evento_nfse import MOTIVOS_DE_CANCELAMENTO
 from erpnext_brasil.fiscal.documento.situacao_nfse import (
 	SITUACAO_NAO_EMITIDA,
@@ -19,8 +20,9 @@ from erpnext_brasil.fiscal.documento.situacao_nfse import (
 )
 from erpnext_brasil.integracao.certificado_a1 import ambiente_sefaz_da_empresa
 from erpnext_brasil.integracao.documento_corrigido import impedimento_da_nfse
-from erpnext_brasil.integracao.nfse_da_fatura import e_de_servico
+from erpnext_brasil.integracao.nfse_da_fatura import e_de_servico, falta_de_cobranca
 from erpnext_brasil.integracao.registro_de_transmissao import AMBIENTE_POR_CHAVE
+from erpnext_brasil.integracao.tomador_da_nfse import cliente_que_paga
 
 __all__ = ["situacao_nfse"]
 
@@ -30,8 +32,8 @@ FATURA = "Sales Invoice"
 @frappe.whitelist()
 def situacao_nfse(name: str) -> dict:
 	"""`situacao`, `acao` (um valor de `AcaoNfse`), `ambiente`, `registro`, `chave_acesso`, `mensagem`, `impedimento`,
-	`motivos` de cancelamento e `cancelamento_pendente`. Fatura sem nada a mostrar volta sem `registro`, `acao` nem
-	`impedimento`."""
+	`tomador` (só quando cabe emitir), `motivos` de cancelamento e `cancelamento_pendente`. Fatura sem nada a mostrar volta
+	sem `registro`, `acao` nem `impedimento`."""
 	frappe.has_permission(FATURA, "read", doc=name, throw=True)
 
 	doc = frappe.get_doc(FATURA, name)
@@ -41,7 +43,17 @@ def situacao_nfse(name: str) -> dict:
 	# A chave de outro documento, até cancelado, também impede: `emitir_nfse` a recusa.
 	emissivel = e_de_servico(name) and not doc.get("br_chave_acesso")
 	acao = acao_da_nfse(situacao, doc.docstatus, emissivel)
-	impedimento = impedimento_da_nfse(doc, ambiente) if acao is AcaoNfse.EMITIR else ""
+	impedimento = ""
+	tomador = ""
+
+	if acao is AcaoNfse.EMITIR:
+		impedimento = impedimento_da_nfse(doc, ambiente) or falta_de_cobranca(doc)
+
+	if acao is AcaoNfse.EMITIR and not impedimento:
+		try:
+			tomador = frappe.get_cached_value("Customer", cliente_que_paga(doc), "customer_name")
+		except DpsInvalida as recusa:
+			impedimento = str(recusa)
 
 	return {
 		"situacao": situacao,
@@ -51,6 +63,7 @@ def situacao_nfse(name: str) -> dict:
 		"chave_acesso": registro.chave_acesso or "",
 		"mensagem": registro.mensagem or "",
 		"impedimento": impedimento,
+		"tomador": tomador,
 		"motivos": [{"value": codigo, "label": rotulo} for codigo, rotulo in MOTIVOS_DE_CANCELAMENTO.items()],
 		"cancelamento_pendente": _cancelamento_pendente(registro.name) if acao is AcaoNfse.CANCELAR else None,
 	}

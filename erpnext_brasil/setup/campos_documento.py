@@ -11,6 +11,7 @@ edição criaria um valor que o próximo save sobrescreve sem aviso — pior que
 """
 
 from erpnext_brasil.integracao.mapeamento import CAMPOS_RESULTADO
+from erpnext_brasil.setup.campos_modal import SO_NO_RODOVIARIO, campo_do_modal_mdfe
 
 ITENS = (
 	"Sales Invoice Item",
@@ -326,7 +327,8 @@ def _campos_de_transporte() -> list[dict]:
 			"fieldname": "br_secao_municipios",
 			"label": "Municípios de início/fim",
 			"fieldtype": "Section Break",
-			"insert_after": "br_tipo_servico_cte",
+			# O último campo da seção de `campos_ferroviario.py`, que fica junto do modal.
+			"insert_after": "br_ferrovias",
 			"collapsible": 1,
 		},
 		{
@@ -514,22 +516,26 @@ def _campos_de_mdfe() -> list[dict]:
 			"no_copy": 1,
 			"description": "Alocado na emissão; a reemissão do mesmo Shipment reaproveita.",
 		},
+		campo_do_modal_mdfe("br_numero_mdfe"),
 		{
 			"fieldname": "br_placa_mdfe",
+			"depends_on": SO_NO_RODOVIARIO,
 			"label": "Placa do veículo de tração",
 			"fieldtype": "Data",
 			"length": 7,
-			"insert_after": "br_numero_mdfe",
+			"insert_after": "br_modal_mdfe",
 			"description": "Sem hífen (ex.: ABC1D23).",
 		},
 		{
 			"fieldname": "br_tara_mdfe",
+			"depends_on": SO_NO_RODOVIARIO,
 			"label": "Tara do veículo (kg)",
 			"fieldtype": "Data",
 			"insert_after": "br_placa_mdfe",
 		},
 		{
 			"fieldname": "br_rodado_mdfe",
+			"depends_on": SO_NO_RODOVIARIO,
 			"label": "Tipo de rodado",
 			"fieldtype": "Select",
 			"options": OPCOES_RODADO_MDFE,
@@ -537,6 +543,7 @@ def _campos_de_mdfe() -> list[dict]:
 		},
 		{
 			"fieldname": "br_carroceria_mdfe",
+			"depends_on": SO_NO_RODOVIARIO,
 			"label": "Tipo de carroceria",
 			"fieldtype": "Select",
 			"options": OPCOES_CARROCERIA_MDFE,
@@ -550,12 +557,14 @@ def _campos_de_mdfe() -> list[dict]:
 		},
 		{
 			"fieldname": "br_condutor_nome_mdfe",
+			"depends_on": SO_NO_RODOVIARIO,
 			"label": "Nome do motorista",
 			"fieldtype": "Data",
 			"insert_after": "br_coluna_mdfe",
 		},
 		{
 			"fieldname": "br_condutor_cpf_mdfe",
+			"depends_on": SO_NO_RODOVIARIO,
 			"label": "CPF do motorista",
 			"fieldtype": "Data",
 			"length": 11,
@@ -564,6 +573,7 @@ def _campos_de_mdfe() -> list[dict]:
 		},
 		{
 			"fieldname": "br_placa_reboque_mdfe",
+			"depends_on": SO_NO_RODOVIARIO,
 			"label": "Placa do reboque (opcional)",
 			"fieldtype": "Data",
 			"length": 7,
@@ -571,12 +581,14 @@ def _campos_de_mdfe() -> list[dict]:
 		},
 		{
 			"fieldname": "br_tara_reboque_mdfe",
+			"depends_on": SO_NO_RODOVIARIO,
 			"label": "Tara do reboque (kg)",
 			"fieldtype": "Data",
 			"insert_after": "br_placa_reboque_mdfe",
 		},
 		{
 			"fieldname": "br_carroceria_reboque_mdfe",
+			"depends_on": SO_NO_RODOVIARIO,
 			"label": "Tipo de carroceria do reboque",
 			"fieldtype": "Select",
 			"options": OPCOES_CARROCERIA_MDFE,
@@ -584,6 +596,7 @@ def _campos_de_mdfe() -> list[dict]:
 		},
 		{
 			"fieldname": "br_capacidade_reboque_mdfe",
+			"depends_on": SO_NO_RODOVIARIO,
 			"label": "Capacidade do reboque (kg)",
 			"fieldtype": "Data",
 			"insert_after": "br_carroceria_reboque_mdfe",

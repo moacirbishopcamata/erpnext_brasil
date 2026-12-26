@@ -40,6 +40,7 @@ from erpnext_brasil.integracao.dps_documento import dados_da_dps
 from erpnext_brasil.integracao.emissao_nfe import recusar_consolidada
 from erpnext_brasil.integracao.guarda_de_relogio import garantir_relogio_confiavel
 from erpnext_brasil.integracao.instante_de_emissao import instante_de_emissao
+from erpnext_brasil.integracao.nfse_da_fatura import falta_de_cobranca
 from erpnext_brasil.integracao.numeracao_fiscal import numero_do_documento
 from erpnext_brasil.integracao.tentativa_fiscal import travar_documento
 from erpnext_brasil.integracao.transmissao_nfse import TP_AMB, emitir_dps_uma_vez, registro_da_nota
@@ -138,6 +139,12 @@ def _conferir_fatura(doc) -> None:
 		_nao_emite(
 			_("{0} já tem outro documento fiscal, com a chave {1}.").format(doc.name, doc.br_chave_acesso)
 		)
+
+	# Antes do certificado e do cadastro: não se pede o que falta para uma nota que não vai existir.
+	motivo = falta_de_cobranca(doc)
+
+	if motivo:
+		_nao_emite(motivo)
 
 
 def _recusar_segunda_nota(doc, ambiente: str) -> None:
