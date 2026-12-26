@@ -195,6 +195,9 @@ O que preencher (declarado em `setup/campos_nfse.py`):
 | Fatura | Tributação do ISS, tipo de imunidade, ISS retido e alíquota | conforme a operação |
 
 - **Um serviço por nota.** Itens com códigos diferentes são recusados, com o pedido de faturar em separado.
+- **O tomador** é quem paga (0.257.0, `fiscal/documento/tomador_do_servico.py`). No Marley Health a fatura fica no nome do
+  paciente, pelo valor cheio, mesmo com convênio. Se a operadora paga tudo, a nota sai no CNPJ dela; se paga uma parte, ou se
+  há mais de uma, a emissão é recusada, porque a nota tem um tomador só. A tela diz em nome de quem a nota sai antes de emitir.
 - **A discriminação** é a quantidade, o nome do item no cadastro e o mês da competência ("2 x Hemograma - Competência
   12/2026"). O nome e a descrição da linha da fatura não vão, porque são livres e podem ter dado de paciente. Até a 0.255.0 o
   nome da linha ia.

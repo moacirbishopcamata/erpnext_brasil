@@ -11,8 +11,7 @@ O que é lido, e de onde
 - **Discriminação**: o nome do item no cadastro. O nome e a descrição da linha são livres e podem ter dado de paciente.
 - **IBS e CBS**: o CST e o cClassTrib da linha, só quando a competência os exige (`ibs_cbs_obrigatorio`). Antes disso o
   grupo é facultativo e não vai.
-- **Tomador**: sempre o cliente da fatura. Sem endereço cadastrado, a nota sai sem ele, que é facultativo; endereço pela
-  metade é recusado. Telefone e e-mail não são enviados: o leiaute não os exige.
+- **Tomador**: quem paga a fatura (`tomador_da_nfse.py`).
 
 O que é recusado porque a nota sairia errada
 --------------------------------------------
@@ -30,14 +29,12 @@ from erpnext_brasil.fiscal.documento.caminho_nfse import CaminhoNfse
 from erpnext_brasil.fiscal.documento.dps_dados import (
 	DadosDps,
 	DpsInvalida,
-	EnderecoNacional,
 	IbsCbsDps,
 	IssDps,
 	PrestadorDps,
 	RegimeEspecial,
 	ServicoDps,
 	SimplesNacional,
-	TomadorDps,
 	ValoresDps,
 )
 from erpnext_brasil.fiscal.documento.dps_tributos import ibs_cbs_obrigatorio
@@ -56,6 +53,7 @@ from erpnext_brasil.fiscal.documento.fatura_de_servico import (
 from erpnext_brasil.integracao.configuracao_nfse import caminho_da_empresa, serie_da_dps
 from erpnext_brasil.integracao.partes_da_nota import endereco_vinculado
 from erpnext_brasil.integracao.repositorio_frappe import repositorio_da_requisicao
+from erpnext_brasil.integracao.tomador_da_nfse import tomador_da_nfse
 
 __all__ = ["dados_da_dps"]
 
@@ -86,7 +84,7 @@ def dados_da_dps(doc, tp_amb: str, momento) -> DadosDps:
 		serie=serie_da_dps(doc.company),
 		municipio_emissor=municipio,
 		prestador=prestador,
-		tomador=_tomador(doc.customer),
+		tomador=tomador_da_nfse(doc),
 		servico=ServicoDps(
 			codigo_nacional=servico.codigo_nacional,
 			descricao=discriminacao(linhas, competencia),
@@ -172,37 +170,6 @@ def _prestador(empresa) -> PrestadorDps:
 		apuracao_simples=apuracao,
 		regime_especial=regime,
 		inscricao_municipal=inscricao if empresa.get("br_informar_im_nfse") else "",
-	)
-
-
-def _tomador(cliente: str) -> TomadorDps:
-	cadastro = frappe.get_cached_doc("Customer", cliente)
-	documento = _texto(cadastro.get("tax_id"))
-
-	if not documento:
-		raise DpsInvalida(f"O cliente {cliente} não tem CPF ou CNPJ no cadastro", "tomador")
-
-	return TomadorDps(documento, _texto(cadastro.customer_name), _endereco(cliente))
-
-
-def _endereco(cliente: str) -> EnderecoNacional | None:
-	endereco = endereco_vinculado("Customer", cliente)
-
-	if not endereco:
-		return None
-
-	if endereco.get("country") != "Brazil":
-		raise DpsInvalida(
-			f"O endereço do cliente {cliente} é do exterior, que ainda não é montado", "tomador"
-		)
-
-	return EnderecoNacional(
-		municipio=_texto(endereco.get("br_codigo_municipio_ibge")),
-		cep=_texto(endereco.get("pincode")),
-		logradouro=_texto(endereco.get("address_line1")),
-		numero=_texto(endereco.get("br_numero_endereco")),
-		bairro=_texto(endereco.get("br_bairro")),
-		complemento=_texto(endereco.get("address_line2")),
 	)
 
 

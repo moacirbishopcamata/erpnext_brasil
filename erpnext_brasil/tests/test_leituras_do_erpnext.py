@@ -33,6 +33,7 @@ from pathlib import Path
 from erpnext_brasil.setup.campos import todos_os_campos
 from erpnext_brasil.setup.leituras_do_erpnext import (
 	LEITURAS,
+	LEITURAS_DE_APPS_OPCIONAIS,
 	NOMES_USADOS_COMO_CHAVE,
 	todos_os_doctypes_lidos,
 )
@@ -134,7 +135,11 @@ class TestAsQuatroFormasDeContato(unittest.TestCase):
 	def test_nenhum_doctype_do_erpnext_e_tocado_sem_declaracao(self):
 		"""Teste-âncora. Leitura nova sem declarar reprova aqui."""
 		declarados = (
-			set(todos_os_campos()) | set(todos_os_doctypes_lidos()) | DOCTYPES_PROPRIOS | FRAPPE_E_HRMS
+			set(todos_os_campos())
+			| set(todos_os_doctypes_lidos())
+			| {doctype for lidos in LEITURAS_DE_APPS_OPCIONAIS.values() for doctype in lidos}
+			| DOCTYPES_PROPRIOS
+			| FRAPPE_E_HRMS
 		)
 		hooks = (RAIZ / "hooks.py").read_text(encoding="utf-8")
 

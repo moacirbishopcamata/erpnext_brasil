@@ -7,10 +7,10 @@ homologado, nem que cobre todos os casos: isso está no documento de cada um e e
 
 | Pacote | Módulos | Ligados | Sem entrada |
 |---|---|---|---|
-| `fiscal/` | 117 | 113 | 4 |
+| `fiscal/` | 118 | 114 | 4 |
 | `contabil/` | 46 | 23 | 23 |
 | `folha/` | 25 | 23 | 2 |
-| `integracao/` | 120 | 118 | 2 |
+| `integracao/` | 121 | 119 | 2 |
 | `setup/` | 14 | 13 | 1 |
 
 ## Sem entrada
@@ -130,6 +130,7 @@ homologado, nem que cobre todos os casos: isso está no documento de cada um e e
 | `documento.soap_cte` | Envelope SOAP 1.2 da autorização **síncrona** do CT-e (`CTeRecepcaoSincV4`). | ligado |
 | `documento.soap_mdfe` | Envelope SOAP 1.2 do MDF-e: autorização por **lote e recibo**, consulta do recibo e evento. | ligado |
 | `documento.texto` | Texto livre no formato que o tipo `TString` da NF-e aceita. | ligado |
+| `documento.tomador_do_servico` | Quem é o tomador da NFS-e: o cliente da fatura ou a operadora de saúde que a paga. | ligado |
 | `documento.transmissao_registro` | Regras do registro de uma transmissão fiscal — puras, sem DocType nem Frappe. | ligado |
 | `documento.transporte` | Grupo `transp` — modalidade de frete, transportador e volumes. | ligado |
 | `documento.validade_certificado` | Decide **quando** avisar que o certificado A1 está para vencer. | ligado |
@@ -366,6 +367,7 @@ homologado, nem que cobre todos os casos: isso está no documento de cada um e e
 | `split_payment` | Lê a nota de venda e devolve a simulação do split payment. Não grava nada. | ligado |
 | `tentativa_fiscal` | A tentativa é gravada **antes** de a requisição sair, e concluída com o que a SEFAZ respondeu. | ligado |
 | `tls_certificado` | Os arquivos PEM do TLS mútuo, com ciclo de vida próprio. | ligado |
+| `tomador_da_nfse` | Lê quem paga a `Sales Invoice` e devolve o tomador da NFS-e. A regra está em `fiscal/documento/tomador_do_servico.py`. | ligado |
 | `transmissao_esocial` | Envio de verdade de `enviarLoteEventos`/`consultarLoteEventos` ao eSocial. | ligado |
 | `transmissao_lote_esocial` | Transmite um `Lote eSocial` do site e grava o que voltou. | ligado |
 | `transmissao_nfse` | Grava cada envio de DPS em `Transmissao Nfse` e garante uma só NFS-e por documento em cada ambiente. | ligado |

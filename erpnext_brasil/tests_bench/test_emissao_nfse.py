@@ -132,8 +132,12 @@ class ComNfse(FrappeTestCase):
 	def fatura(self, enviar=True, **extras):
 		doc = TestCteDocumento._fatura(
 			self,
-			customer=CLIENTE,
-			**{"br_natureza_transporte": "", "br_competencia_nfse": "2026-12-20", **extras},
+			**{
+				"customer": CLIENTE,
+				"br_natureza_transporte": "",
+				"br_competencia_nfse": "2026-12-20",
+				**extras,
+			},
 		)
 
 		if enviar:
@@ -404,7 +408,7 @@ class TestEmissaoNfse(ComNfse):
 
 	def test_cliente_sem_endereco_sai_sem_ele(self):
 		with mock.patch(
-			"erpnext_brasil.integracao.dps_documento.endereco_vinculado",
+			"erpnext_brasil.integracao.tomador_da_nfse.endereco_vinculado",
 			side_effect=lambda doctype, nome: (
 				{}
 				if doctype == "Customer"

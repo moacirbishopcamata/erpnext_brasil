@@ -37,6 +37,7 @@ from frappe.tests.utils import FrappeTestCase
 
 from erpnext_brasil.setup.leituras_do_erpnext import (
 	LEITURAS,
+	LEITURAS_DE_APPS_OPCIONAIS,
 	NOMES_USADOS_COMO_CHAVE,
 	todos_os_doctypes_lidos,
 )
@@ -74,6 +75,18 @@ class TestAsLeiturasDoErpnext(FrappeTestCase):
 						frappe.db.has_column(doctype, campo),
 						f"{doctype}.{campo} não é coluna — quem lê isso recebe None sem erro",
 					)
+
+	def test_o_app_opcional_instalado_tem_o_que_lemos(self):
+		instalados = LEITURAS_DE_APPS_OPCIONAIS.keys() & set(frappe.get_installed_apps())
+
+		if not instalados:
+			self.skipTest("nenhum dos apps opcionais está neste site")
+
+		for app in sorted(instalados):
+			for doctype, campos in LEITURAS_DE_APPS_OPCIONAIS[app].items():
+				for campo in campos:
+					with self.subTest(app=app, doctype=doctype, campo=campo):
+						self.assertTrue(frappe.db.has_column(doctype, campo))
 
 	def test_os_nomes_usados_como_chave_existem(self):
 		"""Não se lê campo deles, mas o **nome** é comparado. Renomeado, a chave não casa e o

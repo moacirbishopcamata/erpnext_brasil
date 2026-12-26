@@ -1089,6 +1089,11 @@ Ver [`nfse-estado.md`](nfse-estado.md) e [`nfse-fontes.md`](nfse-fontes.md).
 - ✅ **A situação da NF-e, da NFC-e, do CT-e e do MDF-e ficava escondida no Frappe 16**, nos indicadores da aba de conexões.
   Desde a 0.254.1 fica na faixa do topo, como a da NFS-e (`public/js/faixa_fiscal.js`). Na recusa, a faixa aponta o registro, e
   não repete o motivo: a consulta de situação devolve só o nome dele.
+- 🟡 **Conta dividida entre paciente e operadora não emite NFS-e.** É preciso faturar a parte de cada um em separado, e o app não
+  faz essa divisão. A recusa é escolha do projeto: falta fonte que diga como documentar a coparticipação.
+- 🟡 **O convênio do Marley Health foi lido no código dele (16.6.1), e não testado com ele instalado.** Os testes simulam os
+  campos `insurance_payor` e `insurance_coverage_amount` da linha e o cliente vinculado à operadora. A glosa, quando a
+  operadora recusa pagar depois da nota, não muda a nota.
 - 🟡 **A discriminação da NFS-e confia no nome do cadastro do item.** Se o próprio item se chamar "Exame de fulano" ou trouxer um
   diagnóstico, isso vai para a nota: o app não procura dado clínico no nome. O nome do serviço também pode, por si só, sugerir
   uma condição de saúde ("Quimioterapia"), e a nota precisa dizer que serviço foi prestado.

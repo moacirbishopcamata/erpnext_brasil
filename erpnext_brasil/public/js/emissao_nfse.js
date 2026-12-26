@@ -118,8 +118,8 @@ function confirmar_e_emitir_nfse(frm, situacao) {
 					[__(situacao.ambiente)],
 				)
 			: __(
-					"Emitir a NFS-e em <b>{0}</b>?<br><br>Depois de autorizada, ela só se desfaz por cancelamento, no prazo do município.",
-					[__(situacao.ambiente)],
+					"Emitir a NFS-e em <b>{0}</b>, em nome de <b>{1}</b>?<br><br>Depois de autorizada, ela só se desfaz por cancelamento, no prazo do município.",
+					[__(situacao.ambiente), frappe.utils.escape_html(situacao.tomador)],
 				);
 
 	frappe.confirm(pergunta, () => emitir_nfse(frm));
