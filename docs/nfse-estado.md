@@ -195,7 +195,9 @@ O que preencher (declarado em `setup/campos_nfse.py`):
 | Fatura | Tributação do ISS, tipo de imunidade, ISS retido e alíquota | conforme a operação |
 
 - **Um serviço por nota.** Itens com códigos diferentes são recusados, com o pedido de faturar em separado.
-- **A discriminação** é o nome do item e a quantidade. A descrição livre da linha não vai, porque pode ter dado de paciente.
+- **A discriminação** é a quantidade, o nome do item no cadastro e o mês da competência ("2 x Hemograma - Competência
+  12/2026"). O nome e a descrição da linha da fatura não vão, porque são livres e podem ter dado de paciente. Até a 0.255.0 o
+  nome da linha ia.
 - **IBS e CBS** só vão quando a competência os exige.
 - **Recusas** saem com o código 1209 e dizem qual dado falta. Nada é enviado, e o número não é consumido.
 - **O número da DPS** (`br_numero_dps`) sai do mesmo contador das outras notas, no modelo `DPS`. Repetir a emissão usa o

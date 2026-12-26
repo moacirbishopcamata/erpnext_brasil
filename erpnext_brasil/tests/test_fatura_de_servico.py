@@ -8,6 +8,7 @@ Teste-âncora: `test_itens_de_servicos_diferentes_nao_viram_uma_nota`.
 
 import unittest
 from dataclasses import replace
+from datetime import date
 from decimal import Decimal as D
 
 from erpnext_brasil.fiscal.codigos.tabelas_nfse import TabelaNfse
@@ -30,6 +31,7 @@ from erpnext_brasil.fiscal.documento.fatura_de_servico import (
 	servico_unico,
 	so_tem_servicos,
 )
+from erpnext_brasil.fiscal.documento.texto import texto_livre
 
 CONSULTA = LinhaDeServico("CONS", "Consulta", D(1), "040101", "001", "123012200", "030102", "000", "000001")
 ZERO = (D(0), D(0), D(0))
@@ -81,7 +83,19 @@ class TestDiscriminacao(unittest.TestCase):
 	def test_quantidade_so_quando_nao_e_uma(self):
 		linhas = [replace(CONSULTA, quantidade=D(q)) for q in ("1.000", "10", "2.50", "100")]
 
-		self.assertEqual(discriminacao(linhas), "Consulta\n10 x Consulta\n2,5 x Consulta\n100 x Consulta")
+		self.assertEqual(
+			discriminacao(linhas, date(2026, 12, 20)),
+			"Consulta; 10 x Consulta; 2,5 x Consulta; 100 x Consulta - Competência 12/2026",
+		)
+
+	def test_a_competencia_e_o_mes_e_nao_o_dia_do_atendimento(self):
+		self.assertEqual(discriminacao([CONSULTA], date(2027, 1, 5)), "Consulta - Competência 01/2027")
+
+	def test_o_leiaute_nao_junta_um_servico_ao_outro(self):
+		"""A montagem da DPS troca quebra de linha por espaço, e a separação não pode depender dela."""
+		texto = discriminacao([CONSULTA, replace(CONSULTA, nome="Retorno")], date(2026, 12, 20))
+
+		self.assertEqual(texto_livre(texto), texto)
 
 
 class TestCarga(unittest.TestCase):

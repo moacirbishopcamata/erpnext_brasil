@@ -35,7 +35,7 @@
 ## 5. NFS-e: saúde
 
 - [x] 5.1 (feito em 2026-12-26: o código é escolhido no `Item`; `fiscal/documento/servico_do_item.py` e `integracao/servico_do_item.py` recusam ao salvar o que não está na tabela oficial e mostram o nome do serviço; a emissão recusa item sem código; provado no bench em PostgreSQL e MariaDB) Implementar o mapeamento configurável de item de serviço para o código da lista nacional, sem heurística, com recusa de item sem código — verificar com teste de item mapeado e de item sem mapeamento.
-- [ ] 5.2 Implementar a discriminação por modelo fixo (item + competência) e o teste que passa um atendimento com diagnóstico e resultado e confere a ausência deles na NFS-e — verificar com o teste verde.
+- [x] 5.2 (feito em 2026-12-26: `discriminacao` usa só o cadastro do item, a quantidade e a competência; o nome da linha, que é livre, ia para a nota e deixou de ir; provado no bench em PostgreSQL e MariaDB, com o Marley Health simulado por uma fatura com os textos) Implementar a discriminação por modelo fixo (item + competência) e o teste que passa um atendimento com diagnóstico e resultado e confere a ausência deles na NFS-e — verificar com o teste verde.
 - [ ] 5.3 Implementar a distinção paciente × operadora a partir do pagador da fatura e a recusa de tomador não identificável — verificar com os dois cenários e o de tomador ausente.
 - [ ] 5.4 Implementar a recusa de emissão para atendimento sem cobrança (SUS, dispensação gratuita) — verificar com teste em que nenhum registro de NFS-e é criado.
 

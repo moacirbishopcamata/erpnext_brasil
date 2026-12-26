@@ -263,6 +263,40 @@ class TestEmissaoNfse(ComNfse):
 		self.assertEqual(enviada["valores"]["trib"]["totTrib"], {"pTotTribSN": "6.00"})
 		self.assertIsNone(enviada["IBSCBS"])
 
+	def test_dado_clinico_da_fatura_nao_chega_a_nota(self):
+		"""O nome e a descrição da linha são livres, e quem fatura um atendimento pode escrever ali o que quiser."""
+		diagnostico, resultado = "CID C91.0 leucemia", "blastos 87%"
+		linha = {
+			"item_code": ITEM,
+			"item_name": f"Hemograma - {diagnostico}",
+			"description": f"Resultado: {resultado}",
+			"qty": 2,
+			"rate": 100,
+			"uom": "Unidade",
+			"br_cst_ibs_cbs": "000",
+			"br_cclasstrib": "000001",
+		}
+		fatura = self.fatura(
+			items=[linha], remarks=f"{diagnostico}, {resultado}", terms=f"{diagnostico}, {resultado}"
+		)
+		# Sem isto o teste passaria mesmo que o ERPNext trocasse os textos ao salvar.
+		gravada = frappe.db.get_value(
+			"Sales Invoice Item", {"parent": fatura}, ["item_name", "description"], as_dict=True
+		)
+		self.assertIn(diagnostico, gravada.item_name)
+		self.assertIn(resultado, gravada.description)
+
+		self.emitir(fatura, envio=[AUTORIZA])
+		nome = frappe.db.get_value("Item", ITEM, "item_name")
+		self.assertEqual(self.enviada()["serv"]["cServ"]["xDescServ"], f"2 x {nome} - Competência 12/2026")
+
+		enviado = frappe.db.get_value("Transmissao Nfse", {"documento": fatura}, "xml_enviado")
+		self.assertIn(nome, enviado)
+
+		for texto in (diagnostico, resultado, "C91", "leucemia", "blastos", "Hemograma"):
+			with self.subTest(texto):
+				self.assertNotIn(texto, enviado)
+
 	def test_o_que_se_declara_na_fatura_chega_a_dps(self):
 		self.gravar(
 			"Company",

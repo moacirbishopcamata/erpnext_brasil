@@ -8,6 +8,7 @@ A regra está em `fiscal/documento/`: aqui só se lê o cadastro. O que falta é
 O que é lido, e de onde
 -----------------------
 - **Valor do serviço**: a soma dos itens em reais (`base_total`), e o desconto do documento como incondicionado.
+- **Discriminação**: o nome do item no cadastro. O nome e a descrição da linha são livres e podem ter dado de paciente.
 - **IBS e CBS**: o CST e o cClassTrib da linha, só quando a competência os exige (`ibs_cbs_obrigatorio`). Antes disso o
   grupo é facultativo e não vai.
 - **Tomador**: sempre o cliente da fatura. Sem endereço cadastrado, a nota sai sem ele, que é facultativo; endereço pela
@@ -88,7 +89,7 @@ def dados_da_dps(doc, tp_amb: str, momento) -> DadosDps:
 		tomador=_tomador(doc.customer),
 		servico=ServicoDps(
 			codigo_nacional=servico.codigo_nacional,
-			descricao=discriminacao(linhas),
+			descricao=discriminacao(linhas, competencia),
 			municipio_prestacao=_texto(doc.get("br_municipio_prestacao")) or municipio,
 			codigo_municipal=servico.codigo_municipal,
 			nbs=servico.nbs,
@@ -213,7 +214,7 @@ def _linha(linha) -> LinhaDeServico:
 
 	return LinhaDeServico(
 		item=linha.item_code,
-		nome=_texto(linha.item_name or item.item_name),
+		nome=_texto(item.item_name),
 		quantidade=_decimal(linha.qty),
 		codigo_nacional=_texto(item.br_codigo_tributacao_nacional),
 		codigo_municipal=_texto(item.br_codigo_tributacao_municipal),
