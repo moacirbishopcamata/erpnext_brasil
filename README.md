@@ -57,7 +57,7 @@ quando a fonte é secundária.
 | **MDF-e** (modelo 58) — rodoviário, **os sete eventos** do leiaute v3.00 | completo |
 | Autorizador/webservice por UF — NF-e (12 grupos), CT-e (4 grupos), MDF-e (nacional único) | pronto |
 | Certificado A1 e ambiente SEFAZ configuráveis via `Company` | pronto |
-| **Virada de 2027** — PIS/COFINS extintos por competência | PIS/COFINS extintos, CBS/IBS de 2027 (tributação integral, regime normal) e aviso de IPI; XML não validado no XSD (change `virada-2027`) |
+| **Virada de 2027** — PIS/COFINS extintos por competência | PIS/COFINS extintos, CBS/IBS de 2027 (tributação integral, regime normal) e aviso de IPI; XML validado no XSD, sem homologação (change `virada-2027`) |
 | **Jornada legal** (EC 141/2026) — aviso no empregado | pronto na suíte pura; falta `bench migrate`; ver `docs/rh-jornada.md` |
 | **Split payment** — simulação na nota de venda | só consulta; conferida no bench e na tela; ver `docs/split-payment.md` |
 | **Contábil**: plano de contas, lançamentos, apuração ICMS/IPI, SPED Fiscal, ECD completa | pronto |

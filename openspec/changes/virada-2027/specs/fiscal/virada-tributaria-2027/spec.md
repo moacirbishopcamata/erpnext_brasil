@@ -1,15 +1,19 @@
 ## Purpose
 
-Define quais tributos sobre o consumo o sistema apura conforme o ano de competência do documento a partir de 2027.
+Define quais tributos sobre o consumo o sistema apura conforme o ano de competência do documento a partir de 2027. O regime de 2027 começa em 01/03/2027: o acordo homologado no STF em 21/12/2026 (ADIs 8.053 e 8.071) manteve em janeiro e fevereiro as regras de 2026.
 
 ## ADDED Requirements
 
 ### Requirement: PIS e COFINS extintos a partir de 2027
-O sistema SHALL NOT apurar, destacar no documento fiscal nem lançar valor de PIS ou COFINS em documento com competência de 2027 em diante, independentemente do regime cadastrado.
+O sistema SHALL NOT apurar, destacar no documento fiscal nem lançar valor de PIS ou COFINS em documento com data de 01/03/2027 em diante, independentemente do regime cadastrado.
 
-#### Scenario: Venda de 2027
-- **WHEN** um documento com competência em 2027 é apurado com regime de PIS/COFINS cumulativo ou não cumulativo
+#### Scenario: Venda a partir de março de 2027
+- **WHEN** um documento com data de 01/03/2027 em diante é apurado com regime de PIS/COFINS cumulativo ou não cumulativo
 - **THEN** os valores de PIS e COFINS são zero no documento, no XML e nos lançamentos
+
+#### Scenario: Venda de janeiro ou fevereiro de 2027
+- **WHEN** um documento com data entre 01/01/2027 e 28/02/2027 é apurado
+- **THEN** PIS e COFINS são calculados pelas regras de 2026, e o XML leva os dois grupos em cada item de mercadoria
 
 #### Scenario: Competência de 2026 reprocessada em 2027
 - **WHEN** um documento com competência em 2026 é apurado em qualquer data
