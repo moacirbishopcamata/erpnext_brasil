@@ -25,6 +25,11 @@ Um documento fiscal tem **várias** interações com a SEFAZ ao longo do tempo:
 `br_protocolo_autorizacao` guarda **um** protocolo. A segunda interação sobrescreveria a
 primeira, e o histórico — que é justamente o que o Fisco pode pedir — desapareceria.
 
+## `Transmissao Nfse`
+
+Um registro por envio de DPS da NFS-e nacional. Situações, regras e o motivo de ser separado:
+[nfse-estado.md](nfse-estado.md#o-registro-de-cada-envio).
+
 ## `Transmissao Fiscal`
 
 Primeiro DocType do app. Cada linha é **uma conversa com a SEFAZ**: o que se mandou, o

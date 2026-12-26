@@ -22,8 +22,8 @@ Levantado em 2026-09-06.
 >
 > **2026-12-26.** A DPS já é montada: `fiscal/documento/dps.py` (documento), `dps_tributos.py` (ISS, federais, carga
 > aproximada, IBS e CBS) e `dps_dados.py` (o que a integração vai preencher). Ver "A montagem da DPS", abaixo. A
-> assinatura chegou na 0.249.0 e o transporte, na 0.250.0 (seções abaixo). Continuam faltando gravar o desfecho, a
-> emissão pela fatura e a tela.
+> assinatura chegou na 0.249.0 o transporte, na 0.250.0, e o registro dos desfechos, na 0.251.0 (seções abaixo).
+> Continuam faltando a emissão pela fatura, o cancelamento e a tela.
 
 ## ⚠️ O achado que muda o desenho
 
@@ -131,7 +131,7 @@ mudar um valor depois de assinar é acusado. A aceitação pela Sefin exige cert
 
 `TransporteSefinNacional` (`integracao/transporte_nfse.py`) implementa a porta `TransporteNfse` (`fiscal/documento/porta_nfse.py`):
 envia a DPS e o evento assinados, e consulta pela chave ou pelo identificador da DPS. O contrato está em
-`fiscal/documento/sefin_nacional.py`. **Nada no app o chama ainda** (tarefas 4.6 e 4.7).
+`fiscal/documento/sefin_nacional.py`. **Nada no app o chama ainda** (tarefa 4.7).
 
 | Desfecho | Quando | O que fazer |
 |---|---|---|
@@ -146,6 +146,28 @@ prazos (10 s para conectar, 60 s para responder) e o limite de 10 MB por documen
 
 Conferido em 2026-12-26 contra um servidor HTTPS local que exige certificado de cliente. **A Sefin não foi chamada com
 certificado.** O que falta confirmar na homologação está em [gaps.md](gaps.md).
+
+## O registro de cada envio
+
+`emitir_dps_uma_vez` (`integracao/transmissao_nfse.py`) grava cada envio no DocType `Transmissao Nfse`; a decisão está em
+`fiscal/documento/desfecho_nfse.py`. O DocType é separado de `Transmissao Fiscal` porque a NFS-e não tem protocolo, a
+chave dela tem 50 posições e uma fatura pode ter NF-e e NFS-e.
+
+| Situação | O que afirma | Ao pedir a emissão de novo |
+|---|---|---|
+| Pendente | não se sabe se a nota existe | consulta; se a Sefin afirma que não há, reenvia a **mesma** DPS |
+| Autorizada | a chave, o XML e a data estão gravados | devolve a nota existente, sem transmitir |
+| Rejeitada | a Sefin recusou; o código e as mensagens estão gravados | monta e envia outra |
+| Não Processada | a DPS não saiu, ou a Sefin a barrou sem avaliar | monta e envia outra |
+
+- O registro é confirmado no banco **antes** do envio: se o servidor cair, a pendência fica.
+- Um desfecho gravado não muda para outro. O cancelamento (tarefa 4.8) terá de abrir essa exceção.
+- O identificador da DPS é só série e número. Por isso, a nota que a consulta encontra só é adotada se o conteúdo for igual
+  ao da DPS enviada; se for de outra venda, o registro fica Rejeitada e cita a chave dela.
+- A nota de homologação não impede a de produção.
+
+Provado em 2026-12-26 no bench, em PostgreSQL e em MariaDB, com a Sefin simulada e releitura por outra conexão
+(`tests_bench/test_transmissao_nfse.py`).
 
 ## Achados do XSD que valem registro
 

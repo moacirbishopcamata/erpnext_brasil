@@ -1,0 +1,209 @@
+{
+ "actions": [],
+ "allow_rename": 0,
+ "autoname": "naming_series:",
+ "creation": "2026-12-26 12:00:00.000000",
+ "doctype": "DocType",
+ "editable_grid": 0,
+ "engine": "InnoDB",
+ "field_order": [
+  "naming_series",
+  "secao_documento",
+  "documento_tipo",
+  "documento",
+  "id_dps",
+  "coluna_documento",
+  "ambiente",
+  "company",
+  "secao_resultado",
+  "situacao",
+  "codigo",
+  "mensagem",
+  "coluna_resultado",
+  "chave_acesso",
+  "autorizada_em",
+  "secao_xml",
+  "xml_enviado",
+  "xml_nfse",
+  "dps_assinada"
+ ],
+ "fields": [
+  {
+   "fieldname": "naming_series",
+   "fieldtype": "Select",
+   "label": "Série",
+   "options": "TRS-.YYYY.-",
+   "reqd": 1,
+   "set_only_once": 1,
+   "description": "Numeração do registro."
+  },
+  {
+   "fieldname": "secao_documento",
+   "fieldtype": "Section Break",
+   "label": "Documento"
+  },
+  {
+   "fieldname": "documento_tipo",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Tipo do Documento",
+   "options": "DocType",
+   "reqd": 1,
+   "description": "Tipo do documento que originou a transmissão."
+  },
+  {
+   "fieldname": "documento",
+   "fieldtype": "Dynamic Link",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Documento",
+   "options": "documento_tipo",
+   "reqd": 1,
+   "description": "Documento que originou a transmissão."
+  },
+  {
+   "fieldname": "id_dps",
+   "fieldtype": "Data",
+   "label": "Identificador da DPS",
+   "length": 45,
+   "reqd": 1,
+   "description": "Município, inscrição, série e número da DPS, como foi enviada."
+  },
+  {
+   "fieldname": "coluna_documento",
+   "fieldtype": "Column Break"
+  },
+  {
+   "description": "NFS-e de homologação (Produção Restrita) não tem valor fiscal.",
+   "fieldname": "ambiente",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Ambiente",
+   "options": "Homologação\nProdução",
+   "reqd": 1
+  },
+  {
+   "fieldname": "company",
+   "fieldtype": "Link",
+   "label": "Empresa",
+   "options": "Company",
+   "reqd": 1,
+   "description": "Empresa a que o registro pertence."
+  },
+  {
+   "fieldname": "secao_resultado",
+   "fieldtype": "Section Break",
+   "label": "Resultado"
+  },
+  {
+   "fieldname": "situacao",
+   "fieldtype": "Select",
+   "label": "Situação",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "reqd": 1,
+   "options": "Pendente\nAutorizada\nRejeitada\nNão Processada",
+   "description": "Pendente: não se sabe se a nota existe. Não Processada: a Sefin não chegou a avaliar a DPS."
+  },
+  {
+   "fieldname": "codigo",
+   "fieldtype": "Data",
+   "label": "Código da rejeição",
+   "length": 20,
+   "description": "O primeiro código que a Sefin devolveu."
+  },
+  {
+   "fieldname": "mensagem",
+   "fieldtype": "Small Text",
+   "label": "Mensagem",
+   "description": "O que a Sefin respondeu, ou o que impediu a resposta."
+  },
+  {
+   "fieldname": "coluna_resultado",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "chave_acesso",
+   "fieldtype": "Data",
+   "label": "Chave de Acesso",
+   "length": 50,
+   "in_standard_filter": 1,
+   "description": "50 posições. Só existe em NFS-e autorizada."
+  },
+  {
+   "fieldname": "autorizada_em",
+   "fieldtype": "Datetime",
+   "label": "Autorizada em",
+   "description": "Data de processamento que consta na NFS-e."
+  },
+  {
+   "collapsible": 1,
+   "fieldname": "secao_xml",
+   "fieldtype": "Section Break",
+   "label": "XML"
+  },
+  {
+   "fieldname": "xml_enviado",
+   "fieldtype": "Code",
+   "label": "DPS enviada",
+   "options": "XML",
+   "description": "A DPS, exatamente como foi assinada."
+  },
+  {
+   "fieldname": "xml_nfse",
+   "fieldtype": "Code",
+   "label": "NFS-e",
+   "options": "XML",
+   "description": "A NFS-e que a Sefin gerou e assinou."
+  },
+  {
+   "description": "Para reenviar exatamente a mesma se a resposta se perder. Apagada quando há desfecho.",
+   "fieldname": "dps_assinada",
+   "fieldtype": "Long Text",
+   "hidden": 1,
+   "label": "DPS assinada",
+   "no_copy": 1,
+   "print_hide": 1,
+   "read_only": 1,
+   "report_hide": 1
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-26 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Registros Fiscais",
+ "name": "Transmissao Nfse",
+ "naming_rule": "By \"Naming Series\" field",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 0,
+   "delete": 0,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Accounts User",
+   "share": 1,
+   "write": 0
+  },
+  {
+   "create": 0,
+   "delete": 0,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Accounts Manager",
+   "share": 1,
+   "write": 0
+  }
+ ],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 1
+}

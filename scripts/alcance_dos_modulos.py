@@ -56,12 +56,8 @@ PENDENTES = {
 	**_familia(
 		"a emissão da NFS-e ainda não existe",
 		"openspec/changes/nfse-e-modais-de-transporte",
-		"fiscal.codigos.tabelas_nfse",
-		"fiscal.documento.dps",
-		"fiscal.documento.dps_dados",
-		"fiscal.documento.dps_tributos",
-		"fiscal.documento.porta_nfse",
 		"fiscal.documento.sefin_nacional",
+		"integracao.transmissao_nfse",
 		"integracao.transporte_nfse",
 	),
 	**_familia(

@@ -53,6 +53,10 @@ INDICES = {
 	"Transmissao Fiscal": [
 		["documento_tipo", "documento"],
 	],
+	# A emissão da NFS-e procura por este par antes de cada envio.
+	"Transmissao Nfse": [
+		["documento_tipo", "documento"],
+	],
 	# Mesma consulta, a cada `refresh`: o painel pergunta se a venda saiu em contingência.
 	"Pendencia Nfce": [
 		["tipo_documento", "documento"],

@@ -1060,8 +1060,11 @@ Ver [`tributacao-do-item.md`](tributacao-do-item.md).
 
 Ver [`nfse-estado.md`](nfse-estado.md) e [`nfse-fontes.md`](nfse-fontes.md).
 
-- 🔴 **Não emite.** A DPS já é montada (0.248.0) e assinada (0.249.0), e há transporte (0.250.0); faltam gravar o desfecho, a
-  emissão pela fatura e a tela (change `nfse-e-modais-de-transporte`).
+- 🔴 **Não emite.** A DPS já é montada (0.248.0) e assinada (0.249.0), há transporte (0.250.0) e o desfecho é gravado
+  (0.251.0); faltam a emissão pela fatura, o cancelamento e a tela (change `nfse-e-modais-de-transporte`).
+- 🟡 **Uma NFS-e recuperada pela consulta entra como Autorizada mesmo se já foi cancelada por fora**: a consulta devolve o
+  XML da nota, e não se confirmou como a Sefin informa o cancelamento. Resolver com a tarefa 4.8.
+- 🟡 **O relatório de notas por situação não lê `Transmissao Nfse`**: ele só mostra os documentos da SEFAZ.
 - 🟡 **Os nomes dos campos do JSON da Sefin vêm de bibliotecas de terceiros**, que coincidem entre si: o Swagger oficial só
   abre com certificado digital. Errados, a nota não seria autorizada, e o desfecho apareceria como recusa ou incerto.
 - 🟡 **O endereço da Produção Restrita** (`/API/SefinNacional`) foi deduzido da página oficial do Swagger. As bibliotecas

@@ -34,6 +34,7 @@ from erpnext_brasil.integracao.registro_de_transmissao import (
 __all__ = [
 	"abrir_tentativa",
 	"concluir_tentativa",
+	"conferir_que_ainda_e_minha",
 	"guardar_enviado",
 	"tentativas_em_aberto",
 	"transmitir_tentativa",
@@ -97,15 +98,16 @@ def abrir_tentativa(doc, tipo: str, ambiente: str, chave: str = "", company: str
 	)
 	registro.insert(ignore_permissions=True)
 	frappe.db.commit()
-	_conferir_que_ainda_e_minha(doc, registro)
+	conferir_que_ainda_e_minha(doc, registro)
 
 	return registro
 
 
-def _conferir_que_ainda_e_minha(doc, registro) -> None:
+def conferir_que_ainda_e_minha(doc, registro) -> None:
+	"""Trava o documento e o registro, e para quem perdeu a vez enquanto a trava esteve solta."""
 	frappe.db.get_value(doc.doctype, doc.name, "name", for_update=True)
 	atual = frappe.db.get_value(
-		DOCTYPE, registro.name, ["situacao", "modified"], as_dict=True, for_update=True
+		registro.doctype, registro.name, ["situacao", "modified"], as_dict=True, for_update=True
 	)
 
 	if not atual or atual.situacao != SITUACAO_PENDENTE or str(atual.modified) != str(registro.modified):
@@ -123,7 +125,7 @@ def guardar_enviado(doc, registro, xml: str) -> None:
 	"""
 	registro.db_set("xml_enviado", xml)
 	frappe.db.commit()
-	_conferir_que_ainda_e_minha(doc, registro)
+	conferir_que_ainda_e_minha(doc, registro)
 
 
 def transmitir_tentativa(registro, enviar: Callable[[], RespostaTransmissao]):

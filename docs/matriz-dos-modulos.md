@@ -7,10 +7,10 @@ homologado, nem que cobre todos os casos: isso está no documento de cada um e e
 
 | Pacote | Módulos | Ligados | Sem entrada |
 |---|---|---|---|
-| `fiscal/` | 111 | 101 | 10 |
+| `fiscal/` | 112 | 107 | 5 |
 | `contabil/` | 46 | 23 | 23 |
 | `folha/` | 25 | 23 | 2 |
-| `integracao/` | 112 | 109 | 3 |
+| `integracao/` | 113 | 109 | 4 |
 | `setup/` | 13 | 12 | 1 |
 
 ## Sem entrada
@@ -41,12 +41,7 @@ homologado, nem que cobre todos os casos: isso está no documento de cada um e e
 | `contabil.reinf_r2099` | não há envio da EFD-Reinf nem retenção entre empresas | `docs/relatorios-obrigatorios.md` |
 | `contabil.reinf_r4020` | não há envio da EFD-Reinf nem retenção entre empresas | `docs/relatorios-obrigatorios.md` |
 | `fiscal.cfop_transporte` | falta o perfil do tomador no cadastro | `docs/cfop-transporte.md` |
-| `fiscal.codigos.tabelas_nfse` | a emissão da NFS-e ainda não existe | `openspec/changes/nfse-e-modais-de-transporte` |
-| `fiscal.documento.dps` | a emissão da NFS-e ainda não existe | `openspec/changes/nfse-e-modais-de-transporte` |
-| `fiscal.documento.dps_dados` | a emissão da NFS-e ainda não existe | `openspec/changes/nfse-e-modais-de-transporte` |
-| `fiscal.documento.dps_tributos` | a emissão da NFS-e ainda não existe | `openspec/changes/nfse-e-modais-de-transporte` |
 | `fiscal.documento.informacoes_adicionais` | recurso pronto sem tela; a change liga | `openspec/changes/alcance-e-conformidade-dos-modulos` |
-| `fiscal.documento.porta_nfse` | a emissão da NFS-e ainda não existe | `openspec/changes/nfse-e-modais-de-transporte` |
 | `fiscal.documento.sefin_nacional` | a emissão da NFS-e ainda não existe | `openspec/changes/nfse-e-modais-de-transporte` |
 | `fiscal.impostos.retencoes` | não há envio da EFD-Reinf nem retenção entre empresas | `docs/relatorios-obrigatorios.md` |
 | `fiscal.precificacao` | não há relatório de margem nem de custo | `docs/precificacao-custos-rastreabilidade.md` |
@@ -54,6 +49,7 @@ homologado, nem que cobre todos os casos: isso está no documento de cada um e e
 | `folha.fgts` | não há tela de desligamento nem de FGTS rescisório | `docs/rh-estado-esocial.md` |
 | `integracao.conta_bancaria` | falta o manual de um banco para o campo livre e o arquivo | `docs/boleto.md` |
 | `integracao.pix` | recurso pronto sem tela; a change liga | `openspec/changes/alcance-e-conformidade-dos-modulos` |
+| `integracao.transmissao_nfse` | a emissão da NFS-e ainda não existe | `openspec/changes/nfse-e-modais-de-transporte` |
 | `integracao.transporte_nfse` | a emissão da NFS-e ainda não existe | `openspec/changes/nfse-e-modais-de-transporte` |
 | `setup.leituras_do_erpnext` | só o teste de bench o lê: declara os campos do ERPNext que o app usa | `erpnext_brasil/tests_bench/test_leituras_do_erpnext.py` |
 
@@ -70,7 +66,7 @@ homologado, nem que cobre todos os casos: isso está no documento de cada um e e
 | `codigos.municipio` | Código de município do IBGE: formato, UF e dígito verificador — sem `frappe`. | ligado |
 | `codigos.repositorio` | Porta de leitura das tabelas de classificação (inversão de dependência). | ligado |
 | `codigos.tabelas` | Tabelas normativas de códigos fiscais brasileiros. | ligado |
-| `codigos.tabelas_nfse` | As tabelas oficiais da NFS-e nacional: município, país, serviço, NBS e indicador de operação. | **sem entrada** |
+| `codigos.tabelas_nfse` | As tabelas oficiais da NFS-e nacional: município, país, serviço, NBS e indicador de operação. | ligado |
 | `codigos.tabelas_oficiais` | CNAE (subclasses) e CBO (ocupações), embarcadas a partir das fontes oficiais. | ligado |
 | `codigos.uf` | Conversão entre a sigla da UF e o código IBGE (`cUF` do leiaute). | ligado |
 | `codigos.xlsx` | Leitor mínimo de XLSX, sem dependência externa. | ligado |
@@ -95,10 +91,11 @@ homologado, nem que cobre todos os casos: isso está no documento de cada um e e
 | `documento.consulta` | Requisições de consulta: situação de uma NF-e e recibo de lote assíncrono. | ligado |
 | `documento.consulta_nfce` | URL de consulta do QR Code da NFC-e, por UF. | ligado |
 | `documento.danfe_nfce` | O que vai impresso no cupom da NFC-e (DANFE NFC-e), lido do XML da própria nota. | ligado |
+| `documento.desfecho_nfse` | O que fica registrado de cada envio de DPS, e como se resolve um envio que ficou sem resposta. | ligado |
 | `documento.devolucao` | A NF-e de devolução que esta empresa emite: o que ela tem de diferente e o que a impede. | ligado |
-| `documento.dps` | Monta e assina a DPS, a declaração que o emissor nacional transforma em NFS-e. | **sem entrada** |
-| `documento.dps_dados` | Os dados de que a DPS da NFS-e nacional é feita, já lidos do cadastro. | **sem entrada** |
-| `documento.dps_tributos` | Os grupos de tributos da DPS: ISSQN, federais, carga aproximada, IBS e CBS. | **sem entrada** |
+| `documento.dps` | Monta e assina a DPS, a declaração que o emissor nacional transforma em NFS-e. | ligado |
+| `documento.dps_dados` | Os dados de que a DPS da NFS-e nacional é feita, já lidos do cadastro. | ligado |
+| `documento.dps_tributos` | Os grupos de tributos da DPS: ISSQN, federais, carga aproximada, IBS e CBS. | ligado |
 | `documento.estado` | Ciclo de vida do documento fiscal — o agregado e suas transições guardadas. | ligado |
 | `documento.evento` | Eventos da NF-e: cancelamento (tpEvento 110111) e carta de correção (tpEvento 110110). | ligado |
 | `documento.evento_cte` | Eventos do CT-e: cancelamento (`tpEvento` 110111, `evCancCTe`), carta de correção (`tpEvento` 110110, `evCCeCTe`), comprovante de entrega (`tpEvento` 110180, `evCECTe`), EPEC (`tpEvento` 110113, `evEPECCTe`), cancelamento do comprovante de entrega (`tpEvento` 110181, `evCancCECTe`), insucesso na entrega (`tpEvento` 110190, `evIECTe`), cancelamento do insucesso na entrega (`tpEvento` 110191, `evCancIECTe`), informações da GTV (`tpEvento` 110170, `evGTV`), prestação do serviço em desacordo (`tpEvento` 610110, `evPrestDesacordo`), seu cancelamento (`tpEvento` 610111, `evCancPrestDesacordo`) e registro multimodal (`tpEvento` 110160, `evRegMultimodal`) — o último dos onze eventos do CT-e v4.00. | ligado |
@@ -115,7 +112,7 @@ homologado, nem que cobre todos os casos: isso está no documento de cada um e e
 | `documento.numeracao` | Numeração de documento fiscal: as regras do leiaute, sem o problema de concorrência. | ligado |
 | `documento.pagamento` | Grupo `pag` — formas de pagamento. | ligado |
 | `documento.porta` | A porta de transmissão: o contrato que mantém o transporte trocável. | ligado |
-| `documento.porta_nfse` | A porta de transmissão da NFS-e nacional: o que se pede ao emissor e como o desfecho volta. | **sem entrada** |
+| `documento.porta_nfse` | A porta de transmissão da NFS-e nacional: o que se pede ao emissor e como o desfecho volta. | ligado |
 | `documento.produto` | Grupos `prod` (produto do item) e `ICMSTot` (totais do documento). | ligado |
 | `documento.qrcode_nfce` | QR Code da NFC-e (modelo 65) — grupo `infNFeSupl`. | ligado |
 | `documento.regeracao_nfce` | O que não pode mudar ao gerar de novo a NFC-e rejeitada depois da contingência. | ligado |
@@ -362,6 +359,7 @@ homologado, nem que cobre todos os casos: isso está no documento de cada um e e
 | `tls_certificado` | Os arquivos PEM do TLS mútuo, com ciclo de vida próprio. | ligado |
 | `transmissao_esocial` | Envio de verdade de `enviarLoteEventos`/`consultarLoteEventos` ao eSocial. | ligado |
 | `transmissao_lote_esocial` | Transmite um `Lote eSocial` do site e grava o que voltou. | ligado |
+| `transmissao_nfse` | Grava cada envio de DPS em `Transmissao Nfse` e garante uma só NFS-e por documento em cada ambiente. | **sem entrada** |
 | `transporte_esocial` | Monta o `ContextoEsocial` e fala com o eSocial — o elo que faltava na cadeia. | ligado |
 | `transporte_nfse` | Fala com a Sefin Nacional por REST, com o certificado A1 da empresa no TLS mútuo. | **sem entrada** |
 | `transporte_pagamento` | Deriva os grupos `transp` e `pag` de um documento do ERPNext. | ligado |

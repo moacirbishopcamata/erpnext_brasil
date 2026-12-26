@@ -49,8 +49,8 @@ class TestCommitAntesDoThrow(unittest.TestCase):
 	def test_a_tentativa_e_confirmada_antes_do_envio_e_travada_de_novo(self):
 		"""Gravada só depois da resposta, uma queda do servidor durante o envio não deixava rastro."""
 		fonte = (RAIZ / "tentativa_fiscal.py").read_text(encoding="utf-8")
-		abrir = fonte[fonte.index("def abrir_tentativa(") : fonte.index("def _conferir_que_ainda_e_minha(")]
-		passos = [abrir.index(p) for p in (".insert(", "frappe.db.commit()", "_conferir_que_ainda_e_minha(")]
+		abrir = fonte[fonte.index("def abrir_tentativa(") : fonte.index("def conferir_que_ainda_e_minha(")]
+		passos = [abrir.index(p) for p in (".insert(", "frappe.db.commit()", "conferir_que_ainda_e_minha(")]
 
 		self.assertEqual(passos, sorted(passos))
 
