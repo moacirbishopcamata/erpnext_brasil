@@ -56,6 +56,7 @@ __all__ = [
 	"SituacaoDaPrimeiraNota",
 	"classificar_codigo",
 	"classificar_resposta",
+	"contingencia_ocupa_a_venda",
 	"decidir",
 	"deve_tentar_autorizar",
 	"exige_tratamento_humano",
@@ -217,6 +218,19 @@ def pode_ser_apagada(situacao: SituacaoDaPendencia, primeira_nota: SituacaoDaPri
 	return situacao is SituacaoDaPendencia.AUTORIZADA and primeira_nota in (
 		SituacaoDaPrimeiraNota.NAO_HOUVE,
 		SituacaoDaPrimeiraNota.RESOLVIDA,
+	)
+
+
+def contingencia_ocupa_a_venda(situacao: SituacaoDaPendencia, primeira_nota: SituacaoDaPrimeiraNota) -> bool:
+	"""Ainda pode haver nota desta venda que a consulta aos registros não mostra?
+
+	O cupom pendente será transmitido, e o rejeitado será gerado de novo. A primeira nota pode constar autorizada até
+	alguém consultar, cancelar ou conferir. Autorizada ou denegada a do cupom, quem responde é o registro dela.
+	"""
+	return situacao in (SituacaoDaPendencia.PENDENTE, SituacaoDaPendencia.REJEITADA) or primeira_nota in (
+		SituacaoDaPrimeiraNota.A_CONSULTAR,
+		SituacaoDaPrimeiraNota.CANCELAR,
+		SituacaoDaPrimeiraNota.CONFERIR,
 	)
 
 

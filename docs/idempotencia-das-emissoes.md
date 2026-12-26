@@ -25,9 +25,33 @@ justificativa inválida, bloqueio por consumo indevido), a tentativa é apagada.
 - A nota reenviada tem de ser a mesma: a chave leva um código sorteado, e montar de novo produz outra.
 - Reenviada e recusada, a nota antiga fica Rejeitada, e a emissão segue com uma nota nova e o mesmo número.
 - Autorizada e já cancelada por fora: os dois fatos são registrados, e nada é emitido.
-- A mesma venda com NFC-e pendente não emite NF-e, nem o contrário.
+- A mesma venda com NFC-e pendente não emite NF-e, nem o contrário. Desde a 0.253.2, o mesmo vale entre a NFS-e e as duas:
+  a nota sem resposta ainda não gravou a chave na fatura, e antes disso só a chave impedia a segunda.
 - Uma carta com o mesmo texto da última aceita é recusada.
 - A inutilização solta a trava da série durante o envio, para não parar os caixas; a tentativa gravada protege a faixa.
+
+## O documento corrigido
+
+Escrito em 2026-12-26 (versão 0.253.1). Cancelar a fatura no ERPNext não cancela a nota, e o "Corrigir" cria outro documento
+para a mesma operação. O Frappe copia para ele até os campos `no_copy`. Antes desta versão, a corrigida herdava a chave e era
+recusada como já emitida; se a nota da original estivesse sem resposta, saía uma segunda nota, sem aviso.
+
+| A nota da original | A corrigida |
+|---|---|
+| Autorizada | recusa: cancele antes a nota, na original |
+| Sem resposta da SEFAZ | recusa: retome antes a emissão, na original |
+| NFC-e em contingência por resolver, ou com a primeira nota por conferir | recusa: resolva antes a `Pendencia Nfce` |
+| Cancelada, recusada ou denegada | emite, com número novo |
+| MDF-e encerrado | emite: a viagem anterior terminou |
+
+- Vale para `Sales Invoice`, `POS Invoice`, `Delivery Note`, devolução em `Purchase Invoice` e `Shipment`, e para a cadeia
+  inteira de correções. NF-e, NFC-e e NFS-e impedem umas às outras; o CT-e só olha o CT-e.
+- A compra corrigida **guarda** a chave e o número do fornecedor. O mesmo vale para a chave de nota emitida fora do app.
+- O número da nota recusada não é reaproveitado, porque pode já ter sido inutilizado. É uma escolha deste app: ele fica no
+  relatório `Lacunas de Numeracao`, para inutilizar.
+- O documento cancelado não emite nota nova. Na tela dele aparecem só o cancelamento da nota que vale e a retomada da que
+  ficou sem resposta.
+- Se o prazo de cancelamento já passou, a nota da original é a que vale, e a corrigida não emite.
 
 ## Onde está
 
@@ -35,6 +59,7 @@ justificativa inválida, bloqueio por consumo indevido), a tentativa é apagada.
 |---|---|
 | `integracao/tentativa_fiscal.py` | Travar, gravar antes, concluir depois |
 | `integracao/emissao_unica.py` | Emissão e retomada dos quatro documentos |
+| `integracao/documento_corrigido.py` | A nota que impede outra: na própria fatura e na que ela corrige |
 | `integracao/evento_unico.py` | Cancelamento, carta de correção e encerramento |
 | `integracao/inutilizacao_fiscal.py` | Faixa de numeração |
 | `fiscal/retomada.py` | O que a consulta quer dizer, sem rede nem Frappe |

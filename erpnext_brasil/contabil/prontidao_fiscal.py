@@ -27,7 +27,7 @@ que é pendência fica testável sem bench, e a camada de integração
 
 from dataclasses import dataclass
 
-from erpnext_brasil.contabil.efd_bloco_0 import PERFIS, TIPOS_ITEM
+from erpnext_brasil.contabil.efd_bloco_0 import PERFIS, PERFIS_QUE_EXIGEM_CONTABILISTA, TIPOS_ITEM
 
 __all__ = [
 	"GRAVIDADE_ATENCAO",
@@ -108,6 +108,26 @@ def verificar_empresa(dados: dict) -> list[Pendencia]:
 				campo="Tipo de Atividade",
 				onde="Empresa > EFD-ICMS/IPI",
 				motivo="campo IND_ATIV do registro 0000, obrigatório",
+			)
+		)
+
+	if (dados.get("br_efd_atividade") or "").startswith("Industrial") and not dados.get(
+		"br_efd_classificacao_ipi"
+	):
+		pendencias.append(
+			Pendencia(
+				campo="Classificação do Estabelecimento",
+				onde="Empresa > EFD-ICMS/IPI",
+				motivo="registro 0002, obrigatório para o estabelecimento industrial ou equiparado",
+			)
+		)
+
+	if perfil in PERFIS_QUE_EXIGEM_CONTABILISTA and not dados.get("contabilista"):
+		pendencias.append(
+			Pendencia(
+				campo="Contabilista",
+				onde="Contabilista, um cadastro por empresa",
+				motivo=f"registro 0100, obrigatório no perfil {perfil}",
 			)
 		)
 

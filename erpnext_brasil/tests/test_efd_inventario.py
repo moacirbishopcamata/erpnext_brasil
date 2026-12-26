@@ -70,6 +70,7 @@ class TestOqueFicaDeFora(unittest.TestCase):
 
 		from erpnext_brasil.contabil.efd_bloco_h import (
 			MOTIVO_SUBSTITUICAO_TRIBUTARIA,
+			Inventario,
 			ItemInventario,
 			montar_bloco_h,
 		)
@@ -84,7 +85,7 @@ class TestOqueFicaDeFora(unittest.TestCase):
 		)
 
 		with self.assertRaises(EfdInvalido):
-			montar_bloco_h(date(2026, 12, 31), [item], motivo=MOTIVO_SUBSTITUICAO_TRIBUTARIA)
+			montar_bloco_h([Inventario(date(2026, 12, 31), (item,))], motivo=MOTIVO_SUBSTITUICAO_TRIBUTARIA)
 
 
 class TestLimitacaoDosDoisValores(unittest.TestCase):

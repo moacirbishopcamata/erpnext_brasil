@@ -7,10 +7,13 @@ Teste-âncora: `test_falta_sobra_e_repeticao_sao_recusadas`, porque o PVA recusa
 """
 
 import unittest
+from dataclasses import replace
 from decimal import Decimal
 
 from erpnext_brasil.contabil.efd_bloco_0 import (
+	ATIVIDADE_INDUSTRIAL,
 	ATIVIDADE_OUTROS,
+	Contabilista,
 	DadosComplementares,
 	Identificacao,
 	Item,
@@ -41,6 +44,7 @@ IDENTIFICACAO = Identificacao(
 	atividade=ATIVIDADE_OUTROS,
 	cnpj=CNPJ,
 )
+CONTABILISTA = Contabilista("Fulano", "52998224725", "RO-001234/O-5", "a@exemplo.com.br", "1100205")
 COMPLEMENTO = DadosComplementares("Empresa", "76801000", "Rua A", "Centro")
 
 
@@ -58,8 +62,42 @@ def _citados(participantes=(), itens=(), unidades=()) -> Referencias:
 
 def _bloco(participantes=(), unidades=None, itens=(), citados=None) -> list[dict]:
 	return montar_bloco_0(
-		IDENTIFICACAO, COMPLEMENTO, list(participantes), unidades or {}, list(itens), citados or _citados()
+		IDENTIFICACAO,
+		COMPLEMENTO,
+		CONTABILISTA,
+		list(participantes),
+		unidades or {},
+		list(itens),
+		citados or _citados(),
 	)
+
+
+class TestContabilistaEClassificacao(unittest.TestCase):
+	def _registros(self, identificacao: Identificacao, contabilista: Contabilista | None) -> list[str]:
+		bloco = montar_bloco_0(identificacao, COMPLEMENTO, contabilista, [], {}, [], _citados())
+
+		self.assertEqual(bloco[-1]["QTD_LIN_0"], str(len(bloco)))
+
+		return [linha["REG"] for linha in bloco]
+
+	def test_a_ordem_e_a_do_guia(self):
+		industria = replace(IDENTIFICACAO, atividade=ATIVIDADE_INDUSTRIAL, classificacao_industrial="00")
+
+		self.assertEqual(
+			self._registros(industria, CONTABILISTA), ["0000", "0001", "0002", "0005", "0100", "0990"]
+		)
+		self.assertEqual(
+			self._registros(IDENTIFICACAO, CONTABILISTA), ["0000", "0001", "0005", "0100", "0990"]
+		)
+
+	def test_sem_contabilista_so_o_perfil_c_sai(self):
+		for perfil in ("A", "B"):
+			with self.subTest(perfil), self.assertRaisesRegex(EfdInvalido, "contabilista"):
+				self._registros(replace(IDENTIFICACAO, perfil=perfil), None)
+
+		self.assertEqual(
+			self._registros(replace(IDENTIFICACAO, perfil="C"), None), ["0000", "0001", "0005", "0990"]
+		)
 
 
 class TestReferencias(unittest.TestCase):
@@ -152,13 +190,13 @@ class TestMontarBloco0(unittest.TestCase):
 
 		self.assertEqual(
 			[linha["REG"] for linha in linhas],
-			["0000", "0001", "0005", "0150", "0190", "0190", "0200", "0200", "0990"],
+			["0000", "0001", "0005", "0100", "0150", "0190", "0190", "0200", "0200", "0990"],
 		)
 		self.assertEqual([linha["COD_ITEM"] for linha in linhas if linha["REG"] == "0200"], ["P1", "P2"])
-		self.assertEqual(linhas[-1]["QTD_LIN_0"], "9")
+		self.assertEqual(linhas[-1]["QTD_LIN_0"], "10")
 
 	def test_periodo_sem_movimento_nao_tem_cadastro(self):
-		self.assertEqual([linha["REG"] for linha in _bloco()], ["0000", "0001", "0005", "0990"])
+		self.assertEqual([linha["REG"] for linha in _bloco()], ["0000", "0001", "0005", "0100", "0990"])
 
 	def test_falta_sobra_e_repeticao_sao_recusadas(self):
 		um, unidade = _item(), {"UN": "Unidade"}

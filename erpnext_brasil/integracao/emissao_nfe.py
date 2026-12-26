@@ -20,11 +20,7 @@ TransporteSefaz.transmitir              TLS, envio e resolução do recibo
 
 Quem monta o `ContextoSefaz` é o `TransporteSefaz`, não este módulo
 --------------------------------------------------------------------------
-A primeira versão deste arquivo construía um `ContextoSefaz` à mão. A docstring de
-`contexto_sefaz.py` diz o contrário, com todas as letras: *"`TransporteSefaz` é quem monta
-— os módulos extraídos só recebem e usam, nunca constroem um `ContextoSefaz` sozinhos."*
-
-O motivo é concreto: o contexto carrega os **arquivos PEM do TLS mútuo**, extraídos do
+O contexto carrega os **arquivos PEM do TLS mútuo**, extraídos do
 PKCS#12 num diretório temporário que só o `TransporteSefaz` sabe criar e limpar. Montá-lo
 de fora significaria duplicar esse ciclo de vida — e vazar arquivo de chave privada em
 disco quando algo desse errado no meio.
@@ -61,6 +57,7 @@ from erpnext_brasil.fiscal.codigos_de_erro import (
 from erpnext_brasil.fiscal.documento.chave_acesso import ler_chave
 from erpnext_brasil.fiscal.documento.devolucao import pagamento_da_devolucao
 from erpnext_brasil.fiscal.documento.nfe import MODELO_NFE, assinar_nfe
+from erpnext_brasil.fiscal.documento.situacao_fiscal import FAMILIA_NFE
 from erpnext_brasil.fiscal.documento.transmissao_registro import SITUACAO_AUTORIZADO
 from erpnext_brasil.integracao.assinador_local import AssinadorLocal
 from erpnext_brasil.integracao.certificado_a1 import (
@@ -71,6 +68,7 @@ from erpnext_brasil.integracao.cobranca_documento import montar_cobranca_do_docu
 from erpnext_brasil.integracao.configuracao_fiscal import serie_padrao
 from erpnext_brasil.integracao.consumo_indevido import garantir_liberado, registrar_resposta
 from erpnext_brasil.integracao.devolucao_nfe import em_valores_positivos, nota_devolvida
+from erpnext_brasil.integracao.documento_corrigido import recusar_segunda_nota
 from erpnext_brasil.integracao.emissao_unica import Emissao, Transmitida, retomar, transmitir_uma_vez
 from erpnext_brasil.integracao.guarda_de_relogio import garantir_relogio_confiavel
 from erpnext_brasil.integracao.instante_de_emissao import instante_de_emissao
@@ -87,6 +85,7 @@ __all__ = [
 	"emitir_nfe",
 	"gravar_desfecho",
 	"recusar_consolidada",
+	"recusar_fatura_de_transporte",
 	"recusar_ja_emitido",
 	"retomar_nota",
 ]
@@ -105,6 +104,12 @@ def recusar_consolidada(doc) -> None:
 		)
 
 
+def recusar_fatura_de_transporte(doc) -> None:
+	"""Chamada depois de resolver a nota sem resposta: a transmitida antes desta recusa pode ter sido autorizada."""
+	if doc.get("br_natureza_transporte"):
+		frappe.throw(_("{0} é fatura de transporte: emita CT-e, e não NF-e nem NFC-e.").format(doc.name))
+
+
 def _recusar_venda_publica_do_caixa(doc) -> None:
 	"""O `POS Invoice` não tem empenho, operação nem retenção, que a nota ao ente público leva."""
 	if doc.doctype == "POS Invoice" and doc.get("br_ente_publico"):
@@ -114,11 +119,11 @@ def _recusar_venda_publica_do_caixa(doc) -> None:
 
 
 def recusar_ja_emitido(doc) -> None:
-	"""Uma venda tem um documento fiscal só: NF-e **ou** NFC-e. A SEFAZ aceitaria as duas, e o imposto dobraria."""
-	if doc.get("br_chave_acesso"):
-		frappe.throw(
-			_("{0} já tem documento fiscal emitido, com a chave {1}.").format(doc.name, doc.br_chave_acesso)
-		)
+	"""Uma venda tem um documento fiscal só: NF-e, NFC-e **ou** NFS-e. A SEFAZ aceitaria as duas, e o imposto dobraria."""
+	chave = doc.get("br_chave_acesso") or doc.get("br_chave_nfse")
+
+	if chave:
+		frappe.throw(_("{0} já tem documento fiscal emitido, com a chave {1}.").format(doc.name, chave))
 
 
 @frappe.whitelist(methods=["POST"])
@@ -155,6 +160,9 @@ def emitir_nfe(
 
 	if anterior:
 		return gravar_desfecho(doc, anterior, "NF-e")
+
+	recusar_segunda_nota(doc, FAMILIA_NFE, ambiente)
+	recusar_fatura_de_transporte(doc)
 
 	serie = serie_padrao(doc.company, MODELO_NFE)
 	instante = instante_de_emissao()

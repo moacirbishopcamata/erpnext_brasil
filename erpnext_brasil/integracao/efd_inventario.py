@@ -53,7 +53,13 @@ from decimal import Decimal
 
 import frappe
 
-from erpnext_brasil.contabil.efd_bloco_h import ItemInventario, montar_bloco_h
+from erpnext_brasil.contabil.efd_bloco_h import (
+	INVENTARIO_ANUAL,
+	Inventario,
+	ItemInventario,
+	datas_do_inventario,
+	montar_bloco_h,
+)
 from erpnext_brasil.integracao.unidade_de_medida import codigo_da_unidade
 
 __all__ = ["bloco_h_do_periodo", "saldos_na_data"]
@@ -133,9 +139,15 @@ def saldos_na_data(company: str, data: str) -> list[ItemInventario]:
 
 
 def bloco_h_do_periodo(company: str, data_final: str) -> list[dict]:
-	"""O Bloco H na data de encerramento do período.
+	"""Os inventários que o período apresenta, cada um com o saldo da própria data.
 
-	Sem itens em estoque o bloco sai vazio (`IND_MOV = 1`), o que é estado válido e
-	diferente de omitir o bloco — `montar_bloco_h` já trata os dois casos.
+	Quais são é regra de `datas_do_inventario`. Na maioria dos meses não há nenhum, e o bloco sai declarado vazio.
 	"""
-	return montar_bloco_h(frappe.utils.getdate(data_final), saldos_na_data(company, data_final))
+	periodicidade, cnae = frappe.get_cached_value(
+		"Company", company, ["br_efd_inventario", "br_cnae_principal"]
+	)
+	datas = datas_do_inventario(
+		frappe.utils.getdate(data_final), periodicidade or INVENTARIO_ANUAL, cnae or ""
+	)
+
+	return montar_bloco_h([Inventario(data, tuple(saldos_na_data(company, data))) for data in datas])

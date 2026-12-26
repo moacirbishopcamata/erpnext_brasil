@@ -1029,13 +1029,16 @@ Ver [`tributacao-do-item.md`](tributacao-do-item.md).
   (3.2.5). Antes saía com participante, data e valores.
 - ✅ **Bloco 0 da EFD sem participantes, unidades e itens**, resolvido na 0.245.0: ver
   [`sped-fiscal.md`](sped-fiscal.md), "O que entra no arquivo".
-- 🔴 **Bloco 0 sem o `0100` (contabilista) e o `0002` (classificação do estabelecimento industrial, tabela 4.5.5):** falta o
-  cadastro dos dois. A geração avisa.
+- ✅ **Bloco 0 sem o `0100` e o `0002`**, resolvido na 0.247.0 com o DocType Contabilista e a Classificação do
+  Estabelecimento na empresa.
+- 🟡 **Tabela 4.5.5 (classificação do `0002`)** lida em fonte secundária: a página oficial do SPED não abriu. Conferir no PVA.
+- 🟡 **Contador da ECF digitado à parte:** as Respostas ECF têm nome, CPF e CRC próprios e ainda não usam o DocType
+  Contabilista.
 - 🟡 **`0175` e `0205` (alteração de participante e de item)** não são gerados: o Bloco 0 leva o cadastro de hoje, e não o do
   último documento do período. Gerar um mês antigo depois de mudar o cadastro declara o dado novo.
-- 🔴 **Inventário (Bloco H) na data errada:** o app põe em todo período o estoque do último dia dele. O guia (3.2.5, H005)
-  pede o de 31/12 na EFD de fevereiro, com a data de 31/12, e o mensal só para os CNAE 4681-8/01 e 4681-8/02 ou por norma
-  da UF. O PVA adverte quando fevereiro vem sem ele (visto em 2026-12-24).
+- ✅ **Inventário (Bloco H) na data errada**, corrigido na 0.246.0: o de 31/12 vai na EFD de fevereiro, com a data de 31/12.
+  Ver [`sped-fiscal.md`](sped-fiscal.md), "Qual inventário vai em qual mês".
+- 🟡 **Inventário por outro motivo** (`MOT_INV` 02 a 06: mudança de tributação, baixa, regime, Fisco, ST) não é gerado.
 - 🟡 **Fatura cancelada que nunca foi transmitida** (sem chave) interrompe a geração da EFD com mensagem. Ela não consumiu
   número na SEFAZ e não deveria ser escriturada; falta decidir como distinguir (visto em 2026-12-24).
 - 🟡 **EFD de empresa do Simples:** a linha com CSOSN não gera `C190`. Falta confirmar no guia como informá-la.
@@ -1057,7 +1060,24 @@ Ver [`tributacao-do-item.md`](tributacao-do-item.md).
 
 Ver [`nfse-estado.md`](nfse-estado.md) e [`nfse-fontes.md`](nfse-fontes.md).
 
-- 🔴 **Não emite.** Faltam a DPS, a assinatura, o transporte e a tela (change `nfse-e-modais-de-transporte`).
+- 🔴 **Nunca falou com a Sefin.** A emissão (0.252.0) e o cancelamento (0.253.0) existem e foram provados com a Sefin
+  simulada; faltam a tela (tarefa 4.9) e a homologação, com o certificado do cliente.
+- 🟡 **A NFS-e cancelada por fora continua Autorizada aqui** até alguém pedir o cancelamento dela: só então os eventos são
+  consultados. Não há verificação periódica.
+- 🟡 **Só o cancelamento direto é montado:** não há substituição, nem pedido de análise fiscal, que é o caminho quando o
+  prazo do município acabou.
+- 🟡 **As regras de rejeição do evento (Anexo II) não foram conferidas:** a recusa do município aparece só na resposta.
+- 🟡 **O relatório de notas por situação não lê `Transmissao Nfse`**: ele só mostra os documentos da SEFAZ.
+- 🟡 **Os nomes dos campos do JSON da Sefin vêm de bibliotecas de terceiros**, que coincidem entre si: o Swagger oficial só
+  abre com certificado digital. Errados, a nota não seria autorizada, e o desfecho apareceria como recusa ou incerto.
+- 🟡 **O endereço da Produção Restrita** (`/API/SefinNacional`) foi deduzido da página oficial do Swagger. As bibliotecas
+  usam `/SefinNacional`; sem certificado, os dois respondem 403.
+- 🟡 **O algoritmo da assinatura da DPS (SHA-1) vem de um manual de 2022**, o único texto oficial encontrado que o nomeia.
+  Há bibliotecas de terceiros que declaram assinar em SHA-256. Só a homologação confirma.
+- 🟡 **O app não confere se o certificado é do emitente da DPS** nem de quem o representa: a falta só aparece na rejeição
+  `E0718`.
+- 🟡 **O CI da suíte pura não verifica a assinatura com certificado:** `cryptography` não é instalada lá, e esses testes são
+  pulados. A canonicalização é verificada.
 - 🔴 **Porto Velho, fora do Simples:** o caminho é o municipal, sem manual obtido; a emissão será recusada.
 - 🟡 **Só Porto Velho está mapeado** como município de emissor próprio. Nos outros, quem não é do Simples recebe
   "desconhecido", até a empresa preencher o Emissor da NFS-e.
@@ -1066,8 +1086,36 @@ Ver [`nfse-estado.md`](nfse-estado.md) e [`nfse-fontes.md`](nfse-fontes.md).
   (Anexo C) para "local da prestação" (Anexo VII), e o Anexo I v1.02 deixa a data da troca em branco. As duas edições
   estão embarcadas, e falta fonte para decidir qual vale em cada data. Os anexos I e VII também discordam em `050201` e
   `080101`.
-- 🟡 **O emissor e a série da DPS já são conferidos no cadastro da empresa, mas nada os usa para emitir** (tarefa 4.7).
-- 🟡 **As tabelas oficiais da NFS-e ainda não têm quem as use:** `tabelas_nfse.py` espera a montagem da DPS (tarefa 4.3).
+- ✅ **A situação da NF-e, da NFC-e, do CT-e e do MDF-e ficava escondida no Frappe 16**, nos indicadores da aba de conexões.
+  Desde a 0.254.1 fica na faixa do topo, como a da NFS-e (`public/js/faixa_fiscal.js`). Na recusa, a faixa aponta o registro, e
+  não repete o motivo: a consulta de situação devolve só o nome dele.
+- 🟡 **O botão da NFS-e depende do código de tributação nacional no item.** Sem ele em item nenhum, a fatura é tratada como venda
+  comum e oferece NF-e. Fatura com mercadoria e serviço também: a NFS-e a recusaria, e é preciso faturar em separado.
+- 🟡 **A emissão em massa da lista de faturas ainda oferece NF-e para fatura de serviços.** Só o botão do formulário se cala.
+- ✅ **O servidor aceitava emitir NF-e e NFC-e de fatura de transporte.** Só o botão do formulário se calava. Desde a 0.254.2 a
+  emissão e a fila recusam, e a emissão em massa diz quais faturas ficaram de fora. A nota que já estava sem resposta ainda se
+  resolve.
+- 🟡 **Fatura corrigida antes da 0.253.1 pode ter o número e a chave da nota antiga.** A atualização não mexe nela. Cancelar e
+  corrigir de novo limpa os campos ([idempotencia-das-emissoes.md](idempotencia-das-emissoes.md#o-documento-corrigido)).
+- 🟡 **Cancelar a fatura só avisa da NFS-e que continua valendo.** Para NF-e, NFC-e, CT-e e MDF-e, a tela mostra a situação e o
+  botão de cancelar, sem aviso na hora.
+- 🟡 **A corrigida com o prazo de cancelamento vencido fica sem nota própria**, e a EFD do período é recusada até isso se
+  resolver (`CHV_NFE` é obrigatória). O caminho fiscal, como a nota de devolução, não é sugerido pelo app.
+- 🟡 **A emissão da NFS-e recusa** fatura com itens de serviços diferentes, com retenção de tributos federais, com cobrança
+  na tabela de impostos fora do preço, de cliente sem CPF ou CNPJ ou com endereço no exterior.
+- 🟡 **PIS e COFINS próprios não vão na NFS-e:** o grupo é montado pela DPS, mas a fatura não o preenche. Também não há aviso.
+- 🟡 **A carga tributária aproximada é uma só por empresa**, e não por serviço. Empresa com carga zero de verdade é tratada
+  como não preenchida.
+- 🟡 **O indicador da operação é conferido no Anexo C**, e no Anexo VII só se o Anexo C não o tem. É escolha do projeto,
+  enquanto não há fonte para a data da troca.
+- 🟡 **A DPS não monta** exportação, obra, evento, imóvel, item 99, diferimento de IBS e CBS (recusados com mensagem), nem
+  substituição, dedução da base, benefício municipal, exigibilidade suspensa e intermediário (sem campo nos dados).
+- 🟡 **Tributação regular de IBS e CBS (`gTribRegular`)** não é montada **nem recusada**: as tabelas importadas não dizem
+  quais classificações a exigem, e a falta só aparece na rejeição `E0965`.
+- 🟡 **Serviço com ISS do município do tomador** exige o endereço dele (`E0241`, item 1), e a tabela que diz quais são não
+  está no app. A falta só aparece na rejeição.
+- 🟡 **Alíquota do ISS fora do Simples** é exigida ou proibida conforme o convênio do município (`E0617` e `E0619`), que o app
+  não consulta. O mesmo vale para a inscrição municipal do prestador (`E0116` e `E0120`).
 - 🟡 **Boa Esperança do Norte/MT (`5101837`) é recusado:** o Anexo A v1.00 não traz o município.
 - 🟡 **A conversão dos anexos da NFS-e não roda no CI:** depende de `ANEXOS_NFSE_DIR`. O CI confere só o hash dos CSV.
 - 🟡 **A Resolução CGSN nº 191/2026 foi lida em cópia não oficial**, confirmada por notícia da Receita Federal.

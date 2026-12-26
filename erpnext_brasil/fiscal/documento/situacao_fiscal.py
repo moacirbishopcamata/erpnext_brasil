@@ -146,6 +146,11 @@ class SituacaoFiscal:
 		"""O documento vale perante o Fisco neste momento."""
 		return self.situacao == SITUACAO_AUTORIZADO
 
+	@property
+	def sem_desfecho(self) -> bool:
+		"""A SEFAZ não respondeu: o documento pode valer, e ninguém sabe."""
+		return self.situacao == SITUACAO_PENDENTE
+
 
 def da_familia(registros, familia: str) -> tuple[RegistroLido, ...]:
 	"""Só os registros da família pedida: o CT-e (modelo 57) ou o resto (NF-e e NFC-e).

@@ -47,6 +47,7 @@ from frappe import _
 from erpnext_brasil.fiscal.codigos.uf import sigla_da_uf
 from erpnext_brasil.fiscal.documento.chave_acesso import ler_chave
 from erpnext_brasil.fiscal.documento.porta import NadaEnviado
+from erpnext_brasil.fiscal.documento.situacao_fiscal import FAMILIA_NFE
 from erpnext_brasil.fiscal.documento.transmissao_registro import SITUACAO_AUTORIZADO
 from erpnext_brasil.fiscal.mdfe import MdfeInvalido, assinar_mdfe
 from erpnext_brasil.integracao.assinador_local import AssinadorLocal
@@ -55,6 +56,7 @@ from erpnext_brasil.integracao.certificado_a1 import (
 	carregar_certificado_da_empresa,
 )
 from erpnext_brasil.integracao.consumo_indevido import garantir_liberado, registrar_resposta
+from erpnext_brasil.integracao.documento_corrigido import recusar_segunda_nota
 from erpnext_brasil.integracao.emissao_unica import Emissao, Transmitida, retomar, transmitir_uma_vez
 from erpnext_brasil.integracao.guarda_de_relogio import garantir_relogio_confiavel
 from erpnext_brasil.integracao.instante_de_emissao import instante_de_emissao
@@ -94,6 +96,8 @@ def emitir_mdfe(doctype: str, name: str) -> dict:
 
 		if anterior:
 			return _gravar_desfecho(doc, anterior)
+
+		recusar_segunda_nota(doc, FAMILIA_NFE, ambiente)
 
 		instante = instante_de_emissao()
 		arvore, chave = montar_mdfe_do_documento(doc, ambiente, instante.momento)

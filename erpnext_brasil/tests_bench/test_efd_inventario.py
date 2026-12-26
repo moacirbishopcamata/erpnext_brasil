@@ -28,7 +28,7 @@ from decimal import Decimal
 import frappe
 from frappe.tests.utils import FrappeTestCase
 
-from erpnext_brasil.integracao.efd_inventario import saldos_na_data
+from erpnext_brasil.integracao.efd_inventario import bloco_h_do_periodo, saldos_na_data
 from erpnext_brasil.tests_bench._cadastros import garantir_ano_fiscal
 
 MODULOS_COBERTOS = ("efd_inventario",)
@@ -81,6 +81,7 @@ class TestSaldoNaData(FrappeTestCase):
 		ano = str(frappe.utils.now_datetime().year)
 
 		garantir_ano_fiscal(ano)
+		garantir_ano_fiscal(str(int(ano) - 1))
 
 		cls.ano = ano
 		frappe.db.commit()
@@ -152,6 +153,38 @@ class TestSaldoNaData(FrappeTestCase):
 		self._entrada(4, f"{self.ano}-02-10", "09:00:00")
 
 		self.assertEqual(Decimal("7"), self._saldo(f"{self.ano}-02-10"))
+
+	def _inventarios(self, fim: str, periodicidade: str | None) -> list[tuple[str, list[Decimal]]]:
+		"""`[(data, quantidades do item deste teste)]` de cada `H005` do período."""
+		frappe.db.set_value("Company", EMPRESA, "br_efd_inventario", periodicidade, update_modified=False)
+		frappe.clear_document_cache("Company", EMPRESA)
+		inventarios = []
+
+		for linha in bloco_h_do_periodo(EMPRESA, fim):
+			if linha["REG"] == "H005":
+				inventarios.append((str(linha["DT_INV"]), []))
+			elif linha.get("COD_ITEM") == self.item:
+				inventarios[-1][1].append(linha["QTD"])
+
+		return inventarios
+
+	def test_fevereiro_declara_o_estoque_de_31_de_dezembro(self):
+		"""Até a 0.245.1 saía o de 28/02, com a data de 28/02, e o PVA advertia da falta do de 31/12."""
+		dezembro = f"{int(self.ano) - 1}-12-31"
+		self._entrada(10, dezembro, "09:00:00")
+		self._entrada(5, f"{self.ano}-02-05", "09:00:00")
+
+		for vazio_ou_anual in ("Anual", "", None):
+			with self.subTest(vazio_ou_anual):
+				self.assertEqual(
+					self._inventarios(f"{self.ano}-02-28", vazio_ou_anual), [(dezembro, [Decimal("10")])]
+				)
+
+		self.assertEqual(self._inventarios(f"{self.ano}-03-31", "Anual"), [])
+		self.assertEqual(
+			self._inventarios(f"{self.ano}-02-28", "Mensal"),
+			[(dezembro, [Decimal("10")]), (f"{self.ano}-02-28", [Decimal("15")])],
+		)
 
 	def test_o_valor_acompanha_a_quantidade(self):
 		"""`stock_value` é o acumulado do mesmo lançamento que dá a quantidade."""

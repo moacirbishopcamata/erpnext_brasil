@@ -20,11 +20,14 @@ que se usa, e porque não tem serventia para o app em produção.
 """
 
 import ast
+import json
 import random
 import re
+import subprocess
 from collections.abc import Iterator
+from pathlib import Path
 
-__all__ = ["entradas_malformadas", "sem_comentarios_js", "sem_docstrings"]
+__all__ = ["TELAS", "abrir_tela", "entradas_malformadas", "sem_comentarios_js", "sem_docstrings"]
 
 
 def entradas_malformadas(
@@ -82,3 +85,66 @@ def sem_comentarios_js(fonte: str) -> str:
 	sem_bloco = re.sub(r"/\*.*?\*/", "", fonte, flags=re.S)
 
 	return re.sub(r"//.*", "", sem_bloco)
+
+
+TELAS = Path(__file__).resolve().parent.parent / "public" / "js"
+
+_NAVEGADOR = """
+const telas = [];
+globalThis.__ = (texto, valores) => (valores || []).reduce((t, v, i) => t.replace(`{${i}}`, v), texto);
+const visto = { faixas: [], indicadores: [], botoes: {}, avisos: [], chamadas: [], perguntas: [], dialogos: [], recargas: 0, rota: null };
+const entrada = JSON.parse(process.argv[1]);
+globalThis.frappe = {
+	realtime: { on() {} },
+	utils: { escape_html: (t) => String(t).replace(/</g, "&lt;") },
+	datetime: { str_to_user: (t) => t },
+	set_route: (...rota) => (visto.rota = rota),
+	show_alert() {},
+	msgprint: (texto) => visto.avisos.push(texto),
+	confirm: (texto, sim) => { visto.perguntas.push(texto); sim(); },
+	prompt: (campos, enviar) => { visto.dialogos.push(campos); enviar(entrada.valores); },
+	ui: { form: { on: (doctype, eventos) => doctype === entrada.doctype && telas.push(eventos) } },
+	call(pedido) {
+		visto.chamadas.push([pedido.method, pedido.args, !!pedido.freeze]);
+		if (/situacao_|estado_do_/.test(pedido.method)) pedido.callback({ message: entrada.situacao });
+		else pedido.always();
+	},
+};
+const frm = {
+	doctype: entrada.doctype, docname: "F-1", doc: entrada.doc,
+	reload_doc: () => (visto.recargas += 1),
+	add_custom_button: (rotulo, clicar) => (visto.botoes[rotulo] = clicar),
+	dashboard: {
+		add_indicator: (texto) => visto.indicadores.push(texto),
+		set_headline_alert: (texto, cor) => visto.faixas.push([texto, cor]),
+	},
+};
+"""
+_ABRIR = """
+telas.forEach((tela) => tela.refresh(frm));
+if (entrada.clicar) visto.botoes[entrada.clicar]();
+console.log(JSON.stringify({ ...visto, botoes: Object.keys(visto.botoes) }));
+"""
+
+
+def abrir_tela(arquivos, doctype: str, doc: dict, situacao: dict, clicar: str = "", valores=None) -> dict:
+	"""Executa no Node os `.js` de um formulário, juntos como o Frappe os junta, e devolve o que o usuário veria.
+
+	O formulário e o servidor são de mentira: `situacao` é o que a consulta de situação responde. Requer `node`.
+	"""
+	entrada = {"doctype": doctype, "doc": doc, "situacao": situacao, "clicar": clicar, "valores": valores}
+	fontes = "".join((TELAS / arquivo).read_text(encoding="utf-8") for arquivo in arquivos)
+	saida = subprocess.run(
+		["node", "-e", _NAVEGADOR + fontes + _ABRIR, json.dumps(entrada)],
+		capture_output=True,
+		text=True,
+		encoding="utf-8",
+		check=False,
+		timeout=30,
+	)
+
+	# `check=True` diria só o código de saída, e esconderia o erro do JavaScript.
+	if saida.returncode:
+		raise AssertionError(f"a tela quebrou no Node:\n{saida.stderr[-2000:]}")
+
+	return json.loads(saida.stdout)

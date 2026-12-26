@@ -25,6 +25,16 @@ Um documento fiscal tem **várias** interações com a SEFAZ ao longo do tempo:
 `br_protocolo_autorizacao` guarda **um** protocolo. A segunda interação sobrescreveria a
 primeira, e o histórico — que é justamente o que o Fisco pode pedir — desapareceria.
 
+## `Transmissao Nfse`
+
+Um registro por envio de DPS da NFS-e nacional. Situações, regras e o motivo de ser separado:
+[nfse-estado.md](nfse-estado.md#o-registro-de-cada-envio). Quem o cria é a emissão da NFS-e pela fatura.
+
+## `Evento Nfse`
+
+Um registro por pedido de cancelamento da NFS-e, ligado à `Transmissao Nfse` da nota. É separado porque o pedido recusado e o
+seguinte precisam ficar os dois: [nfse-estado.md](nfse-estado.md#o-cancelamento).
+
 ## `Transmissao Fiscal`
 
 Primeiro DocType do app. Cada linha é **uma conversa com a SEFAZ**: o que se mandou, o
@@ -163,6 +173,14 @@ dizem a mesma coisa: a regra recusa depois, a tela avisa antes.
 `EFD-ICMS/IPI`, `EFD-Contribuições`, `ECD`, `ECF`. Listar EFD-Reinf ou eSocial ali criaria
 a expectativa de que o app os gera como arquivo — e eles são transmitidos por evento, não
 entregues como arquivo.
+
+## `Contabilista`
+
+Quem responde pela escrituração fiscal, registro `0100` da EFD (0.247.0). É DocType, e não campos da empresa, porque
+seriam mais doze colunas na `Company`, que já esbarrou no limite de largura do MariaDB. Há um por empresa: o guia pede o CRC
+da UF do estabelecimento, e o campo `company` é o que impede o CPF de aparecer para quem só vê outra empresa. A validação é
+a do próprio registro do arquivo: CPF e CNPJ com dígito conferido, CEP com 8 dígitos e município com 7. Só Accounts Manager
+e System Manager alteram.
 
 ## Próximos DocTypes, quando houver consumidor
 

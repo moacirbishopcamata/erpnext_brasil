@@ -8,8 +8,8 @@ Sem este bloco não existe arquivo EFD: os registros de apuração já implement
 conteúdo, e o Bloco 0 é quem identifica a entidade, o período, o perfil e os cadastros
 que os demais blocos referenciam por código (participante, unidade, item).
 
-Registros cobertos: `0000` (abertura/identificação), `0001` (abertura do bloco), `0005`
-(dados complementares), `0150` (participantes), `0190` (unidades de medida), `0200` (itens) e `0990`
+Registros cobertos: `0000` (abertura/identificação), `0001` (abertura do bloco), `0002` (classificação do
+estabelecimento industrial), `0005` (dados complementares), `0100` (contabilista), `0150` (participantes), `0190` (unidades de medida), `0200` (itens) e `0990`
 (encerramento).
 
 Achado real: `IND_MOV` do `0001` é o **inverso** do `IND_MOV_ST` do `E210`
@@ -42,8 +42,7 @@ uma versão antiga; cruzar com uma fonte atual é o que pega o campo novo.
 Escopo: os registros acima, não o bloco inteiro
 ------------------------------------------------------------
 Ficam de fora, deliberadamente, registros que dependem de cadastro que este projeto não
-modela ou de regime específico: `0002` (classificação do estabelecimento industrial,
-tabela 4.5.5, exigido quando `IND_ATIV` é `0`), `0100` (contabilista), `0175` (alteração da tabela de participantes),
+modela ou de regime específico: `0015` (inscrição de substituto em outra UF), `0175` (alteração da tabela de participantes),
 `0205` (alteração do item), `0206` (código ANP de combustível), `0210` (consumo
 específico padronizado), `0220` (fatores de conversão de unidade), `0300`/`0305` (bens
 do CIAP), `0400` (natureza da operação), `0450` (informação complementar do documento),
@@ -59,23 +58,29 @@ from datetime import date
 from decimal import Decimal
 
 from erpnext_brasil.contabil.efd_icms_ipi import EfdInvalido
+from erpnext_brasil.fiscal.validators import ValidacaoFiscalError, validar_cnpj, validar_cpf
 
 __all__ = [
 	"ATIVIDADE_INDUSTRIAL",
 	"ATIVIDADE_OUTROS",
+	"CLASSIFICACOES_IPI",
 	"FINALIDADE_ORIGINAL",
 	"FINALIDADE_SUBSTITUTO",
 	"MAXIMO_DO_CODIGO",
 	"PAIS_BRASIL",
 	"PERFIS",
+	"PERFIS_QUE_EXIGEM_CONTABILISTA",
 	"TIPOS_ITEM",
+	"Contabilista",
 	"DadosComplementares",
 	"Identificacao",
 	"Item",
 	"Participante",
 	"montar_0000",
 	"montar_0001",
+	"montar_0002",
 	"montar_0005",
+	"montar_0100",
 	"montar_0150",
 	"montar_0190",
 	"montar_0200",
@@ -89,6 +94,10 @@ _FINALIDADES = frozenset({FINALIDADE_ORIGINAL, FINALIDADE_SUBSTITUTO})
 
 PERFIS = frozenset({"A", "B", "C"})
 
+PERFIS_QUE_EXIGEM_CONTABILISTA = frozenset({"A", "B"})
+"""Tabela 2.6.1.1 do guia: `0100` é "O (se perfil A ou B)" e condicional no C. Alinhamento conferido na versão 3.1.8, porque
+o texto extraído da 3.2.5 embaralha a coluna."""
+
 ATIVIDADE_INDUSTRIAL = "0"
 """`IND_ATIV` = industrial ou equiparado a industrial."""
 
@@ -96,8 +105,25 @@ ATIVIDADE_OUTROS = "1"
 
 _ATIVIDADES = frozenset({ATIVIDADE_INDUSTRIAL, ATIVIDADE_OUTROS})
 
+CLASSIFICACOES_IPI = {
+	"00": "Industrial - Transformação",
+	"01": "Industrial - Beneficiamento",
+	"02": "Industrial - Montagem",
+	"03": "Industrial - Acondicionamento ou Reacondicionamento",
+	"04": "Industrial - Renovação ou Recondicionamento",
+	"05": "Equiparado a industrial - Por opção",
+	"06": "Equiparado a industrial - Importação Direta",
+	"07": "Equiparado a industrial - Por lei específica",
+	"08": "Equiparado a industrial - Não enquadrado nos códigos 05, 06 ou 07",
+	"09": "Outros",
+}
+"""Tabela 4.5.5, vigente desde 01/01/2020. Fonte secundária: publicada pela VRi Consulting, que cita o Portal do SPED. A
+página oficial da tabela não abriu em 2026-12-24."""
+
 MAXIMO_DO_CODIGO = 60
 """Tamanho de `COD_PART` e de `COD_ITEM`. O nome de um cadastro do ERPNext pode ter 140."""
+
+MAXIMO_DO_CRC = 15
 
 MAXIMO_DA_UNIDADE = 6
 
@@ -131,6 +157,9 @@ class Identificacao:
 	acrescenta uma regra cruzada real: se o `CPF` for informado, `IND_ATIV` tem de ser
 	`1` (Outros) — pessoa física não é estabelecimento industrial para efeito da EFD.
 	Ambas são checadas aqui, não deixadas para o validador do Fisco recusar depois.
+
+	`classificacao_industrial` é o `0002`, que o guia pede quando `IND_ATIV` é `0` e só então. Mora aqui, e não solta,
+	para que o arquivo não possa sair industrial sem ela.
 	"""
 
 	codigo_versao: str
@@ -147,6 +176,7 @@ class Identificacao:
 	cpf: str = ""
 	inscricao_municipal: str = ""
 	suframa: str = ""
+	classificacao_industrial: str = ""
 
 	def __post_init__(self) -> None:
 		if self.finalidade not in _FINALIDADES:
@@ -172,6 +202,15 @@ class Identificacao:
 				"entidade identificada por CPF exige IND_ATIV = "
 				f"{ATIVIDADE_OUTROS!r} (regra do próprio layout), recebido {self.atividade!r}"
 			)
+
+		if self.atividade == ATIVIDADE_INDUSTRIAL and self.classificacao_industrial not in CLASSIFICACOES_IPI:
+			raise EfdInvalido(
+				"o estabelecimento industrial ou equiparado precisa da Classificação do Estabelecimento (registro "
+				f"0002, tabela 4.5.5), recebido {self.classificacao_industrial!r}"
+			)
+
+		if self.atividade == ATIVIDADE_OUTROS and self.classificacao_industrial:
+			raise EfdInvalido("a classificação do registro 0002 só existe para IND_ATIV industrial")
 
 		if len(self.uf) != 2 or not self.uf.isalpha():
 			raise EfdInvalido(f"UF deve ter 2 letras, recebido {self.uf!r}")
@@ -203,6 +242,49 @@ class DadosComplementares:
 
 		if len(self.cep) != 8 or not self.cep.isdigit():
 			faltas.append(f"CEP deve ter 8 dígitos, recebido {self.cep!r}")
+
+		if faltas:
+			raise EfdInvalido("; ".join(faltas))
+
+
+@dataclass(frozen=True)
+class Contabilista:
+	"""Os dados do `0100`: quem responde pela escrituração, seja funcionário da empresa ou de escritório."""
+
+	nome: str
+	cpf: str
+	crc: str
+	email: str
+	codigo_municipio: str
+	cnpj_escritorio: str = ""
+	cep: str = ""
+	endereco: str = ""
+	numero: str = ""
+	complemento: str = ""
+	bairro: str = ""
+	telefone: str = ""
+
+	def __post_init__(self) -> None:
+		faltas = [
+			f"{campo} vazio" for campo, valor in (("NOME", self.nome), ("EMAIL", self.email)) if not valor
+		]
+
+		if not 0 < len(self.crc) <= MAXIMO_DO_CRC:
+			faltas.append(f"CRC deve ter de 1 a {MAXIMO_DO_CRC} posições, recebido {self.crc!r}")
+
+		if self.cep and (len(self.cep) != 8 or not self.cep.isdigit()):
+			faltas.append(f"CEP deve ter 8 dígitos, recebido {self.cep!r}")
+
+		if len(self.codigo_municipio) != 7 or not self.codigo_municipio.isdigit():
+			faltas.append(f"COD_MUN deve ter 7 dígitos (tabela IBGE), recebido {self.codigo_municipio!r}")
+
+		for validar, documento in ((validar_cpf, self.cpf), (validar_cnpj, self.cnpj_escritorio)):
+			# Só o CNPJ do escritório pode faltar.
+			if documento or validar is validar_cpf:
+				try:
+					validar(documento)
+				except ValidacaoFiscalError as erro:
+					faltas.append(str(erro))
 
 		if faltas:
 			raise EfdInvalido("; ".join(faltas))
@@ -333,6 +415,31 @@ def montar_0001(tem_dados: bool) -> dict:
 	"""Abertura do Bloco 0. `IND_MOV` é **invertido** em relação ao `IND_MOV_ST` do
 	E210 (ver docstring do módulo) — por isso recebe `bool` e converte aqui."""
 	return {"REG": "0001", "IND_MOV": "0" if tem_dados else "1"}
+
+
+def montar_0002(classificacao: str) -> dict:
+	"""Classificação do estabelecimento industrial. Com mais de uma, o guia pede a mais relevante."""
+	return {"REG": "0002", "CLAS_ESTAB_IND": classificacao}
+
+
+def montar_0100(contabilista: Contabilista) -> dict:
+	"""Campos do `0100`: 14 campos, um por arquivo. O fax não é cadastrado."""
+	return {
+		"REG": "0100",
+		"NOME": contabilista.nome,
+		"CPF": contabilista.cpf,
+		"CRC": contabilista.crc,
+		"CNPJ": contabilista.cnpj_escritorio,
+		"CEP": contabilista.cep,
+		"END": contabilista.endereco,
+		"NUM": contabilista.numero,
+		"COMPL": contabilista.complemento,
+		"BAIRRO": contabilista.bairro,
+		"FONE": contabilista.telefone,
+		"FAX": "",
+		"EMAIL": contabilista.email,
+		"COD_MUN": contabilista.codigo_municipio,
+	}
 
 
 def montar_0005(dados: DadosComplementares) -> dict:

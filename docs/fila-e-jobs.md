@@ -80,6 +80,10 @@ independentes.
 Pela mesma razão, um documento sem permissão **não interrompe os demais**: interromper faria
 o usuário descobrir o problema documento a documento, reenfileirando tudo a cada descoberta.
 
+A **fatura de transporte**, que emite CT-e, é recusada antes de entrar na fila: no worker, o erro iria para o log, longe de quem
+clicou. No lote ela é separada em `de_transporte`, e as outras seguem. Exceção: se ela tem uma NF-e sem resposta, entra na fila,
+que só descobre o desfecho dessa nota e não emite outra.
+
 ---
 
 ## ⚠️ O que **não** se fez, e por quê
@@ -94,7 +98,7 @@ grava —, e alguém teria de conciliá-los.
 situação perante o Fisco; tem uma tarefa pendente. Ele pertence à fila, e é dela que se
 pergunta (`is_job_enqueued`).
 
-Na tela, isso aparece como **indicador separado** — não como uma sexta cor na tabela de
+Na tela, isso aparece como **linha própria na faixa do topo** — não como mais uma cor na tabela de
 situações. Misturá-los faria "em transmissão" parecer uma situação fiscal, que não é.
 
 ### Não se mudou `emissao_nfe.emitir_nfe`

@@ -25,11 +25,33 @@ from erpnext_brasil.fiscal.contingencia_nfce import (
 	Acao,
 	Resultado,
 	SituacaoDaPendencia,
+	SituacaoDaPrimeiraNota,
 	classificar_resposta,
+	contingencia_ocupa_a_venda,
 	decidir,
 	deve_tentar_autorizar,
 	pode_emitir_em_contingencia,
 )
+
+
+class TestContingenciaOcupaAVenda(unittest.TestCase):
+	"""Enquanto uma das duas notas puder valer, a venda corrigida não emite outra."""
+
+	def test_so_libera_com_as_duas_notas_resolvidas(self):
+		com_desfecho = (SituacaoDaPendencia.AUTORIZADA, SituacaoDaPendencia.DENEGADA)
+		primeira_resolvida = (
+			SituacaoDaPrimeiraNota.INUTILIZAR,
+			SituacaoDaPrimeiraNota.RESOLVIDA,
+			SituacaoDaPrimeiraNota.NAO_HOUVE,
+		)
+
+		for situacao in SituacaoDaPendencia:
+			for primeira in SituacaoDaPrimeiraNota:
+				with self.subTest(situacao=situacao, primeira=primeira):
+					self.assertEqual(
+						contingencia_ocupa_a_venda(situacao, primeira),
+						not (situacao in com_desfecho and primeira in primeira_resolvida),
+					)
 
 
 class TestDecisaoDeContingencia(unittest.TestCase):

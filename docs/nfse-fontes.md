@@ -70,6 +70,7 @@ Documentação atual (`https://www.gov.br/nfse/pt-br/biblioteca/documentacao-tec
 | Arquivo | Versão / data | SHA-256 |
 |---|---|---|
 | `manual-contribuintes-emissor-publico-api-sistema-nacional-nfs-e-v1-2-out2025.pdf` | manual da API v1.2, out/2025 | `ac2f36e34ff565cc36d67c5d67415c33cc09f27b2dea006e8da9bcd2ddce5581` |
+| `manualintegradosnnfse_v1-00-02-producao.pdf` | Manual Integrado v1.00.02, set/2022: item 6.1.4, padrão de assinatura (lido em 2026-12-26) | `82096b7f8023d8a775e8d013a63cbe6782b24f13d953fb721a59211f7c2e6818` |
 | `anexo_a-municipio_ibge-paises_iso2-v1-00-snnfse-20251210.xlsx` | Anexo A v1.00, 2025-12-10 | `238b715ab2dcc2c9e0857c44d69048e0af806b45ec8499568342de4a37f4419d` |
 | `anexo_b-nbs2-lista_servico_nacional-snnfse-v1-01-20260122.xlsx` | Anexo B v1.01, 2026-01-22 | `e74b0be8ad204e458932efb1716225a3fb5703a84e5475ce5c4c6789d1c61b1a` |
 | `anexo-c-indop-ibscbs-snnfse-v1-01.xlsx` | Anexo C v1.01 | `f59f066c5c3584ac26cc07d9b23f9fb6713e4bc9212b5e37fededf9244f29d15` |
@@ -94,6 +95,26 @@ Baixados em 2026-12-23, do endereço de cada arquivo com o sufixo `/@@download/f
 Os anexos A, B e C e o Anexo I v1.01 foram baixados de novo no mesmo dia, com outros nomes de arquivo e o **mesmo hash** da tabela acima.
 
 Notas Técnicas do CGNFS-e **ainda não lidas**: nº 008 (DANFSe), nº 010 (NFS-e Via) e nº 011 (NFS-e Digi, 19/12/2026).
+
+## O contrato da API (tarefa 4.5, 2026-12-26)
+
+- **Endereços:** página `…/documentacao-tecnica/apis-prod-restrita-e-producao`, modificada em 18/12/2026. O Swagger de cada
+  um respondeu 403 sem certificado digital e **não foi lido**.
+- **Rotas:** Manual dos Contribuintes v1.2, itens 1.3 a 1.5.
+- **Campos do JSON** (`dpsXmlGZipB64`, `nfseXmlGZipB64`, `chaveAcesso`, `erros` com `codigo`, `descricao` e `complemento`,
+  `pedidoRegistroEventoXmlGZipB64`, `eventoXmlGZipB64`): código aberto de terceiros no GitHub, só para comparação, sem copiar:
+  `Gomes343/PyNFSeNacional`, `caioagiani/nfse-br` e `mendesalexandre/php-nfse-nacional`. Confiança média.
+
+## O cancelamento (tarefa 4.8, 2026-12-26)
+
+- **Leiaute do pedido**: `pedRegEvento_v1.02.xsd`, `tiposEventos_v1.02.xsd` e `tiposSimples_v1.02.xsd`. Confiança alta.
+- **Rotas de consulta** por tipo e sequencial, e quais eventos cancelam: Manual dos Contribuintes v1.2, item 1.5, e Manual
+  Integrado v1.00.02, item 7.4. Confiança alta.
+- **Forma da consulta** (`eventos` com `arquivoXml`, em uma ou duas camadas de Base64): `Gomes343/PyNFSeNacional`,
+  `GustavoOta/dfe` e `nfewizard-org/nfewizard-io`. Confiança média.
+- **O `E0840` da nota só em análise** e **o atraso da consulta depois do registro**: medidos contra a Sefin pelos autores de
+  `Gomes343/PyNFSeNacional` e `mendesalexandre/php-nfse-nacional`. Confiança média.
+- **O Anexo II (regras do evento) não foi consultado** nesta tarefa. Nenhuma recusa do app cita código dele.
 
 ## Tabelas embarcadas no app (tarefa 3.1, 2026-12-24)
 

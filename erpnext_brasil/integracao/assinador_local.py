@@ -36,7 +36,21 @@ from erpnext_brasil.fiscal.documento.assinatura import (
 )
 from erpnext_brasil.fiscal.documento.xml_seguro import ler_xml
 
-__all__ = ["AssinadorLocal", "carregar_certificado", "expiracao_do_certificado"]
+__all__ = ["AssinadorLocal", "canonicalizar", "carregar_certificado", "expiracao_do_certificado"]
+
+
+def canonicalizar(elemento) -> bytes:
+	"""C14N 1.0 sem comentários do elemento, com o namespace que ele herda.
+
+	O elemento é relido como raiz antes. Chamado direto num elemento **interno** com namespace padrão herdado, o
+	`etree.tostring(method="c14n")` escreve `xmlns=""` a partir do terceiro nível: não é a forma canônica, e quem
+	confere a assinatura chega a outro digest. Visto no lxml 6.1.3 com libxml2 2.11.9 e 2.14.6, em 2026-12-26.
+	"""
+	from lxml import etree
+
+	raiz = ler_xml(etree.tostring(elemento, with_tail=False))
+
+	return etree.tostring(raiz, method="c14n", exclusive=False, with_comments=False)
 
 
 def _abrir_pkcs12(pfx: bytes, senha: str):
@@ -130,21 +144,19 @@ class AssinadorLocal:
 		from cryptography.hazmat.primitives import hashes
 		from cryptography.hazmat.primitives.asymmetric import padding
 		from cryptography.hazmat.primitives.serialization import Encoding
-		from lxml import etree
 
 		from erpnext_brasil.fiscal.documento.assinatura import montar_signed_info
 
 		raiz = ler_xml(xml)
 		alvo = self._localizar(raiz, id_elemento)
 
-		# C14N 1.0 sem comentários — exclusive=False é o que o perfil da NF-e pede.
-		canonicalizado = etree.tostring(alvo, method="c14n", exclusive=False, with_comments=False)
+		canonicalizado = canonicalizar(alvo)
 
 		digest = self._digest(canonicalizado, hashes)
 
 		# O que se assina é o SignedInfo canonicalizado, não o documento.
 		signed_info = montar_signed_info(id_elemento, digest)
-		xml_signed_info = self._signed_info_xml(signed_info, etree)
+		xml_signed_info = self._signed_info_xml(signed_info)
 
 		assinatura = self._chave.sign(xml_signed_info, padding.PKCS1v15(), hashes.SHA1())
 
@@ -176,11 +188,9 @@ class AssinadorLocal:
 		)
 
 	@staticmethod
-	def _signed_info_xml(signed_info: dict, etree) -> bytes:
+	def _signed_info_xml(signed_info: dict) -> bytes:
 		"""Serializa o SignedInfo e o canonicaliza, que é o que de fato se assina."""
 		from erpnext_brasil.fiscal.documento.serializacao import para_xml
 
 		texto = para_xml(signed_info, namespace="http://www.w3.org/2000/09/xmldsig#")
-		elemento = ler_xml(texto.encode("utf-8"))
-
-		return etree.tostring(elemento, method="c14n", exclusive=False, with_comments=False)
+		return canonicalizar(ler_xml(texto.encode("utf-8")))

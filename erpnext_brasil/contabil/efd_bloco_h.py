@@ -60,19 +60,20 @@ Fora de escopo, declarado
 --------------------------------
 - **Quais itens entram no inventário.** Depende do que a empresa tem em estoque na data;
   é a camada de integração que lê o saldo do ERPNext, não este módulo.
-- **A obrigação de fevereiro.** O guia manda repetir na EFD de fevereiro o inventário de
-  31/12 apresentado em dezembro ou janeiro, e o PVA adverte se faltar. É regra de
-  *quando* entregar, não de *como* montar — pertence a `prontidao_fiscal.py`, junto com
-  os demais alertas de prazo, e está registrada lá.
-- **Inventário mensal do CNAE 4681-8/01 e 4681-8/02** (combustíveis) — mesma categoria:
-  regra de periodicidade, não de leiaute.
+- **Inventário por outro motivo** (mudança de tributação, baixa, regime): depende de fato que o ERPNext não registra.
+
+Qual inventário vai em qual mês
+--------------------------------------
+`datas_do_inventario` responde. O de 31/12 vai na EFD de **fevereiro** seguinte, com a data de 31/12, e nesse mês o bloco
+não pode ser declarado vazio. Até a 0.245.1 o app punha em todo mês o estoque do último dia dele.
 
 Fonte: Guia Prático EFD-ICMS/IPI versão 3.2.1 (28/10/2025), páginas 260-264, baixado de
-`sped.rfb.gov.br` e lido localmente.
+`sped.rfb.gov.br` e lido localmente. As datas foram lidas na 3.2.5 (09/10/2026), registros H001 e H005, página 265.
 
 Funções puras: nenhuma dependência do Frappe.
 """
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
@@ -83,7 +84,11 @@ __all__ = [
 	"IND_PROP_VALIDOS",
 	"MOTIVOS_INVENTARIO",
 	"MOTIVOS_QUE_EXIGEM_H020",
+	"PERIODICIDADES",
+	"Inventario",
 	"ItemInventario",
+	"datas_do_inventario",
+	"montar_bloco_h",
 	"montar_h001",
 	"montar_h005",
 	"montar_h010",
@@ -129,6 +134,20 @@ IND_PROP_VALIDOS = frozenset(
 		PROPRIEDADE_DE_TERCEIRO,
 	}
 )
+
+INVENTARIO_ANUAL = "Anual"
+INVENTARIO_TRIMESTRAL = "Trimestral"
+INVENTARIO_MENSAL = "Mensal"
+
+PERIODICIDADES = (INVENTARIO_ANUAL, INVENTARIO_TRIMESTRAL, INVENTARIO_MENSAL)
+"""As opções da tela, na ordem dela. Quem define é a norma da UF; sem norma, vale o anual, que o guia pede de todos."""
+
+CNAES_DE_INVENTARIO_MENSAL = frozenset({"4681801", "4681802"})
+"""Atacado de combustíveis: o guia exige deles o inventário de cada mês, na EFD do próprio mês, desde julho de 2012."""
+
+_FEVEREIRO = 2
+_FINS_DE_TRIMESTRE = (3, 6, 9)
+"""Sem dezembro: o inventário de 31/12 vai em fevereiro, e quem o apresentasse antes teria de repeti-lo lá."""
 
 _EXIGEM_PARTICIPANTE = frozenset({PROPRIEDADE_DO_INFORMANTE_COM_TERCEIRO, PROPRIEDADE_DE_TERCEIRO})
 
@@ -191,6 +210,38 @@ class ItemInventario:
 
 			if self.valor_item_ir < ZERO:
 				raise EfdInvalido(f"VL_ITEM_IR não pode ser negativo, recebido {self.valor_item_ir}")
+
+
+@dataclass(frozen=True)
+class Inventario:
+	"""O estoque levantado numa data. Sem itens, declara que **não havia estoque**, o que é diferente de não declarar."""
+
+	data: date
+	itens: tuple[ItemInventario, ...] = ()
+
+
+def datas_do_inventario(
+	data_final: date, periodicidade: str = INVENTARIO_ANUAL, cnae: str = ""
+) -> tuple[date, ...]:
+	"""As datas dos inventários que a escrituração encerrada em `data_final` apresenta, da mais antiga à mais nova.
+
+	Vazio quer dizer que o mês não tem inventário a apresentar. Fevereiro sempre tem o de 31/12, inclusive no mensal: o
+	PVA adverte quando ele falta, sem olhar a periodicidade.
+	"""
+	if periodicidade not in PERIODICIDADES:
+		raise EfdInvalido(
+			f"a periodicidade do inventário deve ser uma de {list(PERIODICIDADES)}, recebido {periodicidade!r}"
+		)
+
+	if "".join(c for c in cnae if c.isdigit()) in CNAES_DE_INVENTARIO_MENSAL:
+		periodicidade = INVENTARIO_MENSAL
+
+	anterior = (date(data_final.year - 1, 12, 31),) if data_final.month == _FEVEREIRO else ()
+	do_mes = periodicidade == INVENTARIO_MENSAL or (
+		periodicidade == INVENTARIO_TRIMESTRAL and data_final.month in _FINS_DE_TRIMESTRE
+	)
+
+	return (*anterior, data_final) if do_mes else anterior
 
 
 def montar_h001(tem_dados: bool) -> dict:
@@ -319,12 +370,8 @@ def montar_h990(quantidade_linhas: int) -> dict:
 	return {"REG": "H990", "QTD_LIN_H": str(quantidade_linhas)}
 
 
-def montar_bloco_h(
-	data_inventario: date,
-	itens: list[ItemInventario],
-	motivo: str = MOTIVO_FINAL_DO_PERIODO,
-) -> list[dict]:
-	"""O bloco H inteiro, com o total conferido contra as partes.
+def montar_bloco_h(inventarios: Sequence[Inventario], motivo: str = MOTIVO_FINAL_DO_PERIODO) -> list[dict]:
+	"""O bloco H inteiro, com o total conferido contra as partes. Sem inventário a apresentar, sai declarado vazio.
 
 	Existe porque as validações cruzadas do guia são **entre registros**, não dentro de
 	um: `VL_INV` tem de bater com a soma dos `VL_ITEM`, e `H010` não pode existir com
@@ -344,21 +391,22 @@ def montar_bloco_h(
 			"não monta — use os montadores de registro diretamente"
 		)
 
-	if not itens:
-		return [montar_h001(tem_dados=False), montar_h990(2)]
+	linhas = [montar_h001(tem_dados=bool(inventarios))]
 
-	total = sum((item.valor_item for item in itens), ZERO)
+	for inventario in inventarios:
+		linhas += _montar_inventario(inventario, motivo)
 
-	if total == ZERO:
+	return [*linhas, montar_h990(len(linhas) + 1)]
+
+
+def _montar_inventario(inventario: Inventario, motivo: str) -> list[dict]:
+	"""O `H005` e os `H010` de uma data. Sem estoque, só o `H005` com valor zero."""
+	total = sum((item.valor_item for item in inventario.itens), ZERO)
+
+	if inventario.itens and total == ZERO:
 		raise EfdInvalido(
 			"inventário com valor total zero não pode ter registros H010 — "
 			'"atribuir valor Zero ao inventário significa escriturar sem estoque"'
 		)
 
-	linhas = [
-		montar_h001(tem_dados=True),
-		montar_h005(data_inventario, total, motivo),
-		*(montar_h010(item) for item in itens),
-	]
-
-	return [*linhas, montar_h990(len(linhas) + 1)]
+	return [montar_h005(inventario.data, total, motivo), *(montar_h010(item) for item in inventario.itens)]

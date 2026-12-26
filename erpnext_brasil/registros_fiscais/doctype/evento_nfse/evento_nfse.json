@@ -1,0 +1,242 @@
+{
+ "actions": [],
+ "allow_rename": 0,
+ "autoname": "naming_series:",
+ "creation": "2026-12-26 18:00:00.000000",
+ "doctype": "DocType",
+ "editable_grid": 0,
+ "engine": "InnoDB",
+ "field_order": [
+  "naming_series",
+  "secao_documento",
+  "transmissao",
+  "documento_tipo",
+  "documento",
+  "chave_acesso",
+  "coluna_documento",
+  "ambiente",
+  "company",
+  "secao_pedido",
+  "motivo",
+  "justificativa",
+  "secao_resultado",
+  "situacao",
+  "codigo",
+  "mensagem",
+  "coluna_resultado",
+  "id_evento",
+  "registrado_em",
+  "secao_xml",
+  "xml_enviado",
+  "xml_evento",
+  "pedido_assinado"
+ ],
+ "fields": [
+  {
+   "fieldname": "naming_series",
+   "fieldtype": "Select",
+   "label": "Série",
+   "options": "EVN-.YYYY.-",
+   "reqd": 1,
+   "set_only_once": 1,
+   "description": "Numeração do registro."
+  },
+  {
+   "fieldname": "secao_documento",
+   "fieldtype": "Section Break",
+   "label": "Nota"
+  },
+  {
+   "fieldname": "transmissao",
+   "fieldtype": "Link",
+   "label": "NFS-e",
+   "options": "Transmissao Nfse",
+   "reqd": 1,
+   "in_standard_filter": 1,
+   "description": "O registro da nota a que o evento se refere."
+  },
+  {
+   "fieldname": "documento_tipo",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Tipo do Documento",
+   "options": "DocType",
+   "reqd": 1,
+   "description": "Tipo do documento que originou a transmissão."
+  },
+  {
+   "fieldname": "documento",
+   "fieldtype": "Dynamic Link",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Documento",
+   "options": "documento_tipo",
+   "reqd": 1,
+   "description": "Documento que originou a transmissão."
+  },
+  {
+   "fieldname": "chave_acesso",
+   "fieldtype": "Data",
+   "label": "Chave de Acesso",
+   "length": 50,
+   "reqd": 1,
+   "in_standard_filter": 1,
+   "description": "50 posições, da NFS-e."
+  },
+  {
+   "fieldname": "coluna_documento",
+   "fieldtype": "Column Break"
+  },
+  {
+   "description": "NFS-e de homologação (Produção Restrita) não tem valor fiscal.",
+   "fieldname": "ambiente",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Ambiente",
+   "options": "Homologação\nProdução",
+   "reqd": 1
+  },
+  {
+   "fieldname": "company",
+   "fieldtype": "Link",
+   "label": "Empresa",
+   "options": "Company",
+   "reqd": 1,
+   "description": "Empresa a que o registro pertence."
+  },
+  {
+   "fieldname": "secao_pedido",
+   "fieldtype": "Section Break",
+   "label": "Pedido"
+  },
+  {
+   "fieldname": "motivo",
+   "fieldtype": "Select",
+   "label": "Motivo",
+   "options": "Erro na emissão\nServiço não prestado\nOutros",
+   "reqd": 1,
+   "description": "O motivo declarado à Sefin."
+  },
+  {
+   "fieldname": "justificativa",
+   "fieldtype": "Small Text",
+   "label": "Justificativa",
+   "reqd": 1,
+   "description": "O texto enviado, de 15 a 255 caracteres."
+  },
+  {
+   "fieldname": "secao_resultado",
+   "fieldtype": "Section Break",
+   "label": "Resultado"
+  },
+  {
+   "fieldname": "situacao",
+   "fieldtype": "Select",
+   "label": "Situação",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "reqd": 1,
+   "options": "Pendente\nRegistrado\nRejeitado\nNão Processado",
+   "description": "Pendente: não se sabe se a nota foi cancelada. Não Processado: a Sefin não chegou a avaliar o pedido."
+  },
+  {
+   "fieldname": "codigo",
+   "fieldtype": "Data",
+   "label": "Código da rejeição",
+   "length": 20,
+   "description": "O primeiro código que a Sefin devolveu."
+  },
+  {
+   "fieldname": "mensagem",
+   "fieldtype": "Small Text",
+   "label": "Mensagem",
+   "description": "O que a Sefin respondeu, ou o que impediu a resposta."
+  },
+  {
+   "fieldname": "coluna_resultado",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "id_evento",
+   "fieldtype": "Data",
+   "label": "Identificador do evento",
+   "length": 62,
+   "description": "Só existe em evento registrado."
+  },
+  {
+   "fieldname": "registrado_em",
+   "fieldtype": "Datetime",
+   "label": "Registrado em",
+   "description": "Data de processamento que consta no evento."
+  },
+  {
+   "collapsible": 1,
+   "fieldname": "secao_xml",
+   "fieldtype": "Section Break",
+   "label": "XML"
+  },
+  {
+   "fieldname": "xml_enviado",
+   "fieldtype": "Code",
+   "label": "Pedido enviado",
+   "options": "XML",
+   "description": "O pedido de evento, exatamente como foi assinado."
+  },
+  {
+   "fieldname": "xml_evento",
+   "fieldtype": "Code",
+   "label": "Evento",
+   "options": "XML",
+   "description": "O evento que a Sefin gerou e assinou."
+  },
+  {
+   "description": "Para reenviar exatamente a mesma se a resposta se perder. Apagada quando há desfecho.",
+   "fieldname": "pedido_assinado",
+   "fieldtype": "Long Text",
+   "hidden": 1,
+   "label": "Pedido assinado",
+   "no_copy": 1,
+   "print_hide": 1,
+   "read_only": 1,
+   "report_hide": 1
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-26 18:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Registros Fiscais",
+ "name": "Evento Nfse",
+ "naming_rule": "By \"Naming Series\" field",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 0,
+   "delete": 0,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Accounts User",
+   "share": 1,
+   "write": 0
+  },
+  {
+   "create": 0,
+   "delete": 0,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Accounts Manager",
+   "share": 1,
+   "write": 0
+  }
+ ],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 1
+}

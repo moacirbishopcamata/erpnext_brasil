@@ -48,6 +48,13 @@ def _autorizacao(
 	return RegistroLido(TIPO_AUTORIZACAO, situacao, chave, protocolo, nome)
 
 
+class TestSemDesfecho(unittest.TestCase):
+	def test_so_a_transmissao_sem_resposta_fica_sem_desfecho(self):
+		for situacao in SITUACOES_DO_DOCUMENTO:
+			with self.subTest(situacao):
+				self.assertEqual(SituacaoFiscal(situacao).sem_desfecho, situacao == SITUACAO_PENDENTE)
+
+
 class TestSemRegistro(unittest.TestCase):
 	def test_documento_sem_transmissao_nao_esta_emitido(self):
 		situacao = situacao_do_documento([])

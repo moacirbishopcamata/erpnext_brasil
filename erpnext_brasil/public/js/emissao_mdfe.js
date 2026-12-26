@@ -20,6 +20,9 @@
  *   encerrado, cancelado,
  *   denegado                → nada (a SEFAZ recusaria)
  *
+ * Do `Shipment` cancelado, o manifesto continua valendo: ele oferece os mesmos botões, menos a emissão de um novo
+ * (`ACOES_DO_CANCELADO_MDFE`).
+ *
  * O que NÃO tem botão aqui
  * ------------------------
  * Condutor, inclusão de DF-e, pagamento e confirmação de serviço existem no domínio, mas não têm
@@ -27,7 +30,7 @@
  * digitar à mão o que o sistema deveria saber.
  *
  * Funciona em qualquer largura: só usa botões do grupo "Brasil", diálogos e alertas do Desk, que
- * já são responsivos; nada de largura fixa nem de passar o mouse. Não foi aberto em navegador.
+ * já são responsivos; nada de largura fixa nem de passar o mouse.
  *
  * Os nomes têm sufixo `_mdfe` de propósito: os `.js` de um mesmo DocType compartilham o escopo
  * global do navegador, e um `const` ou `function` repetido entre arquivos quebraria um dos dois.
@@ -35,16 +38,6 @@
 
 const JUSTIFICATIVA_MINIMA_MDFE = 15;
 const JUSTIFICATIVA_MAXIMA_MDFE = 255;
-
-// Mesmo vocabulário de `fiscal/documento/situacao_fiscal.py`; o que não estiver aqui cai no cinza.
-const COR_DA_SITUACAO_MDFE = {
-	"Não emitido": "gray",
-	Rejeitado: "orange",
-	Pendente: "orange",
-	Autorizado: "green",
-	Denegado: "red",
-	Cancelado: "red",
-};
 
 // O estado do manifesto → os botões que fazem sentido nele. Ausente = nenhum botão.
 const ACOES_POR_ESTADO_MDFE = {
@@ -54,7 +47,13 @@ const ACOES_POR_ESTADO_MDFE = {
 	Autorizado: ["encerrar", "cancelar"],
 };
 
+const ACOES_DO_CANCELADO_MDFE = {
+	Pendente: ["retomar"],
+	Autorizado: ["encerrar", "cancelar"],
+};
+
 const BOTOES_MDFE = {
+	retomar: { rotulo: __("Retomar MDF-e"), acao: confirmar_e_emitir_mdfe },
 	emitir: { rotulo: __("Emitir MDF-e"), acao: confirmar_e_emitir_mdfe },
 	encerrar: { rotulo: __("Encerrar MDF-e"), acao: confirmar_e_encerrar_mdfe },
 	cancelar: { rotulo: __("Cancelar MDF-e"), acao: pedir_justificativa_e_cancelar_mdfe },
@@ -63,7 +62,7 @@ const BOTOES_MDFE = {
 frappe.ui.form.on("Shipment", {
 	refresh(frm) {
 		// Rascunho não tem manifesto a emitir.
-		if (frm.doc.docstatus !== 1) {
+		if (frm.doc.docstatus === 0) {
 			return;
 		}
 
@@ -87,12 +86,16 @@ function estado_do_botao_mdfe(estado) {
 function montar_area_mdfe(frm, estado) {
 	const nome = estado_do_botao_mdfe(estado);
 
-	frm.dashboard.add_indicator(
-		__("MDF-e: {0}", [__(nome)]),
-		nome === "Encerrado" ? "blue" : COR_DA_SITUACAO_MDFE[estado.situacao] || "gray",
-	);
+	// Encerrado, o manifesto cumpriu a viagem: não há o que cancelar, nem com o `Shipment` cancelado.
+	if (estado.encerrado) {
+		mostrar_faixa_fiscal(frm, [__("MDF-e: {0}", [__(nome)])], "blue");
+	} else {
+		mostrar_situacao_fiscal(frm, "MDF-e", estado);
+	}
 
-	(ACOES_POR_ESTADO_MDFE[nome] || []).forEach((chave) => {
+	const acoes = frm.doc.docstatus === 2 ? ACOES_DO_CANCELADO_MDFE : ACOES_POR_ESTADO_MDFE;
+
+	(acoes[nome] || []).forEach((chave) => {
 		const botao = BOTOES_MDFE[chave];
 
 		frm.add_custom_button(botao.rotulo, () => botao.acao(frm), __("Brasil"));
@@ -221,7 +224,7 @@ function cancelar_mdfe(frm, justificativa) {
 	});
 }
 
-// Toda ação confirma o que mudou (alerta com o protocolo) e recarrega: o indicador e os botões
+// Toda ação confirma o que mudou (alerta com o protocolo) e recarrega: a faixa e os botões
 // são derivados do estado, então a tela se refaz sozinha, sem manipular o DOM.
 function concluir_mdfe(frm, mensagem) {
 	frappe.show_alert({ message: mensagem, indicator: "green" }, 10);

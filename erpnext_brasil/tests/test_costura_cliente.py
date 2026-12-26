@@ -129,7 +129,16 @@ class TestBotoesFiscais(unittest.TestCase):
 	def test_so_aparece_em_documento_efetivado(self):
 		"""Rascunho não tem NF-e a emitir: o número seria consumido por algo que ainda
 		pode mudar."""
-		self.assertIn("docstatus !== 1", self._refresh())
+		self.assertIn("docstatus === 0", self._refresh())
+
+	def test_o_cancelado_so_resolve_a_nota_que_existe(self):
+		"""A nota sobrevive ao cancelamento da fatura: sem botão, não haveria onde cancelá-la. Nota nova, não."""
+		area = self._area_fiscal()
+		cancelado = area.index("docstatus === 2")
+
+		self.assertLess(cancelado, area.index("Emitir NF-e"))
+		self.assertLess(cancelado, area.index("Cancelar NF-e"))
+		self.assertIn("Retomar NF-e", area)
 
 	def _area_fiscal(self) -> str:
 		return _sem_comentarios(_bloco(self._fonte(), "function montar_area_fiscal"))
@@ -160,7 +169,7 @@ class TestBotoesFiscais(unittest.TestCase):
 		"""O cupom já saiu, e a situação fiscal ainda é "Não emitido": sem a saída antecipada, haveria duas notas."""
 		area = self._area_fiscal()
 
-		self.assertLess(area.index("mostrar_contingencia"), area.index("return"))
+		self.assertLess(area.index("oferecer_contingencia("), area.index("return"))
 		self.assertLess(area.index("return"), area.index("Emitir NF-e"))
 
 	def test_a_tela_conhece_as_situacoes_da_contingencia(self):
@@ -185,21 +194,6 @@ class TestBotoesFiscais(unittest.TestCase):
 		for rotulo in ("Cancelar NF-e", "Carta de Correção"):
 			with self.subTest(botao=rotulo):
 				self.assertLess(guarda, area.index(rotulo))
-
-	def test_a_situacao_aparece_como_indicador(self):
-		"""Sem isto o usuário não tem como saber que a nota deixou de valer."""
-		self.assertIn("add_indicator", self._area_fiscal())
-
-	def test_toda_situacao_do_dominio_tem_cor_declarada(self):
-		"""Situação sem cor cai no cinza — aceitável —, mas uma que o domínio produz e a
-		tela não conhece seria um estado invisível."""
-		from erpnext_brasil.fiscal.documento.situacao_fiscal import SITUACOES_DO_DOCUMENTO
-
-		cores = _bloco(self._fonte(), "const COR_DA_SITUACAO")
-
-		for situacao in SITUACOES_DO_DOCUMENTO:
-			with self.subTest(situacao=situacao):
-				self.assertIn(situacao, cores)
 
 	def test_pede_confirmacao_antes_de_emitir(self):
 		"""Emitir é irreversível: o número é consumido mesmo se a SEFAZ recusar."""
@@ -272,7 +266,7 @@ class TestBotoesFiscaisDoCte(unittest.TestCase):
 
 		self.assertIn("br_natureza_transporte", nfe)
 		self.assertIn("!frm.doc.br_natureza_transporte", self._refresh())
-		self.assertIn("docstatus !== 1", self._refresh())
+		self.assertIn("docstatus === 0", self._refresh())
 
 	def test_os_dois_arquivos_estao_ligados_na_fatura(self):
 		from erpnext_brasil import hooks
@@ -299,15 +293,6 @@ class TestBotoesFiscaisDoCte(unittest.TestCase):
 		for rotulo in ("Cancelar CT-e", "Carta de Correção do CT-e"):
 			with self.subTest(botao=rotulo):
 				self.assertLess(guarda, area.index(rotulo))
-
-	def test_toda_situacao_do_dominio_tem_cor_declarada(self):
-		from erpnext_brasil.fiscal.documento.situacao_fiscal import SITUACOES_DO_DOCUMENTO
-
-		cores = _bloco(self._fonte(), "const COR_DA_SITUACAO_CTE")
-
-		for situacao in SITUACOES_DO_DOCUMENTO:
-			with self.subTest(situacao=situacao):
-				self.assertIn(situacao, cores)
 
 	def test_pede_confirmacao_antes_de_emitir_e_diz_o_ambiente(self):
 		bloco = _bloco(self._fonte(), "function confirmar_e_emitir_cte")

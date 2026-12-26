@@ -19,10 +19,12 @@ BYTES_POR_POSICAO = 4
 
 CURTOS_DA_EMPRESA = (
 	"br_ambiente_sefaz",
+	"br_apuracao_simples_nfse",
 	"br_caminho_nfse",
 	"br_cnae_principal",
 	"br_csc_id_nfce",
 	"br_efd_atividade",
+	"br_efd_inventario",
 	"br_efd_perfil",
 	"br_efd_versao_leiaute",
 	"br_esfera_estatal",
@@ -32,6 +34,7 @@ CURTOS_DA_EMPRESA = (
 	"br_inscricao_estadual",
 	"br_inscricao_municipal",
 	"br_natureza_juridica",
+	"br_regime_especial_iss",
 	"br_regime_ibs_cbs",
 	"br_regime_tributario",
 	"br_rntrc",

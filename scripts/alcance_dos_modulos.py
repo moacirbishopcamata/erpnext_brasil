@@ -54,11 +54,6 @@ PENDENTES = {
 		"integracao.pix",
 	),
 	**_familia(
-		"a emissão da NFS-e ainda não existe",
-		"openspec/changes/nfse-e-modais-de-transporte",
-		"fiscal.codigos.tabelas_nfse",
-	),
-	**_familia(
 		"o arquivo da EFD-ICMS/IPI ainda não gera este bloco",
 		_OBRIGATORIOS,
 		"contabil.efd_bloco_d",

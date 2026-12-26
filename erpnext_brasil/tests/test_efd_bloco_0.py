@@ -9,15 +9,19 @@ from decimal import Decimal as d
 from erpnext_brasil.contabil.efd_bloco_0 import (
 	ATIVIDADE_INDUSTRIAL,
 	ATIVIDADE_OUTROS,
+	CLASSIFICACOES_IPI,
 	FINALIDADE_SUBSTITUTO,
 	TIPOS_ITEM,
+	Contabilista,
 	DadosComplementares,
 	Identificacao,
 	Item,
 	Participante,
 	montar_0000,
 	montar_0001,
+	montar_0002,
 	montar_0005,
+	montar_0100,
 	montar_0150,
 	montar_0190,
 	montar_0200,
@@ -37,6 +41,7 @@ def _identificacao(**overrides) -> Identificacao:
 		codigo_municipio="1100205",
 		perfil="A",
 		atividade=ATIVIDADE_INDUSTRIAL,
+		classificacao_industrial="00",
 		cnpj="11222333000181",
 	)
 	base.update(overrides)
@@ -57,6 +62,83 @@ def _participante(**campos) -> Participante:
 	return Participante(**{**base, **campos})
 
 
+def _contabilista(**campos) -> Contabilista:
+	base = dict(
+		nome="Contabilista Teste",
+		cpf="52998224725",
+		crc="RO-001234/O-5",
+		email="contabil@exemplo.com.br",
+		codigo_municipio="1100205",
+	)
+
+	return Contabilista(**{**base, **campos})
+
+
+class TestContabilista(unittest.TestCase):
+	def test_os_campos_saem_na_ordem_do_guia(self):
+		campos = montar_0100(
+			_contabilista(cnpj_escritorio="11222333000181", cep="76801000", telefone="6932221000")
+		)
+
+		self.assertEqual(
+			list(campos),
+			"REG NOME CPF CRC CNPJ CEP END NUM COMPL BAIRRO FONE FAX EMAIL COD_MUN".split(),
+		)
+		self.assertEqual((campos["CNPJ"], campos["CEP"], campos["FAX"]), ("11222333000181", "76801000", ""))
+
+	def test_o_que_o_pva_recusaria_e_recusado_antes(self):
+		casos = (
+			({"nome": ""}, "NOME"),
+			({"email": ""}, "EMAIL"),
+			({"crc": ""}, "CRC"),
+			({"crc": "X" * 16}, "CRC"),
+			({"cpf": ""}, "CPF"),
+			({"cpf": "52998224724"}, "CPF"),
+			({"cpf": "11222333000181"}, "CPF"),
+			({"cnpj_escritorio": "11222333000180"}, "CNPJ"),
+			({"cep": "7680100"}, "CEP"),
+			({"codigo_municipio": ""}, "COD_MUN"),
+			({"codigo_municipio": "110020X"}, "COD_MUN"),
+		)
+
+		for mudanca, esperado in casos:
+			with self.subTest(mudanca), self.assertRaisesRegex(EfdInvalido, esperado):
+				_contabilista(**mudanca)
+
+	def test_todas_as_faltas_saem_juntas_e_sem_repetir_o_cpf(self):
+		with self.assertRaises(EfdInvalido) as contexto:
+			_contabilista(nome="", cpf="52998224724", codigo_municipio="1")
+
+		for esperado in ("NOME", "CPF", "COD_MUN"):
+			self.assertIn(esperado, str(contexto.exception))
+
+		self.assertNotIn("52998224724", str(contexto.exception))
+
+
+class TestClassificacaoIndustrial(unittest.TestCase):
+	def test_toda_classificacao_da_tabela_e_aceita(self):
+		self.assertEqual(sorted(CLASSIFICACOES_IPI), [f"{n:02}" for n in range(10)])
+
+		for codigo in CLASSIFICACOES_IPI:
+			with self.subTest(codigo):
+				identificacao = _identificacao(classificacao_industrial=codigo)
+				self.assertEqual(
+					montar_0002(identificacao.classificacao_industrial),
+					{"REG": "0002", "CLAS_ESTAB_IND": codigo},
+				)
+
+	def test_o_industrial_sem_ela_e_recusado(self):
+		for codigo in ("", "10", "0"):
+			with self.subTest(codigo), self.assertRaisesRegex(EfdInvalido, "0002"):
+				_identificacao(classificacao_industrial=codigo)
+
+	def test_quem_nao_e_industrial_nao_pode_te_la(self):
+		with self.assertRaisesRegex(EfdInvalido, "0002"):
+			_identificacao(atividade=ATIVIDADE_OUTROS)
+
+		_identificacao(atividade=ATIVIDADE_OUTROS, classificacao_industrial="")
+
+
 class TestIdentificacao(unittest.TestCase):
 	def test_valida(self):
 		_identificacao()
@@ -75,7 +157,7 @@ class TestIdentificacao(unittest.TestCase):
 			_identificacao(cnpj="", cpf="11122233344", atividade=ATIVIDADE_INDUSTRIAL)
 
 	def test_cpf_com_atividade_outros_e_valido(self):
-		_identificacao(cnpj="", cpf="11122233344", atividade=ATIVIDADE_OUTROS)
+		_identificacao(cnpj="", cpf="11122233344", atividade=ATIVIDADE_OUTROS, classificacao_industrial="")
 
 	def test_perfil_invalido_e_erro(self):
 		with self.assertRaises(EfdInvalido):

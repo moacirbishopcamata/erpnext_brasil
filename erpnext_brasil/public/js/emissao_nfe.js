@@ -42,22 +42,11 @@
 const JUSTIFICATIVA_MINIMA = 15;
 const CORRECAO_MINIMA = 15;
 
-// Cor do indicador por situação. O vocabulário vem de
-// `fiscal/documento/situacao_fiscal.py`; uma situação nova que não apareça aqui cai no
-// cinza, que é o certo — melhor "não sei dizer" do que uma cor que afirme o que não foi
-// verificado.
-const COR_DA_SITUACAO = {
-	"Não emitido": "gray",
-	Rejeitado: "orange",
-	Pendente: "orange",
-	Autorizado: "green",
-	Denegado: "red",
-	Cancelado: "red",
-};
-
 const ao_abrir_a_venda = {
 	refresh(frm) {
-		if (frm.doc.docstatus !== 1) {
+		// O documento cancelado também mostra: a nota dele continua valendo até ser cancelada na SEFAZ, e a fatura que
+		// o corrige só emite depois disso.
+		if (frm.doc.docstatus === 0) {
 			return;
 		}
 
@@ -103,26 +92,26 @@ function oferecer_cupom(frm) {
 	);
 }
 
-// Falta autorizar, ou falta alguém: a pendência é a tela em que se resolve. Devolve se ainda não há nota autorizada.
-function mostrar_contingencia(frm, contingencia) {
-	const autorizada = contingencia.situacao === "Autorizada";
-
-	if (!autorizada) {
-		frm.dashboard.add_indicator(
-			contingencia.exige_tratamento
-				? __("NFC-e em contingência: {0}", [__(contingencia.situacao)])
-				: __("NFC-e em contingência, transmitir até {0}", [
+// O que falta resolver na contingência, como `[texto, cor]`; `null` se nada.
+function aviso_da_contingencia(contingencia) {
+	if (contingencia.situacao !== "Autorizada") {
+		return contingencia.exige_tratamento
+			? [__("NFC-e em contingência: {0}", [__(contingencia.situacao)]), "red"]
+			: [
+					__("NFC-e em contingência, transmitir até {0}", [
 						frappe.datetime.str_to_user(contingencia.transmitir_ate),
 					]),
-			contingencia.exige_tratamento ? "red" : "orange",
-		);
-	} else if (!["Resolvida", "Não houve"].includes(contingencia.primeira_nota)) {
-		frm.dashboard.add_indicator(
-			__("Primeira nota: {0}", [__(contingencia.primeira_nota)]),
-			"orange",
-		);
+					"orange",
+				];
 	}
 
+	return ["Resolvida", "Não houve"].includes(contingencia.primeira_nota)
+		? null
+		: [__("Primeira nota: {0}", [__(contingencia.primeira_nota)]), "orange"];
+}
+
+// A pendência é a tela em que a contingência se resolve.
+function oferecer_contingencia(frm, contingencia) {
 	frm.add_custom_button(
 		__("Ver a contingência"),
 		() => frappe.set_route("Form", "Pendencia Nfce", contingencia.name),
@@ -133,46 +122,66 @@ function mostrar_contingencia(frm, contingencia) {
 	if (contingencia.situacao === "Pendente") {
 		oferecer_cupom(frm);
 	}
-
-	return !autorizada;
 }
 
 function montar_area_fiscal(frm, situacao) {
-	// Sem autorização ainda, mas o cupom já saiu: oferecer "Emitir" de novo daria outra nota à mesma venda.
-	if (situacao.contingencia && mostrar_contingencia(frm, situacao.contingencia)) {
+	const contingencia = situacao.contingencia;
+	const avisos = contingencia ? [aviso_da_contingencia(contingencia)].filter(Boolean) : [];
+
+	if (contingencia) {
+		oferecer_contingencia(frm, contingencia);
+
+		// Sem autorização ainda, mas o cupom já saiu: oferecer "Emitir" de novo daria outra nota à mesma venda.
+		if (contingencia.situacao !== "Autorizada") {
+			mostrar_faixa_fiscal(frm, [avisos[0][0]], avisos[0][1]);
+
+			return;
+		}
+	}
+
+	// A fatura de serviços sai em NFS-e (`emissao_nfse.js`). Aqui só resta a NF-e que já existir ou puder existir.
+	if (
+		situacao.de_servico &&
+		!situacao.emitido &&
+		!situacao.em_fila &&
+		situacao.situacao !== "Pendente"
+	) {
 		return;
 	}
 
 	// Posições 21-22 da chave: o modelo. 65 é a NFC-e do caixa.
 	const nfce = (situacao.chave_acesso || "").slice(20, 22) === "65";
 
-	frm.dashboard.add_indicator(
-		__("{0}: {1}", [nfce ? "NFC-e" : "NF-e", __(situacao.situacao)]),
-		COR_DA_SITUACAO[situacao.situacao] || "gray",
-	);
-
-	// Estado que não é do domínio fiscal: o documento não tem situação perante o Fisco
-	// ainda, tem uma tarefa pendente. Por isso é indicador à parte, e não uma sexta cor
-	// na tabela acima — misturá-los faria "em transmissão" parecer uma situação fiscal.
+	// Estar na fila não é situação perante o Fisco, é tarefa pendente: vai como aviso, e não na tabela de situações.
 	if (situacao.em_fila) {
-		frm.dashboard.add_indicator(__("Transmissão na fila"), "blue");
-
-		// Sem botão enquanto há job: o servidor recusaria o segundo pedido (deduplicate),
-		// mas oferecer um botão que não faz nada é pior que não oferecer.
-		return;
+		avisos.push([__("Transmissão na fila"), "blue"]);
 	}
 
-	if (situacao.cartas_de_correcao > 0) {
-		frm.dashboard.add_indicator(
-			__("Cartas de correção: {0}", [situacao.cartas_de_correcao]),
-			"blue",
-		);
+	mostrar_situacao_fiscal(frm, nfce ? "NFC-e" : "NF-e", situacao, avisos);
+
+	// Sem botão enquanto há job: o servidor recusaria o segundo pedido (deduplicate), mas oferecer um botão que não faz
+	// nada é pior que não oferecer.
+	if (situacao.em_fila) {
+		return;
 	}
 
 	// Só se emite o que ainda não existe perante o Fisco. Denegado conta como existente:
 	// o número foi consumido, e reemitir com ele é impossível — oferecer o botão ali
 	// convidaria a uma rejeição garantida.
 	if (!situacao.emitido) {
+		// Cancelado, não emite nota nova: só se descobre o desfecho da que ficou sem resposta.
+		if (frm.doc.docstatus === 2) {
+			if (situacao.situacao === "Pendente") {
+				frm.add_custom_button(
+					nfce ? __("Retomar NFC-e") : __("Retomar NF-e"),
+					() => (nfce ? confirmar_e_emitir_nfce(frm) : confirmar_e_emitir(frm)),
+					__("Brasil"),
+				);
+			}
+
+			return;
+		}
+
 		// Do contribuinte, a nota de devolução é a dele: o servidor recusaria (1208), e o botão só levaria ao erro.
 		if (frm.doc.is_return) {
 			if (frm.doctype === "Purchase Invoice" || frm.doc.br_indicador_ie !== "Contribuinte ICMS") {
@@ -212,6 +221,11 @@ function montar_area_fiscal(frm, situacao) {
 		() => pedir_justificativa_e_cancelar(frm),
 		__("Brasil"),
 	);
+
+	// Do documento cancelado, a nota só tem um destino: ser cancelada também.
+	if (frm.doc.docstatus === 2) {
+		return;
+	}
 
 	// A NFC-e não admite carta de correção (Ajuste SINIEF 19/16, cláusula décima terceira).
 	if (nfce) {

@@ -26,6 +26,7 @@ from erpnext_brasil.fiscal.documento.qrcode_nfce import (
 	montar_infnfesupl,
 	montar_qrcode_online,
 )
+from erpnext_brasil.fiscal.documento.situacao_fiscal import FAMILIA_NFE
 from erpnext_brasil.integracao.certificado_a1 import ambiente_sefaz_da_empresa
 from erpnext_brasil.integracao.configuracao_fiscal import csc_da_empresa, serie_padrao
 from erpnext_brasil.integracao.contingencia_nfce import (
@@ -34,10 +35,12 @@ from erpnext_brasil.integracao.contingencia_nfce import (
 	emitir_em_contingencia,
 )
 from erpnext_brasil.integracao.disjuntor_sefaz import anotar_resposta, vale_tentar
+from erpnext_brasil.integracao.documento_corrigido import recusar_segunda_nota
 from erpnext_brasil.integracao.emissao_nfe import (
 	concluir_emissao,
 	gravar_desfecho,
 	recusar_consolidada,
+	recusar_fatura_de_transporte,
 	recusar_ja_emitido,
 	retomar_nota,
 )
@@ -58,7 +61,8 @@ SEM_TENTAR = "A SEFAZ não respondeu às emissões anteriores, e esta saiu diret
 
 def _conferir_venda(doc) -> None:
 	"""As recusas que dependem do documento do ERPNext, antes de consumir número."""
-	if doc.docstatus != 1:
+	# A cancelada passa: a nota dela pode ter ficado sem resposta. Nota nova, `recusar_segunda_nota` não deixa.
+	if doc.docstatus == 0:
 		frappe.throw(_("A venda {0} precisa estar enviada para emitir a NFC-e.").format(doc.name))
 
 	if not doc.get("is_pos") or doc.get("is_return"):
@@ -120,6 +124,9 @@ def emitir_nfce(name: str, doctype: str = "Sales Invoice") -> dict:
 
 	if anterior:
 		return gravar_desfecho(doc, anterior, "NFC-e", contingencia, anotar)
+
+	recusar_segunda_nota(doc, FAMILIA_NFE, ambiente)
+	recusar_fatura_de_transporte(doc)
 
 	if contingencia and _dispensa_a_tentativa(doc, ambiente):
 		return contingencia("", RespostaTransmissao(codigo="", mensagem=_(SEM_TENTAR)))

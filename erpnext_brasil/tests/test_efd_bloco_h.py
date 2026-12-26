@@ -21,8 +21,11 @@ from erpnext_brasil.contabil.efd_bloco_h import (
 	MOTIVO_SUBSTITUICAO_TRIBUTARIA,
 	MOTIVOS_INVENTARIO,
 	MOTIVOS_QUE_EXIGEM_H020,
+	PERIODICIDADES,
 	PROPRIEDADE_DE_TERCEIRO,
+	Inventario,
 	ItemInventario,
+	datas_do_inventario,
 	montar_bloco_h,
 	montar_h001,
 	montar_h005,
@@ -149,20 +152,22 @@ class TestH005(unittest.TestCase):
 class TestBlocoCompleto(unittest.TestCase):
 	def test_o_total_bate_com_a_soma_dos_itens(self):
 		"""Pós-condição do guia: VL_INV = soma dos VL_ITEM."""
-		bloco = montar_bloco_h(DATA, [_item(valor_item=d("600.00")), _item(valor_item=d("400.00"))])
+		bloco = montar_bloco_h(
+			[Inventario(DATA, (_item(valor_item=d("600.00")), _item(valor_item=d("400.00"))))]
+		)
 
 		h005 = next(linha for linha in bloco if linha["REG"] == "H005")
 
 		self.assertEqual(h005["VL_INV"], d("1000.00"))
 
 	def test_a_contagem_de_linhas_inclui_abertura_e_encerramento(self):
-		bloco = montar_bloco_h(DATA, [_item(), _item()])
+		bloco = montar_bloco_h([Inventario(DATA, (_item(), _item()))])
 
 		self.assertEqual(bloco[-1]["QTD_LIN_H"], str(len(bloco)))
 		self.assertEqual(len(bloco), 5)
 
 	def test_bloco_sem_inventario_tem_so_abertura_e_encerramento(self):
-		bloco = montar_bloco_h(DATA, [])
+		bloco = montar_bloco_h([])
 
 		self.assertEqual([linha["REG"] for linha in bloco], ["H001", "H990"])
 		self.assertEqual(bloco[0]["IND_MOV"], "1")
@@ -172,13 +177,89 @@ class TestBlocoCompleto(unittest.TestCase):
 		"""'Atribuir valor Zero ao inventário significa escriturar sem estoque' — item
 		com valor zero contradiz o próprio total."""
 		with self.assertRaises(EfdInvalido):
-			montar_bloco_h(DATA, [_item(valor_item=d("0.00"))])
+			montar_bloco_h([Inventario(DATA, (_item(valor_item=d("0.00")),))])
 
 	def test_motivo_de_st_recusa_a_montagem_simplificada(self):
 		"""MOT_INV 06 exige um H030 por item, que esta função não monta — recusar é
 		melhor que devolver um bloco incompleto que parece pronto."""
 		with self.assertRaises(EfdInvalido):
-			montar_bloco_h(DATA, [_item()], motivo=MOTIVO_SUBSTITUICAO_TRIBUTARIA)
+			montar_bloco_h([Inventario(DATA, (_item(),))], motivo=MOTIVO_SUBSTITUICAO_TRIBUTARIA)
+
+	def test_inventario_sem_estoque_e_declarado_com_valor_zero(self):
+		"""Em fevereiro o `H001` não pode dizer "sem dados": quem não tinha estoque declara isso no `H005`."""
+		bloco = montar_bloco_h([Inventario(DATA)])
+
+		self.assertEqual([linha["REG"] for linha in bloco], ["H001", "H005", "H990"])
+		self.assertEqual(
+			(bloco[0]["IND_MOV"], bloco[1]["VL_INV"], bloco[1]["DT_INV"]), ("0", d("0.00"), DATA)
+		)
+
+	def test_dois_inventarios_no_mesmo_arquivo_tem_totais_separados(self):
+		outro = date(2026, 2, 28)
+		bloco = montar_bloco_h(
+			[
+				Inventario(DATA, (_item(valor_item=d("600.00")),)),
+				Inventario(outro, (_item(valor_item=d("400.00")),)),
+			]
+		)
+
+		self.assertEqual([linha["REG"] for linha in bloco], ["H001", "H005", "H010", "H005", "H010", "H990"])
+		self.assertEqual(
+			[(linha["DT_INV"], linha["VL_INV"]) for linha in bloco if linha["REG"] == "H005"],
+			[(DATA, d("600.00")), (outro, d("400.00"))],
+		)
+		self.assertEqual(bloco[-1]["QTD_LIN_H"], "6")
+
+
+class TestDatasDoInventario(unittest.TestCase):
+	"""Teste-âncora: `test_fevereiro_traz_o_de_31_de_dezembro`. O exemplo é do próprio guia (H005)."""
+
+	def test_fevereiro_traz_o_de_31_de_dezembro(self):
+		self.assertEqual(datas_do_inventario(date(2009, 2, 28)), (date(2008, 12, 31),))
+		self.assertEqual(datas_do_inventario(date(2028, 2, 29)), (date(2027, 12, 31),))
+
+	def test_meses_de_cada_periodicidade(self):
+		for periodicidade, esperados in (
+			("Anual", [2]),
+			("Trimestral", [2, 3, 6, 9]),
+			("Mensal", list(range(1, 13))),
+		):
+			com_inventario = [
+				m for m in range(1, 13) if datas_do_inventario(date(2026, m, 28), periodicidade)
+			]
+
+			with self.subTest(periodicidade):
+				self.assertEqual(com_inventario, esperados)
+
+	def test_no_mensal_fevereiro_tem_os_dois(self):
+		fim = date(2026, 2, 28)
+
+		self.assertEqual(datas_do_inventario(fim, "Mensal"), (date(2025, 12, 31), fim))
+		self.assertEqual(datas_do_inventario(date(2026, 3, 31), "Mensal"), (date(2026, 3, 31),))
+
+	def test_combustivel_e_mensal_qualquer_que_seja_o_cadastro(self):
+		fim = date(2026, 5, 31)
+
+		for cnae, datas in (("4681-8/01", (fim,)), ("4681802", (fim,)), ("4681-8/05", ()), ("", ())):
+			with self.subTest(cnae):
+				self.assertEqual(datas_do_inventario(fim, "Anual", cnae), datas)
+
+	def test_nenhuma_data_passa_do_segundo_mes_nem_do_periodo(self):
+		"""As duas validações do `DT_INV`: não depois do período, nem apresentado após o 2º mês seguinte."""
+		for periodicidade in PERIODICIDADES:
+			for mes in range(1, 13):
+				fim = date(2026, mes, 28)
+
+				for data in datas_do_inventario(fim, periodicidade):
+					atraso = (fim.year - data.year) * 12 + fim.month - data.month
+
+					with self.subTest(periodicidade=periodicidade, mes=mes):
+						self.assertTrue(data <= fim and 0 <= atraso <= 2)
+
+	def test_periodicidade_desconhecida_e_recusada(self):
+		for valor in ("", "anual", "Semanal", None):
+			with self.subTest(valor), self.assertRaises(EfdInvalido):
+				datas_do_inventario(date(2026, 2, 28), valor)
 
 
 class TestH020eH030(unittest.TestCase):

@@ -28,6 +28,7 @@ from erpnext_brasil.setup.campos_documento import get_custom_fields as _campos_d
 from erpnext_brasil.setup.campos_ente_publico import get_custom_fields as _campos_ente_publico
 from erpnext_brasil.setup.campos_estoque import get_custom_fields as _campos_estoque
 from erpnext_brasil.setup.campos_folha import get_custom_fields as _campos_folha
+from erpnext_brasil.setup.campos_nfse import get_custom_fields as _campos_nfse
 from erpnext_brasil.setup.campos_tributacao_do_item import get_custom_fields as _campos_tributacao
 from erpnext_brasil.setup.custom_fields import get_custom_fields as _campos_cadastro
 from erpnext_brasil.setup.descricoes import completar_descricoes
@@ -42,6 +43,7 @@ MAPAS = (
 	_campos_estoque,
 	_campos_ente_publico,
 	_campos_tributacao,
+	_campos_nfse,
 )
 """As fontes, em ordem de aplicação.
 

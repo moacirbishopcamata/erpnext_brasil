@@ -19,6 +19,11 @@ Levantado em 2026-09-06.
 >   regra não sabe; se a contradiz, é recusado ao salvar (código 1106) e de novo na leitura, pela competência.
 > - **Série da DPS** (`br_serie_nfse`): de 1 a 49999 (regra `E0010`), guardada sem zeros à esquerda, porque `1` e
 >   `00001` são a mesma série. Fora da faixa, é recusada (código 1105).
+>
+> **2026-12-26.** A DPS já é montada: `fiscal/documento/dps.py` (documento), `dps_tributos.py` (ISS, federais, carga
+> aproximada, IBS e CBS) e `dps_dados.py` (o que a integração vai preencher). Ver "A montagem da DPS", abaixo. A
+> assinatura chegou na 0.249.0 o transporte, na 0.250.0, e o registro dos desfechos, na 0.251.0 (seções abaixo).
+> A 0.252.0 trouxe a emissão pela fatura, a 0.253.0, o cancelamento, e a 0.254.0, a tela.
 
 ## ⚠️ O achado que muda o desenho
 
@@ -86,6 +91,179 @@ testes de conformidade são pulados, e o CI não os roda.
 
 Foi a fatia escolhida para começar porque é **verificável em fonte primária, pura e base de
 todo o resto**: sem identificador não há consulta, não há evento, não há referência.
+
+## A montagem da DPS
+
+Só o leiaute `1.02`, e só a nota regular emitida pelo próprio prestador, para tomador no Brasil ou não identificado. O que
+exige outro grupo é recusado com mensagem; a lista está em [gaps.md](gaps.md), seção "NFS-e nacional".
+
+Cada recusa que antecipa uma rejeição traz o código do Anexo I v1.02 (`DpsInvalida.regra`). As que mais mudam o que se
+pede ao usuário:
+
+| Regra | O que diz |
+|---|---|
+| `E0121`, `E0128` | o prestador que emite **não** manda nome nem endereço: a Sefin os lê da Receita |
+| `E0855` | IBS e CBS são obrigatórios desde a competência de **01/10/2026** a quem não é do Simples; para o Simples, desde 01/01/2027 |
+| `E0322` | com IBS e CBS, o código NBS passa a ser obrigatório |
+| `E0239`, `E0243` | se o indicador da operação aponta o município do tomador, ele precisa ter endereço |
+| `E0621`, `E0625` | quem apura o ISS pelo Simples só informa alíquota quando há retenção, e de pelo menos 1,8% |
+| `E0712`, `E0713` | só o MEI pode omitir a carga tributária aproximada |
+
+Escolhas do projeto, e não regras: valor zero é recusado (atendimento sem cobrança não gera nota); fração de centavo é
+recusada em vez de arredondada; descrição acima de 2.000 posições é recusada em vez de cortada; o nome do tomador é cortado
+em 150, porque o Anexo I diz 150 e o XSD, 300.
+
+Conferido em 2026-12-26 contra o `DPS_v1.02.xsd` oficial com oito notas (Simples, regime normal com retenções, MEI, imune,
+CNPJ alfanumérico, pessoa física, carga em reais e tomador sem endereço). Sem `XSD_NFSE_DIR`, esse teste é pulado; o CI não
+o roda. **Nenhuma DPS foi transmitida.**
+
+## A assinatura da DPS
+
+`assinar_dps` (em `dps.py`) usa o mesmo `AssinadorLocal` da NF-e: o perfil é igual (*enveloped*, C14N, SHA-1, RSA-SHA1, só o
+certificado final). Fonte: Manual Integrado v1.00.02 (set/2022), item 6.1.4; os manuais mais novos que foram lidos não
+nomeiam os algoritmos.
+
+Conferido em 2026-12-26, com certificado autoassinado: a DPS assinada passa no `DPS_v1.02.xsd` oficial; digest e assinatura
+conferem por um caminho que não usa as funções do app, e também no `SignedXml` do .NET (conferência manual, fora da suíte);
+mudar um valor depois de assinar é acusado. A aceitação pela Sefin exige certificado ICP-Brasil e **não foi testada**.
+
+## O transporte
+
+`TransporteSefinNacional` (`integracao/transporte_nfse.py`) implementa a porta `TransporteNfse` (`fiscal/documento/porta_nfse.py`):
+envia a DPS e o evento assinados, e consulta pela chave ou pelo identificador da DPS. O contrato está em
+`fiscal/documento/sefin_nacional.py`. Quem o chama é `emitir_nfse`.
+
+| Desfecho | Quando | O que fazer |
+|---|---|---|
+| `RespostaDps` autorizada | veio o XML, ele abre e é da DPS enviada | guardar a nota |
+| `RespostaDps` rejeitada | HTTP 3xx ou 4xx com erro legível | corrigir e reenviar; se for `E0014`, recuperar a nota com `consultar_dps` |
+| `NadaEnviado` | não conectou, ou a DPS não podia sair | reenviar |
+| `SefinRecusou` | HTTP 3xx ou 4xx sem erro legível, ou certificado recusado | resolver a causa e reenviar |
+| `DesfechoIncerto` | todo o resto: queda depois do envio, HTTP 5xx, resposta que não prova nada | **consultar antes de reenviar** |
+
+O transporte não repete sozinho, não segue redirecionamento e recusa mandar DPS de um ambiente ao endereço do outro. Os
+prazos (10 s para conectar, 60 s para responder) e o limite de 10 MB por documento são escolhas do projeto.
+
+Conferido em 2026-12-26 contra um servidor HTTPS local que exige certificado de cliente. **A Sefin não foi chamada com
+certificado.** O que falta confirmar na homologação está em [gaps.md](gaps.md).
+
+## O registro de cada envio
+
+`emitir_dps_uma_vez` (`integracao/transmissao_nfse.py`) grava cada envio no DocType `Transmissao Nfse`; a decisão está em
+`fiscal/documento/desfecho_nfse.py`. O DocType é separado de `Transmissao Fiscal` porque a NFS-e não tem protocolo e
+a chave dela tem 50 posições.
+
+| Situação | O que afirma | Ao pedir a emissão de novo |
+|---|---|---|
+| Pendente | não se sabe se a nota existe | consulta; se a Sefin afirma que não há, reenvia a **mesma** DPS |
+| Autorizada | a chave, o XML e a data estão gravados | devolve a nota existente, sem transmitir |
+| Cancelada | há um evento registrado que cancela a nota; ela continua guardada | recusa: a fatura precisa ser corrigida |
+| Rejeitada | a Sefin recusou; o código e as mensagens estão gravados | monta e envia outra |
+| Não Processada | a DPS não saiu, ou a Sefin a barrou sem avaliar | monta e envia outra |
+
+- O registro é confirmado no banco **antes** do envio: se o servidor cair, a pendência fica.
+- Um desfecho gravado não muda para outro. A única exceção é Autorizada, que vira Cancelada com a prova do evento.
+- O identificador da DPS é só série e número. Por isso, a nota que a consulta encontra só é adotada se o conteúdo for igual
+  ao da DPS enviada; se for de outra venda, o registro fica Rejeitada e cita a chave dela.
+- A nota de homologação não impede a de produção.
+
+Provado em 2026-12-26 no bench, em PostgreSQL e em MariaDB, com a Sefin simulada e releitura por outra conexão
+(`tests_bench/test_transmissao_nfse.py`).
+
+## A emissão a partir da fatura
+
+`emitir_nfse(name)` (`integracao/emissao_nfse.py`) emite a NFS-e de uma `Sales Invoice` enviada. É um método do servidor:
+**ainda não há botão** (tarefa 4.9). A permissão de enviar a fatura é conferida antes de qualquer leitura.
+
+O que preencher (declarado em `setup/campos_nfse.py`):
+
+| Onde | Campo | Quando é obrigatório |
+|---|---|---|
+| Item | Código de tributação nacional (6 dígitos) | sempre |
+| Item | Código NBS e Indicador da operação | quando a nota leva IBS e CBS |
+| Item | Código de tributação municipal | se o município tem código próprio |
+| Empresa | Série da DPS | sempre |
+| Empresa | Apuração do ISS no Simples | ME e EPP |
+| Empresa | Alíquota efetiva do Simples, ou carga federal, estadual e municipal | todos, menos o MEI (Lei nº 12.741/2012) |
+| Empresa | Regime especial do ISS; Informar a inscrição municipal | conforme a prefeitura |
+| Fatura | Data da prestação; Município da prestação | em branco, valem a data da fatura e o município da empresa |
+| Fatura | Tributação do ISS, tipo de imunidade, ISS retido e alíquota | conforme a operação |
+
+- **Um serviço por nota.** Itens com códigos diferentes são recusados, com o pedido de faturar em separado.
+- **A discriminação** é o nome do item e a quantidade. A descrição livre da linha não vai, porque pode ter dado de paciente.
+- **IBS e CBS** só vão quando a competência os exige.
+- **Recusas** saem com o código 1209 e dizem qual dado falta. Nada é enviado, e o número não é consumido.
+- **O número da DPS** (`br_numero_dps`) sai do mesmo contador das outras notas, no modelo `DPS`. Repetir a emissão usa o
+  mesmo número. O relatório de lacunas ignora esse modelo, porque a inutilização de faixa é da SEFAZ.
+- **A chave** fica em `br_chave_nfse`. A fatura com NFS-e não emite NF-e nem NFC-e, e a que tem outra chave não emite NFS-e.
+- **O fuso do site** tem de ser de hora cheia. O de fábrica do Frappe, o da Índia (+05:30), é recusado.
+
+Provado em 2026-12-26 no bench, em PostgreSQL e em MariaDB, com certificado de teste, a Sefin simulada e cada DPS conferida
+no esquema oficial (`tests_bench/test_emissao_nfse.py`). **A Sefin não foi chamada.**
+
+## O cancelamento
+
+`cancelar_nfse(name, motivo, justificativa)` (`integracao/cancelamento_nfse.py`) envia o evento `101101` da nota autorizada.
+Também é só um método do servidor, **sem botão** (tarefa 4.9). Exige a permissão de cancelar a fatura.
+
+- **Motivo**: 1 erro na emissão, 2 serviço não prestado, 9 outros. **Justificativa**: de 15 a 255 caracteres, sem corte.
+- **Cada pedido** vira um registro em `Evento Nfse`; a decisão está em `fiscal/documento/cancelamento_nfse.py`.
+- **Recusas** do app saem com o código 1210, e nada é enviado.
+
+| Situação do pedido | O que afirma | A nota |
+|---|---|---|
+| Pendente | não se sabe se o cancelamento foi registrado | segue Autorizada até a consulta |
+| Registrado | o evento existe, e o XML dele está guardado | Cancelada |
+| Rejeitado | a Sefin recusou; o código e as mensagens estão gravados | Autorizada |
+| Não Processado | o pedido não saiu, ou a Sefin o barrou sem avaliar | Autorizada |
+
+- **A nota só vira Cancelada com o evento em mãos.** Depois de uma recusa, o app consulta os quatro eventos que cancelam:
+  direto, por substituição, deferido em análise e de ofício. É assim que descobre a nota cancelada por fora.
+- **`E0840` não prova o cancelamento**: a Sefin o devolve também à nota que só tem pedido de análise fiscal. Sem evento
+  achado, o pedido fica Pendente.
+- **Repetir um pedido Pendente** consulta antes, e reenvia o **mesmo** pedido, com o motivo e a justificativa originais.
+- **Cancelar a fatura não cancela a nota**: o sistema avisa. A nota pode ser cancelada antes ou depois da fatura.
+- **A fatura corrigida** nasce sem o número e a chave da antiga, e só emite depois de a nota antiga ser cancelada, seja
+  ela NFS-e, NF-e ou NFC-e ([a regra](idempotencia-das-emissoes.md#o-documento-corrigido)).
+- **O prazo** é de cada município, e só a Sefin o confere.
+
+Provado em 2026-12-26 no bench, em PostgreSQL e em MariaDB, com a Sefin simulada e cada pedido conferido no esquema oficial
+(`tests_bench/test_cancelamento_nfse.py`). **A Sefin não foi chamada.**
+
+## A tela na fatura
+
+`public/js/emissao_nfse.js` desenha, e o servidor escolhe o botão (`integracao/situacao_nfse.py`, com a regra em
+`fiscal/documento/situacao_nfse.py`). Há uma ação por vez, no menu **Brasil**, e a situação fica na faixa do topo
+(`public/js/faixa_fiscal.js`, a mesma da NF-e, da NFC-e, do CT-e e do MDF-e).
+
+| Situação | Fatura enviada | Fatura cancelada |
+|---|---|---|
+| Não emitida, Rejeitada, Não Processada | Emitir NFS-e | nenhum botão |
+| Pendente | Retomar NFS-e | Retomar NFS-e |
+| Autorizada | Cancelar NFS-e | Cancelar NFS-e |
+| Cancelada | nenhum botão: corrija a fatura | nenhum botão |
+
+- **Fatura de serviços** é a que só tem itens fora do estoque e ao menos um com o código de tributação nacional. Nela, a tela da
+  NF-e não oferece emitir.
+- **O que impede a emissão** aparece na faixa, no lugar do botão: a nota da fatura original ou uma NF-e sem resposta.
+- **O cancelamento sem resposta** reabre o diálogo com o motivo e a justificativa já enviados.
+- A tela é recarregada também quando a operação falha, e mostra o que ficou gravado.
+
+**Conferido à mão em 2026-12-26**, no navegador, com o Frappe 16 em PostgreSQL e a Sefin simulada no servidor:
+
+| Passo | O que a tela mostrou |
+|---|---|
+| Fatura de serviços aberta | só "Emitir NFS-e"; nenhum botão de NF-e |
+| Emitir, com recusa | a mensagem da Sefin, na faixa laranja; "Emitir NFS-e" de novo |
+| Emitir, com queda da conexão | "Pendente" e "Retomar NFS-e" |
+| Retomar | a pergunta avisa que consulta antes; "Autorizada" e "Cancelar NFS-e" |
+| Cancelar, com queda da conexão | pedido sem resposta na faixa; o diálogo volta preenchido |
+| Cancelar de novo | "Cancelada", só com "Ver a NFS-e" |
+| Outra fatura: autorizar e cancelar a fatura | o aviso de que a nota continua valendo, e "Cancelar NFS-e" |
+| Cancelar a nota pela fatura cancelada | "Cancelada" |
+
+A conferência mudou a tela: a situação estava nos indicadores do painel, que o Frappe 16 deixa na aba de conexões. O texto
+laranja da fatura cancelada entrou depois dela e só foi provado no Node (`tests/test_botoes_nfse.py`).
 
 ## Achados do XSD que valem registro
 
