@@ -65,7 +65,9 @@ SERVICO = {
 }
 
 
-class TestEmissaoNfse(FrappeTestCase):
+class ComNfse(FrappeTestCase):
+	"""A empresa, o serviço, o certificado e a Sefin de roteiro. Serve também ao cancelamento."""
+
 	@classmethod
 	def setUpClass(cls):
 		super().setUpClass()
@@ -163,18 +165,6 @@ class TestEmissaoNfse(FrappeTestCase):
 				esquema.validate(etree.fromstring(para_xml(dps)))
 				self.assertEqual([erro.message for erro in esquema.error_log], [])
 
-	def recusa(self, mensagem, fatura=None):
-		"""Recusada antes do envio, com o código do app, e sem número nem registro depois do `rollback` da requisição."""
-		fatura = fatura or self.fatura()
-
-		with self.assertRaisesRegex(frappe.ValidationError, f"(?s)1209.*{mensagem}"):
-			self.emitir(fatura)
-
-		self.assertEqual(self.sefin.chamadas, [])
-		self.assertEqual(self.registros(fatura), [])
-		self.assertFalse(frappe.db.get_value("Sales Invoice", fatura, "br_numero_dps"))
-		self.assertFalse(frappe.db.exists("Numeracao Fiscal", CONTADOR))
-
 	def registros(self, fatura):
 		"""O que outra requisição lê, depois do `rollback` que um erro provoca."""
 		frappe.db.rollback()
@@ -186,6 +176,20 @@ class TestEmissaoNfse(FrappeTestCase):
 				["situacao", "chave_acesso", "id_dps", "ambiente", "xml_enviado"],
 				order_by="creation asc, name asc",
 			)
+
+
+class TestEmissaoNfse(ComNfse):
+	def recusa(self, mensagem, fatura=None):
+		"""Recusada antes do envio, com o código do app, e sem número nem registro depois do `rollback` da requisição."""
+		fatura = fatura or self.fatura()
+
+		with self.assertRaisesRegex(frappe.ValidationError, f"(?s)1209.*{mensagem}"):
+			self.emitir(fatura)
+
+		self.assertEqual(self.sefin.chamadas, [])
+		self.assertEqual(self.registros(fatura), [])
+		self.assertFalse(frappe.db.get_value("Sales Invoice", fatura, "br_numero_dps"))
+		self.assertFalse(frappe.db.exists("Numeracao Fiscal", CONTADOR))
 
 	def enviada(self):
 		(_operacao, dps) = self.sefin.chamadas[-1]

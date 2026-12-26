@@ -29,6 +29,7 @@ from erpnext_brasil.fiscal.documento.porta import NadaEnviado, TransporteIndispo
 __all__ = [
 	"DesfechoIncerto",
 	"ErroSefin",
+	"EventoRegistrado",
 	"NadaEnviado",
 	"NfseAutorizada",
 	"RespostaDps",
@@ -89,15 +90,24 @@ class RespostaDps:
 
 
 @dataclass(frozen=True)
-class RespostaEvento:
-	"""O evento registrado, com o XML que a Sefin assinou, ou os erros que o impediram."""
+class EventoRegistrado:
+	"""O evento como a Sefin o gerou. Todos os campos são lidos do `xml`, que é o documento assinado."""
 
-	xml: str = ""
+	identificador: str
+	registrado_em: datetime
+	xml: str
+
+
+@dataclass(frozen=True)
+class RespostaEvento:
+	"""O evento registrado, ou os erros que o impediram."""
+
+	evento: EventoRegistrado | None = None
 	erros: tuple[ErroSefin, ...] = ()
 
 	@property
 	def registrado(self) -> bool:
-		return bool(self.xml)
+		return self.evento is not None
 
 
 @runtime_checkable
@@ -118,4 +128,11 @@ class TransporteNfse(Protocol):
 
 	def enviar_evento(self, chave: str, pedido: dict) -> RespostaEvento:
 		"""Envia o `pedRegEvento` **já assinado** sobre a nota da chave."""
+		...
+
+	def consultar_evento(self, chave: str, tipo: str) -> EventoRegistrado | None:
+		"""O evento desse tipo na nota, ou `None` se a consulta não o acha.
+
+		`None` não prova que ele não existe: logo depois do registro, a consulta pode ainda não o ver.
+		"""
 		...

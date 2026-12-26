@@ -105,6 +105,17 @@ Notas Técnicas do CGNFS-e **ainda não lidas**: nº 008 (DANFSe), nº 010 (NFS-
   `pedidoRegistroEventoXmlGZipB64`, `eventoXmlGZipB64`): código aberto de terceiros no GitHub, só para comparação, sem copiar:
   `Gomes343/PyNFSeNacional`, `caioagiani/nfse-br` e `mendesalexandre/php-nfse-nacional`. Confiança média.
 
+## O cancelamento (tarefa 4.8, 2026-12-26)
+
+- **Leiaute do pedido**: `pedRegEvento_v1.02.xsd`, `tiposEventos_v1.02.xsd` e `tiposSimples_v1.02.xsd`. Confiança alta.
+- **Rotas de consulta** por tipo e sequencial, e quais eventos cancelam: Manual dos Contribuintes v1.2, item 1.5, e Manual
+  Integrado v1.00.02, item 7.4. Confiança alta.
+- **Forma da consulta** (`eventos` com `arquivoXml`, em uma ou duas camadas de Base64): `Gomes343/PyNFSeNacional`,
+  `GustavoOta/dfe` e `nfewizard-org/nfewizard-io`. Confiança média.
+- **O `E0840` da nota só em análise** e **o atraso da consulta depois do registro**: medidos contra a Sefin pelos autores de
+  `Gomes343/PyNFSeNacional` e `mendesalexandre/php-nfse-nacional`. Confiança média.
+- **O Anexo II (regras do evento) não foi consultado** nesta tarefa. Nenhuma recusa do app cita código dele.
+
 ## Tabelas embarcadas no app (tarefa 3.1, 2026-12-24)
 
 Os anexos A, B, C e VII viraram CSV em `erpnext_brasil/fiscal/codigos/dados/nfse_*.csv`, lidos por `fiscal/codigos/tabelas_nfse.py`, que recusa código fora da tabela e nunca sugere um parecido. O módulo guarda o hash do XLSX oficial e o do CSV; a suíte confere o do CSV.

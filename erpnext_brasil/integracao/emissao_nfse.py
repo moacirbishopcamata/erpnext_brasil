@@ -23,7 +23,11 @@ import frappe
 from frappe import _
 
 from erpnext_brasil.fiscal.codigos_de_erro import DOCUMENTO_NFSE_NAO_EMITE, formatar
-from erpnext_brasil.fiscal.documento.desfecho_nfse import SITUACAO_AUTORIZADA, SITUACAO_PENDENTE
+from erpnext_brasil.fiscal.documento.desfecho_nfse import (
+	SITUACAO_AUTORIZADA,
+	SITUACAO_CANCELADA,
+	SITUACAO_PENDENTE,
+)
 from erpnext_brasil.fiscal.documento.dps import assinar_dps, montar_dps
 from erpnext_brasil.fiscal.documento.numeracao import MODELO_DPS
 from erpnext_brasil.integracao.assinador_local import AssinadorLocal
@@ -37,10 +41,10 @@ from erpnext_brasil.integracao.guarda_de_relogio import garantir_relogio_confiav
 from erpnext_brasil.integracao.instante_de_emissao import instante_de_emissao
 from erpnext_brasil.integracao.numeracao_fiscal import numero_do_documento
 from erpnext_brasil.integracao.tentativa_fiscal import travar_documento
-from erpnext_brasil.integracao.transmissao_nfse import TP_AMB, emitir_dps_uma_vez
+from erpnext_brasil.integracao.transmissao_nfse import TP_AMB, emitir_dps_uma_vez, registro_da_nota
 from erpnext_brasil.integracao.transporte_nfse import TransporteSefinNacional
 
-__all__ = ["emitir_nfse"]
+__all__ = ["abrir_sefin", "com_certificado", "emitir_nfse"]
 
 DOCTYPE = "Sales Invoice"
 
@@ -56,9 +60,7 @@ def emitir_nfse(name: str) -> dict:
 	registro = emitir_dps_uma_vez(
 		doc,
 		ambiente,
-		lambda: _com_certificado(
-			doc.company, lambda pfx, senha: TransporteSefinNacional(pfx, senha, TP_AMB[ambiente])
-		),
+		lambda: abrir_sefin(doc.company, ambiente, _nao_emite),
 		lambda: _montar_assinada(doc, ambiente),
 	)
 
@@ -75,26 +77,36 @@ def emitir_nfse(name: str) -> dict:
 	}
 
 
-def _com_certificado(company: str, criar: Callable):
-	"""`criar(pfx, senha)`. Certificado ausente, vencido ou ilegível vira recusa, também ao retomar um envio pendente."""
+def com_certificado(company: str, criar: Callable, recusar: Callable[[str], None]):
+	"""`criar(pfx, senha)`. Certificado ausente, vencido ou ilegível vira recusa, também ao retomar um envio pendente.
+
+	`recusar` recebe o texto e levanta o erro: a emissão e o cancelamento têm códigos diferentes.
+	"""
 	try:
 		return criar(*carregar_certificado_da_empresa(company))
 	except ValueError as erro:
-		_nao_emite(str(erro))
+		recusar(str(erro))
 	except OSError as erro:
 		# O texto do erro traz o caminho no servidor: fica no log, e não na tela.
 		frappe.logger("erpnext_brasil").error(f"certificado A1 de {company}: {erro}")
-		_nao_emite(
+		recusar(
 			_("O arquivo do certificado A1 de {0} não pôde ser lido. Anexe-o de novo na empresa.").format(
 				company
 			)
 		)
 
 
+def abrir_sefin(company: str, ambiente: str, recusar: Callable[[str], None]) -> TransporteSefinNacional:
+	return com_certificado(
+		company, lambda pfx, senha: TransporteSefinNacional(pfx, senha, TP_AMB[ambiente]), recusar
+	)
+
+
 def _montar_assinada(doc, ambiente: str) -> dict:
 	_conferir_fatura(doc)
+	_recusar_segunda_nota(doc, ambiente)
 
-	assinador = _com_certificado(doc.company, AssinadorLocal)
+	assinador = com_certificado(doc.company, AssinadorLocal, _nao_emite)
 
 	# As recusas da montagem e do cadastro são todas `ValueError`, com texto para o usuário.
 	try:
@@ -125,6 +137,30 @@ def _conferir_fatura(doc) -> None:
 		_nao_emite(
 			_("{0} já tem outro documento fiscal, com a chave {1}.").format(doc.name, doc.br_chave_acesso)
 		)
+
+
+def _recusar_segunda_nota(doc, ambiente: str) -> None:
+	"""A nota cancelada não é refeita na mesma fatura, e a corrigida espera o cancelamento da nota da original."""
+	if registro_da_nota(doc, ambiente, SITUACAO_CANCELADA):
+		_nao_emite(
+			_("A NFS-e de {0} foi cancelada. Cancele a fatura, corrija-a e emita pela nova.").format(doc.name)
+		)
+
+	original = doc.get("amended_from")
+
+	while original:
+		anterior = frappe.get_doc(DOCTYPE, original)
+
+		if registro_da_nota(anterior, ambiente, SITUACAO_AUTORIZADA) or registro_da_nota(
+			anterior, ambiente, SITUACAO_PENDENTE
+		):
+			_nao_emite(
+				_("{0} corrige {1}, cuja NFS-e não foi cancelada. Cancele a nota de {1} antes.").format(
+					doc.name, original
+				)
+			)
+
+		original = anterior.get("amended_from")
 
 
 def _nao_emite(mensagem: str) -> None:

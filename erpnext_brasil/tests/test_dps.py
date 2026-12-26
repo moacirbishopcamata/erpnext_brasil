@@ -485,10 +485,10 @@ def tem_esquemas() -> bool:
 	return bool(PASTA_XSD) and pathlib.Path(PASTA_XSD).is_dir()
 
 
-def carregar_esquema(pasta: str):
+def carregar_esquema(pasta: str, nome: str = "DPS_v1.02.xsd"):
 	from lxml import etree
 
-	(arquivo,) = pathlib.Path(pasta).rglob("DPS_v1.02.xsd")
+	(arquivo,) = pathlib.Path(pasta).rglob(nome)
 
 	return etree.XMLSchema(etree.parse(str(arquivo)))
 

@@ -23,7 +23,7 @@ Levantado em 2026-09-06.
 > **2026-12-26.** A DPS já é montada: `fiscal/documento/dps.py` (documento), `dps_tributos.py` (ISS, federais, carga
 > aproximada, IBS e CBS) e `dps_dados.py` (o que a integração vai preencher). Ver "A montagem da DPS", abaixo. A
 > assinatura chegou na 0.249.0 o transporte, na 0.250.0, e o registro dos desfechos, na 0.251.0 (seções abaixo).
-> A 0.252.0 trouxe a emissão pela fatura. Continuam faltando o cancelamento e a tela.
+> A 0.252.0 trouxe a emissão pela fatura, e a 0.253.0, o cancelamento. Continua faltando a tela.
 
 ## ⚠️ O achado que muda o desenho
 
@@ -157,11 +157,12 @@ a chave dela tem 50 posições.
 |---|---|---|
 | Pendente | não se sabe se a nota existe | consulta; se a Sefin afirma que não há, reenvia a **mesma** DPS |
 | Autorizada | a chave, o XML e a data estão gravados | devolve a nota existente, sem transmitir |
+| Cancelada | há um evento registrado que cancela a nota; ela continua guardada | recusa: a fatura precisa ser corrigida |
 | Rejeitada | a Sefin recusou; o código e as mensagens estão gravados | monta e envia outra |
 | Não Processada | a DPS não saiu, ou a Sefin a barrou sem avaliar | monta e envia outra |
 
 - O registro é confirmado no banco **antes** do envio: se o servidor cair, a pendência fica.
-- Um desfecho gravado não muda para outro. O cancelamento (tarefa 4.8) terá de abrir essa exceção.
+- Um desfecho gravado não muda para outro. A única exceção é Autorizada, que vira Cancelada com a prova do evento.
 - O identificador da DPS é só série e número. Por isso, a nota que a consulta encontra só é adotada se o conteúdo for igual
   ao da DPS enviada; se for de outra venda, o registro fica Rejeitada e cita a chave dela.
 - A nota de homologação não impede a de produção.
@@ -199,6 +200,34 @@ O que preencher (declarado em `setup/campos_nfse.py`):
 
 Provado em 2026-12-26 no bench, em PostgreSQL e em MariaDB, com certificado de teste, a Sefin simulada e cada DPS conferida
 no esquema oficial (`tests_bench/test_emissao_nfse.py`). **A Sefin não foi chamada.**
+
+## O cancelamento
+
+`cancelar_nfse(name, motivo, justificativa)` (`integracao/cancelamento_nfse.py`) envia o evento `101101` da nota autorizada.
+Também é só um método do servidor, **sem botão** (tarefa 4.9). Exige a permissão de cancelar a fatura.
+
+- **Motivo**: 1 erro na emissão, 2 serviço não prestado, 9 outros. **Justificativa**: de 15 a 255 caracteres, sem corte.
+- **Cada pedido** vira um registro em `Evento Nfse`; a decisão está em `fiscal/documento/cancelamento_nfse.py`.
+- **Recusas** do app saem com o código 1210, e nada é enviado.
+
+| Situação do pedido | O que afirma | A nota |
+|---|---|---|
+| Pendente | não se sabe se o cancelamento foi registrado | segue Autorizada até a consulta |
+| Registrado | o evento existe, e o XML dele está guardado | Cancelada |
+| Rejeitado | a Sefin recusou; o código e as mensagens estão gravados | Autorizada |
+| Não Processado | o pedido não saiu, ou a Sefin o barrou sem avaliar | Autorizada |
+
+- **A nota só vira Cancelada com o evento em mãos.** Depois de uma recusa, o app consulta os quatro eventos que cancelam:
+  direto, por substituição, deferido em análise e de ofício. É assim que descobre a nota cancelada por fora.
+- **`E0840` não prova o cancelamento**: a Sefin o devolve também à nota que só tem pedido de análise fiscal. Sem evento
+  achado, o pedido fica Pendente.
+- **Repetir um pedido Pendente** consulta antes, e reenvia o **mesmo** pedido, com o motivo e a justificativa originais.
+- **Cancelar a fatura não cancela a nota**: o sistema avisa. A nota pode ser cancelada antes ou depois da fatura.
+- **A fatura corrigida** nasce sem o número e a chave da antiga, e só emite depois de a nota antiga ser cancelada.
+- **O prazo** é de cada município, e só a Sefin o confere.
+
+Provado em 2026-12-26 no bench, em PostgreSQL e em MariaDB, com a Sefin simulada e cada pedido conferido no esquema oficial
+(`tests_bench/test_cancelamento_nfse.py`). **A Sefin não foi chamada.**
 
 ## Achados do XSD que valem registro
 

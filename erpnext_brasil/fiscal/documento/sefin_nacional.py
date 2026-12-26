@@ -11,6 +11,7 @@ Fontes, e quanto vale cada uma
 - **De terceiros**: os **nomes dos campos do JSON** e a forma da lista de erros. O Swagger que os define só abre com
   certificado digital. Foram comparadas, em 2026-12-26, bibliotecas abertas independentes (`Gomes343/PyNFSeNacional`,
   `caioagiani/nfse-br`, `mendesalexandre/php-nfse-nacional`); as três usam os mesmos nomes. A homologação confirma.
+  A lista `eventos` com `arquivoXml` foi comparada em `Gomes343/PyNFSeNacional`, `GustavoOta/dfe` e `nfewizard-org/nfewizard-io`.
 
 Na dúvida, incerto
 ------------------
@@ -33,6 +34,7 @@ from erpnext_brasil.fiscal.documento.dps import NAMESPACE_NFSE
 from erpnext_brasil.fiscal.documento.porta_nfse import (
 	DesfechoIncerto,
 	ErroSefin,
+	EventoRegistrado,
 	NadaEnviado,
 	NfseAutorizada,
 	RespostaDps,
@@ -49,6 +51,7 @@ __all__ = [
 	"corpo_da_dps",
 	"corpo_do_evento",
 	"descompactar",
+	"ler_consulta_do_evento",
 	"ler_consulta_dps",
 	"ler_consulta_nfse",
 	"ler_resposta_da_dps",
@@ -57,6 +60,7 @@ __all__ = [
 	"rota_da_nfse",
 	"rota_de_envio",
 	"rota_de_eventos",
+	"rota_do_evento",
 ]
 
 PRODUCAO = "1"
@@ -70,6 +74,7 @@ _ENDERECOS = {
 """Só os do leiaute 1.02, o único que o app monta: o endereço antigo de produção recusa a versão nova."""
 
 _CHAVE = re.compile(r"[0-9A-Z]{50}")
+_TIPO = re.compile(r"[0-9]{6}")
 _ID_DPS = re.compile(r"DPS[0-9A-Z]{42}")
 _MAXIMO_DESCOMPACTADO = 10 * 1024 * 1024
 """Escolha do projeto: uma nota tem dezenas de KB, e um GZip pequeno pode se expandir até esgotar a memória."""
@@ -106,6 +111,11 @@ def rota_da_dps(ambiente: str, id_dps: str) -> str:
 
 def rota_de_eventos(ambiente: str, chave: str) -> str:
 	return f"{rota_da_nfse(ambiente, chave)}/eventos"
+
+
+def rota_do_evento(ambiente: str, chave: str, tipo: str) -> str:
+	"""O primeiro evento desse tipo na nota. O cancelamento só ocorre uma vez (`nSeqEvento` 001 no XSD)."""
+	return f"{rota_de_eventos(ambiente, chave)}/{_exigir_formato(_TIPO, tipo, 'Tipo do evento')}/1"
 
 
 def compactar(xml: str) -> str:
@@ -276,16 +286,35 @@ def ler_resposta_da_dps(status: int, corpo: bytes, id_dps: str) -> RespostaDps:
 	raise _sem_decisao(status, erros)
 
 
-def ler_resposta_do_evento(status: int, corpo: bytes, chave: str) -> RespostaEvento:
+def _ler_evento(compactado, chave: str, tipo: str) -> EventoRegistrado:
+	xml, raiz = _abrir(compactado)
+	informacoes = raiz.find(f"{_NFSE}infEvento")
+	pedido = raiz.find("/".join(f"{_NFSE}{tag}" for tag in ("infEvento", "pedRegEvento", "infPedReg")))
+
+	if (
+		raiz.tag != f"{_NFSE}evento"
+		or pedido is None
+		or _texto(pedido, "chNFSe") != chave
+		or pedido.find(f"{_NFSE}e{tipo}") is None
+	):
+		raise DesfechoIncerto(f"A Sefin devolveu um documento que não é o evento {tipo} desta NFS-e")
+
+	try:
+		registrado_em = datetime.fromisoformat(_texto(informacoes, "dhProc"))
+	except ValueError as erro:
+		raise DesfechoIncerto("O evento devolvido não traz a data do registro") from erro
+
+	if not informacoes.get("Id"):
+		raise DesfechoIncerto("O evento devolvido não traz o identificador")
+
+	return EventoRegistrado(identificador=informacoes.get("Id"), registrado_em=registrado_em, xml=xml)
+
+
+def ler_resposta_do_evento(status: int, corpo: bytes, chave: str, tipo: str) -> RespostaEvento:
 	dados = _objeto(corpo) or {}
 
 	if 200 <= status < 300 and dados.get("eventoXmlGZipB64"):
-		xml, raiz = _abrir(dados["eventoXmlGZipB64"])
-
-		if raiz.tag != f"{_NFSE}evento" or _texto(raiz, "infEvento/pedRegEvento/infPedReg/chNFSe") != chave:
-			raise DesfechoIncerto("A Sefin devolveu um documento que não é o evento desta NFS-e")
-
-		return RespostaEvento(xml=xml)
+		return RespostaEvento(evento=_ler_evento(dados["eventoXmlGZipB64"], chave, tipo))
 
 	erros = _erros(dados)
 
@@ -336,5 +365,32 @@ def ler_consulta_dps(status: int, corpo: bytes) -> str | None:
 
 	if status == 200 and _CHAVE.fullmatch(chave):
 		return chave
+
+	raise _consulta_sem_resposta(status, dados)
+
+
+def _sem_a_camada_extra(texto: str) -> str:
+	"""Na consulta, o GZip em Base64 pode vir codificado em Base64 outra vez."""
+	try:
+		interno = base64.b64decode(texto, validate=True)
+	except (TypeError, ValueError) as erro:
+		raise DesfechoIncerto("A Sefin devolveu um evento que não abre") from erro
+
+	return texto if interno.startswith(b"\x1f\x8b") else interno.decode("ascii", "replace")
+
+
+def ler_consulta_do_evento(status: int, corpo: bytes, chave: str, tipo: str) -> EventoRegistrado | None:
+	dados = _objeto(corpo)
+
+	if _nao_existe(status, dados):
+		return None
+
+	eventos = (dados or {}).get("eventos")
+
+	if status == 200 and eventos == []:
+		return None
+
+	if status == 200 and isinstance(eventos, list) and isinstance(eventos[0], dict):
+		return _ler_evento(_sem_a_camada_extra(eventos[0].get("arquivoXml")), chave, tipo)
 
 	raise _consulta_sem_resposta(status, dados)

@@ -238,6 +238,11 @@ doc_events["Journal Entry"] = {
 	"validate": "erpnext_brasil.integracao.ente_publico.conferir_naturezas_do_lancamento"
 }
 
+doc_events["Sales Invoice"]["before_insert"] = (
+	"erpnext_brasil.integracao.nfse_da_fatura.limpar_nota_da_fatura_corrigida"
+)
+doc_events["Sales Invoice"]["on_cancel"] = "erpnext_brasil.integracao.nfse_da_fatura.avisar_nota_autorizada"
+
 for _doctype in ("Sales Order", "Purchase Order"):
 	doc_events[_doctype] = {"validate": ["erpnext_brasil.integracao.cfop_sugestao.sugerir_cfop_compra_venda"]}
 

@@ -57,6 +57,10 @@ INDICES = {
 	"Transmissao Nfse": [
 		["documento_tipo", "documento"],
 	],
+	# O cancelamento procura o pedido sem desfecho da nota.
+	"Evento Nfse": [
+		["transmissao"],
+	],
 	# Mesma consulta, a cada `refresh`: o painel pergunta se a venda saiu em contingência.
 	"Pendencia Nfce": [
 		["tipo_documento", "documento"],

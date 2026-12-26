@@ -79,7 +79,7 @@ from erpnext_brasil.fiscal.documento.texto import texto_do_leiaute, texto_livre
 from erpnext_brasil.fiscal.leiaute_nfse import LeiauteNfse
 from erpnext_brasil.fiscal.validators import ValidacaoFiscalError, limpar, validar_cpf_cnpj
 
-__all__ = ["NAMESPACE_NFSE", "assinar_dps", "montar_dps"]
+__all__ = ["NAMESPACE_NFSE", "assinar_dps", "conferir_fuso", "montar_dps"]
 
 NAMESPACE_NFSE = "http://www.sped.fazenda.gov.br/nfse"
 
@@ -180,15 +180,20 @@ def _consultar(tabela: TabelaNfse, codigo: str, campo: str, regra: str) -> None:
 		raise DpsInvalida(str(erro), campo, regra) from erro
 
 
-def _conferir_datas(dados: DadosDps) -> None:
-	exigir(isinstance(dados.emissao, datetime), "A emissão precisa ter data e hora", "emissao")
-	fuso = dados.emissao.utcoffset()
-	exigir(fuso is not None, "A data de emissão precisa trazer o fuso horário", "emissao")
+def conferir_fuso(momento: datetime, campo: str) -> None:
+	"""O fuso que `TSDateTimeUTC` aceita. Vale para a DPS e para o evento."""
+	fuso = momento.utcoffset()
+	exigir(fuso is not None, "A data de emissão precisa trazer o fuso horário", campo)
 	exigir(
 		timedelta(hours=-11) <= fuso <= timedelta(hours=12) and not fuso % timedelta(hours=1),
 		f"O leiaute só aceita fuso de hora cheia, de -11:00 a +12:00; recebido {fuso}. Confira o fuso horário nas configurações do sistema",
-		"emissao",
+		campo,
 	)
+
+
+def _conferir_datas(dados: DadosDps) -> None:
+	exigir(isinstance(dados.emissao, datetime), "A emissão precisa ter data e hora", "emissao")
+	conferir_fuso(dados.emissao, "emissao")
 	# `datetime` é subclasse de `date`, e a hora sairia escrita em `dCompet`.
 	exigir(
 		not isinstance(dados.competencia, datetime) and hasattr(dados.competencia, "isoformat"),

@@ -7,6 +7,7 @@
 |---|---|---|
 | Pendente | não se sabe se a nota existe | só depois de `retomar_dps` |
 | Autorizada | a NFS-e existe, e o XML dela está guardado | não |
+| Cancelada | a NFS-e existiu, e há um evento registrado que a cancela | não: corrija a fatura |
 | Rejeitada | a Sefin avaliou a DPS e a recusou | sim, corrigida |
 | Não Processada | a DPS não foi avaliada: não saiu daqui, ou a Sefin a barrou | sim |
 
@@ -42,6 +43,7 @@ from erpnext_brasil.fiscal.leiaute_nfse import LeiauteNfse
 
 __all__ = [
 	"SITUACAO_AUTORIZADA",
+	"SITUACAO_CANCELADA",
 	"SITUACAO_NAO_PROCESSADA",
 	"SITUACAO_PENDENTE",
 	"SITUACAO_REJEITADA",
@@ -54,10 +56,17 @@ __all__ = [
 
 SITUACAO_PENDENTE = "Pendente"
 SITUACAO_AUTORIZADA = "Autorizada"
+SITUACAO_CANCELADA = "Cancelada"
 SITUACAO_REJEITADA = "Rejeitada"
 SITUACAO_NAO_PROCESSADA = "Não Processada"
 
-_SITUACOES = (SITUACAO_PENDENTE, SITUACAO_AUTORIZADA, SITUACAO_REJEITADA, SITUACAO_NAO_PROCESSADA)
+_SITUACOES = (
+	SITUACAO_PENDENTE,
+	SITUACAO_AUTORIZADA,
+	SITUACAO_REJEITADA,
+	SITUACAO_NAO_PROCESSADA,
+	SITUACAO_CANCELADA,
+)
 
 
 _CHAVE = re.compile(r"[0-9A-Z]{50}")
@@ -182,8 +191,13 @@ def validar_registro_nfse(dados: dict, situacao_anterior: str = "") -> None:
 	situacao = dados.get("situacao") or ""
 
 	_exigir(situacao in _SITUACOES, f"situação deve ser uma de {list(_SITUACOES)}, recebido {situacao!r}")
+	anteriores = (
+		(SITUACAO_AUTORIZADA, SITUACAO_CANCELADA)
+		if situacao == SITUACAO_CANCELADA
+		else ("", SITUACAO_PENDENTE, situacao)
+	)
 	_exigir(
-		situacao_anterior in ("", SITUACAO_PENDENTE, situacao),
+		situacao_anterior in anteriores,
 		f"o desfecho {situacao_anterior!r} já foi registrado e não vira {situacao!r}",
 	)
 	_exigir(dados.get("xml_enviado"), "o registro exige a DPS assinada")
@@ -194,7 +208,7 @@ def validar_registro_nfse(dados: dict, situacao_anterior: str = "") -> None:
 	except IdentificadorInvalido as erro:
 		raise RegistroNfseInvalido(str(erro)) from erro
 
-	if situacao == SITUACAO_AUTORIZADA:
+	if situacao in (SITUACAO_AUTORIZADA, SITUACAO_CANCELADA):
 		_exigir(
 			_CHAVE.fullmatch(dados.get("chave_acesso") or ""), "nota autorizada exige a chave de 50 posições"
 		)
@@ -205,6 +219,13 @@ def validar_registro_nfse(dados: dict, situacao_anterior: str = "") -> None:
 			not (dados.get("chave_acesso") or dados.get("xml_nfse") or dados.get("autorizada_em")),
 			f"registro {situacao!r} não pode ter chave, XML nem data de NFS-e",
 		)
+
+	cancelamento = [dados.get("id_evento_cancelamento"), dados.get("cancelada_em")]
+
+	if situacao == SITUACAO_CANCELADA:
+		_exigir(all(cancelamento), "nota cancelada exige o identificador e a data do evento, que são a prova")
+	else:
+		_exigir(not any(cancelamento), f"registro {situacao!r} não pode ter evento de cancelamento")
 
 	if situacao == SITUACAO_PENDENTE:
 		_exigir(dados.get("dps_assinada"), "registro pendente exige a DPS guardada, para reenviar a mesma")

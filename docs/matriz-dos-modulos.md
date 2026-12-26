@@ -7,10 +7,10 @@ homologado, nem que cobre todos os casos: isso está no documento de cada um e e
 
 | Pacote | Módulos | Ligados | Sem entrada |
 |---|---|---|---|
-| `fiscal/` | 113 | 108 | 5 |
+| `fiscal/` | 115 | 110 | 5 |
 | `contabil/` | 46 | 23 | 23 |
 | `folha/` | 25 | 23 | 2 |
-| `integracao/` | 115 | 109 | 6 |
+| `integracao/` | 117 | 110 | 7 |
 | `setup/` | 14 | 13 | 1 |
 
 ## Sem entrada
@@ -42,17 +42,18 @@ homologado, nem que cobre todos os casos: isso está no documento de cada um e e
 | `contabil.reinf_r4020` | não há envio da EFD-Reinf nem retenção entre empresas | `docs/relatorios-obrigatorios.md` |
 | `fiscal.cfop_transporte` | falta o perfil do tomador no cadastro | `docs/cfop-transporte.md` |
 | `fiscal.documento.informacoes_adicionais` | recurso pronto sem tela; a change liga | `openspec/changes/alcance-e-conformidade-dos-modulos` |
-| `fiscal.documento.sefin_nacional` | a NFS-e é emitida por método, sem botão na fatura; a tarefa 4.9 liga | `openspec/changes/nfse-e-modais-de-transporte` |
+| `fiscal.documento.sefin_nacional` | a NFS-e é emitida e cancelada por método, sem botão na fatura; a tarefa 4.9 liga | `openspec/changes/nfse-e-modais-de-transporte` |
 | `fiscal.impostos.retencoes` | não há envio da EFD-Reinf nem retenção entre empresas | `docs/relatorios-obrigatorios.md` |
 | `fiscal.precificacao` | não há relatório de margem nem de custo | `docs/precificacao-custos-rastreabilidade.md` |
 | `folha.esocial_s2299` | não há tela de desligamento nem de FGTS rescisório | `docs/rh-estado-esocial.md` |
 | `folha.fgts` | não há tela de desligamento nem de FGTS rescisório | `docs/rh-estado-esocial.md` |
+| `integracao.cancelamento_nfse` | a NFS-e é emitida e cancelada por método, sem botão na fatura; a tarefa 4.9 liga | `openspec/changes/nfse-e-modais-de-transporte` |
 | `integracao.conta_bancaria` | falta o manual de um banco para o campo livre e o arquivo | `docs/boleto.md` |
-| `integracao.dps_documento` | a NFS-e é emitida por método, sem botão na fatura; a tarefa 4.9 liga | `openspec/changes/nfse-e-modais-de-transporte` |
-| `integracao.emissao_nfse` | a NFS-e é emitida por método, sem botão na fatura; a tarefa 4.9 liga | `openspec/changes/nfse-e-modais-de-transporte` |
+| `integracao.dps_documento` | a NFS-e é emitida e cancelada por método, sem botão na fatura; a tarefa 4.9 liga | `openspec/changes/nfse-e-modais-de-transporte` |
+| `integracao.emissao_nfse` | a NFS-e é emitida e cancelada por método, sem botão na fatura; a tarefa 4.9 liga | `openspec/changes/nfse-e-modais-de-transporte` |
 | `integracao.pix` | recurso pronto sem tela; a change liga | `openspec/changes/alcance-e-conformidade-dos-modulos` |
-| `integracao.transmissao_nfse` | a NFS-e é emitida por método, sem botão na fatura; a tarefa 4.9 liga | `openspec/changes/nfse-e-modais-de-transporte` |
-| `integracao.transporte_nfse` | a NFS-e é emitida por método, sem botão na fatura; a tarefa 4.9 liga | `openspec/changes/nfse-e-modais-de-transporte` |
+| `integracao.transmissao_nfse` | a NFS-e é emitida e cancelada por método, sem botão na fatura; a tarefa 4.9 liga | `openspec/changes/nfse-e-modais-de-transporte` |
+| `integracao.transporte_nfse` | a NFS-e é emitida e cancelada por método, sem botão na fatura; a tarefa 4.9 liga | `openspec/changes/nfse-e-modais-de-transporte` |
 | `setup.leituras_do_erpnext` | só o teste de bench o lê: declara os campos do ERPNext que o app usa | `erpnext_brasil/tests_bench/test_leituras_do_erpnext.py` |
 
 ## `fiscal/`
@@ -87,6 +88,7 @@ homologado, nem que cobre todos os casos: isso está no documento de cada um e e
 | `documento.autorizadores_mdfe` | Endpoints do webservice de autorização do MDF-e — único, nacional. | ligado |
 | `documento.autorizadores_sefaz` | Endpoints dos webservices de autorização da NF-e, por UF. | ligado |
 | `documento.caminho_nfse` | Por qual emissor sai a NFS-e: o nacional, o do município, ou não se sabe. | ligado |
+| `documento.cancelamento_nfse` | O que fica registrado de cada pedido de cancelamento de NFS-e, e quando se pode dizer que a nota está cancelada. | ligado |
 | `documento.chave_acesso` | Chave de acesso da NF-e: montagem, dígito verificador e leitura. | ligado |
 | `documento.cobranca` | Grupo `cobr` da NF-e — fatura e duplicatas da venda a prazo. | ligado |
 | `documento.compra_publica_xml` | Os grupos da NF-e próprios da venda a ente público. | ligado |
@@ -102,6 +104,7 @@ homologado, nem que cobre todos os casos: isso está no documento de cada um e e
 | `documento.evento` | Eventos da NF-e: cancelamento (tpEvento 110111) e carta de correção (tpEvento 110110). | ligado |
 | `documento.evento_cte` | Eventos do CT-e: cancelamento (`tpEvento` 110111, `evCancCTe`), carta de correção (`tpEvento` 110110, `evCCeCTe`), comprovante de entrega (`tpEvento` 110180, `evCECTe`), EPEC (`tpEvento` 110113, `evEPECCTe`), cancelamento do comprovante de entrega (`tpEvento` 110181, `evCancCECTe`), insucesso na entrega (`tpEvento` 110190, `evIECTe`), cancelamento do insucesso na entrega (`tpEvento` 110191, `evCancIECTe`), informações da GTV (`tpEvento` 110170, `evGTV`), prestação do serviço em desacordo (`tpEvento` 610110, `evPrestDesacordo`), seu cancelamento (`tpEvento` 610111, `evCancPrestDesacordo`) e registro multimodal (`tpEvento` 110160, `evRegMultimodal`) — o último dos onze eventos do CT-e v4.00. | ligado |
 | `documento.evento_mdfe` | Eventos do MDF-e: cancelamento (`tpEvento` 110111, `evCancMDFe`), encerramento (`tpEvento` 110112, `evEncMDFe`), inclusão de condutor (`tpEvento` 110114, `evIncCondutorMDFe`), inclusão de DF-e (`tpEvento` 110115, `evIncDFeMDFe`) e confirmação do serviço de transporte (`tpEvento` 110117, `evConfirmaServMDFe`). | ligado |
+| `documento.evento_nfse` | Monta e assina o pedido de cancelamento da NFS-e (`pedRegEvento`, evento `101101`). | ligado |
 | `documento.fatura_de_servico` | Do que o usuário preenche (rótulos, várias linhas) ao que a DPS aceita (códigos, um serviço só). | ligado |
 | `documento.ibs_cbs_xml` | Grupos de IBS/CBS do layout da NF-e (NT 2025.002). | ligado |
 | `documento.identificador_nfse` | Identificadores da NFS-e nacional: o da DPS (45) e o da própria NFS-e (53). | ligado |
@@ -266,6 +269,7 @@ homologado, nem que cobre todos os casos: isso está no documento de cada um e e
 | `autorizacao_sefaz` | Envio de `transmitir`/`consultar` via `NFeAutorizacao4`/`NfeConsultaProtocolo4`. | ligado |
 | `autorizacao_sefaz_cte` | Envio do CT-e à SEFAZ via `CTeRecepcaoSincV4` — autorização **síncrona e unitária**. | ligado |
 | `autorizacao_sefaz_mdfe` | Envio do MDF-e à SEFAZ: **lote e recibo** (`MDFeRecepcao` + `MDFeRetRecepcao`). | ligado |
+| `cancelamento_nfse` | Cancela a NFS-e autorizada de uma `Sales Invoice` e grava cada pedido em `Evento Nfse`. | **sem entrada** |
 | `certificado_a1` | Lê o certificado A1 e o ambiente SEFAZ configurados na `Company`, para alimentar `integracao.transporte_sefaz.TransporteSefaz`. | ligado |
 | `cfop_sugestao` | Sugestão de CFOP em Pedidos de Compra/Venda e Subcontratação. | ligado |
 | `chave_acesso_documento` | Validação do campo `br_chave_acesso` em documentos fiscais. | ligado |
@@ -343,6 +347,7 @@ homologado, nem que cobre todos os casos: isso está no documento de cada um e e
 | `navegador_estoque` | Dados da tela de navegação pelo endereçamento do estoque. | ligado |
 | `nfce_documento` | Venda do caixa → árvore `NFe` modelo 65. Irmão de `nfe_documento`, de quem reusa emitente e itens. | ligado |
 | `nfe_documento` | Mapeia um documento do ERPNext para a árvore da NF-e. | ligado |
+| `nfse_da_fatura` | O que acontece com a NFS-e quando a `Sales Invoice` dela é cancelada ou corrigida. | ligado |
 | `notificacao` | Envio de aviso aos responsáveis fiscais — o mecanismo, sem nenhuma regra de negócio. | ligado |
 | `numeracao_fiscal` | Aloca o próximo número de documento fiscal com segurança sob concorrência. | ligado |
 | `partes_da_nota` | Quem está na nota: leitura do cadastro da outra parte e do endereço, dizendo onde falta o dado. | ligado |

@@ -37,7 +37,9 @@ from erpnext_brasil.tests.test_sefin_nacional import (
 	ID_DPS,
 	REJEICAO,
 	com_evento,
+	com_eventos,
 	com_nota,
+	evento,
 )
 
 try:
@@ -60,7 +62,10 @@ except ImportError:
 
 SENHA = "senha-secreta-do-a1"
 PEDIDO = {
-	"pedRegEvento": {"infPedReg": {"tpAmb": "2", "chNFSe": CHAVE}, "Signature": {"SignatureValue": "x"}}
+	"pedRegEvento": {
+		"infPedReg": {"@Id": f"PRE{CHAVE}101101", "tpAmb": "2", "chNFSe": CHAVE},
+		"Signature": {"SignatureValue": "x"},
+	}
 }
 
 
@@ -215,10 +220,17 @@ class TestContraServidorTls(unittest.TestCase):
 			self.assertEqual(transporte.consultar_dps(ID_DPS), CHAVE)
 			self.responder(201, com_evento())
 			self.assertTrue(transporte.enviar_evento(CHAVE, PEDIDO).registrado)
+			self.responder(200, com_eventos(evento()))
+			self.assertEqual(transporte.consultar_evento(CHAVE, "101101").xml, evento())
 
 		self.assertEqual(
 			[pedido[:2] for pedido in self.servidor.pedidos],
-			[("GET", f"/nfse/{CHAVE}"), ("GET", f"/dps/{ID_DPS}"), ("POST", f"/nfse/{CHAVE}/eventos")],
+			[
+				("GET", f"/nfse/{CHAVE}"),
+				("GET", f"/dps/{ID_DPS}"),
+				("POST", f"/nfse/{CHAVE}/eventos"),
+				("GET", f"/nfse/{CHAVE}/eventos/101101/1"),
+			],
 		)
 
 	def test_queda_depois_do_envio_e_incerta_e_nao_se_repete(self):

@@ -1060,10 +1060,13 @@ Ver [`tributacao-do-item.md`](tributacao-do-item.md).
 
 Ver [`nfse-estado.md`](nfse-estado.md) e [`nfse-fontes.md`](nfse-fontes.md).
 
-- 🔴 **Não emite.** A DPS já é montada (0.248.0) e assinada (0.249.0), há transporte (0.250.0) e o desfecho é gravado
-  (0.251.0); faltam a emissão pela fatura, o cancelamento e a tela (change `nfse-e-modais-de-transporte`).
-- 🟡 **Uma NFS-e recuperada pela consulta entra como Autorizada mesmo se já foi cancelada por fora**: a consulta devolve o
-  XML da nota, e não se confirmou como a Sefin informa o cancelamento. Resolver com a tarefa 4.8.
+- 🔴 **Nunca falou com a Sefin.** A emissão (0.252.0) e o cancelamento (0.253.0) existem e foram provados com a Sefin
+  simulada; faltam a tela (tarefa 4.9) e a homologação, com o certificado do cliente.
+- 🟡 **A NFS-e cancelada por fora continua Autorizada aqui** até alguém pedir o cancelamento dela: só então os eventos são
+  consultados. Não há verificação periódica.
+- 🟡 **Só o cancelamento direto é montado:** não há substituição, nem pedido de análise fiscal, que é o caminho quando o
+  prazo do município acabou.
+- 🟡 **As regras de rejeição do evento (Anexo II) não foram conferidas:** a recusa do município aparece só na resposta.
 - 🟡 **O relatório de notas por situação não lê `Transmissao Nfse`**: ele só mostra os documentos da SEFAZ.
 - 🟡 **Os nomes dos campos do JSON da Sefin vêm de bibliotecas de terceiros**, que coincidem entre si: o Swagger oficial só
   abre com certificado digital. Errados, a nota não seria autorizada, e o desfecho apareceria como recusa ou incerto.
@@ -1083,8 +1086,9 @@ Ver [`nfse-estado.md`](nfse-estado.md) e [`nfse-fontes.md`](nfse-fontes.md).
   (Anexo C) para "local da prestação" (Anexo VII), e o Anexo I v1.02 deixa a data da troca em branco. As duas edições
   estão embarcadas, e falta fonte para decidir qual vale em cada data. Os anexos I e VII também discordam em `050201` e
   `080101`.
-- 🟡 **A NFS-e ainda não tem botão nem cancelamento:** `emitir_nfse` só é chamado por método (tarefas 4.8 e 4.9). Cancelar a
-  fatura no ERPNext **não** cancela a nota autorizada, nem avisa.
+- 🟡 **A NFS-e ainda não tem botão:** `emitir_nfse` e `cancelar_nfse` só são chamados por método (tarefa 4.9).
+- 🟡 **A fatura corrigida leva o número e a chave da NF-e antiga:** o "Corrigir" do Frappe copia até os campos `no_copy`. Na
+  NFS-e isso foi resolvido na 0.253.0; na NF-e, na NFC-e e no CT-e, visto só no código, ainda não testado.
 - 🟡 **A emissão da NFS-e recusa** fatura com itens de serviços diferentes, com retenção de tributos federais, com cobrança
   na tabela de impostos fora do preço, de cliente sem CPF ou CNPJ ou com endereço no exterior.
 - 🟡 **PIS e COFINS próprios não vão na NFS-e:** o grupo é montado pela DPS, mas a fatura não o preenche. Também não há aviso.

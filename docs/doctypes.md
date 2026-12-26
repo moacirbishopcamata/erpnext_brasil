@@ -30,6 +30,11 @@ primeira, e o histórico — que é justamente o que o Fisco pode pedir — desa
 Um registro por envio de DPS da NFS-e nacional. Situações, regras e o motivo de ser separado:
 [nfse-estado.md](nfse-estado.md#o-registro-de-cada-envio). Quem o cria é a emissão da NFS-e pela fatura.
 
+## `Evento Nfse`
+
+Um registro por pedido de cancelamento da NFS-e, ligado à `Transmissao Nfse` da nota. É separado porque o pedido recusado e o
+seguinte precisam ficar os dois: [nfse-estado.md](nfse-estado.md#o-cancelamento).
+
 ## `Transmissao Fiscal`
 
 Primeiro DocType do app. Cada linha é **uma conversa com a SEFAZ**: o que se mandou, o

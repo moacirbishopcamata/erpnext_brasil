@@ -17,8 +17,10 @@ Não importa `frappe`, como os outros transportes: recebe o certificado pronto e
 import socket
 import ssl
 
+from erpnext_brasil.fiscal.documento.evento_nfse import tipo_do_pedido
 from erpnext_brasil.fiscal.documento.porta_nfse import (
 	DesfechoIncerto,
+	EventoRegistrado,
 	NadaEnviado,
 	NfseAutorizada,
 	RespostaDps,
@@ -28,6 +30,7 @@ from erpnext_brasil.fiscal.documento.porta_nfse import (
 from erpnext_brasil.fiscal.documento.sefin_nacional import (
 	corpo_da_dps,
 	corpo_do_evento,
+	ler_consulta_do_evento,
 	ler_consulta_dps,
 	ler_consulta_nfse,
 	ler_resposta_da_dps,
@@ -36,6 +39,7 @@ from erpnext_brasil.fiscal.documento.sefin_nacional import (
 	rota_da_nfse,
 	rota_de_envio,
 	rota_de_eventos,
+	rota_do_evento,
 )
 from erpnext_brasil.fiscal.documento.serializacao import para_xml
 from erpnext_brasil.integracao.assinador_local import carregar_certificado
@@ -127,7 +131,12 @@ class TransporteSefinNacional:
 		rota = rota_de_eventos(self._ambiente, chave)
 		corpo = corpo_do_evento(pedido, para_xml(pedido, declaracao=True), chave, self._ambiente)
 
-		return ler_resposta_do_evento(*self._pedir("POST", rota, corpo), chave)
+		return ler_resposta_do_evento(*self._pedir("POST", rota, corpo), chave, tipo_do_pedido(pedido))
+
+	def consultar_evento(self, chave: str, tipo: str) -> EventoRegistrado | None:
+		rota = rota_do_evento(self._ambiente, chave, tipo)
+
+		return ler_consulta_do_evento(*self._pedir("GET", rota), chave, tipo)
 
 	def _pedir(self, metodo: str, url: str, corpo: dict | None = None) -> tuple[int, bytes]:
 		import requests

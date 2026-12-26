@@ -36,6 +36,12 @@ FALHAS = (NadaEnviado("sem rede"), SefinRecusou("HTTP 403"), DesfechoIncerto("ca
 
 BASE = {"id_dps": ID_DPS, "xml_enviado": "<DPS/>", "mensagem": "x"}
 PROVA = {"chave_acesso": CHAVE, "xml_nfse": "<NFSe/>", "autorizada_em": "2026-12-26 10:00:00"}
+CANCELADA = {
+	"situacao": "Cancelada",
+	**PROVA,
+	"id_evento_cancelamento": "EVT1",
+	"cancelada_em": "2026-12-26 11:00:00",
+}
 
 
 class Sefin:
@@ -164,6 +170,8 @@ class TestRegistro(unittest.TestCase):
 			({"situacao": "Pendente", "dps_assinada": "{}"}, ""),
 			({"situacao": "Autorizada", **PROVA}, "Pendente"),
 			({"situacao": "Autorizada", **PROVA}, "Autorizada"),
+			(CANCELADA, "Autorizada"),
+			(CANCELADA, "Cancelada"),
 			({"situacao": "Rejeitada"}, "Pendente"),
 			({"situacao": "Não Processada"}, "Pendente"),
 		):
@@ -187,6 +195,14 @@ class TestRegistro(unittest.TestCase):
 			({"situacao": "Rejeitada"}, "Autorizada", "já foi registrado"),
 			(autorizada, "Rejeitada", "já foi registrado"),
 			({"situacao": "Pendente", "dps_assinada": "{}"}, "Autorizada", "já foi registrado"),
+			({**CANCELADA, "id_evento_cancelamento": ""}, "Autorizada", "prova"),
+			({**CANCELADA, "cancelada_em": None}, "Autorizada", "prova"),
+			({**CANCELADA, "xml_nfse": ""}, "Autorizada", "prova"),
+			(CANCELADA, "Rejeitada", "não vira"),
+			(CANCELADA, "Pendente", "não vira"),
+			(CANCELADA, "", "não vira"),
+			(autorizada, "Cancelada", "não vira"),
+			({**autorizada, "cancelada_em": "2026-12-26"}, "", "evento de cancelamento"),
 		):
 			with (
 				self.subTest(trecho, situacao=campos["situacao"]),

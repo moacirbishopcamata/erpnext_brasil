@@ -11,7 +11,7 @@ A ordem é a garantia: gravar como Pendente, `commit`, travar de novo, enviar, g
 Homologação e produção não se misturam: a nota da Produção Restrita não tem valor fiscal, e devolvê-la como se fosse a
 nota da venda seria mentira.
 
-Quem chama é `emissao_nfse.py`.
+Quem chama é `emissao_nfse.py`. O cancelamento, que muda a Autorizada para Cancelada, é de `cancelamento_nfse.py`.
 """
 
 from collections.abc import Callable
@@ -34,7 +34,7 @@ from erpnext_brasil.integracao.configuracao_fiscal import no_fuso_do_site
 from erpnext_brasil.integracao.registro_de_transmissao import AMBIENTE_POR_CHAVE
 from erpnext_brasil.integracao.tentativa_fiscal import conferir_que_ainda_e_minha, travar_documento
 
-__all__ = ["TP_AMB", "emitir_dps_uma_vez"]
+__all__ = ["TP_AMB", "emitir_dps_uma_vez", "registro_da_nota"]
 
 DOCTYPE = "Transmissao Nfse"
 
@@ -53,12 +53,12 @@ def emitir_dps_uma_vez(
 	já está autorizada; `montar` também não é chamado enquanto houver um envio sem desfecho.
 	"""
 	while True:
-		autorizada = _registro(doc, ambiente, SITUACAO_AUTORIZADA)
+		autorizada = registro_da_nota(doc, ambiente, SITUACAO_AUTORIZADA)
 
 		if autorizada:
 			return autorizada
 
-		pendente = _registro(doc, ambiente, SITUACAO_PENDENTE)
+		pendente = registro_da_nota(doc, ambiente, SITUACAO_PENDENTE)
 
 		if not pendente:
 			break
@@ -82,7 +82,8 @@ def emitir_dps_uma_vez(
 	return registro
 
 
-def _registro(doc, ambiente: str, situacao: str):
+def registro_da_nota(doc, ambiente: str, situacao: str):
+	"""O registro deste documento nesta situação, ou `None`. Cada ambiente tem a sua nota."""
 	nome = frappe.db.get_value(
 		DOCTYPE,
 		{

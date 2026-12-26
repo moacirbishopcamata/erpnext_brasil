@@ -22,6 +22,8 @@
   "coluna_resultado",
   "chave_acesso",
   "autorizada_em",
+  "cancelada_em",
+  "id_evento_cancelamento",
   "secao_xml",
   "xml_enviado",
   "xml_nfse",
@@ -102,7 +104,7 @@
    "in_list_view": 1,
    "in_standard_filter": 1,
    "reqd": 1,
-   "options": "Pendente\nAutorizada\nRejeitada\nNão Processada",
+   "options": "Pendente\nAutorizada\nRejeitada\nNão Processada\nCancelada",
    "description": "Pendente: não se sabe se a nota existe. Não Processada: a Sefin não chegou a avaliar a DPS."
   },
   {
@@ -135,6 +137,19 @@
    "fieldtype": "Datetime",
    "label": "Autorizada em",
    "description": "Data de processamento que consta na NFS-e."
+  },
+  {
+   "fieldname": "cancelada_em",
+   "fieldtype": "Datetime",
+   "label": "Cancelada em",
+   "description": "Data em que a Sefin registrou o evento que cancela a nota."
+  },
+  {
+   "fieldname": "id_evento_cancelamento",
+   "fieldtype": "Data",
+   "label": "Evento de cancelamento",
+   "length": 62,
+   "description": "Identificador do evento, que é a prova do cancelamento. O XML está em Evento Nfse."
   },
   {
    "collapsible": 1,
@@ -170,7 +185,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-26 12:00:00.000000",
+ "modified": "2026-12-26 18:00:00.000000",
  "modified_by": "Administrator",
  "module": "Registros Fiscais",
  "name": "Transmissao Nfse",

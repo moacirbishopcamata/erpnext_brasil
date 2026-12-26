@@ -33,10 +33,13 @@ def nfse(chave=CHAVE, dps=None, processada_em="2026-12-26T10:31:00-04:00"):
 	)
 
 
-def evento(chave=CHAVE):
+def evento(chave=CHAVE, tipo="101101", data="<dhProc>2026-12-26T15:01:00-04:00</dhProc>", identificador=None):
+	identificador = f"EVT{chave}{tipo}001" if identificador is None else identificador
+
 	return (
-		f'<evento xmlns="{NAMESPACE_NFSE}" versao="1.02"><infEvento Id="EVT1"><pedRegEvento versao="1.02">'
-		f"<infPedReg><chNFSe>{chave}</chNFSe></infPedReg></pedRegEvento></infEvento></evento>"
+		f'<evento xmlns="{NAMESPACE_NFSE}" versao="1.02"><infEvento Id="{identificador}">{data}'
+		f'<pedRegEvento versao="1.02"><infPedReg><chNFSe>{chave}</chNFSe><e{tipo}/></infPedReg></pedRegEvento>'
+		"</infEvento></evento>"
 	)
 
 
@@ -48,6 +51,16 @@ def com_evento(xml=None):
 	return json.dumps({"eventoXmlGZipB64": sefin.compactar(xml or evento())}).encode()
 
 
+def com_eventos(*xmls, camadas=2):
+	"""A consulta: uma lista, com o GZip em Base64 codificado em Base64 outra vez."""
+	textos = [sefin.compactar(xml) for xml in xmls]
+
+	if camadas == 2:
+		textos = [base64.b64encode(texto.encode()).decode() for texto in textos]
+
+	return json.dumps({"eventos": [{"arquivoXml": texto} for texto in textos]}).encode()
+
+
 class TestRotas(unittest.TestCase):
 	def test_enderecos_oficiais_do_leiaute_1_02(self):
 		self.assertEqual(sefin.rota_de_envio("1"), "https://sefin.nfse.gov.br/v2/nfse")
@@ -57,6 +70,9 @@ class TestRotas(unittest.TestCase):
 		self.assertEqual(sefin.rota_da_nfse("2", CHAVE), f"{producao_restrita}/nfse/{CHAVE}")
 		self.assertEqual(sefin.rota_da_dps("2", ID_DPS), f"{producao_restrita}/dps/{ID_DPS}")
 		self.assertEqual(sefin.rota_de_eventos("2", CHAVE), f"{producao_restrita}/nfse/{CHAVE}/eventos")
+		self.assertEqual(
+			sefin.rota_do_evento("2", CHAVE, "101101"), f"{producao_restrita}/nfse/{CHAVE}/eventos/101101/1"
+		)
 
 	def test_o_que_mudaria_a_rota_e_recusado(self):
 		for montar in (
@@ -65,6 +81,7 @@ class TestRotas(unittest.TestCase):
 			lambda: sefin.rota_da_nfse("2", ""),
 			lambda: sefin.rota_da_dps("2", ID_DPS + "?x=1"),
 			lambda: sefin.rota_da_dps("2", None),
+			lambda: sefin.rota_do_evento("2", CHAVE, "101101/1"),
 		):
 			with self.assertRaises(NadaEnviado):
 				montar()
@@ -207,21 +224,67 @@ class TestRespostaDaDps(unittest.TestCase):
 
 class TestRespostaDoEvento(unittest.TestCase):
 	def test_registrado(self):
-		resposta = sefin.ler_resposta_do_evento(201, com_evento(), CHAVE)
+		resposta = sefin.ler_resposta_do_evento(201, com_evento(), CHAVE, "101101")
 
 		self.assertTrue(resposta.registrado)
-		self.assertEqual(resposta.xml, evento())
+		self.assertEqual(resposta.evento.xml, evento())
+		self.assertEqual(resposta.evento.identificador, f"EVT{CHAVE}101101001")
+		self.assertEqual(
+			resposta.evento.registrado_em, datetime(2026, 12, 26, 15, 1, tzinfo=timezone(timedelta(hours=-4)))
+		)
 
 	def test_recusado(self):
-		resposta = sefin.ler_resposta_do_evento(400, json.dumps(REJEICAO).encode(), CHAVE)
+		resposta = sefin.ler_resposta_do_evento(400, json.dumps(REJEICAO).encode(), CHAVE, "101101")
 
 		self.assertFalse(resposta.registrado)
 		self.assertEqual(resposta.erros[0].codigo, "E0037")
 
 	def test_incerto(self):
-		for status, corpo in ((201, com_evento(evento(OUTRA_CHAVE))), (201, com_evento(nfse())), (503, b"")):
-			with self.subTest(status=status), self.assertRaises(DesfechoIncerto):
-				sefin.ler_resposta_do_evento(status, corpo, CHAVE)
+		for status, corpo in (*((201, com_evento(xml)) for xml in NAO_E_O_EVENTO), (503, b"")):
+			with self.subTest(corpo=corpo[-20:]), self.assertRaises(DesfechoIncerto):
+				sefin.ler_resposta_do_evento(status, corpo, CHAVE, "101101")
+
+
+NAO_E_O_EVENTO = (
+	evento(OUTRA_CHAVE),
+	# Um pedido de análise fiscal não cancela a nota.
+	evento(tipo="101103"),
+	evento(data=""),
+	evento(identificador=""),
+	nfse(),
+)
+
+
+class TestConsultaDoEvento(unittest.TestCase):
+	def ler(self, status, corpo):
+		return sefin.ler_consulta_do_evento(status, corpo, CHAVE, "101101")
+
+	def test_achado_com_uma_ou_duas_camadas_de_base64(self):
+		for camadas in (1, 2):
+			with self.subTest(camadas=camadas):
+				self.assertEqual(self.ler(200, com_eventos(evento(), camadas=camadas)).xml, evento())
+
+	def test_nao_achado(self):
+		self.assertIsNone(self.ler(404, b"{}"))
+		self.assertIsNone(self.ler(200, com_eventos()))
+
+	def test_o_que_nao_prova_nada_e_incerto(self):
+		for status, corpo in (
+			*((200, com_eventos(xml)) for xml in NAO_E_O_EVENTO),
+			(200, b"{}"),
+			(200, b"<html></html>"),
+			(200, b'{"eventos": ["x"]}'),
+			(200, b'{"eventos": [{}]}'),
+			(200, b'{"eventos": [{"arquivoXml": "%%"}]}'),
+			(200, b'{"eventos": [{"arquivoXml": "eHh4"}]}'),
+			(503, b""),
+		):
+			with self.subTest(status=status, corpo=corpo[-30:]), self.assertRaises(DesfechoIncerto):
+				self.ler(status, corpo)
+
+	def test_404_sem_json_e_endereco_errado(self):
+		with self.assertRaises(SefinRecusou):
+			self.ler(404, b"<html></html>")
 
 
 class TestConsultas(unittest.TestCase):
