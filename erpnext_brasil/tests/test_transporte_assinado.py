@@ -16,11 +16,18 @@ from decimal import Decimal
 
 from erpnext_brasil.fiscal import cte_aquaviario, mdfe_aquaviario
 from erpnext_brasil.fiscal.cte import NAMESPACE_CTE, assinar_cte
+from erpnext_brasil.fiscal.cte_ferroviario import FerroviarioCte
 from erpnext_brasil.fiscal.cte_montagem import DadosCte, QuantidadeCarga, montar_cte_de_dados
 from erpnext_brasil.fiscal.documento.serializacao import para_xml
 from erpnext_brasil.fiscal.mdfe import NAMESPACE_MDFE, assinar_mdfe
 from erpnext_brasil.fiscal.mdfe_montagem import DadosMdfe, montar_mdfe_de_dados
-from erpnext_brasil.tests import _xsd_modais, test_cte_montagem, test_mdfe_montagem, test_modal_aereo
+from erpnext_brasil.tests import (
+	_xsd_modais,
+	test_cte_montagem,
+	test_mdfe_montagem,
+	test_modal_aereo,
+	test_modal_ferroviario,
+)
 from erpnext_brasil.tests.test_assinador_local import TEM_DEPENDENCIAS, _gerar_pfx
 from erpnext_brasil.tests.test_dps_assinatura import conferir
 
@@ -111,6 +118,22 @@ CASOS = {
 		"aereo",
 		"cteModalAereo_v4.00.xsd",
 	),
+	"CT-e ferroviário": Caso(
+		_cte(modal="04", rntrc="", ferroviario=test_modal_ferroviario.PROPRIO),
+		"04",
+		"ferrov",
+		"cteModalFerroviario_v4.00.xsd",
+	),
+	"CT-e ferroviário, tráfego mútuo": Caso(
+		_cte(
+			modal="04",
+			rntrc="",
+			ferroviario=FerroviarioCte("1", "F123", test_modal_ferroviario.MUTUO),
+		),
+		"04",
+		"ferrov",
+		"cteModalFerroviario_v4.00.xsd",
+	),
 	"MDF-e rodoviário": Caso(_mdfe(), "1", "rodo", "mdfeModalRodoviario_v3.00.xsd"),
 	"MDF-e aquaviário": Caso(
 		_mdfe(modal="3", aquaviario=AQUAVIARIO_MDFE, **SEM_CAMINHAO),
@@ -123,6 +146,12 @@ CASOS = {
 		"2",
 		"aereo",
 		"mdfeModalAereo_v3.00.xsd",
+	),
+	"MDF-e ferroviário": Caso(
+		_mdfe(modal="4", ferroviario=test_modal_ferroviario.do_mdfe(), **SEM_CAMINHAO),
+		"4",
+		"ferrov",
+		"mdfeModalFerroviario_v3.00.xsd",
 	),
 }
 

@@ -26,7 +26,7 @@ Cada recusa é um `MdfeInvalido` cujo `campo` e mensagem **nomeiam o dado faltan
 - emitente com CPF: a chave de acesso leva **CNPJ** (posições 7-20), então um MDF-e de
   transportador autônomo pessoa física não pode ser numerado por este caminho;
 - data de emissão sem fuso — o XSD recusa `dhEmi` sem deslocamento;
-- modal sem montagem (ferroviário) e dados de um modal informados para outro.
+- modal desconhecido e dados de um modal informados para outro.
 
 Escolhas que não vêm do XSD, e por isso ficam declaradas
 --------------------------------------------------------
@@ -54,6 +54,7 @@ from erpnext_brasil.fiscal.mdfe import (
 	EMITENTE_TRANSPORTADOR_CARGA_PROPRIA,
 	MODAL_AEREO,
 	MODAL_AQUAVIARIO,
+	MODAL_FERROVIARIO,
 	MODAL_RODOVIARIO,
 	UNIDADE_PESO_KG,
 	Emitente,
@@ -71,6 +72,7 @@ from erpnext_brasil.fiscal.mdfe import (
 )
 from erpnext_brasil.fiscal.mdfe_aereo import AereoMdfe, montar_aereo
 from erpnext_brasil.fiscal.mdfe_aquaviario import AquaviarioMdfe, montar_aquav
+from erpnext_brasil.fiscal.mdfe_ferroviario import FerroviarioMdfe, montar_ferrov
 from erpnext_brasil.fiscal.mdfe_rodoviario import MdfeRodoviarioInvalido, Veiculo, montar_rodo
 from erpnext_brasil.fiscal.modal_comum import GrupoDeModal, ModalInvalido
 
@@ -118,6 +120,8 @@ class DadosMdfe:
 	"""Modal aquaviário: embarcação e viagem. Só com `modal` aquaviário."""
 	aereo: AereoMdfe | None = None
 	"""Modal aéreo: aeronave e voo. Só com `modal` aéreo."""
+	ferroviario: FerroviarioMdfe | None = None
+	"""Modal ferroviário: trem e vagões. Só com `modal` ferroviário."""
 
 
 GRUPOS_DE_MODAL = {
@@ -131,12 +135,15 @@ GRUPOS_DE_MODAL = {
 		montar_aquav,
 		"os dados da embarcação e da viagem (IRIN, tipo e nome da embarcação, número da viagem e portos)",
 	),
+	MODAL_FERROVIARIO: GrupoDeModal(
+		"ferroviário", "ferroviario", "ferrov", montar_ferrov, "os dados do trem e dos vagões"
+	),
 }
 MODAIS_IMPLEMENTADOS = {
 	MODAL_RODOVIARIO: "rodoviário",
 	**{codigo: grupo.nome for codigo, grupo in GRUPOS_DE_MODAL.items()},
 }
-"""Modais do MDF-e com montagem pronta. O ferroviário segue recusado, e o leiaute não tem dutoviário."""
+"""Os quatro modais do leiaute do MDF-e, que não tem dutoviário nem multimodal."""
 
 
 def _exigir_endereco(emitente: Emitente) -> None:

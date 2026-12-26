@@ -56,7 +56,7 @@ Cada modal é um elemento raiz próprio (`aquav`, `aereo`, `ferrov`) que entra d
 | `trafMut` | não (pelo leiaute) | `respFat` (`1` origem, `2` destino), `ferrEmi` (`1`/`2`), `vFrete` (`TDec_1302`), `chCTeFerroOrigem` (chave de 44, opcional), `ferroEnv` 0..n com `CNPJ` (zeros se a ferrovia não tem CNPJ), `cInt`, `IE`, `xNome` e `enderFerro` (`TEnderFer`: logradouro, número, complemento, bairro, `cMun`, `xMun`, `CEP`, `UF`) |
 | `fluxo` | sim | texto, 1 a 10, número identificador do contrato com o cliente |
 
-A obrigatoriedade condicional de `trafMut` quando `tpTraf = 1` (tráfego mútuo) **não está no XSD**: é regra de validação do MOC, que ainda não foi lido. Não codificar a condição sem a fonte.
+A obrigatoriedade condicional de `trafMut` quando `tpTraf = 1` (tráfego mútuo) **não está no XSD**: é regra de validação do MOC. As regras G029 a G032 (rejeições 582, 583, 584 e 842) foram lidas em 2026-12-26 na transcrição de `buscadorncm.com.br/cte/rejeicoes`, fonte **secundária**; o manual oficial não foi lido. Estão em `fiscal/cte_ferroviario.py`.
 
 ## MDF-e 3.00b
 
@@ -112,6 +112,19 @@ e RNTRC do rodoviário não se misturam.
   com o motivo, e a tela não os oferece.
 - **Artigos perigosos**: a tabela não substitui a declaração do expedidor nem os outros documentos exigidos.
 
+## De onde vêm os dados do ferroviário (0.262.0)
+
+A seção "Transporte ferroviário" segue o mesmo molde (`setup/campos_ferroviario.py`, `integracao/modal_ferroviario.py`).
+
+- **Tráfego mútuo**: os campos só aparecem, e só são lidos, com esse tipo de tráfego. A ferrovia de origem que fatura também
+  emite; quando a de destino fatura, a chave do CT-e da origem é obrigatória.
+- **Ferrovias envolvidas**: nome, CNPJ, inscrição estadual e endereço vêm do `Supplier`. Ferrovia sem CNPJ vai com zeros, só
+  quando marcada na linha.
+- **Vagões**: a tabela traz só os carregados, e `qVag` é o tamanho dela. É leitura do projeto da documentação do XSD. Pesos em
+  toneladas; abaixo de 1, o MDF-e aceita 2 casas.
+- **Liberação do trem**: sai com o fuso do site, que tem de ser de hora cheia. O fuso padrão do Frappe (`Asia/Kolkata`) é
+  recusado.
+
 ## Conformidade ao esquema
 
 `python -X utf8 scripts/conferir_transporte_no_xsd.py` monta, assina com um certificado autoassinado e valida o **documento
@@ -124,6 +137,7 @@ pacote `PL_CTe_400_RTC` e o MDF-e no `PL_MDFe_300b`, do mesmo espelho.
 | 2026-12-26 | rodoviário | válido | válido |
 | 2026-12-26 | aquaviário | válido, com e sem AFRMM | válido |
 | 2026-12-26 | aéreo | válido, com dimensões e só com cubagem | válido |
+| 2026-12-26 | ferroviário | válido, com tráfego próprio e mútuo | válido |
 
 O certificado autoassinado prova o mecanismo da assinatura. A aceitação pela SEFAZ exige certificado A1 e homologação.
 

@@ -56,6 +56,7 @@ from erpnext_brasil.fiscal.codigos_de_erro import (
 from erpnext_brasil.fiscal.cte import (
 	MODAL_AEREO,
 	MODAL_AQUAVIARIO,
+	MODAL_FERROVIARIO,
 	MODAL_RODOVIARIO,
 	TIPO_SERVICO_REDESPACHO_INTERMEDIARIO,
 	TIPO_SERVICO_VINCULADO_MULTIMODAL,
@@ -72,6 +73,7 @@ from erpnext_brasil.fiscal.cte import (
 )
 from erpnext_brasil.fiscal.cte_aereo import AereoCte, montar_aereo
 from erpnext_brasil.fiscal.cte_aquaviario import AquaviarioCte, montar_aquav
+from erpnext_brasil.fiscal.cte_ferroviario import FerroviarioCte, montar_ferrov
 from erpnext_brasil.fiscal.cte_ibs_cbs import IbsCbsCte, grupos_de_ibs_cbs, regime_no_emitente
 from erpnext_brasil.fiscal.cte_rodoviario import RntrcInvalido, montar_rodo
 from erpnext_brasil.fiscal.documento.chave_acesso import montar_chave
@@ -197,6 +199,8 @@ class DadosCte:
 	"""Dado do modal aquaviário; só com `modal` aquaviário."""
 	aereo: AereoCte | None = None
 	"""Dado do modal aéreo; só com `modal` aéreo."""
+	ferroviario: FerroviarioCte | None = None
+	"""Dado do modal ferroviário; só com `modal` ferroviário."""
 
 
 GRUPOS_DE_MODAL = {
@@ -210,12 +214,15 @@ GRUPOS_DE_MODAL = {
 		montar_aquav,
 		"os dados do modal (navio, IRIN, direção e AFRMM)",
 	),
+	MODAL_FERROVIARIO: GrupoDeModal(
+		"ferroviário", "ferroviario", "ferrov", montar_ferrov, "os dados do modal (tipo de tráfego e fluxo)"
+	),
 }
 MODAIS_IMPLEMENTADOS = {
 	MODAL_RODOVIARIO: "rodoviário",
 	**{codigo: grupo.nome for codigo, grupo in GRUPOS_DE_MODAL.items()},
 }
-"""Modais com montagem pronta. Ferroviário, dutoviário e multimodal seguem recusados."""
+"""Modais com montagem pronta. Dutoviário e multimodal seguem recusados."""
 
 
 def _dinheiro(valor: Decimal) -> str:
@@ -506,7 +513,7 @@ def _recusa_do_modal(erro: ModalInvalido) -> CteInvalido:
 
 
 def _grupo_do_modal(dados: DadosCte) -> dict:
-	"""O conteúdo de `infModal`, sem o atributo `versaoModal`: `{"rodo": ...}`, `{"aquav": ...}` ou `{"aereo": ...}`."""
+	"""O conteúdo de `infModal`, sem o atributo `versaoModal`: `{"rodo": ...}`, `{"aquav": ...}` e assim por diante."""
 	if dados.modal == MODAL_RODOVIARIO:
 		try:
 			return {"rodo": montar_rodo(dados.rntrc)}

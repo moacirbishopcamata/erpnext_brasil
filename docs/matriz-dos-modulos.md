@@ -7,11 +7,11 @@ homologado, nem que cobre todos os casos: isso está no documento de cada um e e
 
 | Pacote | Módulos | Ligados | Sem entrada |
 |---|---|---|---|
-| `fiscal/` | 120 | 116 | 4 |
+| `fiscal/` | 122 | 118 | 4 |
 | `contabil/` | 46 | 23 | 23 |
 | `folha/` | 25 | 23 | 2 |
-| `integracao/` | 125 | 123 | 2 |
-| `setup/` | 17 | 16 | 1 |
+| `integracao/` | 126 | 124 | 2 |
+| `setup/` | 18 | 17 | 1 |
 
 ## Sem entrada
 
@@ -74,6 +74,7 @@ homologado, nem que cobre todos os casos: isso está no documento de cada um e e
 | `cte` | CT-e (Conhecimento de Transporte Eletrônico, modelo 57): montagem de grupos do XML. | ligado |
 | `cte_aereo` | CT-e: modal aéreo (`infModal/aereo`), com previsão de entrega, natureza da carga, tarifa e artigos perigosos. | ligado |
 | `cte_aquaviario` | CT-e: modal aquaviário (`infModal/aquav`) — navio, balsas, AFRMM e contêineres. | ligado |
+| `cte_ferroviario` | CT-e: modal ferroviário (`infModal/ferrov`), com o tipo de tráfego, o fluxo e o tráfego mútuo. | ligado |
 | `cte_ibs_cbs` | IBS e CBS no CT-e: o grupo `imp/IBSCBS`, o total `imp/vTotDFe` e o `emit/tpRegimeIBSCBS`. | ligado |
 | `cte_montagem` | CT-e: a árvore `CTe` completa a partir de dados já extraídos — sem `frappe`. | ligado |
 | `cte_rodoviario` | CT-e: modal rodoviário (`infModal/rodo`) — RNTRC e ordens de coleta. | ligado |
@@ -158,6 +159,7 @@ homologado, nem que cobre todos os casos: isso está no documento de cada um e e
 | `mdfe` | MDF-e (Manifesto Eletrônico de Documentos Fiscais, modelo 58): montagem de grupos do XML. | ligado |
 | `mdfe_aereo` | MDF-e: modal aéreo (`infModal/aereo`), com a aeronave, o voo e os aeródromos. | ligado |
 | `mdfe_aquaviario` | MDF-e: modal aquaviário (`infModal/aquav`) — embarcação, viagem, portos e comboio. | ligado |
+| `mdfe_ferroviario` | MDF-e: modal ferroviário (`infModal/ferrov`), com o trem e os vagões carregados. | ligado |
 | `mdfe_montagem` | MDF-e: a árvore `MDFe` completa a partir de dados já extraídos — sem `frappe`. | ligado |
 | `mdfe_rodoviario` | MDF-e: modal rodoviário (`infModal/rodo`) — veículo e motorista. | ligado |
 | `modal_comum` | Validações dos tipos simples do XSD que os grupos de modal do CT-e e do MDF-e compartilham. | ligado |
@@ -346,6 +348,7 @@ homologado, nem que cobre todos os casos: isso está no documento de cada um e e
 | `modais` | Qual leitor traz os dados de cada modal. O rodoviário não está aqui: os dados dele são do CT-e e do MDF-e em si. | ligado |
 | `modal_aereo` | Lê os dados do transporte aéreo: da `Sales Invoice`, para o CT-e, e do `Shipment`, para o MDF-e. | ligado |
 | `modal_aquaviario` | Lê os dados do transporte aquaviário: da `Sales Invoice`, para o CT-e, e do `Shipment`, para o MDF-e. | ligado |
+| `modal_ferroviario` | Lê os dados do transporte ferroviário: da `Sales Invoice`, para o CT-e, e do `Shipment`, para o MDF-e. | ligado |
 | `montagem_lote_esocial` | Monta, assina e grava um `Lote eSocial`. São os pontos de entrada das telas. | ligado |
 | `natureza_sugestao` | Sugestão da natureza da operação a partir do CFOP já determinado. | ligado |
 | `navegador_estoque` | Dados da tela de navegação pelo endereçamento do estoque. | ligado |
@@ -396,6 +399,7 @@ homologado, nem que cobre todos os casos: isso está no documento de cada um e e
 | `campos_documento` | Campos fiscais nas linhas de item, na tabela de impostos e no cabeçalho. | ligado |
 | `campos_ente_publico` | Campos de ente público: classificação no cadastro, destaque nas telas, empenho e retenção. | ligado |
 | `campos_estoque` | Campos que a baixa de estoque precisa para dizer se houve perda — e qual. | ligado |
+| `campos_ferroviario` | Campos do transporte ferroviário: na `Sales Invoice`, para o CT-e, e no `Shipment`, para o MDF-e. | ligado |
 | `campos_folha` | Campos que o eSocial exige e o ERPNext/hrms não têm. | ligado |
 | `campos_modal` | O que os campos dos modais têm em comum: a escolha do modal no `Shipment` e a forma de cada seção. | ligado |
 | `campos_nfse` | Os campos que a NFS-e lê: do serviço (`Item`), do prestador (`Company`) e da operação (`Sales Invoice`). | ligado |

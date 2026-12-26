@@ -3,7 +3,7 @@
 
 """O que os campos dos modais têm em comum: a escolha do modal no `Shipment` e a forma de cada seção."""
 
-from erpnext_brasil.fiscal.mdfe import MODAL_AEREO, MODAL_AQUAVIARIO, MODAL_RODOVIARIO
+from erpnext_brasil.fiscal.mdfe import MODAL_AEREO, MODAL_AQUAVIARIO, MODAL_FERROVIARIO, MODAL_RODOVIARIO
 
 __all__ = [
 	"MODAL_MDFE_POR_ROTULO",
@@ -20,8 +20,9 @@ MODAL_MDFE_POR_ROTULO = {
 	"Rodoviário": MODAL_RODOVIARIO,
 	"Aéreo": MODAL_AEREO,
 	"Aquaviário": MODAL_AQUAVIARIO,
+	"Ferroviário": MODAL_FERROVIARIO,
 }
-"""Só os modais com montagem pronta. Os códigos não são os do CT-e."""
+"""Os códigos não são os do CT-e."""
 
 SO_NO_RODOVIARIO = "eval:!doc.br_modal_mdfe||doc.br_modal_mdfe=='Rodoviário'"
 """O embarque salvo antes de o campo existir tem o modal vazio, e é rodoviário."""

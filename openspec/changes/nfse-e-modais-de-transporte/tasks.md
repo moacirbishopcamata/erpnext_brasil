@@ -54,7 +54,7 @@
 ## 8. CT-e e MDF-e: aéreo e ferroviário
 
 - [x] 8.1 (feito em 2026-12-26: `fiscal/cte_aereo.py`, `fiscal/mdfe_aereo.py`, `setup/campos_aereo.py`, `integracao/modal_aereo.py`; `migrate` e 5 testes de bench em PostgreSQL e MariaDB; conformidade em `docs/cte-modais.md`) Repetir 7.1 a 7.5 para o modal aéreo (CT-e e MDF-e) — verificar com a mesma bateria de testes e o registro de conformidade.
-- [ ] 8.2 Repetir 7.1 a 7.5 para o modal ferroviário (CT-e e MDF-e) — verificar com a mesma bateria de testes e o registro de conformidade.
+- [x] 8.2 (feito em 2026-12-26: `fiscal/cte_ferroviario.py`, `fiscal/mdfe_ferroviario.py`, `setup/campos_ferroviario.py`, `integracao/modal_ferroviario.py`; `migrate` e 6 testes de bench em PostgreSQL e MariaDB; conformidade em `docs/cte-modais.md`) Repetir 7.1 a 7.5 para o modal ferroviário (CT-e e MDF-e) — verificar com a mesma bateria de testes e o registro de conformidade.
 
 ## 9. Fechamento
 

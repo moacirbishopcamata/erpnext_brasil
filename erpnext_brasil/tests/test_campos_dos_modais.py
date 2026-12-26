@@ -9,11 +9,11 @@ import re
 import unittest
 from pathlib import Path
 
-from erpnext_brasil.fiscal import cte_aereo, cte_aquaviario
+from erpnext_brasil.fiscal import cte_aereo, cte_aquaviario, cte_ferroviario
 from erpnext_brasil.fiscal.cte_montagem import GRUPOS_DE_MODAL as NO_CTE
 from erpnext_brasil.fiscal.mdfe_montagem import GRUPOS_DE_MODAL as NO_MDFE
 from erpnext_brasil.fiscal.mdfe_montagem import MODAIS_IMPLEMENTADOS
-from erpnext_brasil.setup import campos_aereo, campos_aquaviario
+from erpnext_brasil.setup import campos_aereo, campos_aquaviario, campos_ferroviario
 from erpnext_brasil.setup.campos import todos_os_campos
 from erpnext_brasil.setup.campos_documento import MODAL_CTE_POR_ROTULO
 from erpnext_brasil.setup.campos_modal import MODAL_MDFE_POR_ROTULO
@@ -23,9 +23,11 @@ CAMPOS = {
 	doctype: {campo["fieldname"]: campo for campo in todos_os_campos()[doctype]}
 	for doctype in ("Sales Invoice", "Shipment")
 }
-MODAIS = {"aquaviario": campos_aquaviario, "aereo": campos_aereo}
+MODAIS = {"aquaviario": campos_aquaviario, "aereo": campos_aereo, "ferroviario": campos_ferroviario}
 SELETOR = {"Sales Invoice": "br_modal_cte", "Shipment": "br_modal_mdfe"}
 RODOVIARIOS = ("br_placa_mdfe", "br_tara_mdfe", "br_condutor_cpf_mdfe", "br_capacidade_reboque_mdfe")
+LIDOS_DO_FORNECEDOR = {"br_inscricao_estadual"}
+"""Da ferrovia envolvida, que é um `Supplier`, e não da fatura."""
 EXIGIDOS = {
 	("aquaviario", "Sales Invoice"): {"br_irin", "br_embarcacao", "br_direcao_navegacao"},
 	("aquaviario", "Shipment"): {
@@ -46,6 +48,18 @@ EXIGIDOS = {
 		"br_aerodromo_embarque",
 		"br_aerodromo_destino",
 	},
+	("ferroviario", "Sales Invoice"): {
+		"br_tipo_trafego",
+		"br_fluxo_ferroviario",
+		"br_responsavel_faturamento",
+		"br_ferrovia_emitente",
+	},
+	("ferroviario", "Shipment"): {
+		"br_prefixo_trem",
+		"br_estacao_origem",
+		"br_estacao_destino",
+		"br_vagoes",
+	},
 }
 
 
@@ -56,17 +70,22 @@ def _rotulo(modal: str) -> str:
 
 
 def _lidos(modal: str, documento: str) -> set[str]:
-	"""Os `br_*` que a leitura do documento e as auxiliares dela leem."""
+	"""Os `br_*` do documento que a leitura e as funções que ela chama leem."""
 	arvore = ast.parse((RAIZ / "integracao" / f"modal_{modal}.py").read_text(encoding="utf-8"))
-	outra = f"{modal}_do_{'mdfe' if documento == 'cte' else 'cte'}"
+	funcoes = {no.name: no for no in arvore.body if isinstance(no, ast.FunctionDef)}
+	lidos, vistas, pendentes = set(), set(), [f"{modal}_do_{documento}"]
 
-	return {
-		no.value
-		for corpo in arvore.body
-		if isinstance(corpo, ast.FunctionDef) and corpo.name != outra
-		for no in ast.walk(corpo)
-		if isinstance(no, ast.Constant) and re.fullmatch(r"br_[a-z_]+", str(no.value))
-	}
+	while pendentes:
+		nome = pendentes.pop()
+		vistas.add(nome)
+
+		for no in ast.walk(funcoes[nome]):
+			if isinstance(no, ast.Constant) and re.fullmatch(r"br_[a-z_]+", str(no.value)):
+				lidos.add(no.value)
+			elif isinstance(no, ast.Name) and no.id in funcoes and no.id not in vistas:
+				pendentes.append(no.id)
+
+	return lidos - LIDOS_DO_FORNECEDOR
 
 
 def _opcoes(doctype: str, campo: str) -> list[str]:
@@ -141,6 +160,8 @@ class TestCamposDosModais(unittest.TestCase):
 			(campos_aereo.CLASSE_POR_ROTULO, cte_aereo.CLASSES_DE_TARIFA),
 			(campos_aereo.MANUSEIO_POR_ROTULO, cte_aereo.MANUSEIOS),
 			(campos_aereo.UNIDADE_PERIGOSA_POR_ROTULO, cte_aereo.UNIDADES_DO_ARTIGO_PERIGOSO),
+			(campos_ferroviario.TRAFEGO_POR_ROTULO, cte_ferroviario.TIPOS_DE_TRAFEGO),
+			(campos_ferroviario.FERROVIA_POR_ROTULO, cte_ferroviario.FERROVIAS),
 		):
 			self.assertEqual(sorted(por_rotulo.values()), sorted(codigos))
 

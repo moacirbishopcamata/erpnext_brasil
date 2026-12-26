@@ -931,6 +931,11 @@ certo por estado. `cte_extracao` e `mapeamento_cte` deixaram de ser órfãos na 
   autorização anexa (09) e outro (99) exigem detalhe em `compl/xObs`, que o CT-e do app não leva. São recusados com o motivo.
 - 🟡 **Aéreo: aeródromos não conferidos.** O app confere só o formato IATA ou OACI. Peso e cubagem não vão juntos, porque a fatura
   tem uma só quantidade de carga.
+- 🟡 **Ferroviário: tráfego mútuo por fonte secundária** (2026-12-26). As regras G029 a G032 vêm de transcrição do MOC, não do manual
+  oficial. A chave do CT-e de origem é conferida por formato, modelo e dígito, sem consulta à SEFAZ. As siglas das estações não
+  são conferidas com tabela nenhuma.
+- 🟡 **Aquaviário: chave alfanumérica nos contêineres.** `cte_aquaviario.py` ainda recusa a chave de NF-e com CNPJ alfanumérico, que o
+  pacote `PL_CTe_400_RTC` já aceita. Não há campo na tela para contêiner, então hoje ninguém chega a essa recusa.
 - 🟡 **CT-e e MDF-e saem sem QR Code** (visto em 2026-12-26). `infCTeSupl` e `infMDFeSupl` são opcionais no esquema, e nenhum
   código os gera. O comentário do conferidor dizia que entravam na transmissão, e não entram. Falta ler no MOC se a SEFAZ
   rejeita o documento sem eles; conferir na homologação.

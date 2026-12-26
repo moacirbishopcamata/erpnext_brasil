@@ -192,6 +192,12 @@ aceita até 30, e campo numerado não comporta isso. Sem regra própria: os limi
 Tabelas filhas da fatura de transporte aéreo (0.261.0). O leiaute aceita várias instruções de manuseio e vários artigos
 perigosos, sem limite. As opções repetem as de `fiscal/cte_aereo.py`, e `tests/test_campos_dos_modais.py` cobra que sejam iguais.
 
+## `Ferrovia Envolvida` e `Vagao do Trem`
+
+Tabelas filhas do transporte ferroviário (0.262.0): a primeira na fatura, para o tráfego mútuo; a segunda no `Shipment`, com um
+vagão carregado por linha e os pesos em toneladas. Sem regra própria: os limites são de `fiscal/cte_ferroviario.py` e
+`fiscal/mdfe_ferroviario.py`.
+
 ## Próximos DocTypes, quando houver consumidor
 
 Mesma disciplina: só quando o dado tiver vida própria e alguém for lê-lo.

@@ -327,8 +327,8 @@ def _campos_de_transporte() -> list[dict]:
 			"fieldname": "br_secao_municipios",
 			"label": "Municípios de início/fim",
 			"fieldtype": "Section Break",
-			# O último campo da seção de `campos_aereo.py`, que fica junto do modal.
-			"insert_after": "br_artigos_perigosos",
+			# O último campo da seção de `campos_ferroviario.py`, que fica junto do modal.
+			"insert_after": "br_ferrovias",
 			"collapsible": 1,
 		},
 		{

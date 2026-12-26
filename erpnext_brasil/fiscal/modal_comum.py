@@ -186,7 +186,9 @@ def decimal(
 	quantizado = numero.quantize(Decimal(1).scaleb(-casas), rounding=ROUND_HALF_UP)
 
 	if casas_abaixo_de_um is not None and quantizado < 1:
-		quantizado = numero.quantize(Decimal(1).scaleb(-casas_abaixo_de_um), rounding=ROUND_HALF_UP)
+		menor = numero.quantize(Decimal(1).scaleb(-casas_abaixo_de_um), rounding=ROUND_HALF_UP)
+		# 0,996 arredonda para 1, e de 1 em diante o tipo pede todas as casas: "1.00" seria recusado.
+		quantizado = menor if menor < 1 else Decimal(1).quantize(Decimal(1).scaleb(-casas))
 
 	if len(str(int(quantizado))) > inteiros:
 		raise ModalInvalido(f"{rotulo} passa de {inteiros} dígitos inteiros: {valor!r}", campo)

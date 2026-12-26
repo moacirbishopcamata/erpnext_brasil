@@ -75,6 +75,11 @@ class TestDecimal(unittest.TestCase):
 		self.assertEqual(decimal("0.5", "p", "o peso", 3, 3, casas_abaixo_de_um=2), "0.50")
 		self.assertEqual(decimal("12.5", "p", "o peso", 3, 3, casas_abaixo_de_um=2), "12.500")
 
+	def test_o_que_arredonda_para_um_sai_com_todas_as_casas(self):
+		"""O `TDec_0303` do MDF-e recusa `1.00`."""
+		self.assertEqual(decimal("0.996", "p", "o peso", 3, 3, casas_abaixo_de_um=2), "1.000")
+		self.assertEqual(decimal("0.994", "p", "o peso", 3, 3, casas_abaixo_de_um=2), "0.99")
+
 	def test_sem_casas_abaixo_de_um_segue_o_cte(self):
 		self.assertEqual(decimal("0.5", "p", "o peso", 3, 3), "0.500")
 
