@@ -102,6 +102,10 @@ class TestFaixaFiscal(unittest.TestCase):
 			self.faixa(NFE, "Autorizado", chave_acesso=CHAVE_NFCE), ("NFC-e: Autorizado", "green")
 		)
 
+	def test_a_tela_quebrada_diz_o_erro_do_javascript(self):
+		with self.assertRaisesRegex(AssertionError, "mostrar_situacao_fiscal is not defined"):
+			abrir_tela(("emissao_mdfe.js",), "Shipment", {"docstatus": 1}, {"situacao": "Autorizado"})
+
 	def test_contingencia(self):
 		pendencia = {
 			"name": "P",

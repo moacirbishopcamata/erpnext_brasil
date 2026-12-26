@@ -139,8 +139,12 @@ def abrir_tela(arquivos, doctype: str, doc: dict, situacao: dict, clicar: str = 
 		capture_output=True,
 		text=True,
 		encoding="utf-8",
-		check=True,
+		check=False,
 		timeout=30,
 	)
+
+	# `check=True` diria só o código de saída, e esconderia o erro do JavaScript.
+	if saida.returncode:
+		raise AssertionError(f"a tela quebrou no Node:\n{saida.stderr[-2000:]}")
 
 	return json.loads(saida.stdout)
