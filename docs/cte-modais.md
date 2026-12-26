@@ -141,6 +141,9 @@ pacote `PL_CTe_400_RTC` e o MDF-e no `PL_MDFe_300b`, do mesmo espelho.
 
 O certificado autoassinado prova o mecanismo da assinatura. A aceitação pela SEFAZ exige certificado A1 e homologação.
 
+Os testes de bench do transporte e a contagem por banco estão em
+[nfse-estado.md](nfse-estado.md#a-prova-no-bench-tarefa-93-2026-12-26).
+
 ## Diferenças que o código não pode ignorar
 
 - **O mesmo nome de tipo tem regras diferentes entre CT-e e MDF-e.** `TDec_0303` aceita `0.NNN` (3 decimais) no CT-e e `0.NN` (2) no MDF-e; `TCnpj` é `[0-9]{14}` no CT-e (espelho `PL_CTe_400`) e `[A-Z0-9]{12}[0-9]{2}` no MDF-e (CNPJ alfanumérico já presente). Um módulo de tipos compartilhado entre os dois documentos reproduziria o erro que `docs/mdfe-estado.md` já apontou para as constantes de modal.

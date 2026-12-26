@@ -256,6 +256,42 @@ Provado em 2026-12-26 no bench, em PostgreSQL e em MariaDB, com a Sefin simulada
 A conferência mudou a tela: a situação estava nos indicadores do painel, que o Frappe 16 deixa na aba de conexões. O texto
 laranja da fatura cancelada entrou depois dela e só foi provado no Node (`tests/test_botoes_nfse.py`).
 
+## A prova no bench (tarefa 9.3, 2026-12-26)
+
+Rodada no código do commit `98fcfb5`, com `migrate` antes, em PostgreSQL (`v16pg`) e em MariaDB (`v16`): 19 módulos de NFS-e,
+CT-e, MDF-e e permissões, nenhum teste pulado. Não é o bench inteiro. Número de testes por módulo:
+
+```text
+módulo                     v16pg    v16
+test_configuracao_nfse      11 OK   11 OK
+test_servico_do_item         6 OK    6 OK
+test_transmissao_nfse       28 OK   28 OK
+test_emissao_nfse           36 OK   36 OK
+test_tomador_da_nfse         4 OK    4 OK
+test_cancelamento_nfse      20 OK   20 OK
+test_situacao_nfse           9 OK    9 OK
+test_documento_corrigido    17 OK   17 OK
+test_emissao_unica          41 OK   41 OK
+test_modal_aquaviario       11 OK   11 OK
+test_modal_aereo             5 OK    5 OK
+test_modal_ferroviario       7 OK    7 OK
+test_cte_documento          11 OK   11 OK
+test_mdfe_documento         23 OK   23 OK
+test_emissao_cte            31 OK   31 OK
+test_emissao_mdfe           18 OK   18 OK
+test_eventos_cte            21 OK   21 OK
+test_eventos_mdfe           27 OK   27 OK
+test_permissoes             10 OK   10 OK
+total                      336 OK  336 OK
+```
+
+`python scripts/cobertura_de_bench.py` respondeu `Cobertura de bench: 25/25`: todo módulo de `integracao/` ligado em `hooks.py`
+declara um teste de bench. Ela confere a declaração, e não o que o teste prova. `scripts/conferir_transporte_no_xsd.py` deu 28
+casos válidos e nenhum inválido.
+
+**Nenhuma autorização real foi feita**, de NFS-e, CT-e ou MDF-e. Os testes de emissão trocam o transporte por um falso, e o
+certificado, quando há, é de teste e autoassinado. Autorizar exige o certificado A1 do cliente e o ambiente de homologação.
+
 ## Achados do XSD que valem registro
 
 ### O identificador **não** é a chave da NF-e
