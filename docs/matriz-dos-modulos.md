@@ -93,7 +93,7 @@ homologado, nem que cobre todos os casos: isso está no documento de cada um e e
 | `documento.consulta_nfce` | URL de consulta do QR Code da NFC-e, por UF. | ligado |
 | `documento.danfe_nfce` | O que vai impresso no cupom da NFC-e (DANFE NFC-e), lido do XML da própria nota. | ligado |
 | `documento.devolucao` | A NF-e de devolução que esta empresa emite: o que ela tem de diferente e o que a impede. | ligado |
-| `documento.dps` | Monta a DPS, a declaração que o emissor nacional transforma em NFS-e. | **sem entrada** |
+| `documento.dps` | Monta e assina a DPS, a declaração que o emissor nacional transforma em NFS-e. | **sem entrada** |
 | `documento.dps_dados` | Os dados de que a DPS da NFS-e nacional é feita, já lidos do cadastro. | **sem entrada** |
 | `documento.dps_tributos` | Os grupos de tributos da DPS: ISSQN, federais, carga aproximada, IBS e CBS. | **sem entrada** |
 | `documento.estado` | Ciclo de vida do documento fiscal — o agregado e suas transições guardadas. | ligado |

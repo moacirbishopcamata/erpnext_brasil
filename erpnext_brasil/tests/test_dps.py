@@ -4,7 +4,8 @@
 """A montagem da DPS da NFS-e nacional, leiaute 1.02.
 
 `TestConformidadeAoXsd` roda com `XSD_NFSE_DIR` apontando para a pasta dos esquemas oficiais (`docs/nfse-fontes.md`);
-sem a variável é pulado. A DPS vai sem assinatura, que no esquema é opcional.
+sem a variável é pulado. Aqui a DPS vai sem assinatura, que no esquema é opcional; a assinada está em
+`test_dps_assinatura.py`.
 """
 
 import os
@@ -480,17 +481,26 @@ class TestRecusas(unittest.TestCase):
 PASTA_XSD = os.environ.get("XSD_NFSE_DIR", "")
 
 
+def tem_esquemas() -> bool:
+	return bool(PASTA_XSD) and pathlib.Path(PASTA_XSD).is_dir()
+
+
+def carregar_esquema(pasta: str):
+	from lxml import etree
+
+	(arquivo,) = pathlib.Path(pasta).rglob("DPS_v1.02.xsd")
+
+	return etree.XMLSchema(etree.parse(str(arquivo)))
+
+
 @unittest.skipUnless(
-	PASTA_XSD and pathlib.Path(PASTA_XSD).is_dir(),
+	tem_esquemas(),
 	"defina XSD_NFSE_DIR com os esquemas 1.02 da NFS-e (ver docs/nfse-fontes.md)",
 )
 class TestConformidadeAoXsd(unittest.TestCase):
 	@classmethod
 	def setUpClass(cls):
-		from lxml import etree
-
-		(arquivo,) = pathlib.Path(PASTA_XSD).rglob("DPS_v1.02.xsd")
-		cls.esquema = etree.XMLSchema(etree.parse(str(arquivo)))
+		cls.esquema = carregar_esquema(PASTA_XSD)
 
 	def erros(self, dados):
 		from lxml import etree

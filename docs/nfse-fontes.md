@@ -70,6 +70,7 @@ Documentação atual (`https://www.gov.br/nfse/pt-br/biblioteca/documentacao-tec
 | Arquivo | Versão / data | SHA-256 |
 |---|---|---|
 | `manual-contribuintes-emissor-publico-api-sistema-nacional-nfs-e-v1-2-out2025.pdf` | manual da API v1.2, out/2025 | `ac2f36e34ff565cc36d67c5d67415c33cc09f27b2dea006e8da9bcd2ddce5581` |
+| `manualintegradosnnfse_v1-00-02-producao.pdf` | Manual Integrado v1.00.02, set/2022: item 6.1.4, padrão de assinatura (lido em 2026-12-26) | `82096b7f8023d8a775e8d013a63cbe6782b24f13d953fb721a59211f7c2e6818` |
 | `anexo_a-municipio_ibge-paises_iso2-v1-00-snnfse-20251210.xlsx` | Anexo A v1.00, 2025-12-10 | `238b715ab2dcc2c9e0857c44d69048e0af806b45ec8499568342de4a37f4419d` |
 | `anexo_b-nbs2-lista_servico_nacional-snnfse-v1-01-20260122.xlsx` | Anexo B v1.01, 2026-01-22 | `e74b0be8ad204e458932efb1716225a3fb5703a84e5475ce5c4c6789d1c61b1a` |
 | `anexo-c-indop-ibscbs-snnfse-v1-01.xlsx` | Anexo C v1.01 | `f59f066c5c3584ac26cc07d9b23f9fb6713e4bc9212b5e37fededf9244f29d15` |

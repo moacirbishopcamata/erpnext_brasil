@@ -1,7 +1,7 @@
 # Copyright (c) 2026, ERPNext Brasil contributors
 # License: MIT. See license.txt
 
-"""Monta a DPS, a declaração que o emissor nacional transforma em NFS-e.
+"""Monta e assina a DPS, a declaração que o emissor nacional transforma em NFS-e.
 
 Fonte
 -----
@@ -26,6 +26,13 @@ Cadastros da Receita e do município, CEP e convênio. Um caso merece atenção:
 tomador**, ele precisa de CPF ou CNPJ e de endereço (`E0241`, item 1). A tabela que diz quais serviços são esses não está
 no app, então a falta só aparece na rejeição. O caso equivalente do IBS e da CBS (`E0239` e `E0243`) é conferido.
 
+A assinatura
+------------
+O perfil é o mesmo da NF-e: *enveloped*, C14N, SHA-1 e RSA-SHA1, só com o certificado final em `X509Certificate`. Fonte:
+Manual Integrado do Sistema Nacional NFS-e v1.00.02 (set/2022), item 6.1.4, lido em 2026-12-26. É o único texto oficial
+encontrado que nomeia os algoritmos; os manuais de 2025 e 2026 pedem a assinatura sem dizer quais são. A aceitação pela
+Sefin só se confirma na homologação.
+
 Funções puras: nenhuma dependência do Frappe.
 """
 
@@ -39,6 +46,7 @@ from erpnext_brasil.fiscal.codigos.tabelas_nfse import (
 	consultar_local_da_prestacao,
 )
 from erpnext_brasil.fiscal.contrato import garantir
+from erpnext_brasil.fiscal.documento.assinatura import Assinador, montar_signature
 from erpnext_brasil.fiscal.documento.dps_dados import (
 	DadosDps,
 	DpsInvalida,
@@ -66,11 +74,12 @@ from erpnext_brasil.fiscal.documento.identificador_nfse import (
 	montar_identificador_dps,
 	serie_do_aplicativo,
 )
+from erpnext_brasil.fiscal.documento.serializacao import para_xml
 from erpnext_brasil.fiscal.documento.texto import texto_do_leiaute, texto_livre
 from erpnext_brasil.fiscal.leiaute_nfse import LeiauteNfse
 from erpnext_brasil.fiscal.validators import ValidacaoFiscalError, limpar, validar_cpf_cnpj
 
-__all__ = ["NAMESPACE_NFSE", "montar_dps"]
+__all__ = ["NAMESPACE_NFSE", "assinar_dps", "montar_dps"]
 
 NAMESPACE_NFSE = "http://www.sped.fazenda.gov.br/nfse"
 
@@ -150,6 +159,18 @@ def montar_dps(dados: DadosDps, numero: str) -> tuple[dict, str]:
 	)
 
 	return {"DPS": {"@xmlns": NAMESPACE_NFSE, "@versao": _LEIAUTE.value, "infDPS": inf_dps}}, identificador
+
+
+def assinar_dps(dps: dict, assinador: Assinador) -> dict:
+	"""A árvore de `montar_dps` com `Signature` depois de `infDPS`. A árvore recebida não muda.
+
+	A Sefin exige a assinatura no envio pela API (`E0717`). Ela cobre `infDPS`: qualquer mudança posterior nele a
+	invalida (`E0714`). Se o certificado é do emitente ou de quem o representa (`E0718`), só a Sefin confere.
+	"""
+	identificador = dps["DPS"]["infDPS"]["@Id"]
+	material = assinador.assinar(para_xml(dps).encode("utf-8"), identificador)
+
+	return {"DPS": {**dps["DPS"], **montar_signature(identificador, material)}}
 
 
 def _consultar(tabela: TabelaNfse, codigo: str, campo: str, regra: str) -> None:

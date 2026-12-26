@@ -21,8 +21,8 @@ Levantado em 2026-09-06.
 >   `00001` são a mesma série. Fora da faixa, é recusada (código 1105).
 >
 > **2026-12-26.** A DPS já é montada: `fiscal/documento/dps.py` (documento), `dps_tributos.py` (ISS, federais, carga
-> aproximada, IBS e CBS) e `dps_dados.py` (o que a integração vai preencher). Ver "A montagem da DPS", abaixo. Continuam
-> faltando a assinatura, o transporte e a tela.
+> aproximada, IBS e CBS) e `dps_dados.py` (o que a integração vai preencher). Ver "A montagem da DPS", abaixo. A
+> assinatura chegou na 0.249.0 (ver "A assinatura da DPS"). Continuam faltando o transporte e a tela.
 
 ## ⚠️ O achado que muda o desenho
 
@@ -115,6 +115,16 @@ em 150, porque o Anexo I diz 150 e o XSD, 300.
 Conferido em 2026-12-26 contra o `DPS_v1.02.xsd` oficial com oito notas (Simples, regime normal com retenções, MEI, imune,
 CNPJ alfanumérico, pessoa física, carga em reais e tomador sem endereço). Sem `XSD_NFSE_DIR`, esse teste é pulado; o CI não
 o roda. **Nenhuma DPS foi transmitida.**
+
+## A assinatura da DPS
+
+`assinar_dps` (em `dps.py`) usa o mesmo `AssinadorLocal` da NF-e: o perfil é igual (*enveloped*, C14N, SHA-1, RSA-SHA1, só o
+certificado final). Fonte: Manual Integrado v1.00.02 (set/2022), item 6.1.4; os manuais mais novos que foram lidos não
+nomeiam os algoritmos.
+
+Conferido em 2026-12-26, com certificado autoassinado: a DPS assinada passa no `DPS_v1.02.xsd` oficial; digest e assinatura
+conferem por um caminho que não usa as funções do app, e também no `SignedXml` do .NET (conferência manual, fora da suíte);
+mudar um valor depois de assinar é acusado. A aceitação pela Sefin exige certificado ICP-Brasil e **não foi testada**.
 
 ## Achados do XSD que valem registro
 

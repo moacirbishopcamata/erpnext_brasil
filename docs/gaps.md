@@ -1060,8 +1060,14 @@ Ver [`tributacao-do-item.md`](tributacao-do-item.md).
 
 Ver [`nfse-estado.md`](nfse-estado.md) e [`nfse-fontes.md`](nfse-fontes.md).
 
-- 🔴 **Não emite.** A DPS já é montada (0.248.0); faltam a assinatura, o transporte e a tela (change
+- 🔴 **Não emite.** A DPS já é montada (0.248.0) e assinada (0.249.0); faltam o transporte e a tela (change
   `nfse-e-modais-de-transporte`).
+- 🟡 **O algoritmo da assinatura da DPS (SHA-1) vem de um manual de 2022**, o único texto oficial encontrado que o nomeia.
+  Há bibliotecas de terceiros que declaram assinar em SHA-256. Só a homologação confirma.
+- 🟡 **O app não confere se o certificado é do emitente da DPS** nem de quem o representa: a falta só aparece na rejeição
+  `E0718`.
+- 🟡 **O CI da suíte pura não verifica a assinatura com certificado:** `cryptography` não é instalada lá, e esses testes são
+  pulados. A canonicalização é verificada.
 - 🔴 **Porto Velho, fora do Simples:** o caminho é o municipal, sem manual obtido; a emissão será recusada.
 - 🟡 **Só Porto Velho está mapeado** como município de emissor próprio. Nos outros, quem não é do Simples recebe
   "desconhecido", até a empresa preencher o Emissor da NFS-e.
