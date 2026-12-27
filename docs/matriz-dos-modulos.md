@@ -7,7 +7,7 @@ homologado, nem que cobre todos os casos: isso está no documento de cada um e e
 
 | Pacote | Módulos | Ligados | Sem entrada |
 |---|---|---|---|
-| `fiscal/` | 122 | 118 | 4 |
+| `fiscal/` | 123 | 119 | 4 |
 | `contabil/` | 46 | 23 | 23 |
 | `folha/` | 25 | 23 | 2 |
 | `integracao/` | 126 | 124 | 2 |
@@ -140,6 +140,7 @@ homologado, nem que cobre todos os casos: isso está no documento de cada um e e
 | `endereco_cep` | Consulta de CEP e de logradouro no ViaCEP — a parte que não depende de rede nem de Frappe. | ligado |
 | `ente_publico` | Quem é ente público, a partir do código de natureza jurídica do CNPJ. | ligado |
 | `gs1` | Leitura de etiqueta GS1 — o código que carrega GTIN, lote, validade e série num só bipe. | ligado |
+| `impostos.aliquota_ausente` | Alíquota de IBS e CBS vazia numa venda: quando é zero mesmo, e quando é falta de informação. | ligado |
 | `impostos.aliquota_interestadual` | Alíquota do ICMS nas operações interestaduais — a regra do Senado, não do estado. | ligado |
 | `impostos.apuracao` | Apuração de um item: a ordem em que as bases se compõem. | ligado |
 | `impostos.compra_publica` | IBS e CBS na venda a ente público: redutor e destinação ao ente que compra. | ligado |

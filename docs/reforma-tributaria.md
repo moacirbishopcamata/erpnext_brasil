@@ -83,8 +83,10 @@ não mudou as alíquotas). Premissa: a União não fixou alíquota própria dife
   quem garante é `test_revisao_virada_2027.py`. `scripts/conferir_virada_no_xsd.py` validou 16 notas em 2026-12-26
   (31/12/2026, 01/01, 28/02 e 01/03/2027; CRT 1 e 3; modelos 55 e 65).
 - **IPI:** há aviso para item com alíquota maior que zero; o valor não muda.
-- **Limite conhecido:** fora da tributação integral do regime normal, o Frappe entrega alíquota vazia
-  como zero, e a apuração grava zero sem recusar.
+- **Alíquota vazia:** o Frappe a entrega como zero. Na venda de 01/03/2027 em diante, o sistema só aceita esse zero quando a
+  Tabela de Classificação Tributária importada diz que ele é o certo: isenção, imunidade, suspensão, diferimento ou redução
+  de 100%. Nos demais casos recusa ao salvar e ao emitir, dizendo o que informar. **Importe a tabela antes de março**
+  (`importar_codigos.importar_classificacao_ibs_cbs`): sem ela, até a venda isenta é recusada. Compra e devolução ficam fora da regra.
 - **Split payment:** há só uma simulação, em [split-payment.md](split-payment.md).
 
 ## Grupos do XML

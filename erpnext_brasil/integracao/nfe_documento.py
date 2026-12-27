@@ -52,7 +52,7 @@ from erpnext_brasil.fiscal.impostos.ibs_cbs_do_simples import atividade_na_nota
 from erpnext_brasil.fiscal.impostos.transicao_reforma import conferir_ano_de_emissao
 from erpnext_brasil.integracao.configuracao_fiscal import agora_da_emissao
 from erpnext_brasil.integracao.difal import pendencias_do_difal
-from erpnext_brasil.integracao.documento import DOCTYPES_DE_COMPRA, crt_da_empresa
+from erpnext_brasil.integracao.documento import DOCTYPES_DE_COMPRA, crt_da_empresa, exigir_aliquotas
 from erpnext_brasil.integracao.ente_publico import compra_publica_do_documento, grupos_da_nota
 from erpnext_brasil.integracao.mapeamento import (
 	item_fiscal_de_linha,
@@ -170,7 +170,9 @@ def itens_do_documento(doc, emissao: datetime, modelo: str = MODELO_NFE):
 	if not doc.get("is_return"):
 		conferir_ano_de_emissao(operacao.ano, emissao)
 
-	apuracao = apurar_documento([item_fiscal_de_linha(linha.as_dict()) for linha in doc.items], operacao)
+	itens_fiscais = [item_fiscal_de_linha(linha.as_dict()) for linha in doc.items]
+	exigir_aliquotas(doc, itens_fiscais, operacao)
+	apuracao = apurar_documento(itens_fiscais, operacao)
 
 	composicao = composicao_da_empresa(doc.company, emissao.date())
 	nao_contribuinte = INDICADOR_IE_POR_ROTULO.get(doc.get("br_indicador_ie"), "9") == "9"

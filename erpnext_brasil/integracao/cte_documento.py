@@ -54,6 +54,7 @@ from erpnext_brasil.fiscal.cte_montagem import (
 )
 from erpnext_brasil.fiscal.impostos.ibs_cbs import ANO_TESTE
 from erpnext_brasil.integracao.configuracao_fiscal import agora_da_emissao, serie_padrao
+from erpnext_brasil.integracao.documento import exigir_aliquotas
 from erpnext_brasil.integracao.ente_publico import compra_publica_do_documento, exigir_operacao
 from erpnext_brasil.integracao.mapeamento import (
 	MARCA_AUTOMATICA,
@@ -223,8 +224,11 @@ def _ibs_cbs(doc) -> IbsCbsCte:
 		Decimal(str(linha.get(c) or 0)) for linha in linhas for c in ("br_valor_ibs", "br_valor_cbs")
 	)
 
+	itens = tuple(item_fiscal_de_linha(linha.as_dict()) for linha in linhas)
+	exigir_aliquotas(doc, itens, operacao)
+
 	return IbsCbsCte(
-		linhas=tuple(item_fiscal_de_linha(linha.as_dict()) for linha in linhas),
+		linhas=itens,
 		operacao=operacao,
 		# Antes da cobrança a linha guarda o valor de teste, que não é cobrado de ninguém.
 		cobrado=apurado if operacao.ano > ANO_TESTE else Decimal(0),

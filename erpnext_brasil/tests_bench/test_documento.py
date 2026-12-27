@@ -29,8 +29,15 @@ Como rodar
         --module erpnext_brasil.tests_bench.test_documento
 """
 
+from unittest import mock
+
 import frappe
 from frappe.tests.utils import FrappeTestCase
+
+from erpnext_brasil.fiscal.codigos.classificacao import CLASSIFICACAO_TRIBUTARIA, CST_IBS_CBS
+from erpnext_brasil.integracao import documento
+from erpnext_brasil.integracao.importar_codigos import _garantir_code_list, _gravar_registros
+from erpnext_brasil.integracao.repositorio_frappe import RepositorioFrappe
 
 # ⚠️ Importa-se o **módulo**, não a classe de teste.
 #
@@ -79,6 +86,9 @@ ITEM_TRIBUTADO = {
 	"uom": "Unidade",
 	"br_aliquota_icms": 17.5,
 }
+
+ALIQUOTAS_2027 = {"br_aliquota_ibs_uf": 0.05, "br_aliquota_ibs_mun": 0.05, "br_aliquota_cbs": 10.4}
+"""De março de 2027 em diante, a venda sem classificação só passa com as alíquotas informadas."""
 
 
 class TestApuracaoNoDocumento(FrappeTestCase):
@@ -241,16 +251,18 @@ class TestApuracaoNoDocumento(FrappeTestCase):
 				}
 			).insert(ignore_permissions=True)
 
-	def _nota_em(self, data: str, **extras) -> str:
-		return self._nota(
-			set_posting_time=1, posting_date=data, due_date=data, items=[dict(ITEM_TRIBUTADO)], **extras
-		)
+	def _nota_em(self, data: str, **da_linha) -> str:
+		linha = {**ITEM_TRIBUTADO, **da_linha}
+
+		return self._nota(set_posting_time=1, posting_date=data, due_date=data, items=[linha])
 
 	def test_pis_e_cofins_valem_ate_fevereiro_de_2027(self):
 		"""A cobrança de CBS e IBS começa em 01/03/2027: um dia separa os dois regimes."""
 		self._exercicio_de_2027()
 		fevereiro = self._linha(self._nota_em("2027-02-28"), ["br_valor_pis", "br_valor_cofins"])
-		marco = self._linha(self._nota_em("2027-03-01"), ["br_valor_pis", "br_valor_cofins"])
+		marco = self._linha(
+			self._nota_em("2027-03-01", **ALIQUOTAS_2027), ["br_valor_pis", "br_valor_cofins"]
+		)
 
 		self.assertGreater(fevereiro.br_valor_pis, 0)
 		self.assertGreater(fevereiro.br_valor_cofins, 0)
@@ -281,19 +293,69 @@ class TestApuracaoNoDocumento(FrappeTestCase):
 
 	def test_ipi_em_2027_avisa_sem_mudar_o_valor(self):
 		self._exercicio_de_2027()
-		linha = {**ITEM_TRIBUTADO, "br_aliquota_ipi": 10}
+		linha = {**ITEM_TRIBUTADO, **ALIQUOTAS_2027, "br_aliquota_ipi": 10}
 		frappe.clear_messages()
 		nota = self._nota(set_posting_time=1, posting_date="2027-03-01", due_date="2027-03-01", items=[linha])
 
 		self.assertIn("Zona Franca de Manaus", str(frappe.get_message_log()))
 		self.assertEqual(float(self._linha(nota, ["br_valor_ipi"]).br_valor_ipi), 100.0)
 
+	def _tabela_oficial(self) -> None:
+		"""Um código tributado e um isento, gravados pelo importador, e a leitura sem o cache da requisição."""
+		for lista in (CST_IBS_CBS, CLASSIFICACAO_TRIBUTARIA):
+			_garantir_code_list(lista, None)
+
+		_gravar_registros(
+			CST_IBS_CBS,
+			[
+				(cst, cst, {"indicadores": {"ind_gIBSCBS": exige}})
+				for cst, exige in (("200", "1"), ("400", "0"))
+			],
+		)
+		documentos = {"indNFe": "1"}
+		_gravar_registros(
+			CLASSIFICACAO_TRIBUTARIA,
+			[
+				(
+					codigo,
+					codigo,
+					{"cst": codigo[:3], "pRedIBS": red, "pRedCBS": red, "documentos": documentos},
+				)
+				for codigo, red in (("200028", "60"), ("400001", "0"))
+			],
+		)
+		dubles = mock.patch.object(documento, "repositorio_da_requisicao", RepositorioFrappe)
+		dubles.start()
+		self.addCleanup(dubles.stop)
+
+	def test_venda_com_reducao_e_sem_aliquota_e_recusada_e_nao_fica_gravada(self):
+		"""O Frappe entrega a alíquota vazia como zero: a venda saía sem CBS e IBS, sem aviso."""
+		self._exercicio_de_2027()
+		self._tabela_oficial()
+		classe = {"br_cst_ibs_cbs": "200", "br_cclasstrib": "200028"}
+		gravadas = frappe.db.count("Sales Invoice Item", {"br_cclasstrib": "200028"})
+
+		with self.assertRaisesRegex(frappe.ValidationError, "informe a alíquota de IBS estadual"):
+			self._nota_em("2027-03-01", **classe)
+
+		self.assertEqual(frappe.db.count("Sales Invoice Item", {"br_cclasstrib": "200028"}), gravadas)
+
+		# Fevereiro ainda segue as regras de 2026.
+		self._nota_em("2027-02-28", **classe)
+
+	def test_isencao_da_tabela_oficial_passa_com_zero(self):
+		self._exercicio_de_2027()
+		self._tabela_oficial()
+		nota = self._nota_em("2027-03-01", br_cst_ibs_cbs="400", br_cclasstrib="400001")
+		lidos = self._linha(nota, ["br_valor_ibs", "br_valor_cbs"])
+
+		self.assertEqual((lidos.br_valor_ibs, lidos.br_valor_cbs), (0, 0))
+
 	def test_split_payment_de_nota_a_vista_e_parcelada(self):
 		"""LC 214/2025, art. 34, II: na parcelada, a segregação é proporcional em cada parcela."""
 		from erpnext_brasil.integracao.split_payment import simular_split
 
-		aliquotas = {"br_aliquota_ibs_uf": 0.05, "br_aliquota_ibs_mun": 0.05, "br_aliquota_cbs": 10.4}
-		linha = {**ITEM_TRIBUTADO, **aliquotas}
+		linha = {**ITEM_TRIBUTADO, **ALIQUOTAS_2027}
 		a_vista = self._nota(br_ano_competencia=2027, items=[dict(linha)])
 		hoje = frappe.utils.today()
 		parcelada = self._nota(

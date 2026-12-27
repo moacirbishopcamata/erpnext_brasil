@@ -34,6 +34,14 @@ Para empresa do regime normal e item de tributação integral, o sistema SHALL a
 - **WHEN** o item de 2027 tem outra classificação tributária, ou a empresa não é do regime normal, e não há alíquota informada
 - **THEN** a apuração é recusada com mensagem que diz o que informar
 
+#### Scenario: Zero previsto na tabela oficial
+- **WHEN** a venda de 01/03/2027 em diante não traz alíquota e a tabela de classificação importada diz que o código não tem tributação ou tem redução de 100%
+- **THEN** o documento é aceito com CBS e IBS zerados
+
+#### Scenario: Tabela oficial não importada
+- **WHEN** a venda de 01/03/2027 em diante não traz alíquota, o código não é o da tributação integral e a tabela não foi importada
+- **THEN** o documento é recusado com mensagem que pede a importação ou as alíquotas
+
 #### Scenario: Ano sem alíquota embutida
 - **WHEN** um documento com competência de 2028 em diante não traz alíquotas
 - **THEN** a apuração é recusada com mensagem que diz o ano

@@ -957,9 +957,10 @@ certo por estado. `cte_extracao` e `mapeamento_cte` deixaram de ser órfãos na 
 
 Ver a change `virada-2027`.
 
-- 🔴 **Alíquota vazia vira zero no Frappe.** Fora de CRT 3 com `cClassTrib` 000001, item sem alíquota
-  apura IBS e CBS zerados, sem a recusa que a especificação pede. Resolver exige distinguir vazio de
-  zero legítimo (alíquota zero) pela tabela de classificação.
+- ✅ **Alíquota vazia vira zero no Frappe** — corrigido em 2026-12-27. De 01/03/2027 em diante, a venda com alíquota de IBS
+  ou CBS vazia é recusada, salvo quando a tabela oficial diz que o zero é o certo (`fiscal/impostos/aliquota_ausente.py`).
+  Sem a tabela importada, o zero também é recusado. **Fora da regra:** a compra, porque o regime do fornecedor não está no
+  cadastro, e a devolução, que repete os tributos da nota original.
 - 🟡 **Alíquotas de 2027** só para tributação integral do regime normal.
 - 🟡 **Jornada** só avisa; ponto e hora extra da EC 141/2026 ficam fora (`docs/rh-jornada.md`).
 - 🔴 **Tabelas de INSS e IRRF de 2027** não publicadas; holerite de 2027 é recusado (`corrigir-ano-da-folha` 2.1).
