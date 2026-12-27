@@ -3,8 +3,8 @@
 
 """O campo de informações complementares da venda. Ver `integracao/informacoes_complementares.py`.
 
-Só onde a nota é da venda: `Sales Invoice` e `POS Invoice`. Fica junto da natureza da operação e do indicador de IE: depois
-da transportadora, cairia na seção recolhida do ICMS do CT-e.
+Só onde a nota é da venda: `Sales Invoice` e `POS Invoice`. Fica junto da natureza da operação e do indicador de IE, que também
+são digitados para a nota.
 """
 
 from erpnext_brasil.fiscal.documento.informacoes_adicionais import MAXIMO_COMPLEMENTARES

@@ -8,6 +8,7 @@ from unittest import mock
 import frappe
 from frappe.tests.utils import FrappeTestCase
 
+from erpnext_brasil.setup.custom_fields import DOCUMENTOS_COM_CHAVE_DE_ACESSO
 from erpnext_brasil.setup.install import criar_campos_fiscais, garantir_colunas
 from erpnext_brasil.setup.larguras import CURTOS_DA_EMPRESA
 
@@ -62,6 +63,45 @@ class TestInstalacao(FrappeTestCase):
 			garantir_colunas({DOCTYPE: [{"fieldname": "br_inexistente", "fieldtype": "Section Break"}]})
 
 		alteracao.assert_not_called()
+
+	def test_os_dados_da_nota_ficam_na_secao_do_documento_fiscal(self):
+		"""A modalidade do frete, sem a qual a NF-e não sai, aparecia na fatura dentro da seção do ICMS do CT-e."""
+		esperados = [
+			"br_chave_acesso",
+			"br_protocolo_autorizacao",
+			"br_numero_nfe",
+			"br_numero_nfce",
+			"br_modalidade_frete",
+			"br_transportadora",
+		]
+
+		for doctype in DOCUMENTOS_COM_CHAVE_DE_ACESSO:
+			with self.subTest(doctype=doctype):
+				campos = [campo.fieldname for campo in frappe.get_meta(doctype).fields]
+				inicio = campos.index("br_secao_chave_acesso") + 1
+
+				self.assertEqual(campos[inicio : inicio + len(esperados)], esperados)
+
+	def test_as_secoes_seguintes_da_fatura_continuam_inteiras(self):
+		"""Mover os dados da nota não pode levar campo de uma seção para outra."""
+		secao, secoes = "", {}
+
+		for campo in frappe.get_meta("Sales Invoice").fields:
+			if campo.fieldtype in ("Section Break", "Tab Break"):
+				secao = campo.fieldname
+
+			secoes[campo.fieldname] = secao
+
+		for campo, esperada in (
+			("br_nota_empenho", "br_secao_ente_publico"),
+			("br_codigo_receita_retencao", "br_secao_ente_publico"),
+			("br_competencia_nfse", "br_secao_nfse_fatura"),
+			("br_chave_nfse", "br_secao_nfse_fatura"),
+			("br_natureza_transporte", "br_secao_transporte"),
+			("br_municipio_fim", "br_secao_municipios"),
+			("br_valor_carga", "br_secao_partes_cte"),
+		):
+			self.assertEqual(secoes[campo], esperada, campo)
 
 	def test_os_campos_curtos_da_empresa_ficaram_curtos(self):
 		larguras = _colunas("Company")

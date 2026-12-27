@@ -281,7 +281,9 @@ def _campos_de_apuracao_do_documento() -> list[dict]:
 			"fieldtype": "Data",
 			"read_only": 1,
 			"no_copy": 1,
-			"insert_after": "br_chave_acesso",
+			# Depois do protocolo, e as seções seguintes depois da transportadora: penduradas todas no mesmo campo, elas
+			# levavam estes quatro para dentro da seção do CT-e na venda e do ente público na compra.
+			"insert_after": "br_protocolo_autorizacao",
 			"description": (
 				"nNF do leiaute. Preenchido na emissão. O controle de numeração sequencial "
 				"por série é exigência da SEFAZ e ainda não está implementado — gap "

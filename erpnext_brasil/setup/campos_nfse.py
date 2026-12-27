@@ -233,5 +233,5 @@ def get_custom_fields() -> dict[str, list[dict]]:
 	return {
 		"Item": _encadear("br_cclasstrib_venda", _do_servico()),
 		"Company": _encadear("br_serie_nfse", _do_prestador()),
-		"Sales Invoice": _encadear("br_protocolo_autorizacao", _da_operacao()),
+		"Sales Invoice": _encadear("br_transportadora", _da_operacao()),
 	}

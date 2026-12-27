@@ -407,12 +407,15 @@ recusada antes do envio (código 1202), desde que a tabela oficial esteja import
 (`br_cclasstrib`, `br_aliquota_icms`, `br_chave_acesso`...), com rótulo, posição e ajuda diferentes. Vale a última
 definição, a de `campos_documento.py`, somada ao que só a primeira traz. Falta deixar uma só.
 
-### 5.13 Campos da NF-e dentro da seção do CT-e — 2026-12-27
+### 5.13 Campos da NF-e dentro de outras seções — resolvido na 0.266.1, em 2026-12-27
 
-Na `Sales Invoice`, o número da NF-e, o da NFC-e, a **modalidade do frete** e a transportadora aparecem na seção recolhida
-"ICMS do CT-e". A ordem vem de `insert_after`: eles seguem `br_chave_acesso`, e as seções do ente público, da NFS-e e do CT-e
-entraram no meio. A modalidade é obrigatória para emitir a NF-e, e quem não faz transporte não abriria essa seção. No
-`POS Invoice` estão no lugar certo.
+O número da NF-e, o da NFC-e, a **modalidade do frete** (sem ela a NF-e não sai) e a transportadora apareciam, na
+`Sales Invoice`, na seção recolhida "ICMS do CT-e". Na `Purchase Invoice` caíam em "Ente público", que só aparece quando a
+empresa é ente público: na devolução ao fornecedor, a modalidade não ficava visível. As seções e os quatro campos seguiam o
+mesmo `insert_after`. Agora ficam em "Documento fiscal eletrônico" nos cinco documentos, e um teste de bench cobra a ordem.
+
+O `migrate` corrige os sites instalados. **Exceção:** formulário com a ordem dos campos alterada em "Personalizar
+formulário" mantém a ordem gravada ali, e o ajuste é manual.
 
 ### 5.6 Achados do estudo do Frappe — 2026-12-23
 

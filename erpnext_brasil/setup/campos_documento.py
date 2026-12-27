@@ -282,7 +282,7 @@ def _campos_de_transporte() -> list[dict]:
 			"fieldname": "br_secao_transporte",
 			"label": "Transporte (CT-e)",
 			"fieldtype": "Section Break",
-			"insert_after": "br_protocolo_autorizacao",
+			"insert_after": "br_transportadora",
 			"collapsible": 1,
 		},
 		{

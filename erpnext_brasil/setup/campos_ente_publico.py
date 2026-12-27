@@ -165,7 +165,7 @@ def get_custom_fields() -> dict[str, list[dict]]:
 	for doctype in COM_NFE:
 		retencao = _retencao() if doctype == "Sales Invoice" else []
 		campos[doctype] += _encadear(
-			"br_protocolo_autorizacao", [_secao("br_ente_publico"), _empenho(), *_da_nfe(), *retencao]
+			"br_transportadora", [_secao("br_ente_publico"), _empenho(), *_da_nfe(), *retencao]
 		)
 
 	campos["Purchase Invoice"] += _encadear(
@@ -180,6 +180,6 @@ def get_custom_fields() -> dict[str, list[dict]]:
 				"hidden": 1,
 			}
 		],
-	) + _encadear("br_protocolo_autorizacao", [_secao("br_empresa_ente_publico"), _empenho(), *_retencao()])
+	) + _encadear("br_transportadora", [_secao("br_empresa_ente_publico"), _empenho(), *_retencao()])
 
 	return campos
