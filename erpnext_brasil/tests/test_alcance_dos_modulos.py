@@ -42,6 +42,20 @@ APP_DE_BRINQUEDO = {
 }
 
 
+NO_README = {
+	"contabil.ecd_i050": "ECD",
+	"contabil.efd_contribuicoes": "EFD-Contribuições",
+	"contabil.reinf_r4020": "EFD-Reinf",
+	"contabil.destda": "DeSTDA",
+	"contabil.boleto": "Boleto",
+	"contabil.lucratividade": "margem",
+	"fiscal.impostos.retencoes": "Retenções",
+	"folha.esocial_s2299": "S-2299",
+	"folha.fgts": "FGTS",
+}
+"""Como o README chama a área de cada família sem entrada."""
+
+
 class TestVerificador(unittest.TestCase):
 	def setUp(self):
 		pasta = tempfile.TemporaryDirectory()
@@ -92,6 +106,17 @@ class TestVerificador(unittest.TestCase):
 class TestEsteRepositorio(unittest.TestCase):
 	def test_todo_modulo_esta_ligado_ou_declarado(self):
 		self.assertEqual(problemas(sem_entrada(), PENDENTES), [])
+
+	def test_o_readme_nao_chama_de_pronto_o_que_ninguem_alcanca(self):
+		texto = (REPOSITORIO / "README.md").read_text(encoding="utf-8")
+		linhas = [linha.strip("| ").split(" | ") for linha in texto.splitlines() if linha.startswith("| ")]
+
+		for modulo in NO_README.keys() & PENDENTES.keys():
+			with self.subTest(modulo):
+				citam = [situacao for area, situacao, *_ in linhas if NO_README[modulo] in area]
+
+				self.assertTrue(citam, f"o README não diz a situação de {NO_README[modulo]}")
+				self.assertEqual([s for s in citam if s.startswith(("pronto", "completo", "maduro"))], [])
 
 	def test_a_matriz_publicada_esta_em_dia(self):
 		self.assertEqual(

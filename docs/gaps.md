@@ -263,7 +263,7 @@ produção.
 
 ## 3. Documentos desatualizados
 
-### `estado-da-tropicalizacao.md`
+### `estado-da-tropicalizacao.md` — resolvido em 2026-12-27: virou histórico, e a matriz o substitui
 
 Duas afirmações que deixaram de ser verdade:
 
@@ -451,6 +451,7 @@ Todo DocType do app guarda histórico de alterações, e nenhum papel tem permis
 
 ### 5.2 Os 69 itens declarados em `docs/`
 
+Contagem de setembro de 2026, não refeita.
 Distribuição por documento (excluídos os já riscados como feitos):
 
 | Documento | Itens | Documento | Itens |
@@ -987,7 +988,7 @@ Ver a change `virada-2027`.
 - 🟡 **Alíquotas de 2027** só para tributação integral do regime normal.
 - 🟡 **Jornada** só avisa; ponto e hora extra da EC 141/2026 ficam fora (`docs/rh-jornada.md`).
 - 🔴 **Tabelas de INSS e IRRF de 2027** não publicadas; holerite de 2027 é recusado (`corrigir-ano-da-folha` 2.1).
-- 🟡 **Campos de jornada e hook novo** não testados em bench migrado.
+- ✅ **Campos de jornada e hook** testados em site real (`tests_bench/test_jornada.py`).
 - ✅ **XML sem PIS/COFINS** validado contra o XSD `PL_010i` em 2026-12-26 (`scripts/conferir_virada_no_xsd.py`); falta a homologação.
 - 🟡 **Split payment** é só simulação. Tem teste de bench e foi conferido na tela em 2026-12-23.
 - 🟡 **Não implementados:** Imposto Seletivo no XML, eventos de NF-e da NT 2026.011, EFD-Reinf R-4010, lucro presumido (LC 239/2026), eSocial S-2206.
@@ -1098,7 +1099,8 @@ Ver [`tributacao-do-item.md`](tributacao-do-item.md).
 - 🟡 **O DAS** não é calculado nem provisionado.
 - 🟡 **Origem da nota de entrada importada** vem do cadastro do item, não do XML do fornecedor.
 - 🟡 **ICMS, PIS e COFINS da compra** não são lançados no razão: falta decidir o direito ao crédito.
-- 🟡 **Alíquota interestadual** não tem padrão no item; é digitada na linha.
+- ✅ **Alíquota interestadual** — paga na 0.265.0, em 2026-12-27: a venda para outro estado recebe a alíquota do Senado, com
+  aviso, sem trocar a digitada ([`tributacao-do-item.md`](tributacao-do-item.md)).
 
 ## NFS-e nacional — 2026-12-23, revista em 2026-12-26
 

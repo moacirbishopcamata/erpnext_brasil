@@ -43,8 +43,16 @@
 
 ## 8. Documentação e fechamento
 
-- [ ] 8.1 Corrigir no `README.md` as linhas "pronto" cujos módulos estão pendentes e apontar para a matriz — verificar linha a linha contra a matriz
-- [ ] 8.2 Reduzir `docs/avaliacao-tropicalizacao.md` e `docs/estado-da-tropicalizacao.md` a histórico com ponteiro para a matriz, e marcar a tarefa 6.1 de `tropicalizar-demais-modulos` como feita aqui — verificar com os links conferidos
-- [ ] 8.3 Atualizar `docs/gaps.md` (5.5 e 5.7), `docs/pix.md`, `docs/README.md` e o `CLAUDE.md` (o verificador novo) — verificar que nenhum item pago continua aberto
-- [ ] 8.4 Rodar `bench migrate` e os testes de bench dos módulos alterados no `v16pg` e, para comparação, no `v16` — verificar com a saída registrada
-- [ ] 8.5 Rodar a suíte pura e o `ruff`, subir a versão e registrar o que não foi executado (autorização real, por falta de certificado A1) — verificar tudo verde antes do commit final
+- [x] 8.1 Corrigir no `README.md` as linhas "pronto" cujos módulos estão pendentes e apontar para a matriz — verificar linha a linha contra a matriz
+- [x] 8.2 Reduzir `docs/avaliacao-tropicalizacao.md` e `docs/estado-da-tropicalizacao.md` a histórico com ponteiro para a matriz, e marcar a tarefa 6.1 de `tropicalizar-demais-modulos` como feita aqui — verificar com os links conferidos
+- [x] 8.3 Atualizar `docs/gaps.md` (5.5 e 5.7), `docs/pix.md`, `docs/README.md` e o `CLAUDE.md` (o verificador novo) — verificar que nenhum item pago continua aberto
+- [x] 8.4 Rodar `bench migrate` e os testes de bench dos módulos alterados no `v16pg` e, para comparação, no `v16` — verificar com a saída registrada
+- [x] 8.5 Rodar a suíte pura e o `ruff`, subir a versão e registrar o que não foi executado (autorização real, por falta de certificado A1) — verificar tudo verde antes do commit final
+
+Registro de 2026-12-27 (0.267.2):
+
+- **8.1:** `test_o_readme_nao_chama_de_pronto_o_que_ninguem_alcanca` falhava em nove áreas com o README anterior e passa a vigiá-lo.
+- **8.4:** `bench migrate` nos sites `v16pg` e `v16`; nos dois passaram emissão de NF-e e NFC-e, inutilização, sugestão de
+  tributação e de CFOP, documento, parte, CT-e, NFS-e (configuração), jornada, informações complementares, Pix e instalação.
+  `test_ente_publico` rodou só no `v16pg` e `test_pos_invoice` só no `v16`. A suíte de bench inteira passou no CI, nos dois bancos, no commit `37e6146`.
+- **Não executado:** autorização real em SEFAZ, Sefin e eSocial, por falta de certificado A1; Pix lido por aplicativo de banco.
