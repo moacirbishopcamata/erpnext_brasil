@@ -84,6 +84,35 @@ Vem do campo **Origem da Mercadoria** do `Item` e é copiada para a linha enquan
 essa cópia, e por isso dizem o mesmo ainda que o cadastro mude. **Item sem origem não emite nota**: antes, saía sempre
 como nacional.
 
+## Alíquota interestadual
+
+Quem a fixa é o Senado, por resolução, e a tabela é nacional. A origem da mercadoria decide se vale a dos importados.
+
+| Origem | 4% | Por quê |
+|---|---|---|
+| 1, 2 | sim | importada, sem industrialização depois do desembaraço (Res. 13/2012, art. 1º, § 1º, I) |
+| 3, 8 | sim | industrializada com Conteúdo de Importação acima de 40% (§ 1º, II) |
+| 6, 7 | não | sem similar nacional (§ 4º, I) ou gás natural (art. 2º) |
+| 4 | não | processos produtivos básicos (§ 4º, II) |
+| 0, 5 | não | nacional, ou com até 40% de Conteúdo de Importação |
+
+Quem não leva 4% segue o par de estados: 7% do Sul e do Sudeste, menos o ES, para o Norte, o Nordeste, o Centro-Oeste e
+o ES; 12% nos demais.
+
+### Fontes, lidas em 2026-12-27
+
+- [Resolução do Senado 22/1989](https://www2.camara.leg.br/legin/fed/ressen/1989/resolucao-22-19-maio-1989-481183-publicacaooriginal-1-pl.html),
+  art. 1º e parágrafo único: 12%, e 7% nas operações "realizadas nas Regiões Sul e Sudeste" com os destinos acima.
+- [Resolução do Senado 13/2012](https://www2.camara.leg.br/legin/fed/ressen/2012/resolucao-13-25-abril-2012-612768-publicacaooriginal-135841-pl.html),
+  arts. 1º e 2º, em vigor desde 01/01/2013.
+- Tabela A do [Convênio s/nº de 1970](https://www.confaz.fazenda.gov.br/legislacao/ajustes/sinief/cvsn_70), no CONFAZ:
+  o que cada origem significa.
+
+**O ES como origem é interpretação.** A Resolução 22/1989 o nomeia só entre os destinos de 7%; pela letra, uma venda do
+ES para o Norte também seria de 7%, porque ele é do Sudeste. O app usa 12%, como a
+[Lei ES 7.000/2001](https://sefaz.es.gov.br/Media/Legisla%C3%A7%C3%A3o/Legislacao-em-Destaque/LEI%20N.%C2%B0%207.000%20-%20Atualizada%20(1).pdf),
+art. 20, II, "a", na versão consolidada pela SEFAZ-ES.
+
 ## Como a venda lança os tributos
 
 Vale para as contas configuradas na empresa (**Contas de tributos**).

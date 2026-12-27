@@ -20,6 +20,7 @@ __all__ = [
 	"CAMPOS_DO_IBS_CBS",
 	"CAMPOS_DO_ICMS",
 	"CAMPOS_DO_SIMPLES",
+	"falta_a_aliquota_do_icms",
 	"problemas_do_icms",
 	"problemas_do_padrao",
 	"sugestao_para_linha",
@@ -45,6 +46,11 @@ CAMPOS_DO_IBS_CBS = {
 
 CST_COM_ALIQUOTA = ("00", "20")
 CST_COM_REDUCAO = "20"
+
+
+def falta_a_aliquota_do_icms(linha: dict) -> bool:
+	"""O CST da linha exige alíquota e ela está vazia. Zero é vazio: com esses CST a nota de 0% é recusada."""
+	return linha.get("br_cst_icms") in CST_COM_ALIQUOTA and not linha.get("br_aliquota_icms")
 
 
 def problemas_do_icms(cst: str, aliquota, reducao) -> list[str]:
