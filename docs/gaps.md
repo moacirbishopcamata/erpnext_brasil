@@ -407,6 +407,13 @@ recusada antes do envio (código 1202), desde que a tabela oficial esteja import
 (`br_cclasstrib`, `br_aliquota_icms`, `br_chave_acesso`...), com rótulo, posição e ajuda diferentes. Vale a última
 definição, a de `campos_documento.py`, somada ao que só a primeira traz. Falta deixar uma só.
 
+### 5.13 Campos da NF-e dentro da seção do CT-e — 2026-12-27
+
+Na `Sales Invoice`, o número da NF-e, o da NFC-e, a **modalidade do frete** e a transportadora aparecem na seção recolhida
+"ICMS do CT-e". A ordem vem de `insert_after`: eles seguem `br_chave_acesso`, e as seções do ente público, da NFS-e e do CT-e
+entraram no meio. A modalidade é obrigatória para emitir a NF-e, e quem não faz transporte não abriria essa seção. No
+`POS Invoice` estão no lugar certo.
+
 ### 5.6 Achados do estudo do Frappe — 2026-12-23
 
 Detalhe e provas em [`frappe-por-dentro.md`](frappe-por-dentro.md). **Os três foram pagos no mesmo dia:**

@@ -248,3 +248,18 @@ isso, e a nota só era conferida com exemplos já limpos. Agora:
   obrigatórios quando `tpEmis != 1`) e `src/Traits/TraitTagIde.php` (ordem dos elementos
   no grupo `ide`, confirmando `dhCont`/`xJust` como os dois últimos) — consultados em
   2026-08-29.
+
+## Informações complementares (2026-12-27)
+
+A `Sales Invoice` e o `POS Invoice` têm o campo **Informações complementares da nota**, ao lado da natureza da operação. O
+texto sai na NF-e e na NFC-e, em `infAdic/infCpl`, e no cupom impresso.
+
+- **Limite de 5.000 caracteres**, contados como o texto sai na nota: quebra de linha vira espaço, e travessão e aspas
+  curvas viram a forma simples.
+- Emoji, "€" e outros caracteres fora do Latin-1 são **recusados**, com a lista deles. Nada é cortado nem apagado.
+- A venda com texto inválido **não grava**: depois do envio ela não se edita. A emissão confere de novo antes de reservar
+  o número, para a venda que foi alterada por fora.
+- Vazio ou só com espaços, a nota sai sem o grupo. A venda duplicada e a devolução começam vazias.
+
+O grupo `infAdFisco` e as observações estruturadas (`obsCont`, `obsFisco`) têm a conferência pronta em
+`fiscal/documento/informacoes_adicionais.py`, mas nenhum campo de tela.

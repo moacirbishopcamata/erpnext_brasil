@@ -42,6 +42,7 @@ from erpnext_brasil.fiscal.documento.nfe import (
 from erpnext_brasil.fiscal.documento.produto import montar_totais
 from erpnext_brasil.integracao.configuracao_fiscal import agora_da_emissao
 from erpnext_brasil.integracao.ente_publico import grupos_da_nota
+from erpnext_brasil.integracao.informacoes_complementares import infadic_do_documento
 from erpnext_brasil.integracao.itens_da_nota import itens_do_documento
 from erpnext_brasil.integracao.partes_da_nota import (
 	DadosInsuficientes,
@@ -166,6 +167,7 @@ def montar_nfe_do_documento(
 			transp=transp,
 			pag=pag,
 			cobr=cobr,
+			infadic=infadic_do_documento(doc),
 			**publicos,
 		)
 	)

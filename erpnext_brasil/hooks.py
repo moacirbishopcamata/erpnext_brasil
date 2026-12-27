@@ -246,6 +246,11 @@ doc_events["Journal Entry"] = {
 	"validate": "erpnext_brasil.integracao.ente_publico.conferir_naturezas_do_lancamento"
 }
 
+for _doctype in ("Sales Invoice", "POS Invoice"):
+	doc_events[_doctype]["validate"].append(
+		"erpnext_brasil.integracao.informacoes_complementares.conferir_informacoes_complementares"
+	)
+
 # Todo documento que emite nota: o "Corrigir" copia até os campos `no_copy`.
 for _doctype in ("Sales Invoice", "POS Invoice", "Delivery Note", "Purchase Invoice", "Shipment"):
 	doc_events.setdefault(_doctype, {})["before_insert"] = (

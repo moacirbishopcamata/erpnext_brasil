@@ -7,11 +7,11 @@ homologado, nem que cobre todos os casos: isso está no documento de cada um e e
 
 | Pacote | Módulos | Ligados | Sem entrada |
 |---|---|---|---|
-| `fiscal/` | 123 | 119 | 4 |
+| `fiscal/` | 123 | 120 | 3 |
 | `contabil/` | 46 | 23 | 23 |
 | `folha/` | 25 | 23 | 2 |
-| `integracao/` | 127 | 125 | 2 |
-| `setup/` | 18 | 17 | 1 |
+| `integracao/` | 128 | 126 | 2 |
+| `setup/` | 19 | 18 | 1 |
 
 ## Sem entrada
 
@@ -41,7 +41,6 @@ homologado, nem que cobre todos os casos: isso está no documento de cada um e e
 | `contabil.reinf_r2099` | não há envio da EFD-Reinf nem retenção entre empresas | `docs/relatorios-obrigatorios.md` |
 | `contabil.reinf_r4020` | não há envio da EFD-Reinf nem retenção entre empresas | `docs/relatorios-obrigatorios.md` |
 | `fiscal.cfop_transporte` | falta o perfil do tomador no cadastro | `docs/cfop-transporte.md` |
-| `fiscal.documento.informacoes_adicionais` | recurso pronto sem tela; a change liga | `openspec/changes/alcance-e-conformidade-dos-modulos` |
 | `fiscal.impostos.retencoes` | não há envio da EFD-Reinf nem retenção entre empresas | `docs/relatorios-obrigatorios.md` |
 | `fiscal.precificacao` | não há relatório de margem nem de custo | `docs/precificacao-custos-rastreabilidade.md` |
 | `folha.esocial_s2299` | não há tela de desligamento nem de FGTS rescisório | `docs/rh-estado-esocial.md` |
@@ -105,7 +104,7 @@ homologado, nem que cobre todos os casos: isso está no documento de cada um e e
 | `documento.ibs_cbs_xml` | Grupos de IBS/CBS do layout da NF-e (NT 2025.002). | ligado |
 | `documento.identificador_nfse` | Identificadores da NFS-e nacional: o da DPS (45) e o da própria NFS-e (53). | ligado |
 | `documento.imposto_item` | Grupo `imposto` do item: ICMS, IPI, PIS, COFINS, ISSQN, e o encaixe do IBS/CBS. | ligado |
-| `documento.informacoes_adicionais` | Grupo `infAdic` — informações complementares e observações. | **sem entrada** |
+| `documento.informacoes_adicionais` | Grupo `infAdic` — informações complementares e observações. | ligado |
 | `documento.inutilizacao` | Inutilização de faixa de numeração de NF-e (`NfeInutilizacao4`). | ligado |
 | `documento.leitura_codigo` | Extrai a chave de acesso do que um leitor de código de barras entrega. | ligado |
 | `documento.leitura_nfe` | Lê o XML de uma NF-e recebida e devolve o que ela diz. | ligado |
@@ -335,6 +334,7 @@ homologado, nem que cobre todos os casos: isso está no documento de cada um e e
 | `guarda_de_relogio` | Recusa a emissão fiscal quando o relógio do servidor está comprovadamente errado. | ligado |
 | `hora_legal_br` | Reserva da medição do relógio: o serviço `hora-legal-br` (HTTP), quando o NTP direto não responde. | ligado |
 | `importar_codigos` | Importação das tabelas grandes e voláteis (NCM, CFOP, LC 116) a partir da fonte oficial. | ligado |
+| `informacoes_complementares` | Leva as informações complementares da venda à NF-e e à NFC-e. A regra é de `fiscal/documento/informacoes_adicionais.py`. | ligado |
 | `instante_de_emissao` | O instante de emissão (`dhEmi`), com a correção pelo relógio oficial **se** o administrador a ligou. | ligado |
 | `inutilizacao_fiscal` | Inutiliza uma faixa de numeração de uma série e **grava o resultado** em `Transmissao Fiscal`. | ligado |
 | `inutilizacao_sefaz` | Envio da inutilização de faixa de numeração via `NFeInutilizacao4`. | ligado |
@@ -403,6 +403,7 @@ homologado, nem que cobre todos os casos: isso está no documento de cada um e e
 | `campos_estoque` | Campos que a baixa de estoque precisa para dizer se houve perda — e qual. | ligado |
 | `campos_ferroviario` | Campos do transporte ferroviário: na `Sales Invoice`, para o CT-e, e no `Shipment`, para o MDF-e. | ligado |
 | `campos_folha` | Campos que o eSocial exige e o ERPNext/hrms não têm. | ligado |
+| `campos_informacoes_complementares` | O campo de informações complementares da venda. Ver `integracao/informacoes_complementares.py`. | ligado |
 | `campos_modal` | O que os campos dos modais têm em comum: a escolha do modal no `Shipment` e a forma de cada seção. | ligado |
 | `campos_nfse` | Os campos que a NFS-e lê: do serviço (`Item`), do prestador (`Company`) e da operação (`Sales Invoice`). | ligado |
 | `campos_tributacao_do_item` | Os campos do `Item` com a tributação padrão da venda dentro do estado. Ver `fiscal/tributacao_padrao.py`. | ligado |

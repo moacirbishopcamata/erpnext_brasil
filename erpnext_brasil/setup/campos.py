@@ -31,6 +31,9 @@ from erpnext_brasil.setup.campos_ente_publico import get_custom_fields as _campo
 from erpnext_brasil.setup.campos_estoque import get_custom_fields as _campos_estoque
 from erpnext_brasil.setup.campos_ferroviario import get_custom_fields as _campos_ferroviario
 from erpnext_brasil.setup.campos_folha import get_custom_fields as _campos_folha
+from erpnext_brasil.setup.campos_informacoes_complementares import (
+	get_custom_fields as _campos_informacoes_complementares,
+)
 from erpnext_brasil.setup.campos_nfse import get_custom_fields as _campos_nfse
 from erpnext_brasil.setup.campos_tributacao_do_item import get_custom_fields as _campos_tributacao
 from erpnext_brasil.setup.custom_fields import get_custom_fields as _campos_cadastro
@@ -50,6 +53,7 @@ MAPAS = (
 	_campos_aquaviario,
 	_campos_aereo,
 	_campos_ferroviario,
+	_campos_informacoes_complementares,
 )
 """As fontes, em ordem de aplicação.
 

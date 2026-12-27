@@ -46,6 +46,7 @@ from erpnext_brasil.integracao.emissao_nfe import (
 )
 from erpnext_brasil.integracao.fila_fiscal import esta_na_fila
 from erpnext_brasil.integracao.guarda_de_relogio import garantir_relogio_confiavel
+from erpnext_brasil.integracao.informacoes_complementares import conferir_informacoes_complementares
 from erpnext_brasil.integracao.instante_de_emissao import instante_de_emissao
 from erpnext_brasil.integracao.nfce_documento import CAMPO_DO_NUMERO, montar_nfce_do_documento
 from erpnext_brasil.integracao.numeracao_fiscal import numero_do_documento
@@ -127,6 +128,7 @@ def emitir_nfce(name: str, doctype: str = "Sales Invoice") -> dict:
 
 	recusar_segunda_nota(doc, FAMILIA_NFE, ambiente)
 	recusar_fatura_de_transporte(doc)
+	conferir_informacoes_complementares(doc)
 
 	if contingencia and _dispensa_a_tentativa(doc, ambiente):
 		return contingencia("", RespostaTransmissao(codigo="", mensagem=_(SEM_TENTAR)))

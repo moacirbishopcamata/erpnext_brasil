@@ -50,7 +50,6 @@ PENDENTES = {
 		"recurso pronto sem tela; a change liga",
 		"openspec/changes/alcance-e-conformidade-dos-modulos",
 		"contabil.pix",
-		"fiscal.documento.informacoes_adicionais",
 		"integracao.pix",
 	),
 	**_familia(
