@@ -92,19 +92,34 @@ def _contas_configuradas(empresa: str) -> dict[str, str]:
 
 
 def contas_dos_retidos(empresa: str) -> dict[str, str]:
-	"""As contas do ICMS-ST e do FCP retidos, da tabela da empresa. Duas para o mesmo tributo é cadastro ambíguo."""
-	linhas = frappe.get_cached_doc("Company", empresa).get("br_contas_dos_retidos") or []
-	contas = {linha.tributo: linha.conta for linha in linhas}
+	"""As contas do ICMS-ST e do FCP retidos, da tabela da empresa.
 
-	if len(contas) != len(linhas):
+	Tributo com duas contas fica de fora, como se não tivesse nenhuma: escolher uma lançaria na errada, e recusar aqui
+	travaria também a compra e a venda que não retêm nada.
+	"""
+	linhas = frappe.get_cached_doc("Company", empresa).get("br_contas_dos_retidos") or []
+	repetidos = _tributos_repetidos(linhas)
+
+	return {linha.tributo: linha.conta for linha in linhas if linha.tributo not in repetidos}
+
+
+def _tributos_repetidos(linhas) -> list[str]:
+	tributos = [linha.tributo for linha in linhas]
+
+	return sorted({tributo for tributo in tributos if tributos.count(tributo) > 1})
+
+
+def conferir_contas_dos_retidos(doc, method=None) -> None:
+	"""`validate` da `Company`: a conta repetida é recusada no cadastro, e não na hora de vender."""
+	repetidos = _tributos_repetidos(doc.get("br_contas_dos_retidos") or [])
+
+	if repetidos:
 		frappe.throw(
 			formatar(
 				DOCUMENTO_APURACAO_IMPOSSIVEL,
-				_("A empresa {0} tem mais de uma conta para o mesmo tributo retido.").format(empresa),
+				_("Há mais de uma conta para o mesmo tributo retido: {0}.").format(", ".join(repetidos)),
 			)
 		)
-
-	return contas
 
 
 def _conta_de_deducao(doc) -> str:

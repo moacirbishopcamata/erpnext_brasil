@@ -40,6 +40,8 @@ class TestIcmsSt(difal.TestDifal):
 			self._conta_do_retido(tributo, posicao)
 
 		self.margem = self._cadastrar_margem()
+		# Os avisos ficam na sessão de um teste para o outro.
+		frappe.clear_messages()
 
 	@staticmethod
 	def _cest_do_item(cest: str | None) -> None:
@@ -160,11 +162,21 @@ class TestIcmsSt(difal.TestDifal):
 				frappe.db.rollback()
 				self._cest_do_item(CEST)
 
-	def test_duas_contas_para_o_mesmo_tributo_sao_recusadas(self):
-		self._conta_do_retido("ICMS-ST", 3)
+	def test_duas_contas_para_o_mesmo_tributo_sao_recusadas_na_empresa(self):
+		empresa = frappe.get_doc("Company", MATRIZ)
+		empresa.append("br_contas_dos_retidos", {"tributo": "ICMS-ST", "conta": self.conta})
 
-		with self.assertRaisesRegex(frappe.ValidationError, "mais de uma conta"):
-			self._venda_com_st()
+		with self.assertRaisesRegex(frappe.ValidationError, "mais de uma conta.*ICMS-ST"):
+			empresa.save(ignore_permissions=True)
+
+	def test_a_conta_repetida_no_banco_so_atinge_quem_retem(self):
+		"""Gravada por fora da validação: a venda comum segue, e a que retém diz o que falta."""
+		self._conta_do_retido("ICMS-ST", 3)
+		comum = self._venda("Contribuinte ICMS")
+		self.assertEqual(float(frappe.db.get_value("Sales Invoice", comum.name, "grand_total")), 1000)
+
+		self._venda_com_st()
+		self.assertIn("Falta a conta do ICMS-ST", self._avisos())
 
 	def test_a_venda_sem_st_continua_como_era(self):
 		self._cest_do_item(None)

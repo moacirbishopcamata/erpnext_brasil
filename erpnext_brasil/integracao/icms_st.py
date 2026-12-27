@@ -155,7 +155,7 @@ def _contas_que_faltam(company: str, retidas: list) -> list[str]:
 	contas = contas_dos_retidos(company)
 
 	return [
-		_("Falta a conta do {0}: preencha as contas dos tributos retidos na empresa.").format(tributo)
+		_("Falta a conta do {0}, ou há mais de uma: confira os tributos retidos na empresa.").format(tributo)
 		for tributo in precisa
 		if tributo not in contas
 	]
