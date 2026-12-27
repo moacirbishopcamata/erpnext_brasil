@@ -93,13 +93,13 @@ class TestAvisoDeArquivoParcial(unittest.TestCase):
 		raise AssertionError("BLOCOS_SEM_LEITURA_DO_SITE não encontrada")
 
 	def test_os_blocos_ausentes_sao_os_que_nao_tem_leitura_do_site(self):
-		self.assertEqual(self._blocos_ausentes(), ("D",))
+		self.assertEqual(self._blocos_ausentes(), ("1",))
 
 	def test_os_blocos_com_leitura_do_site_nao_estao_entre_os_ausentes(self):
-		"""C, E, H e K já são lidos do site."""
+		"""C, D, E, H e K já são lidos do site."""
 		ausentes = self._blocos_ausentes()
 
-		for bloco in ("C", "E", "H", "K"):
+		for bloco in ("C", "D", "E", "H", "K"):
 			with self.subTest(bloco=bloco):
 				self.assertNotIn(bloco, ausentes)
 
@@ -107,7 +107,7 @@ class TestAvisoDeArquivoParcial(unittest.TestCase):
 		"""É o único que não admite ser declarado vazio — `montar_e001` só aceita "0".
 
 		Por isso ele foi o primeiro dos quatro a ganhar leitura do site: sem ele nenhum
-		EFD é aceito, enquanto D/H/K ausentes apenas tornam o arquivo incompleto.
+		EFD é aceito, enquanto os outros ausentes apenas tornam o arquivo incompleto.
 		"""
 		self.assertIn('"E": bloco_e_do_periodo', _FONTE)
 
@@ -115,9 +115,7 @@ class TestAvisoDeArquivoParcial(unittest.TestCase):
 		self.assertIn('"aviso"', _FONTE)
 		self.assertIn("não para transmitir", _FONTE)
 
-	def test_os_blocos_ausentes_tem_leiaute_implementado(self):
-		"""O que falta é a leitura do site, não o leiaute — a distinção importa para quem
-		for retomar."""
+	def test_os_blocos_com_leitura_propria_tem_leiaute_implementado(self):
 		for bloco in ("d", "h", "k"):
 			with self.subTest(bloco=bloco):
 				self.assertTrue((RAIZ / "contabil" / f"efd_bloco_{bloco}.py").exists())

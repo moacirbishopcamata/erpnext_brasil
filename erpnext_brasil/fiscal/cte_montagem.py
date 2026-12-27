@@ -359,6 +359,13 @@ def _vprest(valor: Decimal) -> dict:
 	return {"vTPrest": _dinheiro(valor), "vRec": _dinheiro(valor)}
 
 
+def calcular_icms(icms: IcmsCte, valor_prestacao: Decimal) -> tuple[Decimal, Decimal]:
+	"""`(base, imposto)` que o CT-e declara, para a escrituração repetir. Sem imposto, dois zeros."""
+	(grupo,) = _icms(icms, valor_prestacao).values()
+
+	return Decimal(grupo.get("vBC", "0.00")), Decimal(grupo.get("vICMS", "0.00"))
+
+
 def _icms(icms: IcmsCte, valor_prestacao: Decimal) -> dict:
 	cst = str(icms.cst or "").strip()
 

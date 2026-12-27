@@ -142,6 +142,20 @@ PRIMEIRO_DIA_SEM_MODELO_EM_PAPEL = date(2019, 1, 1)
 
 SITUACAO_NUMERACAO_INUTILIZADA = "05"
 
+_SITUACOES_SEM_FILHOS = frozenset({"02", "03", "04", SITUACAO_NUMERACAO_INUTILIZADA})
+
+_IDENTIFICACAO_DO_DOCUMENTO = (
+	"REG",
+	"IND_OPER",
+	"IND_EMIT",
+	"COD_MOD",
+	"COD_SIT",
+	"SER",
+	"SUB",
+	"NUM_DOC",
+	"CHV_CTE",
+)
+
 SITUACOES_VALIDAS_D100 = frozenset({"00", "01", "02", "03", "04", "05", "06", "07", "08"})
 
 IND_FRT_VALIDOS_D100 = frozenset({"0", "1", "2", "9"})
@@ -347,7 +361,25 @@ def montar_d001(tem_dados: bool) -> dict:
 
 
 def montar_d100(documento: DocumentoTransporte) -> dict:
-	"""Campos do registro `D100`, na ordem oficial — 25 campos."""
+	"""Campos do registro `D100`, na ordem oficial — 25 campos.
+
+	Cancelado, denegado ou inutilizado leva só a identificação (Exceção 1 do guia): com valor e participante, o documento
+	seria declarado como se tivesse valido.
+	"""
+	registro = _campos_do_d100(documento)
+
+	if documento.codigo_situacao not in _SITUACOES_SEM_FILHOS:
+		return registro
+
+	preenchidos = set(_IDENTIFICACAO_DO_DOCUMENTO)
+
+	if documento.codigo_situacao == SITUACAO_NUMERACAO_INUTILIZADA:
+		preenchidos.remove("CHV_CTE")
+
+	return {campo: valor if campo in preenchidos else "" for campo, valor in registro.items()}
+
+
+def _campos_do_d100(documento: DocumentoTransporte) -> dict:
 	return {
 		"REG": "D100",
 		"IND_OPER": documento.operacao,
@@ -400,9 +432,6 @@ def montar_d990(quantidade_linhas: int) -> dict:
 		)
 
 	return {"REG": "D990", "QTD_LIN_D": str(quantidade_linhas)}
-
-
-_SITUACOES_SEM_FILHOS = frozenset({"02", "03", "04", SITUACAO_NUMERACAO_INUTILIZADA})
 
 
 def _conferir_analiticos(documento: DocumentoTransporte, analiticos: list[AnaliticoTransporte]) -> None:

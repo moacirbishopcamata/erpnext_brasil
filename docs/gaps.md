@@ -968,6 +968,13 @@ certo por estado. `cte_extracao` e `mapeamento_cte` deixaram de ser órfãos na 
 - 🟡 **Sem contingência com impresso no CT-e e no MDF-e** (2026-12-27). FS-DA, EPEC e a contingência do MDF-e pedem o parâmetro
   `sign` no QR Code. O app não emite nelas, e o montador recusa.
 - 🔴 **Sem DACTE nem DAMDFE.** O QR Code vai no XML, e não há impressão que o mostre (tarefa 5.1 de `tropicalizar-demais-modulos`).
+- ✅ **CT-e na EFD como se fosse NF-e**, corrigido na 0.269.0. A fatura de transporte e o frete comprado saíam no `C100`, modelo 55,
+  com chave de modelo 57, e o ICMS do CT-e emitido não entrava no `E110`. Agora vão no Bloco D (`integracao/efd_transporte.py`).
+  **Quem já entregou EFD com CT-e gerada pelo app deve conferir o período.**
+- 🟡 **Bloco D: leituras não conferidas no PVA** (2026-12-27). `VL_NT` nos CST 40 e 41, `IND_FRT` pelo tomador e `1` no frete comprado.
+  A compra não guarda os municípios nem o tipo do CT-e: a tela avisa para completar no PVA.
+- 🔴 **Bloco D sem `D101`.** O DIFAL do transporte a não contribuinte de outro estado não é gerado: se a linha da fatura o tiver, ele
+  soma no `E300` sem o registro do documento.
 - 🟡 **Aquaviário: tabelas não conferidas.** Tipo de embarcação e portos são do Ministério dos Transportes; o app confere só o
   formato. Embarcação sem IRIN não emite, porque o leiaute o exige sempre.
 - 🟡 **O MDF-e emitido não leva o produto predominante (`prodPred`) nem as UFs do percurso (`infPercurso`).** Os dois têm

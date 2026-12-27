@@ -56,7 +56,8 @@ from erpnext_brasil.contabil.apuracao_periodo import ApuracaoPeriodo
 from erpnext_brasil.contabil.efd_icms_difal import apuracao_por_uf
 from erpnext_brasil.contabil.efd_icms_ipi import montar_e001, montar_e100, montar_e110, montar_e990
 from erpnext_brasil.integracao.efd_difal import complementos_do_periodo
-from erpnext_brasil.integracao.leitura_em_lote import documentos_do_periodo
+from erpnext_brasil.integracao.efd_transporte import icms_do_transporte
+from erpnext_brasil.integracao.leitura_em_lote import documentos_do_periodo, e_cte
 
 __all__ = ["CFOP_DE_ENTRADA", "CFOP_DE_SAIDA", "apuracao_do_periodo", "bloco_e_do_periodo"]
 
@@ -86,8 +87,8 @@ def apuracao_do_periodo(company: str, data_inicial: str, data_final: str) -> Apu
 	`COD_SIT = "02"` para que a numeração feche, mas não gera nem débito nem crédito —
 	somá-lo cobraria imposto de operação que não aconteceu.
 	"""
-	debitos = ZERO
-	creditos = ZERO
+	# O ICMS do CT-e emitido não está nas linhas da fatura: vem dos mesmos analíticos do Bloco D.
+	debitos, creditos = icms_do_transporte(company, data_inicial, data_final)
 
 	for doctype in _DOCTYPES:
 		documentos = documentos_do_periodo(
@@ -96,11 +97,14 @@ def apuracao_do_periodo(company: str, data_inicial: str, data_final: str) -> Apu
 			data_inicial,
 			data_final,
 			situacoes=(1,),
-			campos=(),
+			campos=("br_chave_acesso", "br_natureza_transporte"),
 			tabelas={"items": ("br_cfop_sugerido", "br_valor_icms")},
 		)
 
 		for doc in documentos:
+			if e_cte(doc):
+				continue
+
 			for linha in doc.get("items", []):
 				cfop = str(linha.get("br_cfop_sugerido") or "").strip()
 				# Devolução grava valor negativo; aqui a direção vem do CFOP, não do sinal.

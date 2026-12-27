@@ -5,7 +5,7 @@
 
 Última peça entre os blocos implementados e um arquivo real: `contabil/efd_arquivo.py`
 monta o arquivo, `contabil/efd_bloco_c.py` sabe o leiaute, e faltava quem lesse
-`Sales Invoice` e `Purchase Invoice` do período e produzisse os registros.
+`Sales Invoice` e `Purchase Invoice` do período e produzisse os registros. O CT-e fica com `efd_transporte.py`.
 
 O `C190` é agrupamento, não cópia de linha
 --------------------------------------------------
@@ -65,7 +65,7 @@ from erpnext_brasil.fiscal.documento.situacao_icms import origem_da_mercadoria
 from erpnext_brasil.integracao.configuracao_fiscal import serie_padrao
 from erpnext_brasil.integracao.efd_difal import CAMPOS_DO_DIFAL, complemento_do_documento
 from erpnext_brasil.integracao.efd_participantes import codigo_da_parte
-from erpnext_brasil.integracao.leitura_em_lote import documentos_do_periodo
+from erpnext_brasil.integracao.leitura_em_lote import documentos_do_periodo, e_cte
 
 __all__ = ["SITUACAO_CANCELADO", "SITUACAO_REGULAR", "bloco_c_do_periodo"]
 
@@ -93,6 +93,7 @@ CAMPOS_DO_DOCUMENTO = (
 	"net_total",
 	"discount_amount",
 	"br_chave_acesso",
+	"br_natureza_transporte",
 	"br_numero_nfe",
 	"br_modalidade_frete",
 )
@@ -296,6 +297,9 @@ def bloco_c_do_periodo(company: str, data_inicial: str, data_final: str) -> list
 		)
 
 		for doc in documentos:
+			if e_cte(doc):
+				continue  # vai no Bloco D
+
 			linhas.append(_c100(doc, doctype, serie))
 
 			# Documento cancelado não tem registro filho — a regra é a mesma do Bloco D.

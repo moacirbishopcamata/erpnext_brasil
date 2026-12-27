@@ -71,6 +71,16 @@ def documentos_do_periodo(
 		yield from bloco
 
 
+def e_cte(doc) -> bool:
+	"""Se a fatura é de transporte: ela vai no Bloco D, e as outras, no C.
+
+	A chave decide. Sem chave, a fatura marcada como de transporte ainda é uma, e o Bloco D cobra o CT-e dela.
+	"""
+	chave = str(doc.get("br_chave_acesso") or "").strip()
+
+	return chave[20:22] == "57" if chave else bool(doc.get("br_natureza_transporte"))
+
+
 def ler_por_nome(doctype: str, nomes: Iterable[str], campos: tuple[str, ...]) -> dict[str, frappe._dict]:
 	"""`{nome: registro}` de cadastros já conhecidos pelo nome, em ordem de nome. Nome inexistente fica de fora."""
 	ordenados = sorted(set(nomes))

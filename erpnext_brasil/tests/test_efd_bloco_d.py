@@ -281,6 +281,10 @@ class TestBlocoCompleto(unittest.TestCase):
 		bloco = montar_bloco_d([(cancelado, [])])
 
 		self.assertEqual([linha["REG"] for linha in bloco], ["D001", "D100", "D990"])
+		self.assertEqual(
+			[campo for campo, valor in bloco[1].items() if valor not in ("", None)],
+			["REG", "IND_OPER", "IND_EMIT", "COD_MOD", "COD_SIT", "SER", "NUM_DOC", "CHV_CTE"],
+		)
 
 	def test_documento_cancelado_com_analitico_e_erro(self):
 		with self.assertRaises(EfdInvalido):

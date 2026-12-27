@@ -26,7 +26,15 @@ __all__ = ["codigo_da_parte", "inscricao_estadual", "participantes_citados", "so
 _PARTES = {"customer": ("Customer", "C"), "supplier": ("Supplier", "F")}
 """Campo do documento → DocType da parte e a letra que separa os dois no código."""
 
-_DOCUMENTOS = (("Sales Invoice", "customer"), ("POS Invoice", "customer"), ("Purchase Invoice", "supplier"))
+_DOCUMENTOS = (
+	("Sales Invoice", "customer", "customer"),
+	# O participante do CT-e é o tomador, que pode não ser o cliente da fatura.
+	("Sales Invoice", "br_remetente_cte", "customer"),
+	("Sales Invoice", "br_destinatario_cte", "customer"),
+	("POS Invoice", "customer", "customer"),
+	("Purchase Invoice", "supplier", "supplier"),
+)
+"""DocType, coluna que guarda o nome e o tipo da parte."""
 
 _NOMES_DO_BRASIL = ("Brazil", "Brasil")
 _TAMANHO_DO_CPF = 11
@@ -60,7 +68,7 @@ def codigo_da_parte(campo: str, nome: str | None) -> str:
 def participantes_citados(
 	company: str, data_inicial: str, data_final: str, codigos: frozenset[str]
 ) -> tuple[list[Participante], list[str]]:
-	"""Os cadastros dos `codigos` que o Bloco C citou, e o que falta neles.
+	"""Os cadastros dos `codigos` que os Blocos C e D citaram, e o que falta neles.
 
 	A empresa que é cliente e fornecedora tem um código só; vale o cadastro de cliente, lido primeiro.
 	"""
@@ -88,8 +96,8 @@ def participantes_citados(
 def _nomes_no_periodo(campo: str, company: str, data_inicial: str, data_final: str) -> set[str]:
 	nomes: set[str] = set()
 
-	for doctype, campo_da_parte in _DOCUMENTOS:
-		if campo_da_parte != campo:
+	for doctype, coluna, tipo in _DOCUMENTOS:
+		if tipo != campo:
 			continue
 
 		nomes.update(
@@ -100,7 +108,7 @@ def _nomes_no_periodo(campo: str, company: str, data_inicial: str, data_final: s
 					"docstatus": 1,
 					"posting_date": ["between", [data_inicial, data_final]],
 				},
-				pluck=campo,
+				pluck=coluna,
 			)
 		)
 

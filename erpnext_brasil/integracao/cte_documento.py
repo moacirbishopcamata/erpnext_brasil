@@ -80,7 +80,7 @@ from erpnext_brasil.setup.campos_documento import (
 )
 from erpnext_brasil.setup.custom_fields import INDICADOR_IE_POR_ROTULO
 
-__all__ = ["DadosInsuficientes", "montar_cte_do_documento"]
+__all__ = ["DadosInsuficientes", "icms_da_fatura", "montar_cte_do_documento", "valor_da_prestacao"]
 
 MODELO_CTE = "57"
 CAMPO_NUMERO = "br_numero_cte"
@@ -176,7 +176,7 @@ def _carga(doc) -> CargaCte:
 	)
 
 
-def _icms(doc) -> IcmsCte:
+def icms_da_fatura(doc) -> IcmsCte:
 	onde = f"{doc.doctype} {doc.name}"
 	cst = _exigir(doc.get("br_cst_icms_cte"), "CST do ICMS do CT-e", onde)
 	sem_imposto = cst in {"40", "41", "51", "SN"}
@@ -190,7 +190,7 @@ def _icms(doc) -> IcmsCte:
 	)
 
 
-def _valor_da_prestacao(doc) -> Decimal:
+def valor_da_prestacao(doc) -> Decimal:
 	"""O total da fatura sem o IBS e a CBS, que são por fora e não entram em `vTPrest` (NT 2026.004)."""
 	por_fora = sum(
 		Decimal(str(linha.tax_amount or 0))
@@ -285,8 +285,8 @@ def _montar(doc, ambiente: str, agora: datetime | None) -> tuple[dict, str]:
 		),
 		municipio_inicio=_municipio(doc, "inicio", "início"),
 		municipio_fim=_municipio(doc, "fim", "fim"),
-		valor_prestacao=_valor_da_prestacao(doc),
-		icms=_icms(doc),
+		valor_prestacao=valor_da_prestacao(doc),
+		icms=icms_da_fatura(doc),
 		ibs_cbs=_ibs_cbs(doc),
 		carga=_carga(doc),
 		rntrc="" if do_modal else _exigir(empresa.get("br_rntrc"), "RNTRC", f"Company {company}"),

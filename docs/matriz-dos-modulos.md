@@ -8,9 +8,9 @@ homologado, nem que cobre todos os casos: isso está no documento de cada um e e
 | Pacote | Módulos | Ligados | Sem entrada |
 |---|---|---|---|
 | `fiscal/` | 124 | 121 | 3 |
-| `contabil/` | 46 | 24 | 22 |
+| `contabil/` | 46 | 25 | 21 |
 | `folha/` | 25 | 23 | 2 |
-| `integracao/` | 128 | 127 | 1 |
+| `integracao/` | 129 | 128 | 1 |
 | `setup/` | 19 | 18 | 1 |
 
 ## Sem entrada
@@ -32,7 +32,6 @@ homologado, nem que cobre todos os casos: isso está no documento de cada um e e
 | `contabil.ecf_bloco_m` | o PVA da ECF calcula este bloco; descartar ou não é decisão da frente da ECF | `docs/ecf-estado.md` |
 | `contabil.ecf_bloco_n` | o PVA da ECF calcula este bloco; descartar ou não é decisão da frente da ECF | `docs/ecf-estado.md` |
 | `contabil.ecf_bloco_p` | o PVA da ECF calcula este bloco; descartar ou não é decisão da frente da ECF | `docs/ecf-estado.md` |
-| `contabil.efd_bloco_d` | o arquivo da EFD-ICMS/IPI ainda não gera este bloco | `docs/relatorios-obrigatorios.md` |
 | `contabil.efd_contribuicoes` | não há geração do arquivo | `docs/relatorios-obrigatorios.md` |
 | `contabil.efd_icms_st` | o arquivo da EFD-ICMS/IPI ainda não gera este bloco | `docs/relatorios-obrigatorios.md` |
 | `contabil.lucratividade` | não há relatório de margem nem de custo | `docs/precificacao-custos-rastreabilidade.md` |
@@ -209,7 +208,7 @@ homologado, nem que cobre todos os casos: isso está no documento de cada um e e
 | `efd_bloco_0` | Bloco 0 do EFD-ICMS/IPI — abertura, identificação e cadastros. | ligado |
 | `efd_bloco_9` | Bloco 9 do EFD-ICMS/IPI — controle e encerramento do arquivo digital. | ligado |
 | `efd_bloco_c` | Bloco C do EFD-ICMS/IPI — documentos fiscais de mercadoria (NF-e/NFC-e e afins). | ligado |
-| `efd_bloco_d` | Bloco D do EFD-ICMS/IPI — documentos fiscais de serviço de transporte. | **sem entrada** |
+| `efd_bloco_d` | Bloco D do EFD-ICMS/IPI — documentos fiscais de serviço de transporte. | ligado |
 | `efd_bloco_h` | Bloco H do EFD-ICMS/IPI — inventário. | ligado |
 | `efd_bloco_k` | Bloco K do EFD-ICMS/IPI — controle da produção e do estoque. | ligado |
 | `efd_cadastros` | Os cadastros do Bloco 0 que o restante do arquivo cita: participantes (`0150`), unidades (`0190`) e itens (`0200`). | ligado |
@@ -303,6 +302,7 @@ homologado, nem que cobre todos os casos: isso está no documento de cada um e e
 | `efd_inventario` | Lê o saldo de estoque do site e produz o Bloco H (inventário) do EFD. | ligado |
 | `efd_participantes` | Os participantes da EFD: o código que o `C100` cita e o cadastro que o `0150` declara para ele. | ligado |
 | `efd_producao` | Lê estoque e produção do site e produz o Bloco K do EFD. | ligado |
+| `efd_transporte` | Lê os CT-e do site e produz o Bloco D da EFD-ICMS/IPI. | ligado |
 | `emissao_cte` | Emissão do CT-e: o adaptador que liga o mapeador, a assinatura e o transporte à fatura. | ligado |
 | `emissao_mdfe` | Emissão do MDF-e: o adaptador que liga o mapeador, a assinatura e o transporte ao `Shipment`. | ligado |
 | `emissao_nfce` | Emissão on-line da NFC-e de uma venda do caixa. | ligado |

@@ -10,6 +10,7 @@ efd_dados_cadastrais   Bloco 0: a empresa, os itens e as unidades
 efd_participantes      Bloco 0: clientes e fornecedores que o Bloco C cita
 efd_cadastros          confere o Bloco 0 contra o que os demais citam
 efd_escrituracao       Bloco C a partir dos documentos do período
+efd_transporte         Bloco D: CT-e emitidos e fretes comprados
 efd_apuracao           Bloco E: débitos e créditos de ICMS do período
 efd_inventario         Bloco H: saldo de estoque nas datas de inventário
 efd_producao           Bloco K: saldos escriturados e produção do período
@@ -30,10 +31,9 @@ inventar critério.
 
 O que ainda **não** entra no arquivo
 --------------------------------------------
-O bloco **D** (serviço de transporte) tem o leiaute
-implementado em `contabil/` e **ainda não têm quem os leia do site** — o equivalente de
-`efd_escrituracao` para cada um. O arquivo gerado aqui é, portanto, **incompleto para
-entrega**: serve para conferir a montagem contra o PVA, não para transmitir.
+O bloco **1** (outras informações) não tem leiaute nem leitura do site. O arquivo gerado
+aqui é, portanto, **incompleto para entrega**: serve para conferir a montagem contra o
+PVA, não para transmitir.
 
 O **Bloco E** deixou de estar nessa lista em 2026-09-05 (`integracao/efd_apuracao.py`) —
 e era o mais urgente dos quatro, porque é o único que não admite ser declarado vazio.
@@ -65,11 +65,12 @@ from erpnext_brasil.integracao.efd_escrituracao import bloco_c_do_periodo
 from erpnext_brasil.integracao.efd_inventario import bloco_h_do_periodo
 from erpnext_brasil.integracao.efd_participantes import participantes_citados
 from erpnext_brasil.integracao.efd_producao import bloco_k_do_periodo
+from erpnext_brasil.integracao.efd_transporte import aviso_do_transporte, bloco_d_do_periodo
 
 __all__ = ["BLOCOS_SEM_LEITURA_DO_SITE", "gerar_efd"]
 
-BLOCOS_SEM_LEITURA_DO_SITE = ("D",)
-"""Blocos com leiaute pronto e sem quem os leia do site — ver docstring do módulo."""
+BLOCOS_SEM_LEITURA_DO_SITE = ("1",)
+"""Blocos obrigatórios que o arquivo não leva — ver docstring do módulo."""
 
 FALTAS_NA_MENSAGEM = 50
 """Escolha deste projeto: uma tela de cadastros por vez. O total aparece no fim da lista."""
@@ -134,7 +135,7 @@ def gerar_efd(company: str, address: str, data_inicial: str, data_final: str) ->
 	"""Gera o arquivo do período e cria o `Arquivo SPED` correspondente.
 
 	Devolve `{"registro", "linhas", "blocos_ausentes", "aviso"}`. O aviso não é decoração:
-	o arquivo ainda não tem o Bloco D, e quem clica
+	o arquivo ainda não tem o Bloco 1, e quem clica
 	precisa saber disso antes de tentar transmitir.
 	"""
 	# Antes de ler qualquer bloco: o método é whitelisted e `company` vem do cliente. Sem isto, qualquer usuário
@@ -160,6 +161,7 @@ def gerar_efd(company: str, address: str, data_inicial: str, data_final: str) ->
 
 	blocos = {
 		"C": bloco_c_do_periodo(company, data_inicial, data_final),
+		"D": bloco_d_do_periodo(company, data_inicial, data_final),
 		# O Bloco E entra sempre: é o único que não admite ser declarado vazio, e sem ele
 		# nenhum EFD é aceito.
 		"E": bloco_e_do_periodo(company, data_inicial, data_final),
@@ -202,5 +204,6 @@ def gerar_efd(company: str, address: str, data_inicial: str, data_final: str) ->
 			if any(linha["REG"] == "0100" for linha in blocos["0"])
 			else " " + _("Saiu sem o registro 0100: se houver contabilista, cadastre-o em Contabilista.")
 		)
-		+ (f" {difal}" if (difal := aviso_do_difal(blocos["E"])) else ""),
+		+ (f" {difal}" if (difal := aviso_do_difal(blocos["E"])) else "")
+		+ (f" {transporte}" if (transporte := aviso_do_transporte(blocos["D"])) else ""),
 	}
