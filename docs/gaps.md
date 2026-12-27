@@ -417,6 +417,18 @@ mesmo `insert_after`. Agora ficam em "Documento fiscal eletrônico" nos cinco do
 O `migrate` corrige os sites instalados. **Exceção:** formulário com a ordem dos campos alterada em "Personalizar
 formulário" mantém a ordem gravada ali, e o ajuste é manual.
 
+### 5.14 A seção do campo dependia do banco — resolvido na 0.267.1, em 2026-12-27
+
+Dois campos com o mesmo `insert_after` saem na ordem que o banco devolver, e o segundo ia parar depois de toda a cadeia do
+primeiro. Atingia 11 DocTypes, com erros diferentes em cada banco:
+
+- **MariaDB:** natureza da operação e indicador de IE, exigidos na NF-e, dentro do "ICMS do CT-e" na fatura.
+- **PostgreSQL:** CST do ICMS, CSOSN e origem da mercadoria entre os valores apurados, na linha dos documentos.
+- **Nos dois:** natureza jurídica da empresa no eSocial ou nas contas de tributos.
+
+`tests/test_ordem_dos_campos.py` simula a ordenação do Frappe nas duas ordens e falha se algum campo mudar de seção. Vale a
+exceção do 5.13: formulário com a ordem alterada em "Personalizar formulário" mantém a ordem gravada.
+
 ### 5.6 Achados do estudo do Frappe — 2026-12-23
 
 Detalhe e provas em [`frappe-por-dentro.md`](frappe-por-dentro.md). **Os três foram pagos no mesmo dia:**

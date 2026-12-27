@@ -788,7 +788,8 @@ def get_custom_fields() -> dict[str, list[dict]]:
 				"fieldname": "br_chave_pix",
 				"label": "Chave Pix",
 				"fieldtype": "Data",
-				"insert_after": "br_cnae_principal",
+				# Depois da natureza jurídica e do ente público, que também seguem o CNAE.
+				"insert_after": "br_ente_publico",
 				"description": (
 					"CPF, CNPJ, e-mail, telefone com +55 ou chave aleatória. Usada no botão Gerar Pix da "
 					"fatura em aberto."
@@ -1053,7 +1054,7 @@ def get_custom_fields() -> dict[str, list[dict]]:
 				"fieldname": "br_secao_esocial",
 				"label": "eSocial / EFD-Reinf",
 				"fieldtype": "Section Break",
-				"insert_after": "br_serie_nfse",
+				"insert_after": "br_carga_municipal",
 				"collapsible": 1,
 			},
 			{

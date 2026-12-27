@@ -103,6 +103,25 @@ class TestInstalacao(FrappeTestCase):
 		):
 			self.assertEqual(secoes[campo], esperada, campo)
 
+	def test_os_campos_que_disputavam_posicao_estao_na_propria_secao(self):
+		"""Com o mesmo `insert_after`, a seção dependia do banco: certa no PostgreSQL e errada no MariaDB, ou o contrário."""
+		for doctype, campo, esperada in (
+			("Sales Invoice", "br_natureza_operacao", "br_secao_fiscal"),
+			("Purchase Invoice", "br_indicador_ie", "br_secao_fiscal"),
+			("Sales Invoice Item", "br_cst_icms", "br_secao_fiscal"),
+			("Sales Invoice Item", "br_origem_mercadoria", "br_secao_fiscal"),
+			("Company", "br_natureza_juridica", "br_secao_fiscal_br"),
+			("Company", "br_apuracao_simples_nfse", "br_secao_nfse"),
+		):
+			with self.subTest(doctype=doctype, campo=campo):
+				campos = frappe.get_meta(doctype).fields
+				posicao = [c.fieldname for c in campos].index(campo)
+				secoes = [
+					c.fieldname for c in campos[:posicao] if c.fieldtype in ("Section Break", "Tab Break")
+				]
+
+				self.assertEqual(secoes[-1], esperada)
+
 	def test_os_campos_curtos_da_empresa_ficaram_curtos(self):
 		larguras = _colunas("Company")
 

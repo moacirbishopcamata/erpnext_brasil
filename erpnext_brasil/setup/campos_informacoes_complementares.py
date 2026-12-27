@@ -9,7 +9,9 @@ são digitados para a nota.
 
 from erpnext_brasil.fiscal.documento.informacoes_adicionais import MAXIMO_COMPLEMENTARES
 
-__all__ = ["get_custom_fields"]
+__all__ = ["COM_INFORMACOES_COMPLEMENTARES", "get_custom_fields"]
+
+COM_INFORMACOES_COMPLEMENTARES = ("Sales Invoice", "POS Invoice")
 
 
 def get_custom_fields() -> dict[str, list[dict]]:
@@ -26,4 +28,4 @@ def get_custom_fields() -> dict[str, list[dict]]:
 		),
 	}
 
-	return {doctype: [dict(campo)] for doctype in ("Sales Invoice", "POS Invoice")}
+	return {doctype: [dict(campo)] for doctype in COM_INFORMACOES_COMPLEMENTARES}
