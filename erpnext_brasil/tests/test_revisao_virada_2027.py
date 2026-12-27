@@ -167,11 +167,14 @@ class TestXmlDaNfe(unittest.TestCase):
 
 
 class TestCosturaDaEmissao(unittest.TestCase):
-	"""`nfe_documento.py` importa `frappe`: aqui o fonte é lido, não executado."""
+	"""Os módulos da emissão importam `frappe`: aqui o fonte é lido, não executado."""
 
 	def setUp(self):
-		fonte = pathlib.Path(__file__).resolve().parents[1] / "integracao" / "nfe_documento.py"
-		self.arvore = ast.parse(fonte.read_text(encoding="utf-8"))
+		pasta = pathlib.Path(__file__).resolve().parents[1] / "integracao"
+		fontes = [
+			(pasta / nome).read_text(encoding="utf-8") for nome in ("nfe_documento.py", "itens_da_nota.py")
+		]
+		self.arvore = ast.parse("\n".join(fontes))
 
 	def test_o_grupo_imposto_nao_e_aninhado_em_outro(self):
 		"""`montar_imposto_item` já devolve `{"imposto": ...}`."""

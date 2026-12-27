@@ -10,7 +10,7 @@ homologado, nem que cobre todos os casos: isso está no documento de cada um e e
 | `fiscal/` | 123 | 119 | 4 |
 | `contabil/` | 46 | 23 | 23 |
 | `folha/` | 25 | 23 | 2 |
-| `integracao/` | 126 | 124 | 2 |
+| `integracao/` | 127 | 125 | 2 |
 | `setup/` | 18 | 17 | 1 |
 
 ## Sem entrada
@@ -338,6 +338,7 @@ homologado, nem que cobre todos os casos: isso está no documento de cada um e e
 | `instante_de_emissao` | O instante de emissão (`dhEmi`), com a correção pelo relógio oficial **se** o administrador a ligou. | ligado |
 | `inutilizacao_fiscal` | Inutiliza uma faixa de numeração de uma série e **grava o resultado** em `Transmissao Fiscal`. | ligado |
 | `inutilizacao_sefaz` | Envio da inutilização de faixa de numeração via `NFeInutilizacao4`. | ligado |
+| `itens_da_nota` | Os itens da nota: das linhas do documento aos grupos `prod` e `imposto`, com a apuração que os sustenta. | ligado |
 | `jornada` | Avisa, ao salvar o empregado, quando a jornada contratual excede o limite legal. | ligado |
 | `leitura_do_modal` | Conversões que a leitura dos modais compartilha. Nenhuma recusa: quem recusa é a montagem, nomeando o dado. | ligado |
 | `leitura_em_lote` | Lê os documentos de um período com poucas consultas, para a escrituração. | ligado |
