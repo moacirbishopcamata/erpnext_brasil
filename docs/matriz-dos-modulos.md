@@ -7,7 +7,7 @@ homologado, nem que cobre todos os casos: isso está no documento de cada um e e
 
 | Pacote | Módulos | Ligados | Sem entrada |
 |---|---|---|---|
-| `fiscal/` | 124 | 121 | 3 |
+| `fiscal/` | 125 | 122 | 3 |
 | `contabil/` | 47 | 26 | 21 |
 | `folha/` | 25 | 23 | 2 |
 | `integracao/` | 129 | 128 | 1 |
@@ -146,6 +146,7 @@ homologado, nem que cobre todos os casos: isso está no documento de cada um e e
 | `impostos.ibs_cbs_do_simples` | IBS e CBS na nota do Simples Nacional a partir da cobrança (NT 2026.005). | ligado |
 | `impostos.icms` | Cálculo de ICMS: imposto por dentro, redução de base, substituição tributária e DIFAL. | ligado |
 | `impostos.ipi` | Cálculo de IPI, e a regra constitucional que decide se ele entra na base do ICMS. | ligado |
+| `impostos.margem_st` | Margem de valor agregado (MVA) do ICMS-ST: qual vale para o produto e quanto ela é na operação interestadual. | ligado |
 | `impostos.pis_cofins` | Cálculo de PIS e COFINS, incluindo a exclusão do ICMS da base. | ligado |
 | `impostos.retencao_publica` | Retenção de IR e CSLL nos pagamentos feitos por órgão público a pessoa jurídica. | ligado |
 | `impostos.retencoes` | Retenções na fonte sobre serviços: IRRF, CSRF (CSLL/PIS/COFINS), INSS e ISS. | **sem entrada** |

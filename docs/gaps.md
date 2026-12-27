@@ -982,8 +982,8 @@ certo por estado. `cte_extracao` e `mapeamento_cte` deixaram de ser órfãos na 
 - 🟡 **A versão do leiaute não é conferida com o período.** De janeiro de 2027 em diante a empresa tem de trocar para `021`.
 - 🔴 **ICMS-ST na própria operação não existe no app** (verificado em 2026-12-27). O CST 10 e o 70 e os CSOSN 201 a 203 não são
   oferecidos nem montados, e nenhum documento guarda base e valor do ST. O cálculo (`fiscal/impostos/icms.calcular_icms_st`) e a
-  apuração (`contabil/efd_icms_st.py`) estão prontos e sem uso. Falta: cadastro de MVA por NCM, CEST e estado; a linha do imposto na
-  fatura; os grupos do XML; e então o `C100`, o `C190` e o `E200`/`E210`. **A empresa que é substituta tributária não pode usar o app.**
+  apuração (`contabil/efd_icms_st.py`) estão prontos e sem uso. O cadastro da margem existe desde a 0.271.0
+  ([`icms-st.md`](icms-st.md)). Falta: a linha do imposto na fatura; os grupos do XML; e então o `C100`, o `C190` e o `E200`/`E210`. **A empresa que é substituta tributária não pode usar o app.**
 - 🔴 **Compra com ICMS-ST** não tem onde informar o imposto retido pelo fornecedor. No `C100` e no `C190` ele sai zerado.
 - 🟡 **`IND_BENEFICIO`**, campo novo do leiaute 021 no `E111` e no `E220`, entre outros. O app não gera esses registros.
 - 🟡 **Bloco 1 só com as respostas** (2026-12-27). O `1010` sai do cadastro da empresa; os registros que um "Sim" obriga (`1100`,

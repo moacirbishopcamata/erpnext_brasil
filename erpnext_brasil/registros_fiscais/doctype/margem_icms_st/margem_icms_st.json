@@ -1,0 +1,149 @@
+{
+ "actions": [],
+ "allow_rename": 0,
+ "creation": "2026-12-27 00:00:00.000000",
+ "description": "Margem de valor agregado (MVA) do ICMS-ST, por produto e estado. Ainda não é usada na fatura nem na nota: o cálculo do ICMS-ST está em desenvolvimento.",
+ "doctype": "DocType",
+ "editable_grid": 0,
+ "engine": "InnoDB",
+ "field_order": [
+  "company",
+  "uf",
+  "cest",
+  "prefixo_ncm",
+  "coluna_margem",
+  "margem",
+  "ajuste",
+  "vigente_desde",
+  "vigente_ate",
+  "secao_fundamento",
+  "fundamento"
+ ],
+ "fields": [
+  {
+   "fieldname": "company",
+   "fieldtype": "Link",
+   "label": "Empresa",
+   "options": "Company",
+   "reqd": 1,
+   "in_standard_filter": 1,
+   "set_only_once": 1,
+   "description": "A carga pode depender de benefício da própria empresa, e a restrição por empresa alcança este registro como os demais."
+  },
+  {
+   "fieldname": "uf",
+   "fieldtype": "Select",
+   "label": "UF",
+   "description": "Estado onde o produto será vendido ao consumidor: o do comprador.",
+   "options": "\nAC\nAL\nAM\nAP\nBA\nCE\nDF\nES\nGO\nMA\nMG\nMS\nMT\nPA\nPB\nPE\nPI\nPR\nRJ\nRN\nRO\nRR\nRS\nSC\nSE\nSP\nTO",
+   "reqd": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "set_only_once": 1
+  },
+  {
+   "fieldname": "cest",
+   "fieldtype": "Data",
+   "label": "CEST",
+   "description": "7 dígitos, o mesmo do cadastro do item.",
+   "length": 10,
+   "reqd": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "set_only_once": 1
+  },
+  {
+   "fieldname": "prefixo_ncm",
+   "fieldtype": "Data",
+   "label": "Início do NCM",
+   "description": "De 2 a 8 dígitos iniciais. Vazio vale para todos os produtos do CEST; o mais específico vence.",
+   "length": 10,
+   "in_list_view": 1,
+   "set_only_once": 1
+  },
+  {
+   "fieldname": "coluna_margem",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "margem",
+   "fieldtype": "Percent",
+   "label": "Margem original, MVA (%)",
+   "description": "A margem da operação interna no estado, sem ajuste.",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "ajuste",
+   "fieldtype": "Select",
+   "label": "Na venda para outro estado",
+   "options": "\nAjustar pela alíquota interestadual\nUsar a margem original",
+   "reqd": 1,
+   "description": "Confira no convênio ou protocolo do produto. No Simples Nacional vale sempre a original."
+  },
+  {
+   "fieldname": "vigente_desde",
+   "fieldtype": "Date",
+   "label": "Vigente desde",
+   "description": "Primeiro dia da margem. Mudou a lei? Crie outro registro: o anterior continua valendo para as vendas de antes.",
+   "reqd": 1,
+   "in_list_view": 1,
+   "set_only_once": 1
+  },
+  {
+   "fieldname": "vigente_ate",
+   "fieldtype": "Date",
+   "label": "Vigente até",
+   "description": "Só quando o produto sair da substituição tributária no estado. Vazio vale sem prazo."
+  },
+  {
+   "fieldname": "secao_fundamento",
+   "fieldtype": "Section Break",
+   "label": "Fundamento"
+  },
+  {
+   "fieldname": "fundamento",
+   "fieldtype": "Small Text",
+   "label": "Fundamento legal",
+   "description": "Decreto, portaria, convênio ou protocolo, com o artigo. É o que permite conferir o número depois.",
+   "reqd": 1
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-27 00:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Registros Fiscais",
+ "name": "Margem ICMS ST",
+ "naming_rule": "By script",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "report": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "export": 1,
+   "print": 1
+  },
+  {
+   "role": "Accounts Manager",
+   "read": 1,
+   "report": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "export": 1,
+   "print": 1
+  },
+  {
+   "role": "Accounts User",
+   "read": 1,
+   "report": 1
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "track_changes": 1
+}
