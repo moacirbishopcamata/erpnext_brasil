@@ -1,66 +1,99 @@
 # Copyright (c) 2026, ERPNext Brasil contributors
 # License: MIT. See license.txt
 
-"""Ponte entre `contabil/pix.py` (payload puro) e o Frappe: de onde vêm chave,
-nome e cidade do recebedor.
+"""Pix "Copia e Cola" da fatura em aberto. A regra do código está em `contabil/pix.py`; aqui só a leitura do cadastro.
 
-Camada fina de propósito, como `integracao/documento.py`: a regra (montagem do
-payload, sanitização, CRC) está inteira em `contabil/pix.py`; aqui só a leitura do
-cadastro e a tradução de erro para `frappe.throw`.
-
-Cidade não é inferida — dado explícito de quem chama
-------------------------------------------------------------
-`Company` não tem um campo de cidade direto (mora no endereço padrão, cujo caminho
-de busca é frágil o bastante para não valer a pena encadear aqui) — mesma
-disciplina de `contabil/pix.py` não validar formato de chave Pix: dado que
-depende de outra fonte fica com quem chama, não inferido.
-
-Estado de verificação: não exercitado contra um bench real
-------------------------------------------------------------------------
-Mesma situação de `integracao/documento.py`/`integracao/party.py`: depende do
-Frappe, sem bench disponível nesta sessão para rodar de ponta a ponta — a regra
-pura (`contabil/pix.py`) está testada exaustivamente sem bench, esta camada não.
+O valor é sempre o saldo lido da fatura, e nunca o que a tela mandar. Nada é gravado: gerar o código não é receber.
 """
+
+from decimal import Decimal
 
 import frappe
 from frappe import _
+from frappe.contacts.doctype.address.address import get_default_address
+from frappe.utils import flt
 
-from erpnext_brasil.contabil.pix import PixInvalido, montar_payload
+from erpnext_brasil.contabil.pix import (
+	PixInvalido,
+	chave_no_formato_do_dict,
+	montar_payload,
+	txid_do_documento,
+)
+
+REAL = "BRL"
 
 
 @frappe.whitelist()
-def gerar_payload_pix(company: str, cidade: str, valor: str | None = None, txid: str | None = None) -> str:
-	"""Monta o payload Pix ("Copia e Cola") da empresa — `Company.chave_pix` precisa
-	estar cadastrada. `valor` chega como string (convenção de método whitelisted do
-	Frappe, que não distingue `Decimal` na chamada) e é convertido aqui, não em
-	`contabil/pix.py`."""
-	from decimal import Decimal, InvalidOperation
+def dados_do_pix(fatura: str) -> dict:
+	"""O saldo a cobrar e a cidade sugerida, para a tela. Recusa já aqui a fatura ou a empresa que não pode gerar."""
+	doc = _fatura_a_receber(fatura)
+	_recebedor(doc.company)
 
-	frappe.has_permission("Company", "read", company, throw=True)
+	return {"valor": flt(doc.outstanding_amount), "cidade": _cidade_sugerida(doc)}
 
-	chave, nome = frappe.db.get_value("Company", company, ["br_chave_pix", "company_name"])
 
-	if not chave:
+@frappe.whitelist()
+def gerar_pix(fatura: str, cidade: str | None = None) -> dict:
+	"""O código Pix do saldo da fatura. `cidade` é a que o usuário conferiu; sem ela, nenhum código sai."""
+	doc = _fatura_a_receber(fatura)
+	chave, nome = _recebedor(doc.company)
+
+	if not (cidade or "").strip():
+		frappe.throw(_("Informe a cidade da empresa para gerar o Pix."), title=_("Pix sem cidade"))
+
+	try:
+		codigo = montar_payload(
+			chave_pix=chave,
+			nome_recebedor=nome,
+			cidade_recebedor=cidade,
+			valor=Decimal(str(doc.outstanding_amount)),
+			txid=txid_do_documento(doc.name),
+		)
+	except PixInvalido as erro:
+		frappe.throw(str(erro), title=_("Pix inválido"))
+
+	return {"codigo": codigo, "valor": flt(doc.outstanding_amount)}
+
+
+def _fatura_a_receber(fatura: str):
+	frappe.has_permission("Sales Invoice", "read", fatura, throw=True)
+	doc = frappe.get_doc("Sales Invoice", fatura)
+	frappe.has_permission("Company", "read", doc.company, throw=True)
+
+	if doc.docstatus != 1:
+		motivo = _("ela não está enviada")
+	elif doc.is_return:
+		motivo = _("ela é uma devolução")
+	elif {doc.currency, doc.party_account_currency} != {REAL}:
+		motivo = _("o Pix só recebe em reais")
+	elif flt(doc.outstanding_amount) <= 0:
+		motivo = _("ela não tem saldo a receber")
+	else:
+		return doc
+
+	frappe.throw(_("A fatura {0} não gera Pix: {1}.").format(doc.name, motivo), title=_("Pix indisponível"))
+
+
+def _recebedor(empresa: str) -> tuple[str, str]:
+	chave, nome = frappe.db.get_value("Company", empresa, ["br_chave_pix", "company_name"])
+
+	if not (chave or "").strip():
 		frappe.throw(
-			_("A empresa {0} não tem Chave Pix cadastrada (campo 'Chave Pix' em Company).").format(company),
+			_("Preencha o campo Chave Pix no cadastro da empresa {0}.").format(empresa),
 			title=_("Pix não configurado"),
 		)
 
-	valor_decimal = None
-
-	if valor:
-		try:
-			valor_decimal = Decimal(str(valor))
-		except InvalidOperation:
-			frappe.throw(_("Valor inválido para o Pix: {0}").format(valor))
-
 	try:
-		return montar_payload(
-			chave_pix=chave,
-			nome_recebedor=nome or company,
-			cidade_recebedor=cidade,
-			valor=valor_decimal,
-			txid=txid or "***",
+		return chave_no_formato_do_dict(chave), nome
+	except PixInvalido as erro:
+		frappe.throw(
+			_("Corrija o campo Chave Pix no cadastro da empresa {0}. {1}.").format(empresa, erro),
+			title=_("Chave Pix inválida"),
 		)
-	except PixInvalido as e:
-		frappe.throw(str(e), title=_("Pix inválido"))
+
+
+def _cidade_sugerida(doc) -> str:
+	"""A cidade do endereço da empresa escolhido na fatura ou, sem ele, do endereço principal dela."""
+	endereco = doc.company_address or get_default_address("Company", doc.company)
+
+	return (endereco and frappe.db.get_value("Address", endereco, "city")) or ""

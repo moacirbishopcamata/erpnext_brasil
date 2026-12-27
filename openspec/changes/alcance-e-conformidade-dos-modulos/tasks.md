@@ -37,9 +37,9 @@
 
 ## 7. Pix na fatura
 
-- [ ] 7.1 Trocar o método exposto por um que recebe a fatura e lê dela empresa, saldo e moeda, com permissão conferida antes da leitura — verificar com bench: saldo parcial, quitada, rascunho, cancelada, devolução, outra moeda, empresa sem chave e usuário sem acesso
-- [ ] 7.2 Sugerir a cidade pelo endereço da empresa e derivar o identificador do nome da fatura — verificar com teste puro de nome longo e com caracteres não aceitos, e com bench sem endereço
-- [ ] 7.3 Criar o botão na fatura, com o código para copiar e o aviso de que o recebimento não é confirmado — verificar no navegador do bench e conferir que o saldo não mudou relendo a fatura
+- [x] 7.1 Trocar o método exposto por um que recebe a fatura e lê dela empresa, saldo e moeda, com permissão conferida antes da leitura — verificar com bench: saldo parcial, quitada, rascunho, cancelada, devolução, outra moeda, empresa sem chave e usuário sem acesso
+- [x] 7.2 Sugerir a cidade pelo endereço da empresa e derivar o identificador do nome da fatura — verificar com teste puro de nome longo e com caracteres não aceitos, e com bench sem endereço
+- [x] 7.3 Criar o botão na fatura, com o código para copiar e o aviso de que o recebimento não é confirmado — verificar no navegador do bench e conferir que o saldo não mudou relendo a fatura
 
 ## 8. Documentação e fechamento
 

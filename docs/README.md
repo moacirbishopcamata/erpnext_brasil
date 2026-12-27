@@ -152,7 +152,7 @@ precisa de tabela, cronograma ou comparação de alternativas.
 | [cnab240-retorno.md](cnab240-retorno.md) | Sucessor do CNAB 400: Segmentos T/U do retorno, posições confirmadas contra dois bancos independentes, `codigo_movimento` como hipótese de trabalho |
 | [gia-nao-e-gap.md](gia-nao-e-gap.md) | GIA investigada e descartada: extinção nacional em curso (SP, MG, RJ já dispensaram, migraram para EFD-ICMS/IPI que este projeto já implementa) |
 | [destda.md](destda.md) | DeSTDA: retomada de frente bloqueada com fonte nova (documentação de ERP comercial), nível de confiança declarado, registros `0000`/`G605`/`G615`/`G625`/encerramento |
-| [pix.md](pix.md) | Payload Pix (BR Code/"Copia e Cola"): TLV + CRC16 verificado contra vetor padrão universal, gap real no app `payments`, PDV ainda sem fio puxado |
+| [pix.md](pix.md) | Pix "Copia e Cola" na fatura em aberto: o código, conferido com o exemplo do manual do Banco Central, o botão e o que falta no PDV |
 | [cte-estado.md](cte-estado.md) | Levantamento do CT-e: estrutura de `TCTe` verificada por grep local (não resumo de ferramenta, que alucinou 3x), `imp` como `xs:choice` de 7 CSTs, `ICMSUFFim` como equivalente do DIFAL da NF-e; começa pelo estado atual |
 | [cte-icms-uf-fim.md](cte-icms-uf-fim.md) | Primeiro código de CT-e: grupo `ICMSUFFim`, reuso direto de `calcular_difal`, por que o CFOP de transporte ficou de fora |
 | [cfop-transporte.md](cfop-transporte.md) | CFOP de prestação de serviço de transporte (`ide.CFOP` do CT-e): oito perfis de tomador, nível de confiança declarado (só fonte secundária cruzada, sem o Ajuste SINIEF localizado) |

@@ -8,9 +8,9 @@ homologado, nem que cobre todos os casos: isso está no documento de cada um e e
 | Pacote | Módulos | Ligados | Sem entrada |
 |---|---|---|---|
 | `fiscal/` | 123 | 120 | 3 |
-| `contabil/` | 46 | 23 | 23 |
+| `contabil/` | 46 | 24 | 22 |
 | `folha/` | 25 | 23 | 2 |
-| `integracao/` | 128 | 126 | 2 |
+| `integracao/` | 128 | 127 | 1 |
 | `setup/` | 19 | 18 | 1 |
 
 ## Sem entrada
@@ -36,7 +36,6 @@ homologado, nem que cobre todos os casos: isso está no documento de cada um e e
 | `contabil.efd_contribuicoes` | não há geração do arquivo | `docs/relatorios-obrigatorios.md` |
 | `contabil.efd_icms_st` | o arquivo da EFD-ICMS/IPI ainda não gera este bloco | `docs/relatorios-obrigatorios.md` |
 | `contabil.lucratividade` | não há relatório de margem nem de custo | `docs/precificacao-custos-rastreabilidade.md` |
-| `contabil.pix` | recurso pronto sem tela; a change liga | `openspec/changes/alcance-e-conformidade-dos-modulos` |
 | `contabil.plano_de_contas` | não há geração da ECD | `docs/relatorios-obrigatorios.md` |
 | `contabil.reinf_r2099` | não há envio da EFD-Reinf nem retenção entre empresas | `docs/relatorios-obrigatorios.md` |
 | `contabil.reinf_r4020` | não há envio da EFD-Reinf nem retenção entre empresas | `docs/relatorios-obrigatorios.md` |
@@ -46,7 +45,6 @@ homologado, nem que cobre todos os casos: isso está no documento de cada um e e
 | `folha.esocial_s2299` | não há tela de desligamento nem de FGTS rescisório | `docs/rh-estado-esocial.md` |
 | `folha.fgts` | não há tela de desligamento nem de FGTS rescisório | `docs/rh-estado-esocial.md` |
 | `integracao.conta_bancaria` | falta o manual de um banco para o campo livre e o arquivo | `docs/boleto.md` |
-| `integracao.pix` | recurso pronto sem tela; a change liga | `openspec/changes/alcance-e-conformidade-dos-modulos` |
 | `setup.leituras_do_erpnext` | só o teste de bench o lê: declara os campos do ERPNext que o app usa | `erpnext_brasil/tests_bench/test_leituras_do_erpnext.py` |
 
 ## `fiscal/`
@@ -221,7 +219,7 @@ homologado, nem que cobre todos os casos: isso está no documento de cada um e e
 | `lancamento` | Lançamentos automáticos de uma venda, a partir da apuração já calculada. | ligado |
 | `lucratividade` | Lucratividade pela cadeia da DRE — Art. 187 da Lei 6.404/76. | **sem entrada** |
 | `perdas` | Gestão de perdas: baixa de estoque e a consequência fiscal que ela dispara. | ligado |
-| `pix` | Pix: payload BR Code ("Pix Copia e Cola"), TLV + CRC16. | **sem entrada** |
+| `pix` | Pix: payload BR Code ("Pix Copia e Cola"), TLV + CRC16. | ligado |
 | `plano_de_contas` | Estrutura de grupos do plano de contas brasileiro, e sua amarração aos tributos. | **sem entrada** |
 | `prontidao_fiscal` | Verifica se o cadastro está pronto para gerar a EFD — e diz exatamente o que falta. | ligado |
 | `reinf_r2099` | EFD-Reinf R-2099 (evtFechamento): Fechamento dos Eventos Periódicos. | **sem entrada** |
@@ -362,7 +360,7 @@ homologado, nem que cobre todos os casos: isso está no documento de cada um e e
 | `partes_da_nota` | Quem está na nota: leitura do cadastro da outra parte e do endereço, dizendo onde falta o dado. | ligado |
 | `party` | Aplicação das regras fiscais brasileiras aos DocTypes de parte. | ligado |
 | `perda_estoque` | Liga `contabil/perdas.py` às telas de estoque do ERPNext. | ligado |
-| `pix` | Ponte entre `contabil/pix.py` (payload puro) e o Frappe: de onde vêm chave, nome e cidade do recebedor. | **sem entrada** |
+| `pix` | Pix "Copia e Cola" da fatura em aberto. A regra do código está em `contabil/pix.py`; aqui só a leitura do cadastro. | ligado |
 | `primeira_nota_nfce` | A nota normal que ficou sem resposta e deu lugar à contingência: descobrir o que houve com ela e resolvê-la. | ligado |
 | `rastreabilidade` | Rastreabilidade fiscal: liga o `Batch` do ERPNext ao grupo `rastro` da NF-e. | ligado |
 | `regeracao_nfce` | Gera de novo, com o mesmo número e a mesma chave, a NFC-e rejeitada depois da contingência. | ligado |

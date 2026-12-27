@@ -790,8 +790,8 @@ def get_custom_fields() -> dict[str, list[dict]]:
 				"fieldtype": "Data",
 				"insert_after": "br_cnae_principal",
 				"description": (
-					"CPF/CNPJ, e-mail, telefone ou chave aleatória — usada para gerar o "
-					"payload Pix ('Copia e Cola') na cobrança."
+					"CPF, CNPJ, e-mail, telefone com +55 ou chave aleatória. Usada no botão Gerar Pix da "
+					"fatura em aberto."
 				),
 			},
 			{

@@ -47,12 +47,6 @@ _OBRIGATORIOS = "docs/relatorios-obrigatorios.md"
 
 PENDENTES = {
 	**_familia(
-		"recurso pronto sem tela; a change liga",
-		"openspec/changes/alcance-e-conformidade-dos-modulos",
-		"contabil.pix",
-		"integracao.pix",
-	),
-	**_familia(
 		"o arquivo da EFD-ICMS/IPI ainda não gera este bloco",
 		_OBRIGATORIOS,
 		"contabil.efd_bloco_d",

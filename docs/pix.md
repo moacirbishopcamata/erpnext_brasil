@@ -1,64 +1,55 @@
-# Pix: payload BR Code ("Copia e Cola")
+# Pix "Copia e Cola" na fatura em aberto
 
-Achado ao levantar o estado dos módulos de pagamento do ecossistema Frappe (a
-pedido do usuário): o app `payments` tem PayPal, Stripe, Razorpay, Braintree,
-Mpesa, Paytm, Paymob, GoCardless — **nenhum Pix** (conferido no código-fonte do
-app, não suposto). Este é o núcleo de cálculo puro, o mesmo tipo de peça que
-`boleto.py` já cobre para código de barras/linha digitável.
+Na `Sales Invoice` enviada, em reais e com saldo, o menu **Brasil → Gerar Pix** mostra o código pronto para copiar.
 
-## O padrão: EMV® QRCPS-MPM tropicalizado pelo Banco Central (BR Code)
+## Na tela
 
-TLV (Tag-Length-Value): cada campo é `<ID de 2 dígitos><tamanho de 2 dígitos><valor>`.
-O Pix usa esse padrão internacional com campos próprios do Banco Central. A fonte
-primária (Manual de Padrões para Iniciação do Pix, `bcb.gov.br`) é um PDF que as
-ferramentas de busca não conseguiram extrair nesta rodada (mesma limitação já
-vista repetidas vezes neste projeto para PDFs `gov.br` grandes) — os campos vêm
-de busca agregada e de um projeto open-source de geração de QR Code Pix.
+- **Valor:** é sempre o saldo em aberto, lido do banco. Fatura paga em parte cobra só o que falta.
+- **Cidade:** vem do endereço da empresa, marcada como sugestão, e pode ser corrigida. Sem cidade, nenhum código sai.
+- **Chave:** é a do cadastro da empresa (`br_chave_pix`). Vazia ou mal escrita, a mensagem diz qual campo corrigir.
+- **Identificador:** o nome da fatura, só com letras e números, até 25 caracteres. Nome maior perde o começo.
+- **Recusados:** rascunho, cancelada, quitada, devolução e fatura (ou conta do cliente) em outra moeda.
 
-## CRC16: verificado contra o vetor de teste universal, não um exemplo isolado
+**Gerar o código não registra pagamento.** Nada é gravado, e a tela avisa que o recebimento precisa ser conferido no banco
+e lançado. Um código antigo continua pagável: se a fatura for paga em parte depois, ele ainda cobra o valor da época. É
+assim em todo Pix estático.
 
-O algoritmo é CRC-16/CCITT-FALSE (polinômio `0x1021`, inicial `0xFFFF`, sem XOR
-final). Uma primeira tentativa de validar contra um payload de exemplo completo,
-de um artigo de terceiro, **não bateu** — o CRC do artigo estava errado, sinal de
-erro de transcrição na fonte, não no algoritmo. Verificado em vez disso contra o
-vetor de teste padrão universal desta variante de CRC
-(`CRC16-CCITT-FALSE("123456789") == 0x29B1`) — citado por praticamente toda
-implementação de referência da família CRC-16, uma fonte mais forte que um
-exemplo isolado porque não depende de nenhuma fonte específica de Pix ter
-transcrito certo. `test_crc_no_final_bate_com_o_recalculo` prova a
-auto-consistência do payload gerado (o CRC bate com o recálculo sobre o resto).
+## O código, conferido com o manual do Banco Central
 
-## Campos cobertos
+O **Manual de Padrões para Iniciação do Pix, versão 2.11.0**, traz um exemplo completo na seção 2.6.3. O teste-âncora
+(`TestExemploOficial`) o reproduz caractere a caractere, com o CRC. Confiança alta.
 
-`00` (Payload Format Indicator, fixo `01`), `01` (Point of Initiation Method —
-estático `11`/dinâmico `12`), `26` (Merchant Account Information: GUI
-`br.gov.bcb.pix` + chave Pix), `52` (Merchant Category Code, fixo `0000`), `53`
-(Transaction Currency, fixo `986` = BRL), `54` (Transaction Amount, opcional), `58`
-(Country Code, fixo `BR`), `59` (Merchant Name, até 25 caracteres), `60` (Merchant
-City, até 15 caracteres), `62` (Additional Data — só o `txid`), `63` (CRC16).
+Antes de 2026-12-27 o projeto não tinha lido o manual. A leitura corrigiu três pontos:
+
+| Ponto | Antes | Agora | Fonte |
+|---|---|---|---|
+| Campo `01` | saía com `11` | não sai: é opcional, e o exemplo oficial não o traz | 2.6.3 |
+| Chave com pontuação | ia como digitada; o banco não a acharia | CPF e CNPJ só com letras e números, telefone com `+55`, e-mail e aleatória em minúsculas | 2.5.1 e API do DICT 2.13.0 |
+| Identificador | cortado em 25, com qualquer caractere | só letras sem acento e números; fora disso, recusado | 2.6.2 |
+
+Telefone sem `+55` é recusado, e não completado: onze dígitos também são um CPF. Os limites de nome (25) e cidade (15) não
+estão nesse manual e seguem com fonte secundária.
 
 ## Fora de escopo, deliberadamente
 
-- **Pix dinâmico com endpoint de cobrança** (subcampo `25` de `62`, que aponta
+- **Pix dinâmico com endpoint de cobrança** (subcampo `25` do `26`, que aponta
   para uma API de PSP) — exige backend de banco/PSP, não é cálculo puro.
 - **Imagem do QR Code** — só a string do payload; desenhar o QR exigiria uma
   biblioteca nova, contra a disciplina deste projeto de não introduzir
   dependência sem necessidade real.
 - **Validação de chave Pix contra o DICT** (Diretório de Identificadores de
   Contas Transacionais) — exigiria consulta ao Banco Central em tempo real.
+- **Confirmação do recebimento** — depende do banco ou do PSP.
 
 ## Sanitização: só ASCII, sem acento
 
 O padrão EMV MPM exige texto sem acentuação nos campos de nome/cidade —
 `_sanitizar` remove diacríticos via normalização Unicode antes de truncar.
 
-## Integração: `Company.chave_pix` + método whitelisted
+## Mudança para quem chamava por API
 
-`setup/custom_fields.py` ganhou o campo `chave_pix` em `Company`.
-`integracao/pix.py::gerar_payload_pix` lê a chave/nome da empresa e monta o
-payload — cidade é parâmetro explícito (não inferido: `Company` não tem campo de
-cidade direto, mora no endereço padrão, cadeia de busca frágil demais para valer
-a pena aqui). Mesmo padrão de `documento.py`/`party.py`: não testável sem bench.
+`integracao.pix.gerar_payload_pix`, que recebia empresa e **valor livre**, deixou de existir na 0.267.0. No lugar:
+`dados_do_pix(fatura)` e `gerar_pix(fatura, cidade)`. Os dois exigem leitura da fatura e da empresa.
 
 ## PDV: peça pronta, fio ainda não puxado
 
@@ -77,19 +68,16 @@ projeto ainda não achou. **Não implementado — gap registrado, não escondido
 
 ## Arquivos
 
-- `contabil/pix.py` — `montar_payload`; camada pura, sem Frappe, testável sem
-  bench.
-- `integracao/pix.py` — `gerar_payload_pix`; camada fina, não testável sem
-  bench.
+- `contabil/pix.py` — a regra do código, sem Frappe.
+- `integracao/pix.py` — lê a fatura, a empresa e o endereço.
+- `public/js/pix_fatura.js` — o botão e a janela.
+- `tests/test_pix.py` e `tests_bench/test_pix_da_fatura.py`.
 
 ## Fontes
 
-- Busca agregada e um projeto open-source de geração de QR Code Pix
-  (`renatomb/php_qrcode_pix`) — usados para o layout dos campos, cruzados entre
-  si. Nenhuma leitura direta do Manual de Padrões para Iniciação do Pix
-  (`bcb.gov.br`) — PDF ilegível às ferramentas de busca nesta rodada.
-- Vetor de teste padrão universal de CRC-16/CCITT-FALSE — usado para verificar o
-  algoritmo, mais forte que qualquer exemplo específico de Pix.
-- `erpnext/selling/page/point_of_sale/pos_payment.js` (código-fonte lido
-  diretamente do clone local) — usado para o levantamento do gap do PDV.
-  Consultado em 2026-08-31.
+- [Manual de Padrões para Iniciação do Pix](https://www.bcb.gov.br/content/estabilidadefinanceira/pix/Regulamento_Pix/II_ManualdePadroesparaIniciacaodoPix.pdf),
+  Banco Central, versão 2.11.0, lido em 2026-12-27.
+- [API do DICT](https://www.bcb.gov.br/content/estabilidadefinanceira/pix/API-DICT.html), Banco Central, versão 2.13.0,
+  consultada em 2026-12-27.
+- Vetor de teste do CRC-16/CCITT-FALSE (`123456789` → `29B1`).
+- `erpnext/selling/page/point_of_sale/pos_payment.js`, para a parte do PDV. Consultado em 2026-08-31.

@@ -650,7 +650,7 @@ s expostos e quem os chama
 | `geracao_efd.gerar_efd` | ✅ |
 | `entrada_nfe.importar_nfe` | ✅ — **feito nesta varredura** |
 | `alerta_fiscal.verificar_prontidao_efd` | — chamado pela tela de EFD |
-| `pix.gerar_payload_pix` | — API, sem tela própria |
+| `pix.dados_do_pix` e `pix.gerar_pix` | ✅ — desde a 0.267.0, na fatura em aberto; substituem `gerar_payload_pix` |
 | `importar_codigos.importar_arquivo` | — utilitário de carga |
 | `importar_codigos.importar_classificacao_ibs_cbs` | — idem |
 

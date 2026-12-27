@@ -13,41 +13,26 @@ que qualquer app de pagamento pode gerar sem precisar de credencial de banco nem
 API de PSP — mesma categoria de `boleto.py` (código de barras/linha digitável são
 cálculo puro; registrar o título no banco é integração à parte, não coberta aqui).
 
-O padrão é EMV® QRCPS-MPM, "tropicalizado" pelo Banco Central (BR Code)
+O padrão é EMV® QRCPS-MPM, adaptado pelo Banco Central (BR Code)
 ------------------------------------------------------------------------------------------
-Estrutura TLV (Tag-Length-Value): cada campo é `<ID de 2 dígitos><tamanho de 2
-dígitos><valor>`. O Pix usa esse padrão internacional (EMVCo) com campos
-específicos do Banco Central — o "Manual de Padrões para Iniciação do Pix"
-(`bcb.gov.br`) é a fonte primária, mas o PDF publicado é digitalizado/comprimido
-de um jeito que as ferramentas de busca não conseguiram extrair nesta rodada
-(mesma limitação já vista repetidas vezes neste projeto para fontes `gov.br`
-grandes) — os campos abaixo vêm de busca agregada e de um projeto open-source de
-geração de QR Code Pix, cruzados entre si, não da leitura direta do manual oficial.
+Estrutura TLV (Tag-Length-Value): cada campo é `<ID de 2 dígitos><tamanho de 2 dígitos><valor>`.
 
-CRC16: confirmado contra o vetor de teste padrão universal, não contra um exemplo isolado
-------------------------------------------------------------------------------------------------------
-O algoritmo é CRC-16/CCITT-FALSE (polinômio `0x1021`, valor inicial `0xFFFF`, sem
-XOR final). Uma primeira tentativa de validar contra um payload de exemplo
-completo (de um artigo de terceiro) **não bateu** — o CRC do artigo não confere
-com o cálculo, sinal de erro de transcrição na fonte, não no algoritmo. Verificado
-em vez disso contra o **vetor de teste padrão universal desta variante de CRC**
-(`CRC16-CCITT-FALSE("123456789") == 0x29B1`), citado por praticamente toda
-implementação de referência da família CRC-16 — uma fonte mais forte que um
-exemplo isolado de blog, porque não depende de nenhuma fonte específica de Pix
-ter transcrito certo.
+Fonte primária, lida em 2026-12-27: **Manual de Padrões para Iniciação do Pix, Banco Central, versão 2.11.0**. Dele vêm o
+formato das chaves (seção 2.5.1), a chave de até 77 caracteres (2.6.1), o txid de até 25 letras e dígitos, com `***`
+quando não há (2.6.2), e o exemplo completo da seção 2.6.3, que o teste-âncora reproduz caractere a caractere, CRC
+incluído. As expressões de cada chave vêm da **API do DICT, versão 2.13.0**. Confiança alta nos dois.
+
+Os limites de nome (25) e cidade (15) **não** estão nesse manual: vêm de busca agregada, e o manual diz que o aplicativo
+do pagador mostra o nome registrado no DICT, e não este.
 
 Campos cobertos, e o que fica de fora
 ------------------------------------------
-Cobertos: `00` (Payload Format Indicator, fixo), `01` (Point of Initiation Method
-— estático `11`/dinâmico `12`), `26` (Merchant Account Information: GUI +
-chave Pix), `52` (Merchant Category Code, fixo `0000` — não classificado), `53`
-(Transaction Currency, fixo `986` = BRL), `54` (Transaction Amount, opcional —
-Pix sem valor fixo omite o campo), `58` (Country Code, fixo `BR`), `59`
-(Merchant Name, até 25 caracteres), `60` (Merchant City, até 15 caracteres), `62`
-(Additional Data Field Template — só o `txid`), `63` (CRC16).
+`00` (versão, fixo), `26` (GUI + chave), `52` (categoria, `0000`), `53` (moeda, `986`), `54` (valor, opcional), `58`
+(`BR`), `59` (nome), `60` (cidade), `62` (só o txid) e `63` (CRC16). O campo `01` não sai: é opcional, e o exemplo
+oficial do QR estático não o traz.
 
 **Fora de escopo, deliberadamente**: Pix dinâmico com endpoint de cobrança
-(subcampo `25` de `62`, que aponta para uma API — exige backend de PSP, não é
+(subcampo `25` do `26`, que aponta para uma API — exige backend de PSP, não é
 cálculo puro), QR Code como imagem (só a string do payload, não o desenho do
 QR — geração de imagem é biblioteca externa, fora do padrão deste projeto de não
 introduzir dependência nova sem necessidade), validação de chave Pix contra o
@@ -64,30 +49,37 @@ QR Code Pix rejeitaria silenciosamente.
 Funções puras: nenhuma dependência do Frappe, nenhuma chamada de rede.
 """
 
+import re
 import unicodedata
 from decimal import Decimal
+
+from erpnext_brasil.fiscal.validators import ValidacaoFiscalError, limpar, validar_cnpj, validar_cpf
 
 __all__ = [
 	"CODIGO_PAIS",
 	"GUI_PIX",
 	"MOEDA_REAL",
-	"PONTO_INICIACAO_DINAMICO",
-	"PONTO_INICIACAO_ESTATICO",
 	"PixInvalido",
+	"chave_no_formato_do_dict",
 	"montar_payload",
+	"txid_do_documento",
 ]
 
 GUI_PIX = "br.gov.bcb.pix"
 MOEDA_REAL = "986"
 CODIGO_PAIS = "BR"
 
-PONTO_INICIACAO_ESTATICO = "11"
-PONTO_INICIACAO_DINAMICO = "12"
-
+_TAMANHO_MAXIMO_CHAVE = 77
 _TAMANHO_MAXIMO_NOME = 25
 _TAMANHO_MAXIMO_CIDADE = 15
 _TAMANHO_MAXIMO_TXID = 25
-_TXID_PADRAO = "***"  # usado quando não há txid — confirmado pela fonte agregada.
+_SEM_TXID = "***"
+_CENTAVO = Decimal("0.01")
+
+_TXID = re.compile(rf"[a-zA-Z0-9]{{1,{_TAMANHO_MAXIMO_TXID}}}")
+_TELEFONE = re.compile(r"\+[1-9][0-9]{1,14}")
+_EMAIL = re.compile(r"[^\s@]+@[^\s@]+\.[^\s@]+")
+_ALEATORIA = re.compile(r"[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}")
 
 
 class PixInvalido(ValueError):
@@ -105,13 +97,15 @@ def _sanitizar(texto: str, tamanho_maximo: int, campo: str) -> str:
 
 	sem_acento = unicodedata.normalize("NFKD", texto).encode("ascii", "ignore").decode("ascii")
 
+	if not sem_acento.strip():
+		raise PixInvalido(f"{campo} não tem nenhum caractere que o Pix aceite: {texto}")
+
 	return sem_acento.strip()[:tamanho_maximo]
 
 
 def _crc16_ccitt_false(dados: bytes) -> str:
 	"""CRC-16/CCITT-FALSE — polinômio `0x1021`, inicial `0xFFFF`, sem XOR final.
-	Confirmado contra o vetor de teste padrão da variante (ver docstring do
-	módulo), não contra um payload Pix de exemplo isolado."""
+	Confere com o vetor de teste da variante (`123456789` → `29B1`) e com o exemplo do manual do Banco Central."""
 	crc = 0xFFFF
 
 	for byte in dados:
@@ -126,56 +120,105 @@ def _crc16_ccitt_false(dados: bytes) -> str:
 	return format(crc, "04X")
 
 
+def chave_no_formato_do_dict(chave: str | None) -> str:
+	"""A chave como o Banco Central a registra: CPF e CNPJ sem pontuação, telefone com `+55`, e-mail e aleatória em
+	minúsculas. Escrita de outro jeito, o banco do pagador não a encontra.
+
+	Telefone sem `+` é recusado, e não completado: onze dígitos também são um CPF.
+	"""
+	texto = (chave or "").strip()
+	minusculas = texto.lower()
+
+	if not texto:
+		raise PixInvalido("A chave Pix está vazia")
+
+	if len(texto) > _TAMANHO_MAXIMO_CHAVE:
+		raise PixInvalido(f"A chave Pix tem {len(texto)} caracteres, e o limite é {_TAMANHO_MAXIMO_CHAVE}")
+
+	if "@" in texto:
+		if not _EMAIL.fullmatch(minusculas):
+			raise PixInvalido(f"A chave Pix não é um e-mail válido: {texto}")
+
+		return minusculas
+
+	if _ALEATORIA.fullmatch(minusculas):
+		return minusculas
+
+	if texto.startswith("+"):
+		telefone = re.sub(r"[\s().-]", "", texto)
+
+		if not _TELEFONE.fullmatch(telefone):
+			raise PixInvalido(f"A chave Pix não é um telefone válido: {texto}")
+
+		return telefone
+
+	return _documento_ou_recusa(texto)
+
+
+def _documento_ou_recusa(texto: str) -> str:
+	tamanho = len(limpar(texto))
+
+	try:
+		if tamanho == 14:
+			return validar_cnpj(texto)
+
+		if tamanho == 11:
+			return validar_cpf(texto)
+	except ValidacaoFiscalError as erro:
+		dica = ". Se for telefone, escreva com +55 na frente" if tamanho == 11 else ""
+		raise PixInvalido(f"Chave Pix {texto}: {erro}{dica}") from erro
+
+	raise PixInvalido(
+		f"A chave Pix {texto} não tem o formato de CPF, CNPJ, e-mail, telefone com +55 nem chave aleatória"
+	)
+
+
+def txid_do_documento(nome: str) -> str:
+	"""Identificador do Pix a partir do nome do documento, para achar a fatura no extrato.
+
+	Nome longo perde o começo, porque o número fica no fim. Ajuda a conciliar, mas não garante unicidade.
+	"""
+	sem_acento = unicodedata.normalize("NFKD", nome or "").encode("ascii", "ignore").decode("ascii")
+
+	return re.sub(r"[^a-zA-Z0-9]", "", sem_acento)[-_TAMANHO_MAXIMO_TXID:] or _SEM_TXID
+
+
 def montar_payload(
 	chave_pix: str,
 	nome_recebedor: str,
 	cidade_recebedor: str,
 	valor: Decimal | None = None,
-	txid: str = _TXID_PADRAO,
-	dinamico: bool = False,
+	txid: str = _SEM_TXID,
 ) -> str:
-	"""Monta o payload Pix ("Copia e Cola") — a mesma string que um QR Code Pix
-	estático codifica.
+	"""Monta o código Pix estático ("Copia e Cola"), o mesmo texto que o QR Code codifica.
 
-	`chave_pix` não é validada quanto ao formato (CPF/CNPJ/e-mail/telefone/chave
-	aleatória são formatos muito diferentes entre si, e a validação de CPF/CNPJ já
-	existe em `fiscal/validators` — reaproveitar aqui exigiria decidir qual dos
-	cinco formatos está sendo passado, decisão de quem chama, não deste módulo).
-	`valor`, quando informado, é `Decimal` (convenção deste projeto) e vira texto
-	com ponto decimal (não vírgula) — formato exigido pelo campo `54`, diferente
-	do resto do bloco contábil brasileiro (que usa vírgula no SPED).
+	Só o estático: o dinâmico leva um endereço do banco no lugar da chave.
 	"""
-	if valor is not None and valor <= Decimal("0"):
-		raise PixInvalido(f"valor, quando informado, deve ser maior que zero, recebido {valor}")
+	if valor is not None:
+		valor = valor.quantize(_CENTAVO)
 
-	if not chave_pix or not chave_pix.strip():
-		raise PixInvalido("chave_pix não pode ser vazia")
+		if valor < _CENTAVO:
+			raise PixInvalido(f"valor, quando informado, deve ser de ao menos um centavo, recebido {valor}")
+
+	if txid != _SEM_TXID and not _TXID.fullmatch(txid):
+		raise PixInvalido(f"txid só aceita de 1 a {_TAMANHO_MAXIMO_TXID} letras sem acento e dígitos: {txid}")
 
 	nome = _sanitizar(nome_recebedor, _TAMANHO_MAXIMO_NOME, "nome_recebedor")
 	cidade = _sanitizar(cidade_recebedor, _TAMANHO_MAXIMO_CIDADE, "cidade_recebedor")
-	txid_limpo = (txid or _TXID_PADRAO).strip()[:_TAMANHO_MAXIMO_TXID]
+	conta = _tlv("00", GUI_PIX) + _tlv("01", chave_no_formato_do_dict(chave_pix))
 
-	conta = _tlv("00", GUI_PIX) + _tlv("01", chave_pix.strip())
-
-	campos = [
-		_tlv("00", "01"),
-		_tlv("01", PONTO_INICIACAO_DINAMICO if dinamico else PONTO_INICIACAO_ESTATICO),
-		_tlv("26", conta),
-		_tlv("52", "0000"),
-		_tlv("53", MOEDA_REAL),
-	]
+	campos = [_tlv("00", "01"), _tlv("26", conta), _tlv("52", "0000"), _tlv("53", MOEDA_REAL)]
 
 	if valor is not None:
-		campos.append(_tlv("54", str(valor.quantize(Decimal("0.01")))))
+		campos.append(_tlv("54", str(valor)))
 
 	campos += [
 		_tlv("58", CODIGO_PAIS),
 		_tlv("59", nome),
 		_tlv("60", cidade),
-		_tlv("62", _tlv("05", txid_limpo)),
+		_tlv("62", _tlv("05", txid)),
 	]
 
 	payload_sem_crc = "".join(campos) + "6304"
-	crc = _crc16_ccitt_false(payload_sem_crc.encode("utf-8"))
 
-	return payload_sem_crc + crc
+	return payload_sem_crc + _crc16_ccitt_false(payload_sem_crc.encode("ascii"))

@@ -37,6 +37,8 @@ doctype_js = {
 		"public/js/emissao_nfse.js",
 		# Simulação do split payment: só consulta, em qualquer fatura salva.
 		"public/js/split_payment.js",
+		# Pix do saldo em aberto: também só consulta.
+		"public/js/pix_fatura.js",
 	],
 	# O caixa no modo opcional, que grava `POS Invoice` em vez de `Sales Invoice`.
 	"POS Invoice": ["public/js/faixa_fiscal.js", "public/js/emissao_nfe.js"],
