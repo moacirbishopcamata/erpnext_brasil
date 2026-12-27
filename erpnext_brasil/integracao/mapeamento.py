@@ -32,23 +32,19 @@ from datetime import date
 from decimal import Decimal
 
 from erpnext_brasil.fiscal.impostos.apuracao import ApuracaoItem, ItemFiscal, Operacao
+from erpnext_brasil.fiscal.impostos.st_devido import ParametrosSt, StRetido
 from erpnext_brasil.fiscal.impostos.transicao_reforma import ano_de_regime
 
 __all__ = [
 	"CAMPOS_RESULTADO",
-	"MARCA_AUTOMATICA",
+	"campos_do_st",
 	"fracao",
 	"item_fiscal_de_linha",
-	"linhas_de_imposto",
 	"operacao_de_documento",
 	"percentual",
-	"reconciliar_tabela_de_impostos",
 	"resultado_para_campos",
 	"valores_do_produto",
 ]
-
-# Marca as linhas criadas por este app, para distingui-las das lançadas à mão.
-MARCA_AUTOMATICA = "br_gerado_automaticamente"
 
 ZERO = Decimal("0.00")
 CEM = Decimal("100")
@@ -137,6 +133,7 @@ def item_fiscal_de_linha(linha: dict) -> ItemFiscal:
 		if linha.get("br_regra_difal")
 		else None,
 		aliquota_fcp_destino=fracao(linha.get("br_aliquota_fcp_destino")),
+		st=_parametros_do_st(linha),
 		aliquota_ipi=fracao(linha.get("br_aliquota_ipi")),
 		aliquota_credito_sn=fracao(linha.get("br_aliquota_credito_sn")),
 		aliquota_ibs_sn=fracao(linha.get("br_aliquota_ibs_sn")),
@@ -155,6 +152,35 @@ def item_fiscal_de_linha(linha: dict) -> ItemFiscal:
 		cst_ibs_cbs=(linha.get("br_cst_ibs_cbs") or "").strip(),
 		classificacao_tributaria=(linha.get("br_cclasstrib") or "").strip(),
 	)
+
+
+def _parametros_do_st(linha: dict) -> ParametrosSt | None:
+	"""Como em `DIFAL`, quem diz que há ICMS-ST é a regra gravada, e não um número diferente de zero."""
+	if not linha.get("br_regra_st"):
+		return None
+
+	return ParametrosSt(
+		margem=fracao(linha.get("br_mva_st")),
+		aliquota_interna=fracao(linha.get("br_aliquota_interna_st")),
+		aliquota_fcp=fracao(linha.get("br_aliquota_fcp_st")),
+		aliquota_propria=fracao(linha.get("br_aliquota_propria_st")),
+	)
+
+
+def campos_do_st(parametros: ParametrosSt | None, regra: str, retido: StRetido | None) -> dict:
+	"""Os campos do ICMS-ST na linha. Sem parâmetros, todos vazios: a linha que deixou de reter não guarda sobra."""
+	p, r = parametros or ParametrosSt(ZERO, ZERO, ZERO, ZERO), retido or StRetido(ZERO, ZERO, ZERO)
+
+	return {
+		"br_regra_st": regra or None,
+		"br_mva_st": percentual(p.margem),
+		"br_aliquota_interna_st": percentual(p.aliquota_interna),
+		"br_aliquota_fcp_st": percentual(p.aliquota_fcp),
+		"br_aliquota_propria_st": percentual(p.aliquota_propria),
+		"br_base_st": r.base,
+		"br_valor_st": r.valor,
+		"br_valor_fcp_st": r.fcp,
+	}
 
 
 def _ano_da_operacao(documento: dict) -> int:
@@ -207,8 +233,10 @@ def operacao_de_documento(documento: dict) -> Operacao:
 def resultado_para_campos(apuracao: ApuracaoItem) -> dict:
 	"""Traduz a apuração nos campos gravados de volta na linha do item."""
 	no_das = apuracao.ibs_cbs.simples
+	st = apuracao.st
 
 	return {
+		**({"br_base_st": st.base, "br_valor_st": st.valor, "br_valor_fcp_st": st.fcp} if st else {}),
 		"br_base_icms": apuracao.base_icms,
 		"br_valor_icms": apuracao.icms.valor,
 		"br_valor_difal": apuracao.valor_difal,
@@ -224,83 +252,3 @@ def resultado_para_campos(apuracao: ApuracaoItem) -> dict:
 		"br_valor_ibs_sn": no_das.ibs if no_das else ZERO,
 		"br_valor_cbs_sn": no_das.cbs if no_das else ZERO,
 	}
-
-
-def linhas_de_imposto(
-	apuracoes: list[ApuracaoItem], contas: dict[str, str], conta_de_deducao: str = ""
-) -> list[dict]:
-	"""Monta as linhas da tabela `taxes` a partir da apuração do documento.
-
-	`contas` mapeia o tributo à conta contábil: `{"ICMS": "ICMS a Recolher - _TC", ...}`.
-	Tributo sem conta configurada é **omitido**, não gravado numa conta genérica — lançar
-	imposto em conta errada é pior que não lançar, porque some na conciliação.
-
-	ICMS, DIFAL, FCP, PIS e COFINS já estão no preço: saem em par, o tributo a recolher e a dedução da receita pelo mesmo valor,
-	que se anulam no total (`docs/lancamentos-contabeis.md`). `included_in_print_rate` não serve: o ERPNext recusa a
-	marca em linha de valor fixo, e a venda não passava da segunda gravação. Sem `conta_de_deducao` o par é omitido;
-	é o caso da compra, em que o direito ao crédito não é decidido aqui.
-
-	IBS e CBS de 2026 são informativos: não há recolhimento, e somá-los cobraria do cliente um valor que não é devido.
-	"""
-	if not apuracoes:
-		return []
-
-	def soma(extrair) -> Decimal:
-		return sum((extrair(a) for a in apuracoes), ZERO)
-
-	def devido(extrair) -> Decimal:
-		return sum((extrair(a.ibs_cbs) for a in apuracoes if not a.ibs_cbs.informativo), ZERO)
-
-	candidatos = [
-		("ICMS", soma(lambda a: a.icms.valor), True),
-		("DIFAL", soma(lambda a: a.valor_difal), True),
-		("FCP do destino", soma(lambda a: a.valor_fcp_destino), True),
-		("IPI", soma(lambda a: a.ipi.valor), False),
-		("PIS", soma(lambda a: a.pis_cofins.pis), True),
-		("COFINS", soma(lambda a: a.pis_cofins.cofins), True),
-		("IBS", devido(lambda r: r.ibs), False),
-		("CBS", devido(lambda r: r.cbs), False),
-	]
-
-	linhas = []
-
-	for tributo, valor, por_dentro in candidatos:
-		conta = contas.get(tributo)
-
-		if not conta or valor == ZERO or (por_dentro and not conta_de_deducao):
-			continue
-
-		linhas.append(_linha_de_imposto(conta, tributo, valor))
-
-		if por_dentro:
-			descricao = f"{tributo} sobre vendas (dedução da receita)"
-			linhas.append(_linha_de_imposto(conta_de_deducao, descricao, -valor))
-
-	return linhas
-
-
-def _linha_de_imposto(conta: str, descricao: str, valor: Decimal) -> dict:
-	return {
-		"charge_type": "Actual",
-		"account_head": conta,
-		"description": descricao,
-		"tax_amount": valor,
-		"included_in_print_rate": 0,
-	}
-
-
-def reconciliar_tabela_de_impostos(existentes: list[dict], geradas: list[dict]) -> list[dict]:
-	"""Decide a nova tabela de impostos preservando o que o usuário lançou à mão.
-
-	Regra: linhas **sem** a marca automática são de autoria do usuário e sobrevivem
-	intactas, na ordem original; as marcadas são descartadas e substituídas pelas recém
-	apuradas. Apagar a tabela inteira e regravar destruiria uma linha de frete ou de
-	desconto lançada manualmente — e o usuário só perceberia ao conferir o total.
-
-	Está aqui, e não na camada Frappe, para ser testável sem bench: é uma decisão de
-	regra, não de persistência.
-	"""
-	manuais = [linha for linha in existentes if not linha.get(MARCA_AUTOMATICA)]
-	novas = [{**linha, MARCA_AUTOMATICA: 1} for linha in geradas]
-
-	return manuais + novas

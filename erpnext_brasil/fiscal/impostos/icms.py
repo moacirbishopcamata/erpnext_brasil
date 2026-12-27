@@ -8,7 +8,7 @@ Por que existe
 O motor de impostos do ERPNext modela bem *como* um imposto entra no documento
 (`included_in_print_rate` para imposto por dentro, `On Previous Row Amount` para
 encadear base, `category: Valuation` para compor custo). O que ele não tem é a
-**aritmética fiscal brasileira**: gross-up do ICMS, MVA ajustada, base dupla do DIFAL.
+**aritmética fiscal brasileira**: gross-up do ICMS, base do ICMS-ST, base dupla do DIFAL.
 É isso que está aqui.
 
 Decimal, não float
@@ -36,7 +36,6 @@ __all__ = [
 	"calcular_difal",
 	"calcular_icms",
 	"calcular_icms_st",
-	"mva_ajustada",
 	"reduzir_base",
 ]
 
@@ -114,37 +113,6 @@ def calcular_icms(
 		aliquota=aliquota,
 		valor=arredondar(base_final * aliquota),
 	)
-
-
-def mva_ajustada(
-	mva_original: Decimal,
-	aliquota_interestadual: Decimal,
-	aliquota_interna_destino: Decimal,
-) -> Decimal:
-	"""Ajusta a MVA para operação interestadual.
-
-	A MVA publicada no convênio pressupõe operação interna. Numa venda interestadual, a
-	carga na origem é menor, e usar a MVA original subestimaria a substituição. O ajuste
-	recompõe a diferença:
-
-	MVA aj = [(1 + MVA) × (1 - Aliq inter) / (1 - Aliq intra)] - 1
-
-	Devolve fração (0.4523 para 45,23%), com quatro casas — a precisão usada nos
-	convênios.
-	"""
-	_fracao(aliquota_interestadual, "aliquota_interestadual")
-	_fracao(aliquota_interna_destino, "aliquota_interna_destino")
-
-	if mva_original < 0:
-		raise ValueError(f"mva_original não pode ser negativa, recebido {mva_original}")
-
-	ajustada = (
-		(Decimal(1) + mva_original)
-		* (Decimal(1) - aliquota_interestadual)
-		/ (Decimal(1) - aliquota_interna_destino)
-	) - Decimal(1)
-
-	return arredondar(ajustada, Decimal("0.0001"))
 
 
 def calcular_icms_st(

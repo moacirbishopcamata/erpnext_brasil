@@ -47,7 +47,7 @@ from erpnext_brasil.fiscal.documento.chave_acesso import ChaveInvalida, ler_chav
 from erpnext_brasil.integracao.cte_documento import icms_da_fatura, valor_da_prestacao
 from erpnext_brasil.integracao.efd_participantes import codigo_da_parte
 from erpnext_brasil.integracao.leitura_em_lote import documentos_do_periodo, e_cte
-from erpnext_brasil.integracao.mapeamento import MARCA_AUTOMATICA
+from erpnext_brasil.integracao.tabela_de_impostos import MARCA_AUTOMATICA
 from erpnext_brasil.setup.campos_documento import TOMADOR_CTE_POR_ROTULO
 
 __all__ = ["aviso_do_transporte", "bloco_d_do_periodo", "icms_do_transporte"]

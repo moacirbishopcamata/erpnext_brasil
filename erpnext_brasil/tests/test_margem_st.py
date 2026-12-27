@@ -13,6 +13,7 @@ from pathlib import Path
 from erpnext_brasil.fiscal.impostos.icms import calcular_icms_st
 from erpnext_brasil.fiscal.impostos.margem_st import (
 	AJUSTAR,
+	FCP_NO_AJUSTE,
 	FORMAS_DE_AJUSTE,
 	NAO_AJUSTAR,
 	MargemInvalida,
@@ -111,6 +112,7 @@ class TestCadastro(unittest.TestCase):
 			"NCM": {"prefixo_ncm": "8"},
 			"negativa": {"margem": d("-0.01")},
 			"ajustada": {"ajuste": ""},
+			"FCP": {"fcp_no_ajuste": "talvez"},
 			"antes de começar": {"vigente_ate": date(2025, 12, 31)},
 		}
 
@@ -128,6 +130,8 @@ class TestCadastro(unittest.TestCase):
 		self.assertEqual(tabela["field_order"], list(campos))
 		self.assertEqual(campos["uf"]["options"].split("\n"), ["", *sorted(SIGLAS)])
 		self.assertEqual(campos["ajuste"]["options"].split("\n"), ["", *FORMAS_DE_AJUSTE])
+		self.assertEqual(campos["fcp_no_ajuste"]["options"].split("\n"), ["", *FCP_NO_AJUSTE])
+		self.assertNotIn("default", campos["fcp_no_ajuste"], "os estados divergem: vazio é não respondido")
 		self.assertNotIn("default", campos["ajuste"], "o ajuste é resposta de quem cadastra")
 
 

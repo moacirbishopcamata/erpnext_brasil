@@ -30,6 +30,7 @@ class MargemICMSST(Document):
 			vigente_desde=frappe.utils.getdate(self.vigente_desde),
 			vigente_ate=frappe.utils.getdate(self.vigente_ate) if self.vigente_ate else None,
 			prefixo_ncm=self.prefixo_ncm or "",
+			fcp_no_ajuste=self.fcp_no_ajuste or "",
 		)
 
 		try:

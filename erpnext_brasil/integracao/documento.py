@@ -27,13 +27,12 @@ from erpnext_brasil.fiscal.impostos.ipi import aviso_de_ipi
 from erpnext_brasil.integracao.ente_publico import compra_publica_do_documento
 from erpnext_brasil.integracao.mapeamento import (
 	item_fiscal_de_linha,
-	linhas_de_imposto,
 	operacao_de_documento,
-	reconciliar_tabela_de_impostos,
 	resultado_para_campos,
 )
 from erpnext_brasil.integracao.regime_ibs_cbs import tipo_do_regime_ibs_cbs
 from erpnext_brasil.integracao.repositorio_frappe import repositorio_da_requisicao
+from erpnext_brasil.integracao.tabela_de_impostos import linhas_de_imposto, reconciliar_tabela_de_impostos
 from erpnext_brasil.setup.custom_fields import CRT_POR_REGIME
 
 # Documentos cujos itens recebem apuração fiscal.
@@ -87,7 +86,25 @@ def _contas_configuradas(empresa: str) -> dict[str, str]:
 
 	valores = frappe.db.get_value("Company", empresa, list(nomes.values()), as_dict=True) or {}
 
-	return {tributo: valores.get(campo) for tributo, campo in nomes.items() if valores.get(campo)}
+	contas = {tributo: valores.get(campo) for tributo, campo in nomes.items() if valores.get(campo)}
+
+	return {**contas, **contas_dos_retidos(empresa)}
+
+
+def contas_dos_retidos(empresa: str) -> dict[str, str]:
+	"""As contas do ICMS-ST e do FCP retidos, da tabela da empresa. Duas para o mesmo tributo é cadastro ambíguo."""
+	linhas = frappe.get_cached_doc("Company", empresa).get("br_contas_dos_retidos") or []
+	contas = {linha.tributo: linha.conta for linha in linhas}
+
+	if len(contas) != len(linhas):
+		frappe.throw(
+			formatar(
+				DOCUMENTO_APURACAO_IMPOSSIVEL,
+				_("A empresa {0} tem mais de uma conta para o mesmo tributo retido.").format(empresa),
+			)
+		)
+
+	return contas
 
 
 def _conta_de_deducao(doc) -> str:

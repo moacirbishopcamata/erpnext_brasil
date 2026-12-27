@@ -1,0 +1,46 @@
+{
+ "actions": [],
+ "autoname": "hash",
+ "creation": "2026-12-27 00:00:00.000000",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "tributo",
+  "conta"
+ ],
+ "fields": [
+  {
+   "fieldname": "tributo",
+   "fieldtype": "Select",
+   "label": "Tributo",
+   "options": "\nICMS-ST\nFCP-ST",
+   "reqd": 1,
+   "in_list_view": 1,
+   "description": "FCP-ST é o Fundo de Combate à Pobreza retido junto com o ICMS-ST."
+  },
+  {
+   "fieldname": "conta",
+   "fieldtype": "Link",
+   "label": "Conta",
+   "options": "Account",
+   "reqd": 1,
+   "in_list_view": 1,
+   "description": "Conta do passivo que recebe o imposto cobrado do comprador, a recolher ao estado dele."
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "istable": 1,
+ "links": [],
+ "modified": "2026-12-27 00:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Registros Fiscais",
+ "name": "Conta do Tributo Retido",
+ "naming_rule": "Random",
+ "owner": "Administrator",
+ "permissions": [],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 0
+}

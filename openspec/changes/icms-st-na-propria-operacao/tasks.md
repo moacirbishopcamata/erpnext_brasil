@@ -6,13 +6,14 @@
 
 ## 2. Cálculo na fatura
 
-- [ ] 2.1 Decidir, com fonte, se o FCP entra na alíquota interna da fórmula
-- [ ] 2.2 Quando o ST é devido: destinatário, destinação e exceções da cláusula nona do Convênio ICMS 142/2018
-- [ ] 2.3 Campos da linha (margem usada, base e valor) e a linha do imposto na fatura, com a conta na empresa
-- [ ] 2.4 Aviso no rascunho e recusa no envio quando faltar cadastro
+- [x] 2.1 FCP na alíquota interna da fórmula: sem regra nacional, virou resposta do cadastro da margem
+- [x] 2.2 Quando o ST é devido: destinatário, destinação e exceções da cláusula nona do Convênio ICMS 142/2018
+- [x] 2.3 Campos da linha (margem usada, base e valor) e a linha do imposto na fatura, com a conta na empresa
+- [x] 2.4 Aviso no rascunho e recusa no envio quando faltar cadastro, e enquanto a nota não levar o ICMS-ST
 
 ## 3. Nota
 
+- [ ] 3.0 Ligar `NOTA_LEVA_O_ST` só no mesmo commit em que o XML levar o imposto
 - [ ] 3.1 CST 10 e 70, CSOSN 201 e 202, com os totais, validados no XSD oficial
 - [ ] 3.2 Devolução da venda com ST
 

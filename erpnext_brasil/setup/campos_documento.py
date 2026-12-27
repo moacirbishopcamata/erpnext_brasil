@@ -791,6 +791,16 @@ def get_custom_fields() -> dict[str, list[dict]]:
 			),
 		}
 	)
+	campos_empresa.append(
+		{
+			"fieldname": "br_contas_dos_retidos",
+			"label": "Contas dos tributos retidos",
+			"fieldtype": "Table",
+			"options": "Conta do Tributo Retido",
+			"insert_after": "br_conta_deducao_receita",
+			"description": "Só para quem retém ICMS-ST do comprador. Sem a conta, a venda com ICMS-ST não é enviada.",
+		}
+	)
 
 	campos["Company"] = campos_empresa
 

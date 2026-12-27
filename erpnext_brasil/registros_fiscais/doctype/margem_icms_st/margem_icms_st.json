@@ -2,7 +2,7 @@
  "actions": [],
  "allow_rename": 0,
  "creation": "2026-12-27 00:00:00.000000",
- "description": "Margem de valor agregado (MVA) do ICMS-ST, por produto e estado. Ainda não é usada na fatura nem na nota: o cálculo do ICMS-ST está em desenvolvimento.",
+ "description": "Margem de valor agregado (MVA) do ICMS-ST, por produto e estado. A fatura a usa nas linhas com CST 10 ou 70, ou CSOSN 201 ou 202.",
  "doctype": "DocType",
  "editable_grid": 0,
  "engine": "InnoDB",
@@ -14,6 +14,7 @@
   "coluna_margem",
   "margem",
   "ajuste",
+  "fcp_no_ajuste",
   "vigente_desde",
   "vigente_ate",
   "secao_fundamento",
@@ -81,6 +82,14 @@
    "description": "Confira no convênio ou protocolo do produto. No Simples Nacional vale sempre a original."
   },
   {
+   "fieldname": "fcp_no_ajuste",
+   "fieldtype": "Select",
+   "label": "FCP no ajuste da margem",
+   "options": "\nSomar o FCP à alíquota interna\nUsar a alíquota interna sem o FCP",
+   "depends_on": "eval:doc.ajuste == 'Ajustar pela alíquota interestadual'",
+   "description": "Responda se o estado cobra FCP deste produto. Os estados divergem: confira na legislação do destino."
+  },
+  {
    "fieldname": "vigente_desde",
    "fieldtype": "Date",
    "label": "Vigente desde",
@@ -110,7 +119,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-27 00:00:00.000000",
+ "modified": "2026-12-27 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Registros Fiscais",
  "name": "Margem ICMS ST",

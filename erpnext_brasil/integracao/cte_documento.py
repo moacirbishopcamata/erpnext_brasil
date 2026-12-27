@@ -56,11 +56,7 @@ from erpnext_brasil.fiscal.impostos.ibs_cbs import ANO_TESTE
 from erpnext_brasil.integracao.configuracao_fiscal import agora_da_emissao, serie_padrao
 from erpnext_brasil.integracao.documento import exigir_aliquotas
 from erpnext_brasil.integracao.ente_publico import compra_publica_do_documento, exigir_operacao
-from erpnext_brasil.integracao.mapeamento import (
-	MARCA_AUTOMATICA,
-	item_fiscal_de_linha,
-	operacao_de_documento,
-)
+from erpnext_brasil.integracao.mapeamento import item_fiscal_de_linha, operacao_de_documento
 from erpnext_brasil.integracao.modais import dados_do_modal_cte
 from erpnext_brasil.integracao.nfe_documento import (
 	DadosInsuficientes,
@@ -71,6 +67,7 @@ from erpnext_brasil.integracao.nfe_documento import (
 )
 from erpnext_brasil.integracao.numeracao_fiscal import numero_do_documento
 from erpnext_brasil.integracao.regime_ibs_cbs import tipo_do_regime_ibs_cbs
+from erpnext_brasil.integracao.tabela_de_impostos import MARCA_AUTOMATICA
 from erpnext_brasil.integracao.validacao_fiscal import conferir_grupos_montados
 from erpnext_brasil.setup.campos_documento import (
 	MODAL_CTE_POR_ROTULO,

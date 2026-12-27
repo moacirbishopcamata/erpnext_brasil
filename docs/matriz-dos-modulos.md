@@ -7,10 +7,10 @@ homologado, nem que cobre todos os casos: isso está no documento de cada um e e
 
 | Pacote | Módulos | Ligados | Sem entrada |
 |---|---|---|---|
-| `fiscal/` | 125 | 122 | 3 |
+| `fiscal/` | 126 | 123 | 3 |
 | `contabil/` | 47 | 26 | 21 |
 | `folha/` | 25 | 23 | 2 |
-| `integracao/` | 129 | 128 | 1 |
+| `integracao/` | 131 | 130 | 1 |
 | `setup/` | 19 | 18 | 1 |
 
 ## Sem entrada
@@ -152,6 +152,7 @@ homologado, nem que cobre todos os casos: isso está no documento de cada um e e
 | `impostos.retencoes` | Retenções na fonte sobre serviços: IRRF, CSRF (CSLL/PIS/COFINS), INSS e ISS. | **sem entrada** |
 | `impostos.simples_nacional` | O que o optante do Simples Nacional recolhe no DAS e, por isso, não apura na nota. | ligado |
 | `impostos.split_payment` | Simulação do split payment: quanto do pagamento vai para o fisco e quanto ao fornecedor. | ligado |
+| `impostos.st_devido` | ICMS-ST da venda: quando a linha o pede, com que números ele é calculado e o que falta para calculá-lo. | ligado |
 | `impostos.transicao_reforma` | Avisa quando as alíquotas embutidas da reforma tributária ficam para trás. | ligado |
 | `inscricao_estadual` | Validação de Inscrição Estadual por unidade federativa. | ligado |
 | `leiaute_nfse` | As versões do leiaute da NFS-e nacional em produção, e qual delas é o alvo. | ligado |
@@ -334,6 +335,7 @@ homologado, nem que cobre todos os casos: isso está no documento de cada um e e
 | `geracao_efd` | Gera o arquivo EFD-ICMS/IPI de um período e o registra no `Arquivo SPED`. | ligado |
 | `guarda_de_relogio` | Recusa a emissão fiscal quando o relógio do servidor está comprovadamente errado. | ligado |
 | `hora_legal_br` | Reserva da medição do relógio: o serviço `hora-legal-br` (HTTP), quando o NTP direto não responde. | ligado |
+| `icms_st` | Leva à linha da venda os números do ICMS-ST, para a apuração calculá-lo e somá-lo ao total cobrado. | ligado |
 | `importar_codigos` | Importação das tabelas grandes e voláteis (NCM, CFOP, LC 116) a partir da fonte oficial. | ligado |
 | `informacoes_complementares` | Leva as informações complementares da venda à NF-e e à NFC-e. A regra é de `fiscal/documento/informacoes_adicionais.py`. | ligado |
 | `instante_de_emissao` | O instante de emissão (`dhEmi`), com a correção pelo relógio oficial **se** o administrador a ligou. | ligado |
@@ -377,6 +379,7 @@ homologado, nem que cobre todos os casos: isso está no documento de cada um e e
 | `situacao_fiscal` | Lê os `Transmissao Fiscal` de um documento e devolve a situação fiscal dele. | ligado |
 | `situacao_nfse` | A situação da NFS-e de uma `Sales Invoice`, para a tela decidir o botão. Só lê. | ligado |
 | `split_payment` | Lê a nota de venda e devolve a simulação do split payment. Não grava nada. | ligado |
+| `tabela_de_impostos` | As linhas de imposto da fatura: o que a apuração soma ao total, o que só reclassifica e o que o usuário lançou à mão. | ligado |
 | `tentativa_fiscal` | A tentativa é gravada **antes** de a requisição sair, e concluída com o que a SEFAZ respondeu. | ligado |
 | `tls_certificado` | Os arquivos PEM do TLS mútuo, com ciclo de vida próprio. | ligado |
 | `tomador_da_nfse` | Lê quem paga a `Sales Invoice` e devolve o tomador da NFS-e. A regra está em `fiscal/documento/tomador_do_servico.py`. | ligado |

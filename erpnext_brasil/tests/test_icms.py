@@ -16,7 +16,6 @@ from erpnext_brasil.fiscal.impostos.icms import (
 	calcular_difal,
 	calcular_icms,
 	calcular_icms_st,
-	mva_ajustada,
 	reduzir_base,
 )
 
@@ -78,26 +77,6 @@ class TestReducaoDeBase(unittest.TestCase):
 
 		self.assertEqual(resultado.base, d("700.00"))
 		self.assertEqual(resultado.valor, d("126.00"))
-
-
-class TestMVAAjustada(unittest.TestCase):
-	def test_ajuste_interestadual(self):
-		"""MVA 40%, interestadual 12%, interna 18% -> 50,24%.
-
-		(1,40 x 0,88 / 0,82) - 1 = 0,5024
-		"""
-		self.assertEqual(mva_ajustada(d("0.40"), d("0.12"), d("0.18")), d("0.5024"))
-
-	def test_ajustada_e_maior_que_a_original(self):
-		ajustada = mva_ajustada(d("0.40"), d("0.07"), d("0.18"))
-		self.assertGreater(ajustada, d("0.40"))
-
-	def test_sem_diferenca_de_aliquota_a_mva_nao_muda(self):
-		self.assertEqual(mva_ajustada(d("0.40"), d("0.18"), d("0.18")), d("0.4000"))
-
-	def test_mva_negativa_e_erro(self):
-		with self.assertRaises(ValueError):
-			mva_ajustada(d("-0.1"), d("0.12"), d("0.18"))
 
 
 class TestSubstituicaoTributaria(unittest.TestCase):

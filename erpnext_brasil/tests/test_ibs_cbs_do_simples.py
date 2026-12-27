@@ -20,7 +20,7 @@ from erpnext_brasil.fiscal.impostos.ibs_cbs_do_simples import (
 	atividade_na_nota,
 	composicao_do_regime,
 )
-from erpnext_brasil.integracao.mapeamento import linhas_de_imposto
+from erpnext_brasil.integracao.tabela_de_impostos import linhas_de_imposto
 from erpnext_brasil.setup.campos import todos_os_campos
 from erpnext_brasil.setup.custom_fields import TIPO_DO_REGIME_IBS_CBS
 

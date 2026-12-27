@@ -18,7 +18,8 @@ from erpnext_brasil.fiscal.impostos.split_payment import pagamentos_da_nota, sim
 from erpnext_brasil.fiscal.impostos.transicao_reforma import ano_de_regime, conferir_ano_de_emissao
 from erpnext_brasil.folha.inss import calcular_inss
 from erpnext_brasil.folha.irrf import calcular_base_mensal, calcular_irrf
-from erpnext_brasil.integracao.mapeamento import linhas_de_imposto, operacao_de_documento
+from erpnext_brasil.integracao.mapeamento import operacao_de_documento
+from erpnext_brasil.integracao.tabela_de_impostos import linhas_de_imposto
 
 
 def d(v: str) -> Decimal:

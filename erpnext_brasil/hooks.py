@@ -236,6 +236,10 @@ for _doctype in ("Sales Invoice", "Delivery Note"):
 		_validacoes.index("erpnext_brasil.integracao.documento.apurar_impostos"),
 		"erpnext_brasil.integracao.difal.preencher_aliquota_interna",
 	)
+	_validacoes.insert(
+		_validacoes.index("erpnext_brasil.integracao.documento.apurar_impostos"),
+		"erpnext_brasil.integracao.icms_st.preencher_icms_st",
+	)
 
 # Depois da apuração: a retenção do ente público incide sobre o valor a ser pago, com os tributos.
 for _doctype in ("Sales Invoice", "Purchase Invoice"):

@@ -49,6 +49,7 @@ from erpnext_brasil.fiscal.impostos.simples_nacional import (
 	contribuicao_no_das,
 	ibs_cbs_fora_da_nota,
 )
+from erpnext_brasil.fiscal.impostos.st_devido import ParametrosSt, StRetido, apurar_st
 
 __all__ = ["ApuracaoItem", "ItemFiscal", "Operacao", "apurar", "apurar_documento"]
 
@@ -92,6 +93,8 @@ class ItemFiscal:
 	aliquota_interna_destino: Decimal | None = None
 	"""Alíquota do ICMS na UF do comprador. `None` quando a venda não deve DIFAL (`difal.py`); zero é alíquota."""
 	aliquota_fcp_destino: Decimal = ZERO
+	st: ParametrosSt | None = None
+	"""`None` quando a linha não retém ICMS-ST (`st_devido.py`)."""
 	aliquota_ipi: Decimal = ZERO
 	aliquota_credito_sn: Decimal = ZERO
 	"""Crédito de ICMS que o optante do Simples transfere no CSOSN 101 (LC 123/2006, art. 23)."""
@@ -130,6 +133,7 @@ class ApuracaoItem:
 	ipi_na_base_do_icms: bool
 	difal: dict[str, Decimal] | None = None
 	"""O que `calcular_difal` devolve, ou `None` quando não é devido."""
+	st: StRetido | None = None
 
 	@property
 	def valor_difal(self) -> Decimal:
@@ -143,7 +147,7 @@ class ApuracaoItem:
 	def total_item(self) -> Decimal:
 		"""Total do item com os tributos que se somam ao preço.
 
-		Somam-se por fora: IPI, IBS, CBS e Imposto Seletivo. **Não** se soma o ICMS, que
+		Somam-se por fora: IPI, ICMS-ST com o seu FCP, IBS, CBS e Imposto Seletivo. **Não** se soma o ICMS, que
 		já está dentro do preço (o DIFAL também: LC 87/1996, art. 13, § 1º, I), nem PIS/COFINS, que também são por dentro. Somar o ICMS
 		aqui dobraria o imposto — é o erro que a distinção por dentro/por fora existe
 		para evitar.
@@ -154,6 +158,7 @@ class ApuracaoItem:
 			+ self.item.imposto_seletivo
 			+ self.ibs_cbs.ibs
 			+ self.ibs_cbs.cbs
+			+ (self.st.valor + self.st.fcp if self.st else ZERO)
 		)
 
 
@@ -225,6 +230,7 @@ def apurar(item: ItemFiscal, operacao: Operacao | None = None) -> ApuracaoItem:
 		base_icms=arredondar(base_icms),
 		ipi_na_base_do_icms=ipi.compoe_base_icms,
 		difal=difal,
+		st=_apurar_st(item, ipi.valor),
 	)
 
 
@@ -237,6 +243,23 @@ def _apurar_difal(item: ItemFiscal, base: Decimal, interestadual: Decimal) -> di
 	interna = max(item.aliquota_interna_destino, interestadual)
 
 	return calcular_difal(base, interestadual, interna, aliquota_fcp=item.aliquota_fcp_destino)
+
+
+def _apurar_st(item: ItemFiscal, ipi: Decimal) -> StRetido | None:
+	"""Fora de todas as outras bases: não é receita de quem vende, e sim imposto do comprador recolhido por ele."""
+	if not item.st:
+		return None
+
+	return apurar_st(
+		item.st,
+		valor_produtos=item.valor_produtos,
+		ipi=ipi,
+		frete=item.frete,
+		seguro=item.seguro,
+		outras_despesas=item.outras_despesas,
+		descontos=item.descontos,
+		reducao_propria=item.reducao_icms,
+	)
 
 
 def _apurar_ibs_cbs(item: ItemFiscal, operacao: Operacao, base: Decimal) -> ResultadoIBSCBS:
@@ -301,6 +324,7 @@ def _estornar(apuracao: ApuracaoItem) -> ApuracaoItem:
 		ibs_cbs=ibs_cbs,
 		base_icms=-apuracao.base_icms,
 		difal=apuracao.difal and {nome: -valor for nome, valor in apuracao.difal.items()},
+		st=apuracao.st and apuracao.st.estornado(),
 	)
 
 

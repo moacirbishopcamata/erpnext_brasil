@@ -19,6 +19,7 @@ from erpnext_brasil.fiscal.documento.caminho_nfse import ESCOLHAS as ESCOLHAS_DE
 from erpnext_brasil.fiscal.documento.imposto_item import CSOSN_SUPORTADOS, CST_ICMS_SUPORTADOS
 from erpnext_brasil.fiscal.impostos.ibs_cbs_do_simples import ATIVIDADES
 from erpnext_brasil.fiscal.impostos.pis_cofins import REGIMES_VALIDOS
+from erpnext_brasil.fiscal.impostos.st_devido import CSOSN_COM_ST, CST_COM_ST
 from erpnext_brasil.fiscal.natureza_operacao import TAMANHO_MAXIMO as TAMANHO_MAXIMO_NATUREZA
 
 REGIMES_TRIBUTARIOS = "\n".join(
@@ -222,6 +223,12 @@ meio da emissão, depois de o usuário já ter escolhido."""
 
 OPCOES_CSOSN = "\n".join(["", *CSOSN_SUPORTADOS])
 
+OPCOES_CST_ICMS_DA_VENDA = "\n".join(["", *sorted((*CST_ICMS_SUPORTADOS, *CST_COM_ST))])
+OPCOES_CSOSN_DA_VENDA = "\n".join(["", *sorted((*CSOSN_SUPORTADOS, *CSOSN_COM_ST))])
+"""Na fatura e na remessa o ICMS-ST já é calculado, e a nota ainda não o leva: `icms_st.py` recusa o envio."""
+
+LINHAS_COM_ST = ("Sales Invoice Item", "Delivery Note Item")
+
 REGIMES_PIS_COFINS = "\n".join(["", *REGIMES_VALIDOS])
 """Os dois valores que `fiscal/impostos/pis_cofins.py` aceita, escritos como ele os lê.
 
@@ -371,7 +378,7 @@ def _campos_de_apuracao_do_documento() -> list[dict]:
 	]
 
 
-def _campos_de_apuracao_da_linha() -> list[dict]:
+def _campos_de_apuracao_da_linha(com_st: bool = False) -> list[dict]:
 	"""Os campos de entrada e de saída que a apuração e a nota usam em cada linha de item.
 
 	Os de saída são **somente leitura**: são resultado calculado, e deixá-los editáveis
@@ -425,6 +432,25 @@ def _campos_de_apuracao_da_linha() -> list[dict]:
 		("br_valor_cbs_sn", "CBS dentro do DAS", "Currency"),
 	]
 
+	if com_st:
+		saidas += [
+			("br_regra_st", "Margem do ICMS-ST aplicada", "Link"),
+			("br_mva_st", "MVA aplicada (%)", "Percent"),
+			("br_aliquota_interna_st", "Alíquota interna do ICMS-ST (%)", "Percent"),
+			("br_aliquota_fcp_st", "FCP retido (%)", "Percent"),
+			("br_aliquota_propria_st", "Alíquota deduzida (%)", "Percent"),
+			("br_base_st", "Base do ICMS-ST", "Currency"),
+			("br_valor_st", "Valor do ICMS-ST", "Currency"),
+			("br_valor_fcp_st", "Valor do FCP retido", "Currency"),
+		]
+
+	extras_da_saida = {
+		"br_regra_difal": {"options": "Aliquota Interna ICMS"},
+		"br_regra_st": {"options": "Margem ICMS ST"},
+		# Quatro casas, as do `pMVAST` da NF-e.
+		"br_mva_st": {"precision": "4"},
+	}
+
 	campos: list[dict] = [
 		{
 			"fieldname": "br_secao_apuracao_br",
@@ -438,9 +464,9 @@ def _campos_de_apuracao_da_linha() -> list[dict]:
 	anterior = "br_secao_apuracao_br"
 
 	extras_por_campo = {
-		"br_cst_icms": {"options": OPCOES_CST_ICMS},
+		"br_cst_icms": {"options": OPCOES_CST_ICMS_DA_VENDA if com_st else OPCOES_CST_ICMS},
 		"br_csosn": {
-			"options": OPCOES_CSOSN,
+			"options": OPCOES_CSOSN_DA_VENDA if com_st else OPCOES_CSOSN,
 			"description": "No lugar do CST quando a empresa é do Simples Nacional ou MEI.",
 		},
 		"br_aliquota_credito_sn": {
@@ -497,7 +523,7 @@ def _campos_de_apuracao_da_linha() -> list[dict]:
 				"fieldtype": tipo,
 				"insert_after": anterior,
 				"read_only": 1,
-				**({"options": "Aliquota Interna ICMS"} if tipo == "Link" else {}),
+				**extras_da_saida.get(nome, {}),
 			}
 		)
 		anterior = nome
@@ -1309,6 +1335,6 @@ def get_custom_fields() -> dict[str, list[dict]]:
 	# Depois do CFOP sugerido de propósito: os campos de apuração se ancoram nele
 	# (`insert_after`), então a ordem de criação importa.
 	for doctype in LINHAS_COM_APURACAO:
-		campos[doctype].extend(_campos_de_apuracao_da_linha())
+		campos[doctype].extend(_campos_de_apuracao_da_linha(com_st=doctype in LINHAS_COM_ST))
 
 	return campos

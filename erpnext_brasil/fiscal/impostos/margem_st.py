@@ -32,6 +32,8 @@ from erpnext_brasil.fiscal.ufs import SIGLAS
 
 __all__ = [
 	"AJUSTAR",
+	"FCP_NO_AJUSTE",
+	"FCP_SOMADO",
 	"FORMAS_DE_AJUSTE",
 	"NAO_AJUSTAR",
 	"MargemInvalida",
@@ -44,6 +46,9 @@ __all__ = [
 AJUSTAR = "Ajustar pela alíquota interestadual"
 NAO_AJUSTAR = "Usar a margem original"
 FORMAS_DE_AJUSTE = (AJUSTAR, NAO_AJUSTAR)
+
+FCP_SOMADO = "Somar o FCP à alíquota interna"
+FCP_NO_AJUSTE = (FCP_SOMADO, "Usar a alíquota interna sem o FCP")
 
 DIGITOS_DO_CEST = 7
 _CASAS_DA_FRACAO = Decimal("0.000001")
@@ -66,6 +71,8 @@ class MargemSt:
 	vigente_ate: date | None = None
 	prefixo_ncm: str = ""
 	"""Início do NCM a que se aplica. Vazio vale para todos os produtos do CEST."""
+	fcp_no_ajuste: str = ""
+	"""Os estados divergem. Vazio é "não respondido", e a venda que depende da resposta é recusada."""
 
 
 def conferir_margem(linha: MargemSt) -> None:
@@ -85,6 +92,9 @@ def conferir_margem(linha: MargemSt) -> None:
 
 	if linha.ajuste not in FORMAS_DE_AJUSTE:
 		raise MargemInvalida("diga se a margem é ajustada na venda para outro estado")
+
+	if linha.fcp_no_ajuste and linha.fcp_no_ajuste not in FCP_NO_AJUSTE:
+		raise MargemInvalida(f"resposta desconhecida sobre o FCP no ajuste: {linha.fcp_no_ajuste!r}")
 
 	if linha.vigente_ate and linha.vigente_ate < linha.vigente_desde:
 		raise MargemInvalida("a vigência termina antes de começar")
@@ -122,7 +132,10 @@ def margem_da_operacao(
 	aliquota_interestadual: Decimal,
 	aliquota_interna: Decimal,
 ) -> Decimal:
-	"""A margem a aplicar, como fração. `aliquota_interna` é a do destino, ou a carga efetiva quando for menor."""
+	"""A margem a aplicar, como fração. `aliquota_interna` é a do destino, ou a carga efetiva quando for menor.
+
+	Para a mesma margem, é a fórmula única do app: `[(1 + margem) x (1 - interestadual) / (1 - interna)] - 1`.
+	"""
 	for nome, aliquota in (("interestadual", aliquota_interestadual), ("interna", aliquota_interna)):
 		if not 0 <= aliquota < 1:
 			raise MargemInvalida(f"a alíquota {nome} é fração, de 0 até menos que 1, recebido {aliquota}")

@@ -30,3 +30,23 @@ interestadual.
 
 - **WHEN** o remetente é optante do Simples Nacional
 - **THEN** vale a margem original, sem ajuste
+
+### Requirement: Cálculo do ICMS-ST na venda
+
+O sistema SHALL calcular o ICMS-ST e o FCP retidos nas linhas com CST 10 ou 70, ou CSOSN 201 ou 202, SHALL somá-los ao total
+cobrado e SHALL guardar na linha o cadastro e os números usados.
+
+#### Scenario: Venda interestadual com margem ajustada
+
+- **WHEN** a venda é de R$ 1.000,00, a margem é 40%, a alíquota interestadual é 12%, a interna é 18% e o FCP, somado no ajuste, é 2%
+- **THEN** a base é R$ 1.540,00, o ICMS-ST é R$ 157,20, o FCP retido é R$ 30,80 e o total cobrado é R$ 1.188,00
+
+#### Scenario: Falta um dado do cálculo
+
+- **WHEN** falta a margem, a alíquota interna, a origem da mercadoria ou a conta do tributo
+- **THEN** o rascunho avisa o que falta e o envio é recusado
+
+#### Scenario: Nota que ainda não leva o imposto
+
+- **WHEN** a emissão da NF-e ainda não monta os grupos com ICMS-ST
+- **THEN** o envio da venda com ICMS-ST é recusado

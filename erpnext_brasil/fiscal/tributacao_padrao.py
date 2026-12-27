@@ -44,8 +44,8 @@ CAMPOS_DO_IBS_CBS = {
 	"br_cclasstrib": "br_cclasstrib_venda",
 }
 
-CST_COM_ALIQUOTA = ("00", "20")
-CST_COM_REDUCAO = "20"
+CST_COM_ALIQUOTA = ("00", "10", "20", "70")
+CST_COM_REDUCAO = ("20", "70")
 
 
 def falta_a_aliquota_do_icms(linha: dict) -> bool:
@@ -65,10 +65,10 @@ def problemas_do_icms(cst: str, aliquota, reducao) -> list[str]:
 		problemas.append(f"o CST {cst} do ICMS pede a alíquota: sem ela a nota sairia com ICMS de 0%")
 
 	if cst not in CST_COM_ALIQUOTA and aliquota:
-		problemas.append("há alíquota de ICMS, mas o CST não é de operação tributada (00 ou 20)")
+		problemas.append("há alíquota de ICMS, mas o CST não é de operação tributada (00, 10, 20 ou 70)")
 
-	if (cst == CST_COM_REDUCAO) != bool(reducao):
-		problemas.append("a redução da base do ICMS e o CST 20 só existem juntos")
+	if (cst in CST_COM_REDUCAO) != bool(reducao):
+		problemas.append("a redução da base do ICMS só existe com o CST 20 ou 70, e eles não existem sem ela")
 
 	return problemas
 
@@ -80,13 +80,15 @@ def problemas_do_padrao(item: dict) -> list[str]:
 
 	if cst and cst not in CST_ICMS_SUPORTADOS:
 		problemas.append(f"o CST {cst} do ICMS não é emitido por este app")
+	else:
+		problemas += problemas_do_icms(
+			cst, item.get("br_aliquota_icms_venda"), item.get("br_reducao_icms_venda")
+		)
 
 	csosn = item.get("br_csosn_venda") or ""
 
 	if csosn and csosn not in CSOSN_SUPORTADOS:
 		problemas.append(f"o CSOSN {csosn} não é emitido por este app")
-
-	problemas += problemas_do_icms(cst, item.get("br_aliquota_icms_venda"), item.get("br_reducao_icms_venda"))
 
 	if bool(item.get("br_cst_ibs_cbs_venda")) != bool(item.get("br_cclasstrib_venda")):
 		problemas.append("o CST do IBS/CBS e o cClassTrib só existem juntos")

@@ -17,6 +17,8 @@ da venda. O ICMS-ST segue o mesmo desenho.
 
 ## Risks / Trade-offs
 
-- **O cadastro da parte 1 ainda não muda nenhuma nota.** A descrição dele diz isso até a parte 2.
-- **FCP na "ALQ intra".** O protocolo não diz se ele entra, e os estados divergem. A decidir na parte 2, com fonte.
-- **Parte 2 muda o total cobrado.** Só para produto com margem cadastrada, e com aviso no rascunho.
+- **Cálculo pronto antes da nota.** O envio fica recusado até a parte 3: cobrar um imposto que a nota não mostra seria pior.
+- **FCP na "ALQ intra".** Os estados divergem. É resposta do cadastro da margem, e a venda que depende dela é recusada sem ela.
+- **Quem pede o ST é a situação tributária da linha.** O app não conhece as exceções da cláusula nona; com margem e outra
+  situação, avisa.
+- **As contas são tabela filha.** A linha da `Company` está a 14 bytes do orçamento de largura.

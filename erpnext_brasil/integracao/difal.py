@@ -16,7 +16,7 @@ from erpnext_brasil.integracao.mapeamento import fracao
 from erpnext_brasil.integracao.partes_da_nota import uf_da_parte
 from erpnext_brasil.setup.custom_fields import INDICADOR_IE_POR_ROTULO
 
-__all__ = ["pendencias_do_difal", "preencher_aliquota_interna"]
+__all__ = ["aliquotas_cadastradas", "pendencias_do_difal", "preencher_aliquota_interna"]
 
 DOCTYPE = "Aliquota Interna ICMS"
 _CAMPOS_DA_LINHA = ("br_regra_difal", "br_aliquota_interna_destino", "br_aliquota_fcp_destino")
@@ -30,7 +30,7 @@ def _uf_do_difal(doc) -> str:
 	return destino if difal_devido(origem, destino, nao_contribuinte, crt_da_empresa(doc.company)) else ""
 
 
-def _cadastradas(company: str, uf: str) -> list[AliquotaInterna]:
+def aliquotas_cadastradas(company: str, uf: str) -> list[AliquotaInterna]:
 	campos = ["name", "uf", "prefixo_ncm", "vigente_desde", "aliquota", "aliquota_fcp"]
 
 	# `get_all` sem permissão de propósito: quem vende não precisa enxergar o cadastro para a nota sair certa.
@@ -61,7 +61,7 @@ def preencher_aliquota_interna(doc, method=None) -> None:
 		return
 
 	uf = _uf_do_difal(doc)
-	cadastradas = _cadastradas(doc.company, uf) if uf else []
+	cadastradas = aliquotas_cadastradas(doc.company, uf) if uf else []
 	data = frappe.utils.getdate(doc.get("posting_date"))
 
 	for linha in doc.items:

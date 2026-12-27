@@ -12,7 +12,8 @@ from decimal import Decimal
 from erpnext_brasil.contabil.lancamento import gerar_lancamentos_venda
 from erpnext_brasil.fiscal.documento.imposto_item import montar_imposto_item
 from erpnext_brasil.fiscal.impostos.apuracao import ItemFiscal, Operacao, apurar, apurar_documento
-from erpnext_brasil.integracao.mapeamento import linhas_de_imposto, resultado_para_campos
+from erpnext_brasil.integracao.mapeamento import resultado_para_campos
+from erpnext_brasil.integracao.tabela_de_impostos import linhas_de_imposto
 
 
 def d(v: str) -> Decimal:

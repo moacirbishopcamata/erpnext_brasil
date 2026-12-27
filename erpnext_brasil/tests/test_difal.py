@@ -18,7 +18,8 @@ from erpnext_brasil.fiscal.impostos.difal import (
 	escolher_aliquota,
 	pendencia,
 )
-from erpnext_brasil.integracao.mapeamento import item_fiscal_de_linha, linhas_de_imposto
+from erpnext_brasil.integracao.mapeamento import item_fiscal_de_linha
+from erpnext_brasil.integracao.tabela_de_impostos import linhas_de_imposto
 
 VENDA = Operacao(destinatario_contribuinte=False, ano=2026, crt="3")
 

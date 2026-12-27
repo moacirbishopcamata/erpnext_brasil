@@ -15,14 +15,16 @@ from decimal import Decimal
 from erpnext_brasil.fiscal.impostos.apuracao import apurar, apurar_documento
 from erpnext_brasil.integracao.mapeamento import (
 	CAMPOS_RESULTADO,
-	MARCA_AUTOMATICA,
 	fracao,
 	item_fiscal_de_linha,
-	linhas_de_imposto,
 	operacao_de_documento,
 	percentual,
-	reconciliar_tabela_de_impostos,
 	resultado_para_campos,
+)
+from erpnext_brasil.integracao.tabela_de_impostos import (
+	MARCA_AUTOMATICA,
+	linhas_de_imposto,
+	reconciliar_tabela_de_impostos,
 )
 
 
