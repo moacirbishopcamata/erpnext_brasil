@@ -47,8 +47,8 @@ _OBRIGATORIOS = "docs/relatorios-obrigatorios.md"
 
 PENDENTES = {
 	**_familia(
-		"o arquivo da EFD-ICMS/IPI ainda não gera este bloco",
-		_OBRIGATORIOS,
+		"o app não emite nota com ICMS-ST na própria operação: não há valor para apurar",
+		"docs/gaps.md",
 		"contabil.efd_icms_st",
 	),
 	**_familia("não há geração do arquivo", _OBRIGATORIOS, "contabil.efd_contribuicoes", "contabil.destda"),

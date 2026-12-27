@@ -200,13 +200,10 @@ mesmo registro com outros nomes de campo:
   derivado dos próprios valores aqui, nunca recebido em paralelo (evita o chamador
   declarar "sem operações" com valores preenchidos).
 
-**Achado real**: a apuração da ST **não tem campo de estorno**. Dos seis tipos de
-`COD_AJ_APUR`, só quatro têm destino no E210 (`0` outros débitos, `2` outros créditos,
-`4` deduções, `5` débitos especiais); os tipos `1`/`3` (estorno de crédito/débito) não
-têm campo correspondente, e a descrição oficial do E220 confirma isso ao enumerar
-exatamente esses quatro campos como os que ele discrimina. `AjusteSt` recusa `1`/`3` em
-vez de somá-los em algum campo "parecido" — silenciar produziria um E210 que fecha
-aritmeticamente e mente sobre a natureza do lançamento.
+**Estornos** (corrigido na 0.270.2): o E210 não tem campo próprio para eles, e o manual os soma aos outros. O estorno de
+débito (tipo `3`) vai em `VL_OUT_CRED_ST`, e o de crédito (`1`), em `VL_OUT_DEB_ST`. Antes o app recusava os dois.
+
+**Ainda sem uso**: o app não emite nota com ST na própria operação, então não há valor para apurar. Ver `gaps.md`.
 
 `ApuracaoSt` **não** reaproveita `ApuracaoPeriodo` de propósito: aquela classe modela
 débito/crédito bruto de tributo com não cumulatividade constitucional
@@ -214,11 +211,8 @@ débito/crédito bruto de tributo com não cumulatividade constitucional
 de terceiro (o que `fiscal.impostos.icms.calcular_icms_st` já produz por item) e os
 créditos são devolução/ressarcimento, conceitos ausentes daquela classe.
 
-**Nível de confiança**: o layout campo a campo de E200/E210/E220 vem de fonte
-secundária (`vriconsulting.com.br`, guias 142/143/144, que reproduzem o Guia Prático da
-RFB), cruzada com descrições de TOTVS/Senior que concordam quanto ao propósito de cada
-registro e à relação E220 → E210. Só o tamanho/estrutura do `COD_AJ_APUR` tem
-confirmação oficial (ver seção acima).
+**Fonte**: Nota Técnica EFD ICMS IPI 2026.001 v1.0 (leiaute 021), documento oficial lido em 2026-12-27. Falta no E220 o campo
+05 (`IND_BENEFICIO`), novo nesse leiaute.
 
 ## E300/E310/E311 (DIFAL e FCP): a terceira e última apuração do bloco E
 

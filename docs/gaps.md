@@ -980,6 +980,12 @@ certo por estado. `cte_extracao` e `mapeamento_cte` deixaram de ser órfãos na 
 - 🔴 **Blocos B e G sem leitura do site.** Saem declarados sem dados. Quem é do Distrito Federal (ISS) ou toma crédito de ICMS do
   ativo (CIAP) precisa completá-los no PVA; a tela avisa.
 - 🟡 **A versão do leiaute não é conferida com o período.** De janeiro de 2027 em diante a empresa tem de trocar para `021`.
+- 🔴 **ICMS-ST na própria operação não existe no app** (verificado em 2026-12-27). O CST 10 e o 70 e os CSOSN 201 a 203 não são
+  oferecidos nem montados, e nenhum documento guarda base e valor do ST. O cálculo (`fiscal/impostos/icms.calcular_icms_st`) e a
+  apuração (`contabil/efd_icms_st.py`) estão prontos e sem uso. Falta: cadastro de MVA por NCM, CEST e estado; a linha do imposto na
+  fatura; os grupos do XML; e então o `C100`, o `C190` e o `E200`/`E210`. **A empresa que é substituta tributária não pode usar o app.**
+- 🔴 **Compra com ICMS-ST** não tem onde informar o imposto retido pelo fornecedor. No `C100` e no `C190` ele sai zerado.
+- 🟡 **`IND_BENEFICIO`**, campo novo do leiaute 021 no `E111` e no `E220`, entre outros. O app não gera esses registros.
 - 🟡 **Bloco 1 só com as respostas** (2026-12-27). O `1010` sai do cadastro da empresa; os registros que um "Sim" obriga (`1100`,
   `1200`, `1250`, `1300`, `1390`, `1400`, `1500`, `1601`, `1700`, `1800` e as GIAF) são completados no PVA, com aviso na tela. O app
   não confronta a resposta com os documentos: vendeu com cartão e respondeu "Não", sai "N".

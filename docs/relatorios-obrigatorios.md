@@ -55,7 +55,8 @@ encontrada. Os prazos do eSocial, do PGDAS-D e da DEFIS não foram conferidos.
 
 ## Ordem sugerida
 
-1. **EFD-ICMS/IPI:** é a mais próxima. Faltam o CIAP (Bloco G), o ICMS-ST e a validação no PVA.
+1. **EFD-ICMS/IPI:** é a mais próxima. Faltam o CIAP (Bloco G), a validação no PVA e o ICMS-ST, que depende
+   de o app emitir nota com ST (ver [`gaps.md`](gaps.md)).
 2. **eSocial em produção restrita**, com certificado real: o ciclo até o fechamento está pronto, e sem ele não há DCTFWeb da folha.
 3. **EFD-Reinf** (R-1000, R-4010, R-4020, R-4099): completa a DCTFWeb e cobre os dividendos.
 4. **ECD** até junho e **ECF** até julho de 2027, nesta ordem, porque a ECF recupera os dados da ECD.

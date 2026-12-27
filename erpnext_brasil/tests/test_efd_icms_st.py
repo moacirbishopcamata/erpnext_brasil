@@ -43,15 +43,6 @@ class TestAjusteSt(unittest.TestCase):
 		with self.assertRaises(EfdInvalido):
 			AjusteSt(codigo="MG000001", descricao="", valor=d("1.00"))
 
-	def test_estorno_de_credito_e_recusado(self):
-		"""Achado real: a apuração da ST não tem campo de estorno."""
-		with self.assertRaises(EfdInvalido):
-			AjusteSt(codigo="MG110001", descricao="", valor=d("1.00"))
-
-	def test_estorno_de_debito_e_recusado(self):
-		with self.assertRaises(EfdInvalido):
-			AjusteSt(codigo="MG130001", descricao="", valor=d("1.00"))
-
 	def test_tipo_desconhecido_e_recusado(self):
 		with self.assertRaises(EfdInvalido):
 			AjusteSt(codigo="MG190001", descricao="", valor=d("1.00"))
@@ -144,6 +135,15 @@ class TestMontarE210(unittest.TestCase):
 		self.assertEqual(campos["VL_OUT_CRED_ST"], d("30.00"))
 		self.assertEqual(campos["VL_DEDUCOES_ST"], d("5.00"))
 		self.assertEqual(campos["DEB_ESP_ST"], d("7.00"))
+
+	def test_estornos_somam_nos_campos_de_outros(self):
+		"""NT 2026.001, campos 06 e 09 do E210. O `SC110001` é o exemplo do próprio manual, na tabela 5.1.1."""
+		estorno_de_credito = AjusteSt("SC110001", "Estorno de créditos", d("30.00"))
+		estorno_de_debito = AjusteSt("SC130001", "Estorno de débitos", d("10.00"))
+		e210 = montar_e210(ApuracaoSt(retencao=d("100.00")), [estorno_de_credito, estorno_de_debito])
+
+		self.assertEqual((e210["VL_OUT_DEB_ST"], e210["VL_OUT_CRED_ST"]), (d("30.00"), d("10.00")))
+		self.assertEqual(e210["VL_ICMS_RECOL_ST"], d("120.00"))
 
 	def test_deducao_entra_so_depois_do_saldo_devedor(self):
 		"""`VL_SLD_DEV_ANT_ST` é o saldo **antes** das deduções — a dedução aparece

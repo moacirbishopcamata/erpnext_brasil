@@ -14,23 +14,18 @@ mesmo — não é o E110 com outros nomes de campo:
   próprio período. O E110 é um só por período, para a UF do próprio estabelecimento.
 - **Composição de saldo diferente.** O E210 tem campos que não existem no E110
   (`VL_DEVOL_ST`, `VL_RESSARC_ST`, `VL_RETENCAO_ST`) e **não tem** os dois campos de
-  estorno do E110 (`VL_ESTORNOS_CRED`/`VL_ESTORNOS_DEB`) — ver o achado abaixo.
+  estorno do E110 (`VL_ESTORNOS_CRED`/`VL_ESTORNOS_DEB`) — ver abaixo.
 - **`IND_MOV_ST`**: o E210 declara explicitamente "sem operações" (`0`) contra "com
   operações" (`1`); o E110 não tem esse indicador.
 
 Fatorar num módulo próprio segue a mesma disciplina já usada nos blocos da ECF (um
 arquivo por bloco) — não é o arquivo crescendo até caber tudo.
 
-Achado real: a apuração da ST não tem campo de estorno
-------------------------------------------------------------
-O 4º caractere de `COD_AJ_APUR` admite seis tipos (ver `efd_icms_ipi`), mas o E210 só
-tem destino para quatro deles — `0` (outros débitos → `VL_OUT_DEB_ST`), `2` (outros
-créditos → `VL_OUT_CRED_ST`), `4` (deduções → `VL_DEDUCOES_ST`) e `5` (débitos especiais
-→ `DEB_ESP_ST`). Os tipos `1` (estorno de créditos) e `3` (estorno de débitos) **não têm
-campo correspondente** na apuração da ST, e a própria descrição do E220 confirma isso ao
-enumerar exatamente esses quatro campos como os que ele discrimina. `AjusteSt` recusa os
-tipos `1`/`3` em vez de somá-los em algum campo "parecido" — silenciar aqui produziria um
-E210 que fecha aritmeticamente e mente sobre a natureza do lançamento.
+O estorno entra nos campos de "outros"
+--------------------------------------
+O E210 não tem campo próprio de estorno, como o E110 tem. O manual os soma aos outros: `VL_OUT_CRED_ST` leva "outros
+créditos" e "estorno de débitos" (tipos `2` e `3`), e `VL_OUT_DEB_ST`, "outros débitos" e "estorno de créditos" (`0` e `1`).
+Até a 0.270.1 este módulo recusava os dois estornos, por leitura de fonte secundária.
 
 `VL_AJ_CREDITOS_ST`/`VL_AJ_DEBITOS_ST` ficam zerados, deliberadamente
 ------------------------------------------------------------------------------
@@ -46,12 +41,12 @@ Fontes e nível de confiança, declarados
   SEFAZ-GO (`goias.gov.br/economia/.../Guia_pratico_5.8.pdf`, layout do E111 declarando
   `008`, com códigos literais `GO040024`/`GO090004`). Foi o que revelou o bug corrigido
   em `efd_icms_ipi.Ajuste` na mesma rodada (exigia 4 caracteres).
-- **Layout campo a campo de E200/E210/E220**: fonte secundária
-  (`vriconsulting.com.br`, guias 142/143/144, que reproduzem o Guia Prático da RFB),
-  cruzada com as descrições de TOTVS/Senior que concordam quanto ao propósito de cada
-  registro e à relação E220 → E210. O site oficial da RFB (`sped.rfb.gov.br`) recusou
-  conexão nesta rodada — mesmo obstáculo já registrado em `docs/inutilizacao-nfe.md` e
-  `docs/nfce-qrcode.md`.
+- **Leiaute de E200/E210/E220 e tabela 5.1.1**: Nota Técnica EFD ICMS IPI 2026.001 v1.0 (leiaute 021), lida no documento
+  oficial em 2026-12-27.
+- **Falta no E220** o campo 05 (`IND_BENEFICIO`), que o leiaute 021 acrescentou para os períodos de 2027 em diante.
+
+Sem entrada: o app ainda não emite nota com ST na própria operação (CST 10 e 70, CSOSN 201 a 203), e nenhum documento
+guarda o imposto retido. Ver `docs/gaps.md`.
 
 Formato de saída: dict de campo → valor, não a linha de texto do EFD — mesma separação de
 responsabilidade de `efd_icms_ipi.py` (a serialização é `contabil/sped_texto.py`).
@@ -84,17 +79,23 @@ ZERO = Decimal("0.00")
 IND_MOV_SEM_OPERACOES = "0"
 IND_MOV_COM_OPERACOES = "1"
 
-# Os quatro tipos de ajuste que têm destino no E210 — ver o achado na docstring do módulo.
 _TIPO_OUTROS_DEBITOS = "0"
+_TIPO_ESTORNO_CREDITO = "1"
 _TIPO_OUTROS_CREDITOS = "2"
+_TIPO_ESTORNO_DEBITO = "3"
 _TIPO_DEDUCAO = "4"
 _TIPO_DEBITO_ESPECIAL = "5"
 
 _TIPOS_VALIDOS_ST = frozenset(
-	{_TIPO_OUTROS_DEBITOS, _TIPO_OUTROS_CREDITOS, _TIPO_DEDUCAO, _TIPO_DEBITO_ESPECIAL}
+	{
+		_TIPO_OUTROS_DEBITOS,
+		_TIPO_ESTORNO_CREDITO,
+		_TIPO_OUTROS_CREDITOS,
+		_TIPO_ESTORNO_DEBITO,
+		_TIPO_DEDUCAO,
+		_TIPO_DEBITO_ESPECIAL,
+	}
 )
-
-_TIPOS_ESTORNO = frozenset({"1", "3"})
 
 
 @dataclass(frozen=True)
@@ -102,10 +103,7 @@ class AjusteSt:
 	"""Um ajuste da apuração do ICMS-ST — vira uma linha E220 e soma no campo certo do
 	E210.
 
-	Espelha `efd_icms_ipi.Ajuste`, com duas diferenças reais (não cosméticas): o 3º
-	caractere precisa ser `1` (ICMS-ST, não operações próprias), e os tipos de estorno
-	(`1`/`3`) são recusados porque o E210 não tem campo para eles — ver docstring do
-	módulo.
+	Espelha `efd_icms_ipi.Ajuste`, com uma diferença: o 3º caractere precisa ser `1` (ICMS-ST, não operações próprias).
 	"""
 
 	codigo: str
@@ -127,13 +125,6 @@ class AjusteSt:
 			)
 
 		tipo = self.codigo[POSICAO_TIPO]
-
-		if tipo in _TIPOS_ESTORNO:
-			raise EfdInvalido(
-				f"4º caractere {tipo!r} é estorno, e a apuração do ICMS-ST não tem campo de "
-				"estorno (o E210 só tem outros débitos/outros créditos/deduções/débitos "
-				"especiais) — ver docstring do módulo"
-			)
 
 		if tipo not in _TIPOS_VALIDOS_ST:
 			raise EfdInvalido(
@@ -201,8 +192,8 @@ def montar_e220(ajustes: Sequence[AjusteSt]) -> list[dict]:
 	]
 
 
-def _somar_por_tipo(ajustes: Sequence[AjusteSt], tipo: str) -> Decimal:
-	return sum((a.valor for a in ajustes if a.tipo == tipo), ZERO)
+def _somar_por_tipo(ajustes: Sequence[AjusteSt], *tipos: str) -> Decimal:
+	return sum((a.valor for a in ajustes if a.tipo in tipos), ZERO)
 
 
 def montar_e210(apuracao: ApuracaoSt, ajustes: Sequence[AjusteSt] = ()) -> dict:
@@ -220,8 +211,8 @@ def montar_e210(apuracao: ApuracaoSt, ajustes: Sequence[AjusteSt] = ()) -> dict:
 	"""
 	ajustes = list(ajustes)
 
-	out_cred = _somar_por_tipo(ajustes, _TIPO_OUTROS_CREDITOS)
-	out_deb = _somar_por_tipo(ajustes, _TIPO_OUTROS_DEBITOS)
+	out_cred = _somar_por_tipo(ajustes, _TIPO_OUTROS_CREDITOS, _TIPO_ESTORNO_DEBITO)
+	out_deb = _somar_por_tipo(ajustes, _TIPO_OUTROS_DEBITOS, _TIPO_ESTORNO_CREDITO)
 	deducoes = _somar_por_tipo(ajustes, _TIPO_DEDUCAO)
 	deb_esp = _somar_por_tipo(ajustes, _TIPO_DEBITO_ESPECIAL)
 

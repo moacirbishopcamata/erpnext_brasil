@@ -33,7 +33,7 @@ homologado, nem que cobre todos os casos: isso está no documento de cada um e e
 | `contabil.ecf_bloco_n` | o PVA da ECF calcula este bloco; descartar ou não é decisão da frente da ECF | `docs/ecf-estado.md` |
 | `contabil.ecf_bloco_p` | o PVA da ECF calcula este bloco; descartar ou não é decisão da frente da ECF | `docs/ecf-estado.md` |
 | `contabil.efd_contribuicoes` | não há geração do arquivo | `docs/relatorios-obrigatorios.md` |
-| `contabil.efd_icms_st` | o arquivo da EFD-ICMS/IPI ainda não gera este bloco | `docs/relatorios-obrigatorios.md` |
+| `contabil.efd_icms_st` | o app não emite nota com ICMS-ST na própria operação: não há valor para apurar | `docs/gaps.md` |
 | `contabil.lucratividade` | não há relatório de margem nem de custo | `docs/precificacao-custos-rastreabilidade.md` |
 | `contabil.plano_de_contas` | não há geração da ECD | `docs/relatorios-obrigatorios.md` |
 | `contabil.reinf_r2099` | não há envio da EFD-Reinf nem retenção entre empresas | `docs/relatorios-obrigatorios.md` |
