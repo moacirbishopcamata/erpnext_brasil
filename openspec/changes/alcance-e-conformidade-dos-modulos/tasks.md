@@ -21,7 +21,7 @@
 
 - [x] 4.1 (já entregue na `main` pelo PR 56, 2026-12-23) Gravar registro `Pendente`, com `commit`, quando a SEFAZ não responde, e manter só o erro quando nada foi enviado — verificar com bench: falta de resposta deixa um registro com faixa e justificativa; certificado ausente não deixa nenhum
 - [x] 4.2 Ler as faixas pendentes em `serie_fiscal.py`, e mostrá-las como pendentes no relatório `Lacunas de Numeracao` — verificar com bench: a faixa sem resposta aparece como pendente, e some quando a repetição é aceita (a repetição igual e a recusa da faixa que cruza já vieram no PR 56)
-- [ ] 4.3 Criar o botão na tela de `Numeracao Fiscal`, com faixa, justificativa e limites antes do envio, só para modelos 55 e 65 e para quem pode alterar — verificar no navegador do bench, com transporte falso, e retirar a inutilização da lista de métodos sem tela
+- [x] 4.3 (botão na 0.235.0; conferido no navegador, no `v16pg`, em 2026-12-27: aceite, recusa na tela, recusa do servidor, falta de resposta e usuário sem permissão) Criar o botão na tela de `Numeracao Fiscal`, com faixa, justificativa e limites antes do envio, só para modelos 55 e 65 e para quem pode alterar — verificar no navegador do bench, com transporte falso, e retirar a inutilização da lista de métodos sem tela
 
 ## 5. Alíquota interestadual
 

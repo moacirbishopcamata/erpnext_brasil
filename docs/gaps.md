@@ -910,7 +910,8 @@ antes do erro. O relatório `Lacunas de Numeracao` desconta as faixas aceitas.
 ### O que ficou de fora
 - 🔒 O envio real depende de certificado A1 e homologação: o bench usa transporte falso.
 - ~~Falta o botão "Inutilizar faixa"~~ — pago em 2026-12-24: está na tela da `Numeracao Fiscal` (modelos 55 e 65), e a
-  faixa que ficou sem resposta aparece no relatório como "Inutilização pendente".
+  faixa que ficou sem resposta aparece no relatório como "Inutilização pendente". Conferido no navegador em 2026-12-27, com
+  SEFAZ falsa. A conferência achou e corrigiu o diálogo que fechava antes da resposta e apagava a faixa digitada.
 - Os campos novos exigem `bench migrate` nos sites (o teste de bench faz `reload_doc` só no site em que roda).
 
 ## ~~🟡 MDF-e e CT-e sem laço fechado~~ — pago em 2026-10-10 (sem homologação)

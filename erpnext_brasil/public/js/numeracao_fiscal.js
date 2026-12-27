@@ -68,10 +68,7 @@ function pedir_faixa(frm) {
 					valores.numero_inicial,
 					valores.numero_final,
 				]),
-				() => {
-					dialogo.hide();
-					enviar_inutilizacao(frm, { ...valores, justificativa });
-				},
+				() => enviar_inutilizacao(frm, { ...valores, justificativa }, dialogo),
 			);
 		},
 	});
@@ -101,7 +98,7 @@ function motivo_da_recusa(frm, valores, justificativa) {
 	return "";
 }
 
-function enviar_inutilizacao(frm, valores) {
+function enviar_inutilizacao(frm, valores, dialogo) {
 	frappe.call({
 		method: "erpnext_brasil.integracao.inutilizacao_fiscal.inutilizar_faixa",
 		args: {
@@ -115,10 +112,13 @@ function enviar_inutilizacao(frm, valores) {
 		callback(resposta) {
 			const feito = resposta.message;
 
-			// Recusa e falta de resposta chegam como erro do servidor, com o registro citado na mensagem.
+			// Recusa e falta de resposta chegam como erro do servidor, com o registro citado na mensagem. O diálogo
+			// continua aberto: a faixa se corrige ou se repete sem digitar tudo de novo.
 			if (!feito) {
 				return;
 			}
+
+			dialogo.hide();
 
 			frappe.msgprint({
 				title: __("Faixa inutilizada"),
