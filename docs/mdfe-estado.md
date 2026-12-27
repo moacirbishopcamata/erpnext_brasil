@@ -45,7 +45,7 @@ tem 2526 linhas contra as quase 8000 do CT-e). Filhos diretos de `infMDFe`, em o
 | `infRespTec` | Responsável técnico |
 | `infSolicNFF` | Solicitação de NF-e Futura |
 | `infPAA` | Programa de Alimentação do Aviador |
-| `qrCodMDFe` | QR Code |
+| `qrCodMDFe` | QR Code, em `infMDFeSupl`: opcional no esquema e exigido pela SEFAZ; `fiscal/documento/qrcode_transporte.py` |
 
 ## `ide` — 21 campos, bem mais simples que o do CT-e (30 campos)
 

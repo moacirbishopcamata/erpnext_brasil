@@ -9,6 +9,7 @@ Irmão de `emissao_nfe.py` (tarefa 3.2 de `fechar-laco-cte-mdfe`) e com a mesma 
 cte_documento.montar_cte_do_documento   árvore do CT-e + chave (número alocado só depois de validar)
 certificado_a1.carregar_certificado…    PKCS#12 + senha da Company
 cte.assinar_cte                         assinatura enveloped
+qrcode_transporte.anexar_qrcode_cte     infCTeSupl, sem o qual a SEFAZ rejeita (850)
 TransporteSefaz.transmitir_cte          CTeRecepcaoSincV4, uma chamada
 Transmissao Fiscal                      o que aconteceu, persistido
 ```
@@ -42,6 +43,7 @@ import frappe
 from erpnext_brasil.fiscal.codigos.uf import sigla_da_uf
 from erpnext_brasil.fiscal.cte import CteInvalido, assinar_cte
 from erpnext_brasil.fiscal.documento.chave_acesso import ler_chave
+from erpnext_brasil.fiscal.documento.qrcode_transporte import anexar_qrcode_cte
 from erpnext_brasil.fiscal.documento.situacao_fiscal import FAMILIA_CTE
 from erpnext_brasil.fiscal.documento.transmissao_registro import SITUACAO_AUTORIZADO
 from erpnext_brasil.integracao.assinador_local import AssinadorLocal
@@ -102,7 +104,7 @@ def emitir_cte(doctype: str, name: str) -> dict:
 		frappe.throw(erro.mensagem_com_codigo)
 
 	pfx, senha = carregar_certificado_da_empresa(doc.company)
-	assinada = assinar_cte(arvore, AssinadorLocal(pfx, senha))
+	assinada = anexar_qrcode_cte(assinar_cte(arvore, AssinadorLocal(pfx, senha)))
 
 	emitente = arvore["CTe"]["infCte"]["emit"]
 

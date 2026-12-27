@@ -9,6 +9,7 @@ Irmão de `emissao_cte.py` (tarefa 5.2 de `fechar-laco-cte-mdfe`) e com a mesma 
 mdfe_documento.montar_mdfe_do_documento   árvore do MDF-e + chave (número alocado só depois de validar)
 certificado_a1.carregar_certificado…      PKCS#12 + senha da Company
 mdfe.assinar_mdfe                         assinatura enveloped
+qrcode_transporte.anexar_qrcode_mdfe      infMDFeSupl, sem o qual a SEFAZ rejeita (480)
 TransporteSefaz.transmitir_mdfe           MDFeRecepcao + MDFeRetRecepcao (lote e recibo)
 Transmissao Fiscal                        o que aconteceu, persistido
 ```
@@ -47,6 +48,7 @@ from frappe import _
 from erpnext_brasil.fiscal.codigos.uf import sigla_da_uf
 from erpnext_brasil.fiscal.documento.chave_acesso import ler_chave
 from erpnext_brasil.fiscal.documento.porta import NadaEnviado
+from erpnext_brasil.fiscal.documento.qrcode_transporte import anexar_qrcode_mdfe
 from erpnext_brasil.fiscal.documento.situacao_fiscal import FAMILIA_NFE
 from erpnext_brasil.fiscal.documento.transmissao_registro import SITUACAO_AUTORIZADO
 from erpnext_brasil.fiscal.mdfe import MdfeInvalido, assinar_mdfe
@@ -105,7 +107,7 @@ def emitir_mdfe(doctype: str, name: str) -> dict:
 		frappe.throw(str(erro))
 
 	pfx, senha = carregar_certificado_da_empresa(company)
-	assinada = assinar_mdfe(arvore, AssinadorLocal(pfx, senha))
+	assinada = anexar_qrcode_mdfe(assinar_mdfe(arvore, AssinadorLocal(pfx, senha)))
 
 	emitente = arvore["MDFe"]["infMDFe"]["emit"]
 

@@ -7,7 +7,7 @@ homologado, nem que cobre todos os casos: isso está no documento de cada um e e
 
 | Pacote | Módulos | Ligados | Sem entrada |
 |---|---|---|---|
-| `fiscal/` | 123 | 120 | 3 |
+| `fiscal/` | 124 | 121 | 3 |
 | `contabil/` | 46 | 24 | 22 |
 | `folha/` | 25 | 23 | 2 |
 | `integracao/` | 128 | 127 | 1 |
@@ -114,6 +114,7 @@ homologado, nem que cobre todos os casos: isso está no documento de cada um e e
 | `documento.porta_nfse` | A porta de transmissão da NFS-e nacional: o que se pede ao emissor e como o desfecho volta. | ligado |
 | `documento.produto` | Grupos `prod` (produto do item) e `ICMSTot` (totais do documento). | ligado |
 | `documento.qrcode_nfce` | QR Code da NFC-e (modelo 65) — grupo `infNFeSupl`. | ligado |
+| `documento.qrcode_transporte` | QR Code do CT-e e do MDF-e: os grupos `infCTeSupl` e `infMDFeSupl`. | ligado |
 | `documento.regeracao_nfce` | O que não pode mudar ao gerar de novo a NFC-e rejeitada depois da contingência. | ligado |
 | `documento.resposta_cte` | Leitura da resposta da autorização síncrona do CT-e (`retCTe`). | ligado |
 | `documento.resposta_mdfe` | Leitura das respostas do MDF-e: recibo do lote, resultado do lote e evento. | ligado |

@@ -44,6 +44,7 @@ class TransporteFalso:
 
 	resposta = None
 	chamadas = 0
+	enviado = None
 	consultas = 0
 	consulta = None
 	eventos = 0
@@ -61,6 +62,7 @@ class TransporteFalso:
 
 	def transmitir_mdfe(self, documento, id_lote):
 		type(self).chamadas += 1
+		type(self).enviado = documento
 		chave = documento["MDFe"]["infMDFe"]["@Id"].removeprefix("MDFe")
 		modelo = type(self).resposta
 
@@ -232,6 +234,15 @@ class TestEmissaoMdfe(FrappeTestCase):
 
 		self.assertEqual(TransporteFalso.chamadas, 1)
 		self.assertEqual([r.situacao for r in self._registros(shipment.name)], ["Autorizado"])
+
+	def test_o_documento_sai_com_o_qr_code_da_propria_chave(self):
+		"""Sem o grupo a SEFAZ rejeita o documento, embora o esquema o aceite."""
+		TransporteFalso.resposta = "autorizado"
+
+		chave = emitir_mdfe("Shipment", self._shipment().name)["chave_acesso"]
+
+		qrcode = TransporteFalso.enviado["MDFe"]["infMDFeSupl"]["qrCodMDFe"].texto
+		self.assertIn(f"?chMDFe={chave}&tpAmb=", qrcode)
 
 	def test_a_rejeicao_deixa_o_registro_mesmo_apos_o_rollback(self):
 		shipment = self._shipment()

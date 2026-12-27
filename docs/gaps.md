@@ -963,9 +963,11 @@ certo por estado. `cte_extracao` e `mapeamento_cte` deixaram de ser órfãos na 
   sai. O despacho por rota do `sus_brasil` ainda não foi escrito: quando existir, precisa de teste próprio, no app dele.
 - 🟡 **Aquaviário: chave alfanumérica nos contêineres.** `cte_aquaviario.py` ainda recusa a chave de NF-e com CNPJ alfanumérico, que o
   pacote `PL_CTe_400_RTC` já aceita. Não há campo na tela para contêiner, então hoje ninguém chega a essa recusa.
-- 🟡 **CT-e e MDF-e saem sem QR Code** (visto em 2026-12-26). `infCTeSupl` e `infMDFeSupl` são opcionais no esquema, e nenhum
-  código os gera. O comentário do conferidor dizia que entravam na transmissão, e não entram. Falta ler no MOC se a SEFAZ
-  rejeita o documento sem eles; conferir na homologação.
+- ✅ **CT-e e MDF-e saíam sem QR Code**, corrigido na 0.268.0. O esquema dá `infCTeSupl` e `infMDFeSupl` como opcionais, e a
+  SEFAZ rejeita sem eles (850 e 480): nenhum dos dois seria autorizado. A regra vem de fonte secundária, e o formato, do XSD.
+- 🟡 **Sem contingência com impresso no CT-e e no MDF-e** (2026-12-27). FS-DA, EPEC e a contingência do MDF-e pedem o parâmetro
+  `sign` no QR Code. O app não emite nelas, e o montador recusa.
+- 🔴 **Sem DACTE nem DAMDFE.** O QR Code vai no XML, e não há impressão que o mostre (tarefa 5.1 de `tropicalizar-demais-modulos`).
 - 🟡 **Aquaviário: tabelas não conferidas.** Tipo de embarcação e portos são do Ministério dos Transportes; o app confere só o
   formato. Embarcação sem IRIN não emite, porque o leiaute o exige sempre.
 - 🟡 **O MDF-e emitido não leva o produto predominante (`prodPred`) nem as UFs do percurso (`infPercurso`).** Os dois têm

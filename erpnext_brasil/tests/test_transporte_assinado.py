@@ -10,6 +10,7 @@ O esquema oficial não está no repositório. Com rede, `scripts/conferir_transp
 assinados e inteiros; sem ela, a pasta de `XSD_MODAIS_DIR` valida o grupo do modal.
 """
 
+import re
 import unittest
 from dataclasses import dataclass, replace
 from decimal import Decimal
@@ -18,6 +19,11 @@ from erpnext_brasil.fiscal import cte_aquaviario, mdfe_aquaviario
 from erpnext_brasil.fiscal.cte import NAMESPACE_CTE, assinar_cte
 from erpnext_brasil.fiscal.cte_ferroviario import FerroviarioCte
 from erpnext_brasil.fiscal.cte_montagem import DadosCte, QuantidadeCarga, montar_cte_de_dados
+from erpnext_brasil.fiscal.documento.qrcode_transporte import (
+	QrCodeTransporteInvalido,
+	anexar_qrcode_cte,
+	anexar_qrcode_mdfe,
+)
 from erpnext_brasil.fiscal.documento.serializacao import para_xml
 from erpnext_brasil.fiscal.mdfe import NAMESPACE_MDFE, assinar_mdfe
 from erpnext_brasil.fiscal.mdfe_montagem import DadosMdfe, montar_mdfe_de_dados
@@ -52,11 +58,13 @@ class Caso:
 
 	def assinar(self, assinador) -> str:
 		"""O XML como sai para a SEFAZ."""
-		montar, assinar = (
-			(montar_cte_de_dados, assinar_cte) if self.e_cte else (montar_mdfe_de_dados, assinar_mdfe)
+		montar, assinar, anexar = (
+			(montar_cte_de_dados, assinar_cte, anexar_qrcode_cte)
+			if self.e_cte
+			else (montar_mdfe_de_dados, assinar_mdfe, anexar_qrcode_mdfe)
 		)
 
-		return para_xml(assinar(montar(self.dados, "42")[0], assinador))
+		return para_xml(anexar(assinar(montar(self.dados, "42")[0], assinador)))
 
 
 def _cte(**mudancas) -> DadosCte:
@@ -188,6 +196,26 @@ class TestTransporteAssinado(unittest.TestCase):
 				self.assertEqual(raiz.findtext(f".//{prefixo}ide/{prefixo}modal"), caso.codigo)
 				self.assertEqual(etree.QName(raiz[-1]).localname, "Signature")
 
+	def test_o_qr_code_leva_a_chave_do_documento_e_segue_o_padrao_do_esquema(self):
+		"""O padrão é o `pattern` do XSD, sem a parte da assinatura de contingência."""
+		from lxml import etree
+
+		for nome, texto in self.textos.items():
+			sigla, grupo = ("CTe", "infCte") if CASOS[nome].e_cte else ("MDFe", "infMDFe")
+			raiz = etree.fromstring(texto.encode("utf-8"))
+
+			with self.subTest(nome):
+				self.assertEqual(
+					[etree.QName(no).localname for no in raiz], [grupo, f"inf{sigla}Supl", "Signature"]
+				)
+				qrcode = raiz.findtext(f".//{{*}}qrCod{sigla}")
+				achado = re.fullmatch(
+					rf"https?://.*\?ch{sigla}=([0-9]{{6}}[A-Z0-9]{{12}}[0-9]{{26}})&tpAmb=([12])", qrcode
+				)
+				self.assertIsNotNone(achado, qrcode)
+				self.assertEqual(f"{sigla}{achado[1]}", raiz[0].get("Id"))
+				self.assertEqual(achado[2], raiz.findtext(".//{*}tpAmb"))
+
 	@unittest.skipUnless(_xsd_modais.disponivel(), _xsd_modais.MOTIVO)
 	def test_o_grupo_do_modal_vale_no_esquema(self):
 		from lxml import etree
@@ -199,6 +227,40 @@ class TestTransporteAssinado(unittest.TestCase):
 			with self.subTest(nome):
 				xml = etree.tostring(grupo, encoding="unicode")
 				self.assertEqual(_xsd_modais.validar(xml, "cte" if caso.e_cte else "mdfe", caso.esquema), [])
+
+
+class TestQrCodeDoTransporte(unittest.TestCase):
+	def _cte(self, **mudancas) -> dict:
+		return montar_cte_de_dados(_cte(**mudancas), "42")[0]
+
+	def test_a_url_do_cte_e_a_do_autorizador_da_uf_no_ambiente(self):
+		esperadas = {
+			("RO", "1"): "https://dfe-portal.svrs.rs.gov.br/cte/qrCode?",
+			("MT", "1"): "https://www.sefaz.mt.gov.br/cte/qrcode?",
+			("MT", "2"): "https://homologacao.sefaz.mt.gov.br/cte/qrcode?",
+			("PE", "2"): "https://homologacao.nfe.fazenda.sp.gov.br/CTeConsulta/qrCode?",
+		}
+
+		for (uf, ambiente), url in esperadas.items():
+			with self.subTest(uf=uf, ambiente=ambiente):
+				arvore = self._cte()
+				arvore["CTe"]["infCte"]["emit"]["enderEmit"]["UF"] = uf
+				arvore["CTe"]["infCte"]["ide"]["tpAmb"] = ambiente
+				texto = anexar_qrcode_cte(arvore)["CTe"]["infCTeSupl"]["qrCodCTe"].texto
+				self.assertTrue(texto.startswith(url), texto)
+
+	def test_contingencia_com_impresso_e_recusada_em_vez_de_sair_sem_assinatura(self):
+		cte = self._cte()
+		mdfe = montar_mdfe_de_dados(_mdfe(), "42")[0]
+
+		for tipo in ("4", "5"):
+			cte["CTe"]["infCte"]["ide"]["tpEmis"] = tipo
+			with self.subTest(cte=tipo), self.assertRaises(QrCodeTransporteInvalido):
+				anexar_qrcode_cte(cte)
+
+		mdfe["MDFe"]["infMDFe"]["ide"]["tpEmis"] = "2"
+		with self.assertRaises(QrCodeTransporteInvalido):
+			anexar_qrcode_mdfe(mdfe)
 
 
 if __name__ == "__main__":

@@ -41,12 +41,14 @@ class TransporteFalso:
 
 	resposta = None
 	chamadas = 0
+	enviado = None
 
 	def __init__(self, *args, **kwargs):
 		pass
 
 	def transmitir_cte(self, documento):
 		type(self).chamadas += 1
+		type(self).enviado = documento
 		chave = documento["CTe"]["infCte"]["@Id"].removeprefix("CTe")
 		modelo = type(self).resposta
 
@@ -132,6 +134,15 @@ class TestEmissaoCte(FrappeTestCase):
 		self.assertEqual(chave, registros[0].chave_acesso)
 		self.assertEqual(len(chave), 44)
 		self.assertEqual(protocolo, PROTOCOLO)
+
+	def test_o_documento_sai_com_o_qr_code_da_propria_chave(self):
+		"""Sem o grupo a SEFAZ rejeita o documento, embora o esquema o aceite."""
+		TransporteFalso.resposta = "autorizado"
+
+		chave = emitir_cte("Sales Invoice", self._fatura().name)["chave_acesso"]
+
+		qrcode = TransporteFalso.enviado["CTe"]["infCTeSupl"]["qrCodCTe"].texto
+		self.assertIn(f"?chCTe={chave}&tpAmb=", qrcode)
 
 	def test_a_rejeicao_deixa_o_registro_mesmo_apos_o_rollback(self):
 		fatura = self._fatura()

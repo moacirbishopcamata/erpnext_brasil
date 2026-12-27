@@ -9,7 +9,7 @@ Lê os esquemas de `nfephp-org/sped-cte` e `nfephp-org/sped-mdfe` direto para a 
 esquema principal, que por isso não olha o conteúdo: o modal é validado à parte, no esquema dele.
 
 Os casos de cada modal vêm de `tests/test_transporte_assinado.py` e são validados inteiros, com a assinatura de um certificado
-autoassinado. O QR Code (`infCTeSupl` e `infMDFeSupl`) é opcional no esquema, e o app ainda não o gera (`docs/gaps.md`).
+autoassinado. O QR Code (`infCTeSupl` e `infMDFeSupl`) vai junto: o esquema o dá como opcional, e a SEFAZ o exige.
 
 Precisa de rede. Mesmos códigos de saída de `conferir_compra_publica_no_xsd.py`.
 """

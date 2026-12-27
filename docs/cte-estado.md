@@ -56,7 +56,7 @@ momento (não é mais uma leitura de terceiro, é o arquivo-fonte).
 | `infRespTec` | 4840 | Responsável técnico pelo sistema emissor |
 | `infSolicNFF` | 4845 | Solicitação de NF-e Futura (opcional) |
 | `infPAA` | 4866 | Programa de Alimentação do Aviador (setor específico, não investigado) |
-| `qrCodCTe` | 4929 | QR Code (CT-e tem QR Code, análogo ao da NFC-e — não investigado a fundo ainda) |
+| `qrCodCTe` | 4929 | QR Code, em `infCTeSupl`: opcional no esquema e exigido pela SEFAZ; `fiscal/documento/qrcode_transporte.py` |
 
 **Investigado em seguida** — `toma3`/`toma4` estão dentro de `ide`, logo depois de `indIEToma`
 (linha 2985): é um `xs:choice` entre `toma3` (linha 3003 — o tomador é uma das partes já
