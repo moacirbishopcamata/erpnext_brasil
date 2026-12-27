@@ -21,7 +21,7 @@
  *
  * O aviso de arquivo parcial é mostrado como aviso, não como sucesso
  * -----------------------------------------------------------------
- * O arquivo ainda não tem o Bloco D. Mostrar "gerado com
+ * O arquivo ainda não leva todos os blocos. Mostrar "gerado com
  * sucesso" e deixar a ressalva no retorno seria convidar alguém a tentar transmitir.
  */
 

@@ -93,13 +93,13 @@ class TestAvisoDeArquivoParcial(unittest.TestCase):
 		raise AssertionError("BLOCOS_SEM_LEITURA_DO_SITE não encontrada")
 
 	def test_os_blocos_ausentes_sao_os_que_nao_tem_leitura_do_site(self):
-		self.assertEqual(self._blocos_ausentes(), ("1",))
+		self.assertEqual(self._blocos_ausentes(), ("B", "G"))
 
 	def test_os_blocos_com_leitura_do_site_nao_estao_entre_os_ausentes(self):
-		"""C, D, E, H e K já são lidos do site."""
+		"""C, D, E, H, K e 1 já são lidos do site."""
 		ausentes = self._blocos_ausentes()
 
-		for bloco in ("C", "D", "E", "H", "K"):
+		for bloco in ("C", "D", "E", "H", "K", "1"):
 			with self.subTest(bloco=bloco):
 				self.assertNotIn(bloco, ausentes)
 
@@ -116,7 +116,7 @@ class TestAvisoDeArquivoParcial(unittest.TestCase):
 		self.assertIn("não para transmitir", _FONTE)
 
 	def test_os_blocos_com_leitura_propria_tem_leiaute_implementado(self):
-		for bloco in ("d", "h", "k"):
+		for bloco in ("1", "d", "h", "k"):
 			with self.subTest(bloco=bloco):
 				self.assertTrue((RAIZ / "contabil" / f"efd_bloco_{bloco}.py").exists())
 

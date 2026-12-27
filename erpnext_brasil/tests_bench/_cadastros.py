@@ -13,6 +13,8 @@ por sobreposição e a suíte inteira morre no `setUpClass`. Conferir por **cobe
 
 import frappe
 
+from erpnext_brasil.contabil.efd_bloco_1 import NAO, PERGUNTAS
+
 
 def garantir_ano_fiscal(ano: str) -> None:
 	"""Cria o ano fiscal `ano` só se nenhum outro cobrir de 1º de janeiro a 31 de dezembro."""
@@ -59,6 +61,14 @@ def garantir_contabilista(company: str) -> str:
 		.insert(ignore_permissions=True)
 		.name
 	)
+
+
+def responder_bloco_1(company: str, **respostas: str) -> None:
+	"""As respostas do registro `1010`: "Não" em tudo, menos no que vier em `respostas`."""
+	linha = {"parenttype": "Company", "parent": company, "parentfield": "br_efd_bloco_1"}
+	frappe.db.delete("Resposta do Bloco 1", linha)
+	todas = {**{pergunta.coluna: NAO for pergunta in PERGUNTAS}, **respostas}
+	frappe.get_doc({"doctype": "Resposta do Bloco 1", "idx": 1, **linha, **todas}).db_insert()
 
 
 def preparar_site_novo() -> None:

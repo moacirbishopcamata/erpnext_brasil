@@ -5,6 +5,7 @@
 
 import unittest
 
+from erpnext_brasil.contabil.efd_bloco_1 import NAO, PERGUNTAS
 from erpnext_brasil.contabil.prontidao_fiscal import (
 	GRAVIDADE_ATENCAO,
 	verificar_empresa,
@@ -23,6 +24,7 @@ def _empresa_completa(**overrides) -> dict:
 		"contabilista": "CONT-00001",
 		"br_codigo_municipio_ibge": "1100205",
 		"state": "RO",
+		**{pergunta.coluna: NAO for pergunta in PERGUNTAS},
 	}
 	base.update(overrides)
 

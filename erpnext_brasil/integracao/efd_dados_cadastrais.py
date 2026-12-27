@@ -75,6 +75,7 @@ from erpnext_brasil.contabil.efd_bloco_0 import (
 	Identificacao,
 	Item,
 )
+from erpnext_brasil.contabil.efd_bloco_1 import PERGUNTAS, montar_bloco_1
 from erpnext_brasil.contabil.efd_cadastros import reunir, tabela_de_unidades, texto_do_cadastro
 from erpnext_brasil.contabil.efd_icms_ipi import EfdInvalido
 from erpnext_brasil.integracao.efd_participantes import inscricao_estadual, so_letras_e_digitos
@@ -82,11 +83,13 @@ from erpnext_brasil.integracao.leitura_em_lote import ler_por_nome
 from erpnext_brasil.integracao.unidade_de_medida import codigo_da_unidade
 
 __all__ = [
+	"bloco_1_da_empresa",
 	"contabilista_do_cadastro",
 	"itens_citados",
 	"montar_complemento_0005",
 	"montar_contabilista_0100",
 	"montar_identificacao_0000",
+	"respostas_do_bloco_1",
 ]
 
 TIPO_SERVICO = "09"
@@ -179,6 +182,27 @@ def montar_complemento_0005(company: str, address: str) -> DadosComplementares:
 		fax=_telefone(endereco.get("fax")),
 		email=texto_do_cadastro(endereco.get("email_id")),
 	)
+
+
+def respostas_do_bloco_1(company: str) -> dict:
+	"""A linha única da tabela da empresa, ou vazio sem ela. Com duas, não há como saber qual vale."""
+	linhas = frappe.get_all(
+		"Resposta do Bloco 1",
+		filters={"parenttype": "Company", "parent": company, "parentfield": "br_efd_bloco_1"},
+		fields=[pergunta.coluna for pergunta in PERGUNTAS],
+	)
+
+	if len(linhas) > 1:
+		raise EfdInvalido("deixe uma linha só nas respostas do Bloco 1 da EFD")
+
+	return linhas[0] if linhas else {}
+
+
+def bloco_1_da_empresa(company: str, address: str) -> list[dict]:
+	"""O Bloco 1 com as respostas do cadastro. A UF é a do endereço fiscal, a mesma do `0000`."""
+	uf = (frappe.db.get_value("Address", address, "state") or "").strip()
+
+	return montar_bloco_1(respostas_do_bloco_1(company), uf)
 
 
 def montar_contabilista_0100(company: str) -> Contabilista | None:

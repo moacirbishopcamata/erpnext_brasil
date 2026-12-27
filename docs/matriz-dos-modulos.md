@@ -8,7 +8,7 @@ homologado, nem que cobre todos os casos: isso está no documento de cada um e e
 | Pacote | Módulos | Ligados | Sem entrada |
 |---|---|---|---|
 | `fiscal/` | 124 | 121 | 3 |
-| `contabil/` | 46 | 25 | 21 |
+| `contabil/` | 47 | 26 | 21 |
 | `folha/` | 25 | 23 | 2 |
 | `integracao/` | 129 | 128 | 1 |
 | `setup/` | 19 | 18 | 1 |
@@ -206,6 +206,7 @@ homologado, nem que cobre todos os casos: isso está no documento de cada um e e
 | `ecf_respostas` | ECF: das respostas guardadas pela empresa (DocType `Respostas ECF`) aos dados que montam o Bloco 0. | ligado |
 | `efd_arquivo` | Monta o arquivo EFD-ICMS/IPI inteiro a partir dos blocos já implementados. | ligado |
 | `efd_bloco_0` | Bloco 0 do EFD-ICMS/IPI — abertura, identificação e cadastros. | ligado |
+| `efd_bloco_1` | Bloco 1 da EFD-ICMS/IPI: as treze perguntas de sim ou não do registro `1010`. | ligado |
 | `efd_bloco_9` | Bloco 9 do EFD-ICMS/IPI — controle e encerramento do arquivo digital. | ligado |
 | `efd_bloco_c` | Bloco C do EFD-ICMS/IPI — documentos fiscais de mercadoria (NF-e/NFC-e e afins). | ligado |
 | `efd_bloco_d` | Bloco D do EFD-ICMS/IPI — documentos fiscais de serviço de transporte. | ligado |

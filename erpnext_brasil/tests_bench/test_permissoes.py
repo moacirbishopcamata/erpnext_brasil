@@ -29,7 +29,7 @@ from erpnext_brasil.integracao.navegador_estoque import (
 	filhos_do_endereco,
 )
 from erpnext_brasil.tests_bench import test_efd_inventario
-from erpnext_brasil.tests_bench._cadastros import garantir_contabilista
+from erpnext_brasil.tests_bench._cadastros import garantir_contabilista, responder_bloco_1
 from erpnext_brasil.tests_bench.test_efd_inventario import ARMAZEM, EMPRESA
 
 MODULOS_COBERTOS = ("geracao_efd", "navegador_estoque", "alerta_fiscal", "filtro_de_relatorio")
@@ -155,6 +155,7 @@ class TestPermissoes(FrappeTestCase):
 		)
 		frappe.clear_document_cache("Company", EMPRESA)
 		garantir_contabilista(EMPRESA)
+		responder_bloco_1(EMPRESA)
 
 		# O estoque desta empresa fica no site entre execuções, e o `0200` exige o tipo de cada item.
 		for saldo in saldos_na_data(EMPRESA, "2026-01-31"):

@@ -28,6 +28,7 @@ que é pendência fica testável sem bench, e a camada de integração
 from dataclasses import dataclass
 
 from erpnext_brasil.contabil.efd_bloco_0 import PERFIS, PERFIS_QUE_EXIGEM_CONTABILISTA, TIPOS_ITEM
+from erpnext_brasil.contabil.efd_bloco_1 import NAO, SIM, perguntas_da_uf
 
 __all__ = [
 	"GRAVIDADE_ATENCAO",
@@ -162,6 +163,16 @@ def verificar_empresa(dados: dict) -> list[Pendencia]:
 				motivo="campo UF do registro 0000",
 			)
 		)
+
+	for pergunta in perguntas_da_uf((dados.get("state") or "").strip()):
+		if dados.get(pergunta.coluna) not in (SIM, NAO):
+			pendencias.append(
+				Pendencia(
+					campo=pergunta.rotulo,
+					onde="Empresa > EFD-ICMS/IPI: Bloco 1",
+					motivo=f"campo {pergunta.campo} do registro 1010: a pergunta exige Sim ou Não",
+				)
+			)
 
 	return pendencias
 

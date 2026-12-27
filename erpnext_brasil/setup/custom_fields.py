@@ -921,10 +921,28 @@ def get_custom_fields() -> dict[str, list[dict]]:
 				),
 			},
 			{
+				"fieldname": "br_secao_efd_bloco_1",
+				"label": "EFD-ICMS/IPI: Bloco 1",
+				"fieldtype": "Section Break",
+				"insert_after": "br_suframa",
+				"collapsible": 1,
+			},
+			{
+				"fieldname": "br_efd_bloco_1",
+				"label": "Respostas do registro 1010",
+				"fieldtype": "Table",
+				"options": "Resposta do Bloco 1",
+				"insert_after": "br_secao_efd_bloco_1",
+				"description": (
+					"Uma linha só, com as respostas. Confira a cada mês: elas valem para o período do arquivo. Sim obriga "
+					"a completar no PVA o registro da pergunta."
+				),
+			},
+			{
 				"fieldname": "br_secao_nfce",
 				"label": "NFC-e (Código de Segurança do Contribuinte)",
 				"fieldtype": "Section Break",
-				"insert_after": "br_suframa",
+				"insert_after": "br_efd_bloco_1",
 				"collapsible": 1,
 			},
 			{

@@ -192,6 +192,12 @@ aceita até 30, e campo numerado não comporta isso. Sem regra própria: os limi
 Tabelas filhas da fatura de transporte aéreo (0.261.0). O leiaute aceita várias instruções de manuseio e vários artigos
 perigosos, sem limite. As opções repetem as de `fiscal/cte_aereo.py`, e `tests/test_campos_dos_modais.py` cobra que sejam iguais.
 
+## `Resposta do Bloco 1`
+
+Tabela filha da `Company` (0.270.0), com as treze respostas do registro `1010` da EFD-ICMS/IPI, em uma linha só. É DocType porque
+a linha da `Company` está perto do limite do MariaDB. As perguntas são as de `contabil/efd_bloco_1.py`, e
+`tests/test_efd_bloco_1.py` cobra que sejam iguais.
+
 ## `Ferrovia Envolvida` e `Vagao do Trem`
 
 Tabelas filhas do transporte ferroviário (0.262.0): a primeira na fatura, para o tráfego mútuo; a segunda no `Shipment`, com um

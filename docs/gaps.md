@@ -975,6 +975,9 @@ certo por estado. `cte_extracao` e `mapeamento_cte` deixaram de ser órfãos na 
   A compra não guarda os municípios nem o tipo do CT-e: a tela avisa para completar no PVA.
 - 🔴 **Bloco D sem `D101`.** O DIFAL do transporte a não contribuinte de outro estado não é gerado: se a linha da fatura o tiver, ele
   soma no `E300` sem o registro do documento.
+- 🟡 **Bloco 1 só com as respostas** (2026-12-27). O `1010` sai do cadastro da empresa; os registros que um "Sim" obriga (`1100`,
+  `1200`, `1250`, `1300`, `1390`, `1400`, `1500`, `1601`, `1700`, `1800` e as GIAF) são completados no PVA, com aviso na tela. O app
+  não confronta a resposta com os documentos: vendeu com cartão e respondeu "Não", sai "N".
 - 🟡 **Aquaviário: tabelas não conferidas.** Tipo de embarcação e portos são do Ministério dos Transportes; o app confere só o
   formato. Embarcação sem IRIN não emite, porque o leiaute o exige sempre.
 - 🟡 **O MDF-e emitido não leva o produto predominante (`prodPred`) nem as UFs do percurso (`infPercurso`).** Os dois têm

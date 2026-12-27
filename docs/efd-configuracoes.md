@@ -19,14 +19,24 @@ tem de onde vir.
 |---|---|---|---|
 | `br_efd_perfil` | Company | `0000` / `IND_PERFIL` | A, B ou C. **Não é escolha da empresa**: a SEFAZ do estado define, e o perfil decide quais registros o arquivo precisa conter — por isso é cadastro, não parâmetro de chamada |
 | `br_efd_atividade` | Company | `0000` / `IND_ATIV` | Industrial/equiparado ou outros. Entidade identificada por CPF só pode ser "outros" (regra do layout, já checada em `Identificacao`) |
-| `br_efd_versao_leiaute` | Company | `0000` / `COD_VER` | Vale a versão vigente na data final da escrituração e muda com o tempo; constante no código envelheceria em silêncio |
+| `br_efd_versao_leiaute` | Company | `0000` / `COD_VER` | Vale a versão vigente na data final da escrituração e muda com o tempo (**`021` a partir de 1º/01/2027**, NT 2026.001); constante no código envelheceria em silêncio |
 | `suframa` | Company | `0000` / `SUFRAMA` | **Achado real**: `Customer`/`Supplier` já tinham o campo, a `Company` não — a lacuna era só do lado da própria empresa |
 | `br_efd_inventario` | Company | `H005` / `DT_INV` | Anual, trimestral ou mensal: decide em quais meses o inventário é apresentado. Quem define é a norma do estado |
 | `br_efd_classificacao_ipi` | Company | `0002` / `CLAS_ESTAB_IND` | Tabela 4.5.5, só para o estabelecimento industrial ou equiparado |
 | DocType `Contabilista` | próprio | `0100` | Um por empresa. Obrigatório nos perfis A e B |
+| `br_efd_bloco_1` (tabela `Resposta do Bloco 1`) | Company | `1010` | 13 perguntas de Sim ou Não, sem valor padrão: sem resposta o arquivo é recusado. As três da GIAF só são cobradas em Pernambuco |
 | `br_efd_tipo_item` | Item | `0200` / `TIPO_ITEM` | Obrigatório e **sem equivalente nativo** — ver a seção abaixo |
 | `br_efd_codigo_genero` | Item | `0200` / `COD_GEN` | Capítulo da NCM (Tabela 4.2.1), obrigatório para quem apresenta o Bloco H |
 | `br_ex_ipi` | Item | `0200` / `EX_IPI` | Exceção da TIPI aplicável ao NCM do item |
+
+## As perguntas do Bloco 1
+
+Todo contribuinte apresenta o registro `1010`. Elas ficam na empresa, na seção "EFD-ICMS/IPI: Bloco 1": acrescente uma linha,
+abra-a e responda. É uma tabela porque treze campos a mais na `Company` a deixariam no limite de largura do MariaDB. Valem para o período do
+arquivo: **confira a cada mês**, porque uma exportação averbada, por exemplo, muda a resposta daquele mês.
+
+Cada "Sim" obriga a apresentar o registro da pergunta (`1100`, `1601` e outros), que o app não gera. A tela lista quais completar
+no PVA. Se o estado dispensa o registro, a resposta é "Não".
 
 ## Por que `TIPO_ITEM` não podia reaproveitar campo existente
 

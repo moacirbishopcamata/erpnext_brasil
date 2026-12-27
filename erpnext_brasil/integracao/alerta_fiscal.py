@@ -44,6 +44,7 @@ from datetime import date
 import frappe
 from frappe import _
 
+from erpnext_brasil.contabil.efd_bloco_1 import PERGUNTAS
 from erpnext_brasil.contabil.prontidao_fiscal import verificar_empresa, verificar_item
 from erpnext_brasil.integracao.notificacao import notificar_responsaveis
 
@@ -115,6 +116,11 @@ def verificar_prontidao_efd(company: str, limite_de_itens: int = 500) -> dict:
 		or {}
 	)
 
+	perguntas = [pergunta.coluna for pergunta in PERGUNTAS]
+	respostas = frappe.get_all(
+		"Resposta do Bloco 1", filters={"parenttype": "Company", "parent": company}, fields=perguntas, limit=1
+	)
+	dados.update(respostas[0] if respostas else {})
 	dados["contabilista"] = frappe.db.get_value("Contabilista", {"company": company})
 
 	endereco = frappe.db.get_value(

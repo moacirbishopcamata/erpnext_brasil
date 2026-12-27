@@ -1,0 +1,148 @@
+{
+ "actions": [],
+ "autoname": "hash",
+ "creation": "2026-12-27 00:00:00.000000",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "exportacao",
+  "creditos_icms",
+  "combustiveis",
+  "usina",
+  "valor_agregado",
+  "energia",
+  "coluna_das_perguntas",
+  "pagamento_eletronico",
+  "documento_em_papel",
+  "transporte_aereo",
+  "giaf1",
+  "giaf3",
+  "giaf4",
+  "ressarcimento"
+ ],
+ "fields": [
+  {
+   "description": "Houve averbação de exportação no período? Registro 1100.",
+   "fieldname": "exportacao",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Exportação averbada",
+   "options": "\nSim\nNão",
+   "reqd": 1
+  },
+  {
+   "description": "Há créditos de ICMS que a SEFAZ manda controlar? Registro 1200.",
+   "fieldname": "creditos_icms",
+   "fieldtype": "Select",
+   "label": "Créditos de ICMS controlados",
+   "options": "\nSim\nNão",
+   "reqd": 1
+  },
+  {
+   "description": "É comércio varejista de combustíveis, com movimento ou estoque no período? Registro 1300.",
+   "fieldname": "combustiveis",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Varejo de combustíveis",
+   "options": "\nSim\nNão",
+   "reqd": 1
+  },
+  {
+   "description": "Produz açúcar ou álcool carburante, com movimento ou estoque no período? Registro 1390.",
+   "fieldname": "usina",
+   "fieldtype": "Select",
+   "label": "Usina de açúcar ou álcool",
+   "options": "\nSim\nNão",
+   "reqd": 1
+  },
+  {
+   "description": "O estado exige o registro 1400 e há informação a prestar? Registro 1400.",
+   "fieldname": "valor_agregado",
+   "fieldtype": "Select",
+   "label": "Valor agregado",
+   "options": "\nSim\nNão",
+   "reqd": 1
+  },
+  {
+   "description": "É distribuidora de energia e forneceu a consumidor de outro estado? Registro 1500.",
+   "fieldname": "energia",
+   "fieldtype": "Select",
+   "label": "Energia para outro estado",
+   "options": "\nSim\nNão",
+   "reqd": 1
+  },
+  {
+   "fieldname": "coluna_das_perguntas",
+   "fieldtype": "Column Break"
+  },
+  {
+   "description": "Vendeu com cartão, Pix ou outro meio eletrônico? Se o estado dispensa o registro 1601, responda Não. Registro 1601.",
+   "fieldname": "pagamento_eletronico",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Venda com pagamento eletrônico",
+   "options": "\nSim\nNão",
+   "reqd": 1
+  },
+  {
+   "description": "Emitiu documento fiscal em papel em estado que controla os formulários? Registro 1700.",
+   "fieldname": "documento_em_papel",
+   "fieldtype": "Select",
+   "label": "Documento fiscal em papel",
+   "options": "\nSim\nNão",
+   "reqd": 1
+  },
+  {
+   "description": "Prestou transporte aéreo de cargas e de passageiros? Registro 1800.",
+   "fieldname": "transporte_aereo",
+   "fieldtype": "Select",
+   "label": "Transporte aéreo",
+   "options": "\nSim\nNão",
+   "reqd": 1
+  },
+  {
+   "description": "Só Pernambuco: incentivo fiscal da indústria. Registro 1960.",
+   "fieldname": "giaf1",
+   "fieldtype": "Select",
+   "label": "GIAF 1",
+   "options": "\nSim\nNão"
+  },
+  {
+   "description": "Só Pernambuco: incentivo fiscal da importação. Registro 1970.",
+   "fieldname": "giaf3",
+   "fieldtype": "Select",
+   "label": "GIAF 3",
+   "options": "\nSim\nNão"
+  },
+  {
+   "description": "Só Pernambuco: incentivo fiscal da central de distribuição. Registro 1980.",
+   "fieldname": "giaf4",
+   "fieldtype": "Select",
+   "label": "GIAF 4",
+   "options": "\nSim\nNão"
+  },
+  {
+   "description": "Há saldos de restituição, ressarcimento ou complementação do ICMS? Registro 1250.",
+   "fieldname": "ressarcimento",
+   "fieldtype": "Select",
+   "label": "Restituição ou complemento de ICMS",
+   "options": "\nSim\nNão",
+   "reqd": 1
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "istable": 1,
+ "links": [],
+ "modified": "2026-12-27 00:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Registros Fiscais",
+ "name": "Resposta do Bloco 1",
+ "naming_rule": "Random",
+ "owner": "Administrator",
+ "permissions": [],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 0
+}

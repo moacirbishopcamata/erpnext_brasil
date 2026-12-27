@@ -18,7 +18,7 @@ from erpnext_brasil.tests_bench import test_cte_documento as base
 from erpnext_brasil.tests_bench import test_devolucao_de_compra as compra
 from erpnext_brasil.tests_bench import test_devolucao_nfe as devolucao
 from erpnext_brasil.tests_bench import test_emissao_nfe as venda
-from erpnext_brasil.tests_bench._cadastros import garantir_contabilista
+from erpnext_brasil.tests_bench._cadastros import garantir_contabilista, responder_bloco_1
 from erpnext_brasil.tests_bench.test_cfop_sugestao import CNPJ_FILIAL, ITEM, MATRIZ
 
 MODULOS_COBERTOS = ("efd_dados_cadastrais", "efd_participantes", "geracao_efd", "unidade_de_medida")
@@ -51,6 +51,7 @@ class TestEfdCadastros(compra.TestDevolucaoDeCompra):
 		)
 		frappe.clear_document_cache("Company", MATRIZ)
 		garantir_contabilista(MATRIZ)
+		responder_bloco_1(MATRIZ)
 		frappe.db.commit()
 
 	def setUp(self):
@@ -292,6 +293,28 @@ class TestEfdCadastros(compra.TestDevolucaoDeCompra):
 
 		with self.assertRaises(frappe.UniqueValidationError):
 			frappe.get_doc(dados).insert(ignore_permissions=True)
+
+	def test_as_respostas_da_empresa_saem_no_1010_e_o_sim_avisa(self):
+		responder_bloco_1(MATRIZ, exportacao="Sim")
+		linhas = self._arquivo()
+		(registro,) = (linha for linha in linhas if linha[0] == "1010")
+
+		self.assertEqual(registro, ["1010", "S", *["N"] * 12])
+		self.assertIn("1100", gerar_efd(MATRIZ, ENDERECO, DIA, DIA)["aviso"])
+
+	def test_pergunta_do_bloco_1_sem_resposta_recusa_com_as_outras_faltas(self):
+		responder_bloco_1(MATRIZ, usina="")
+		self._mudar("Item", self.mercadoria, br_efd_tipo_item="")
+		recusa = self._recusa()
+
+		self.assertIn("Usina de açúcar ou álcool", recusa)
+		self.assertIn("Tipo do Item (EFD)", recusa)
+
+	def test_duas_linhas_de_respostas_sao_recusadas(self):
+		linha = {"parenttype": "Company", "parent": MATRIZ, "parentfield": "br_efd_bloco_1"}
+		frappe.get_doc({"doctype": "Resposta do Bloco 1", **linha}).db_insert()
+
+		self.assertIn("uma linha só", self._recusa())
 
 	def test_todas_as_faltas_saem_numa_recusa_so(self):
 		self._mudar("Item", self.mercadoria, br_efd_tipo_item="")
