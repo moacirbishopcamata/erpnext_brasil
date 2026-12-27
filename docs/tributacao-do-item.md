@@ -8,7 +8,8 @@ que permite emitir a NFC-e da venda do caixa, cuja tela não pergunta nada disso
 
 - **O que foi digitado prevalece**, por bloco: quem informou o CST do ICMS não recebe a alíquota do cadastro.
 - **O ICMS vale em conjunto.** CST 00 ou 20 sem alíquota não grava no item: a nota sairia aceita, com ICMS de 0%.
-- **Só venda comum dentro do estado.** Interestadual tem outra alíquota; transferência e devolução têm regras próprias.
+- **Só venda comum dentro do estado.** Na interestadual, só a alíquota é preenchida
+  ([abaixo](#alíquota-interestadual)); transferência e devolução têm regras próprias.
 - **Simples Nacional e MEI recebem o CSOSN** cadastrado, no lugar do CST. O mesmo item pode ter os dois.
 - Fora do caixa, um aviso diz quais linhas foram preenchidas.
 
@@ -98,6 +99,19 @@ Quem a fixa é o Senado, por resolução, e a tabela é nacional. A origem da me
 
 Quem não leva 4% segue o par de estados: 7% do Sul e do Sudeste, menos o ES, para o Norte, o Nordeste, o Centro-Oeste e
 o ES; 12% nos demais.
+
+### O que o app preenche
+
+Ao gravar a venda de empresa do regime normal para outro estado, a linha com **CST 00 ou 20 e alíquota vazia ou zero**
+recebe a alíquota da tabela, e um aviso diz quais linhas conferir. No caixa o preenchimento é o mesmo, sem o aviso.
+
+- O CST **não** é sugerido: na interestadual ele continua sendo escolha de quem vende.
+- Alíquota já informada nunca muda, mesmo que o cliente mude depois. Trocou o cliente, confira a linha.
+- Item sem origem da mercadoria fica em branco, e o aviso diz por quê. Supor "nacional" daria 12% a um importado.
+- Nada é preenchido em devolução, transferência, exportação, Simples Nacional, MEI ou cliente sem UF conhecida.
+
+Endereço fora do Brasil não tem UF, ainda que o nome coincida: até 2026-12-27, um cliente do departamento colombiano
+"Amazonas" era tratado como do AM, também no CFOP sugerido.
 
 ### Fontes, lidas em 2026-12-27
 

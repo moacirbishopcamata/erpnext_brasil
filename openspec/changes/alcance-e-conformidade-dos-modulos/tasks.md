@@ -27,7 +27,7 @@
 
 - [x] 5.1 Ler o texto das Resoluções do Senado nº 22/1989 e nº 13/2012, registrar URL, data e trechos em `docs/tributacao-do-item.md` e fixar quais origens levam 4% — verificar com a citação do artigo; sem o texto oficial, aplicar o recorte da decisão 3 do `design.md` e declarar em `docs/gaps.md`
 - [x] 5.2 Implementar em `fiscal/impostos/aliquota_interestadual.py` a decisão por origem da mercadoria — verificar com teste das nove origens (0 a 8), da origem vazia e dos pares RO→SP, SP→RO, SP→ES e ES→RO
-- [ ] 5.3 Ligar em `sugerir_tributacao` para venda comprovadamente interestadual do regime normal, com aviso das linhas — verificar com bench: preenche a lacuna, mantém a digitada, e não age em devolução, transferência, exportação, UF desconhecida, Simples e venda interna
+- [x] 5.3 Ligar em `sugerir_tributacao` para venda comprovadamente interestadual do regime normal, com aviso das linhas — verificar com bench: preenche a lacuna, mantém a digitada, e não age em devolução, transferência, exportação, UF desconhecida, Simples e venda interna
 
 ## 6. Informações complementares
 

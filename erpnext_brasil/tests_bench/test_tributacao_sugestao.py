@@ -10,6 +10,8 @@ caixa passa a ter ICMS, e o lançamento na conta contábil não pode impedir a g
 import frappe
 from frappe.tests.utils import FrappeTestCase
 
+from erpnext_brasil.fiscal.codigos.tabelas import ORIGEM_MERCADORIA, opcoes_select
+from erpnext_brasil.integracao.tributacao_sugestao import sugerir_tributacao
 from erpnext_brasil.tests_bench import test_emissao_nfce as nfce
 from erpnext_brasil.tests_bench import test_emissao_nfe as base
 from erpnext_brasil.tests_bench.test_cfop_sugestao import ITEM, LISTA, MATRIZ
@@ -137,7 +139,7 @@ class TestSugestaoDeTributacao(FrappeTestCase):
 
 		self.assertEqual((linha.br_cst_icms, linha.br_aliquota_icms, linha.br_cst_ibs_cbs), ("40", 0, "000"))
 
-	def test_venda_para_outro_estado_nao_recebe_a_aliquota_interna(self):
+	def _cliente_de_fora(self, estado="SP", pais="Brazil") -> str:
 		frappe.get_doc(
 			{"doctype": "Customer", "customer_name": CLIENTE_DE_FORA, "customer_type": "Individual"}
 		).insert(ignore_permissions=True)
@@ -148,13 +150,99 @@ class TestSugestaoDeTributacao(FrappeTestCase):
 				"address_type": "Billing",
 				"address_line1": "Rua de Teste, 1",
 				"city": "São Paulo",
-				"state": "SP",
-				"country": "Brazil",
+				"state": estado,
+				"country": pais,
 				"links": [{"link_doctype": "Customer", "link_name": CLIENTE_DE_FORA}],
 			}
 		).insert(ignore_permissions=True)
 
-		self.assertFalse(self._linha(self._venda(CLIENTE_DE_FORA)).br_cst_icms)
+		return CLIENTE_DE_FORA
+
+	def _origem(self, codigo: str) -> None:
+		rotulo = next((o for o in opcoes_select(ORIGEM_MERCADORIA).split("\n") if o[:1] == codigo), "")
+		frappe.db.set_value("Item", ITEM, "br_origem_mercadoria", rotulo)
+		frappe.clear_document_cache("Item", ITEM)
+
+	def _aliquota_e_avisos(self, cliente, linha=None, **extras) -> tuple:
+		"""A alíquota relida do banco e os avisos da gravação, numa venda fora do caixa."""
+		frappe.clear_messages()
+		venda = self._venda(cliente, {"br_cst_icms": "00", **(linha or {})}, is_pos=0, payments=[], **extras)
+
+		return self._linha(venda).br_aliquota_icms, " ".join(str(aviso) for aviso in frappe.get_message_log())
+
+	def test_venda_para_outro_estado_nao_recebe_a_aliquota_interna(self):
+		self.assertFalse(self._linha(self._venda(self._cliente_de_fora())).br_cst_icms)
+
+	def test_interestadual_recebe_a_aliquota_do_par_ou_a_de_importados(self):
+		cliente = self._cliente_de_fora()
+
+		for origem, aliquota in (("0", 12), ("1", 4), ("6", 12)):
+			with self.subTest(origem=origem):
+				self._origem(origem)
+				gravada, avisos = self._aliquota_e_avisos(cliente)
+
+				self.assertEqual(gravada, aliquota)
+				self.assertIn("Alíquota interestadual do ICMS preenchida nas linhas 1", avisos)
+
+	def test_interestadual_mantem_a_aliquota_digitada(self):
+		self._origem("0")
+		gravada, avisos = self._aliquota_e_avisos(self._cliente_de_fora(), {"br_aliquota_icms": 7})
+
+		self.assertEqual(gravada, 7)
+		self.assertNotIn("Alíquota interestadual", avisos)
+
+	def test_interestadual_sem_origem_fica_em_branco_e_diz_por_que(self):
+		self._origem("")
+		gravada, avisos = self._aliquota_e_avisos(self._cliente_de_fora())
+
+		self.assertEqual(gravada, 0)
+		self.assertIn("sem a origem da mercadoria", avisos)
+
+	def _sugerida(self, cliente, **extras):
+		"""A alíquota depois da sugestão, sem gravar: basta para dizer se ela agiu."""
+		doc = frappe.get_doc(
+			{
+				"doctype": "Sales Invoice",
+				"company": MATRIZ,
+				"customer": cliente,
+				"br_apurar_impostos": 1,
+				"items": [{"item_code": ITEM, "qty": 1, "rate": 100, "br_cst_icms": "00", "idx": 1}],
+				**extras,
+			}
+		)
+		sugerir_tributacao(doc)
+
+		return doc.items[0].get("br_aliquota_icms") or 0
+
+	def test_interestadual_so_age_onde_a_regra_vale(self):
+		self._origem("0")
+		cliente = self._cliente_de_fora()
+		endereco = frappe.db.get_value("Address", {"address_title": CLIENTE_DE_FORA})
+		self.assertEqual(self._sugerida(cliente), 12, "sem isto, as recusas abaixo não provariam nada")
+
+		self.assertEqual(self._sugerida(cliente, is_return=1), 0)
+
+		for caso, valores in (
+			# "Amazonas" também é departamento da Colômbia: o nome do estado sozinho não prova que a venda é interna.
+			("exportação", {"state": "Amazonas", "country": "Colombia"}),
+			("UF desconhecida", {"state": "não informado", "country": "Brazil"}),
+			("venda interna", {"state": "RO", "country": "Brazil"}),
+		):
+			with self.subTest(caso=caso):
+				frappe.db.set_value("Address", endereco, valores)
+				self.assertEqual(self._sugerida(cliente), 0)
+
+		frappe.db.set_value("Address", endereco, {"state": "SP", "country": "Brazil"})
+		self.assertEqual(self._sugerida(cliente), 12)
+
+		frappe.db.set_value("Customer", cliente, {"is_internal_customer": 1, "represents_company": MATRIZ})
+		frappe.clear_document_cache("Customer", cliente)
+		self.assertEqual(self._sugerida(cliente), 0, "transferência do mesmo titular")
+
+		frappe.db.set_value("Customer", cliente, {"is_internal_customer": 0, "represents_company": None})
+		frappe.clear_document_cache("Customer", cliente)
+		self._do_simples()
+		self.assertEqual(self._sugerida(cliente), 0, "Simples Nacional")
 
 	def _do_simples(self) -> None:
 		empresa = {"br_regime_tributario": "Simples Nacional", "br_aliquota_credito_sn": 1.25}
