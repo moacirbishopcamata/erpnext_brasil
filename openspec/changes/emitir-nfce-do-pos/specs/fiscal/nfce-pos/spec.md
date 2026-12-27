@@ -8,8 +8,8 @@ Code que ele usa para conferir a nota.
 
 ### Requirement: Venda do caixa é classificada como cupom, não como nota
 
-O sistema DEVE classificar todo documento de ponto de venda com o indicador de aplicabilidade
-`indNFCe` ao conferir a combinação CST/cClassTrib dos itens, e NÃO DEVE recorrer ao indicador
+O sistema SHALL classificar todo documento de ponto de venda com o indicador de aplicabilidade
+`indNFCe` ao conferir a combinação CST/cClassTrib dos itens, e SHALL NOT recorrer ao indicador
 padrão de nota (`indNFe`) para esse documento.
 
 #### Scenario: Item conferido pela tabela do cupom
@@ -27,9 +27,9 @@ padrão de nota (`indNFe`) para esse documento.
 
 ### Requirement: A tela do caixa expõe os campos fiscais que a NFC-e exige
 
-O sistema DEVE declarar no documento de ponto de venda os mesmos campos fiscais de cabeçalho e
+O sistema SHALL declarar no documento de ponto de venda os mesmos campos fiscais de cabeçalho e
 de item que os demais documentos fiscais já declaram, e todo campo lido ou escrito pela emissão
-DEVE existir declarado.
+SHALL existir declarado.
 
 #### Scenario: Campo lido pela emissão existe no documento
 
@@ -40,8 +40,8 @@ DEVE existir declarado.
 
 ### Requirement: Emissão da NFC-e a partir do ponto de venda
 
-O sistema DEVE emitir NFC-e modelo 65 a partir do documento de ponto de venda, com chave de
-acesso e autorizador determinados pela UF do emitente, e DEVE registrar no documento o
+O sistema SHALL emitir NFC-e modelo 65 a partir do documento de ponto de venda, com chave de
+acesso e autorizador determinados pela UF do emitente, e SHALL registrar no documento o
 resultado da SEFAZ — protocolo quando autorizada, código e motivo quando rejeitada.
 
 #### Scenario: Autorização normal
@@ -66,7 +66,7 @@ resultado da SEFAZ — protocolo quando autorizada, código e motivo quando reje
 ### Requirement: A fatura consolidada do caixa não gera documento fiscal próprio
 
 O ERPNext consolida as vendas do ponto de venda numa fatura de venda agregada. Essa fatura
-consolidada NÃO DEVE gerar documento fiscal próprio, porque cada venda que ela agrega já tem
+consolidada SHALL NOT gerar documento fiscal próprio, porque cada venda que ela agrega já tem
 seu cupom — emitir sobre ela documentaria as mesmas operações duas vezes.
 
 #### Scenario: Tentativa de emitir sobre a fatura consolidada
@@ -83,7 +83,7 @@ seu cupom — emitir sobre ela documentaria as mesmas operações duas vezes.
 
 ### Requirement: O cupom entregue permite ao consumidor conferir a nota
 
-O sistema DEVE produzir um cupom com a chave de acesso em texto legível e o QR Code no formato
+O sistema SHALL produzir um cupom com a chave de acesso em texto legível e o QR Code no formato
 que a NFC-e exige, de modo que o consumidor consiga localizar a nota no portal da SEFAZ da UF
 do emitente.
 

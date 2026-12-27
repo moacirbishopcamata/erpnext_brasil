@@ -140,19 +140,21 @@ a eliminação do CSC é *"futuramente (sem data definida)"*. Portanto: para emi
 Jurídica em RO, a **v2 implementada continua correta**, e migrar antes de a SEFAZ-RO aceitar
 a v3 troca um QR Code que funciona por uma nota rejeitada.
 
-### O que falta, exatamente
+### A assinatura da v3, lida no manual 6.0 em 2026-12-27
 
-A NT remete o algoritmo da assinatura ao **"Manual de Padrões Técnicos do DANFE NFC-e e
-QR-Code", versão 6.0 (março/2025)** — inacessível às ferramentas. Falta só isto:
+| O quê | Como |
+|---|---|
+| Quem assina | o mesmo certificado que assina a NFC-e |
+| O que é assinado | os parâmetros 1 a 7, com os separadores, sem a URL |
+| Algoritmo | RSA com SHA-1, em Base64, acrescentado depois de um `\|` |
+| Sem destinatário | os campos 6 e 7 ficam vazios, e o separador permanece |
+| Destinatário estrangeiro | tipo `3`, com o número vazio |
 
-- qual chave assina (certificado do emitente, presumivelmente — **não confirmado**);
-- qual algoritmo;
-- sobre qual string exata;
-- em que codificação o resultado entra na URL.
+Fonte: manual 6.0, seção 4.4, tabelas 6 e 7, lido num espelho (o portal nacional não abre às ferramentas). A biblioteca
+`nfephp-org/sped-nfe` (`QRCode.php`, `get300`) faz o mesmo. Confiança média: falta a cópia oficial.
 
-Implementar por dedução seria adivinhar um esquema criptográfico. Aqui isso é pior que em
-outros lugares: assinatura errada **não falha na hora**. Falha quando o consumidor, ou o
-Fisco, tenta validar o cupom — depois de a venda ter acontecido.
+**Não implementada, por escolha.** Para empresa com CNPJ a v3 é opcional, e não se sabe se Rondônia a aceita. Ela só passa
+a ser necessária para emitente pessoa física ou se o estado a exigir.
 
 ## O que isto impõe ao desenho
 
@@ -164,6 +166,8 @@ Fisco, tenta validar o cupom — depois de a venda ter acontecido.
    caso do usuário. Mas precisa ser recusa explícita, não silêncio, se o emitente for CPF.
 
 ## Fontes
+
+Consultado em 2026-12-27: **[Manual do DANFE NFC-e e QR Code, versão 6.0](https://betosouzace.github.io/nfe-documentacao/20250324-Manual_de_Especifica%C3%A7%C3%B5es_T%C3%A9cnicas_do_DANFE_NFC-e_QR_Code.html)** (março/2025, espelho).
 
 Consultadas em 2026-12-22, além das de baixo:
 

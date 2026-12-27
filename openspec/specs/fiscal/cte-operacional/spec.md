@@ -10,7 +10,7 @@ desfecho auditável em estado persistido.
 
 ### Requirement: A prestação de transporte gera um CT-e autorizável
 
-O sistema DEVE montar um CT-e (modelo 57) a partir de um documento de transporte do ERPNext,
+O sistema SHALL montar um CT-e (modelo 57) a partir de um documento de transporte do ERPNext,
 com numeração sequencial por série, chave de acesso de 44 posições derivada do próprio
 conteúdo, assinatura digital e todos os grupos obrigatórios do leiaute preenchidos a partir
 do cadastro.
@@ -30,10 +30,10 @@ do cadastro.
 
 ### Requirement: A transmissão do CT-e registra o desfecho e não se repete
 
-O sistema DEVE transmitir o CT-e assinado ao autorizador da UF do emitente (autorização
+O sistema SHALL transmitir o CT-e assinado ao autorizador da UF do emitente (autorização
 síncrona, resposta na própria chamada — o CT-e 4.00 não usa lote + recibo),
 registrar o resultado em estado persistido em todos os desfechos — autorizado, rejeitado e
-denegado — e NÃO DEVE reenviar um CT-e já autorizado.
+denegado — e SHALL NOT reenviar um CT-e já autorizado.
 
 #### Scenario: Autorização
 
@@ -56,8 +56,8 @@ denegado — e NÃO DEVE reenviar um CT-e já autorizado.
 
 ### Requirement: Eventos do CT-e são acionáveis a partir do documento
 
-O sistema DEVE permitir acionar os eventos do CT-e — cancelamento e carta de correção, no
-mínimo — a partir do documento já autorizado, e DEVE registrar o desfecho de cada evento em
+O sistema SHALL permitir acionar os eventos do CT-e — cancelamento e carta de correção, no
+mínimo — a partir do documento já autorizado, e SHALL registrar o desfecho de cada evento em
 estado persistido, sem nunca reenviar um evento já aceito.
 
 #### Scenario: Cancelamento do CT-e

@@ -29,9 +29,9 @@
 > instalável por código. Decisão: não marcar 3.1-3.3 como feito; registrar cada descoberta
 > em `docs/emitir-nfe-1a-validacao.md` à medida que a infra for disponibilizada.
 
-- [ ] 3.1 Verificar no bench que o certificado A1 está configurado: `bench --site <site>
+- [ ] 3.1 **Etapa de implantação, não executada:** `docs/roteiro-de-homologacao.md`. Verificar no bench que o certificado A1 está configurado: `bench --site <site>
       console` → `configuracao_fiscal()` → conferir `arquivo_cert` e `arquivo_chave`
-- [ ] 3.2 Criar documento de teste (`Sales Invoice` com modelo 65, dados válidos) e rodar
+- [ ] 3.2 **Etapa de implantação, não executada:** `docs/roteiro-de-homologacao.md`. Criar documento de teste (`Sales Invoice` com modelo 65, dados válidos) e rodar
       `emitir_nfe()` contra homologação — registrar cStat e mensagem retornada
-- [ ] 3.3 Se cStat = 100: sucesso. Se cStat 110-199: investigar rejeição e registrar
+- [ ] 3.3 **Etapa de implantação, não executada:** `docs/roteiro-de-homologacao.md`. Se cStat = 100: sucesso. Se cStat 110-199: investigar rejeição e registrar
       motivo. Se cStat 200+: erro de sistema, reportar. Documentar em `docs/emitir-nfe-1a-validacao.md`

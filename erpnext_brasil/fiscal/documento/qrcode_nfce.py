@@ -26,10 +26,8 @@ migração "por UF, enquanto todas as UF não migrarem". A v3 é facultativa par
 Jurídica; a v2 só é proibida (**rejeição 444**) para emitente Pessoa Física (Produtor
 Rural, CPF). A eliminação do CSC é, na NT, "futuramente (sem data definida)".
 
-A v3 continua não implementada, e o que falta está localizado: a NT remete o algoritmo
-da assinatura ao "Manual de Padrões Técnicos do DANFE NFC-e e QR-Code" v6.0, que o
-portal oficial não entrega às ferramentas. Ver `docs/nfce-qrcode.md` para o layout v3
-literal e o registro do bloqueio.
+A v3 não é implementada por escolha: é opcional para CNPJ, e não se sabe se a SEFAZ-RO a
+aceita. O algoritmo da assinatura, lido no manual 6.0, está em `docs/nfce-contingencia.md`.
 
 Para o caso on-line, o algoritmo foi confirmado em duas fontes independentes que batem
 exatamente:
@@ -67,8 +65,8 @@ O que fica de fora, declarado
   chama, não a deriva sozinho.
 - **QR Code "versão 3" (NT 2025.001)**: leiaute alternativo em que a assinatura substitui
   o hash com CSC, e **só na contingência** (on-line a v3 tem três parâmetros e assinatura
-  nenhuma). Fora do escopo: é facultativo para Pessoa Jurídica, depende de a UF ter
-  migrado, e o algoritmo da assinatura está num manual que o portal oficial não entrega.
+  nenhuma). Fora do escopo: é facultativo para Pessoa Jurídica e depende de a UF ter
+  migrado.
   Só a versão 2, vigente e majoritária.
 
 Funções puras: nenhuma dependência do Frappe.
@@ -179,9 +177,7 @@ def montar_qrcode_offline(
 	⚠️ Duas condições em que esta função **não** serve, e que quem chama precisa checar
 	antes: emitente Pessoa Física, e UF que já exija o leiaute v3. Nenhuma das duas é
 	detectável aqui — esta função não conhece o emitente nem a UF, recebe a URL base
-	pronta. Ver `docs/nfce-qrcode.md` para o layout v3 e o bloqueio que impede
-	implementá-lo (o algoritmo da assinatura está no Manual de Padrões Técnicos v6.0, que
-	o portal oficial não entrega às ferramentas).
+	pronta. Ver `docs/nfce-contingencia.md` para o layout e a assinatura da v3.
 
 	`digest_value` é a string base64 do `DigestValue` **exatamente como está no XML**
 	assinado — este módulo converte cada caractere ASCII dela para hex (`digHex`), não

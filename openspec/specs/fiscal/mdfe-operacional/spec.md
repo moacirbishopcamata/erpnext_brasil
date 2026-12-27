@@ -10,7 +10,7 @@ encerramento e os demais eventos acionáveis de uma tela.
 
 ### Requirement: O manifesto agrega as cargas de um Shipment
 
-O sistema DEVE montar um MDF-e (modelo 58) a partir de um `Shipment` do ERPNext, reunindo as
+O sistema SHALL montar um MDF-e (modelo 58) a partir de um `Shipment` do ERPNext, reunindo as
 chaves de acesso dos documentos fiscais transportados agrupadas por município de descarga, com
 os dados da viagem (veículo, motorista e totalizadores) e os demais grupos obrigatórios do
 leiaute.
@@ -34,8 +34,8 @@ leiaute.
 
 ### Requirement: A numeração do MDF-e é sequencial por série
 
-O sistema DEVE alocar para cada MDF-e um número sequencial na série do modelo 58 da empresa,
-sem lacuna, antes de transmitir, e o número DEVE entrar na chave de acesso do documento.
+O sistema SHALL alocar para cada MDF-e um número sequencial na série do modelo 58 da empresa,
+sem lacuna, antes de transmitir, e o número SHALL entrar na chave de acesso do documento.
 
 #### Scenario: Número alocado na emissão
 
@@ -44,9 +44,9 @@ sem lacuna, antes de transmitir, e o número DEVE entrar na chave de acesso do d
 
 ### Requirement: A transmissão do MDF-e registra o desfecho e não se repete
 
-O sistema DEVE transmitir o MDF-e assinado ao autorizador (lote e recibo), registrar o
+O sistema SHALL transmitir o MDF-e assinado ao autorizador (lote e recibo), registrar o
 resultado em estado persistido em todos os desfechos — autorizado, rejeitado e denegado — e
-NÃO DEVE reenviar um MDF-e já autorizado.
+SHALL NOT reenviar um MDF-e já autorizado.
 
 #### Scenario: Autorização
 
@@ -69,8 +69,8 @@ NÃO DEVE reenviar um MDF-e já autorizado.
 
 ### Requirement: Eventos operacionais do MDF-e são acionáveis a partir do documento
 
-O sistema DEVE permitir acionar os eventos do MDF-e — encerramento da viagem e cancelamento, no
-mínimo — a partir do documento autorizado, e DEVE registrar o desfecho de cada evento em estado
+O sistema SHALL permitir acionar os eventos do MDF-e — encerramento da viagem e cancelamento, no
+mínimo — a partir do documento autorizado, e SHALL registrar o desfecho de cada evento em estado
 persistido.
 
 #### Scenario: Encerramento da viagem

@@ -299,7 +299,8 @@ Descrição oficial de CFOP era a fonte para o gap 5.1 abaixo. **Não usada** �
 
 ### 4.2 QR Code da NFC-e versão 3 (NT 2025.001)
 
-Já registrado em `docs/nfce-qrcode.md` como pendente com fonte inacessível. Continua.
+**Fonte lida em 2026-12-27** ([`nfce-contingencia.md`](nfce-contingencia.md)). Não implementada por escolha: é opcional para
+CNPJ, e não se sabe se Rondônia a aceita. Emitente pessoa física continua sem NFC-e em contingência.
 
 ---
 
@@ -341,8 +342,8 @@ Já registrado em `docs/nfce-qrcode.md` como pendente com fonte inacessível. Co
 regeração da nota rejeitada (`docs/nfce-pos.md`, `docs/nfce-contingencia.md`). Nada foi transmitido a uma SEFAZ de
 verdade: a homologação exige certificado e CSC.
 
-- **Cupom impresso feito em 2026-12-22** (`docs/nfce-pos.md`), pela versão 4.2 do manual do DANFE NFC-e. Falta conferir
-  a versão 6.0 (março/2025), que não foi possível ler, e o QR Code no portal de homologação.
+- **Cupom impresso feito em 2026-12-22** (`docs/nfce-pos.md`), e conferido em 2026-12-27 com a versão 6.0 do
+  manual do DANFE NFC-e. Falta conferir o QR Code no portal de homologação ([roteiro](roteiro-de-homologacao.md)).
 - **Pago em 2026-12-23:** repetir emissão, evento ou inutilização sem resposta consulta a SEFAZ antes de enviar
   ([`idempotencia-das-emissoes.md`](idempotencia-das-emissoes.md)). Seguem abertos: a inutilização que já constava (563)
   fica sem protocolo; códigos de fonte secundária a conferir; e o lote do eSocial cuja resposta se perde antes do protocolo.

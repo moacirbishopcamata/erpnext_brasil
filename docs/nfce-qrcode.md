@@ -166,13 +166,8 @@ nfe_completa = anexar_infnfesupl(nfe_assinada, grupo)
   on-line a v3 encolhe para três parâmetros e não tem assinatura nenhuma. A v3 também
   dispensa o `CDATA` na tag `qrCode`, que a v2 exige.
 
-  **Continua não implementado, mas o bloqueio agora está localizado**: a NT remete o
-  algoritmo ao *"Manual de Padrões Técnicos do DANFE NFC-e e QR-Code"* (versão 6.0,
-  março/2025), que o portal `nfe.fazenda.gov.br` não entrega às ferramentas
-  (redirecionamento em loop). Falta exatamente isto, e só isto: qual chave assina, qual
-  algoritmo, sobre qual string e em que codificação. Implementar sem confirmar seria
-  adivinhar um esquema criptográfico — pior aqui do que em outros lugares, porque
-  assinatura errada não falha na hora: falha quando alguém tenta validar o cupom depois.
+  **Não implementado, por escolha**: o algoritmo da assinatura foi lido no manual 6.0 em 2026-12-27 e está em
+  [nfce-contingencia.md](nfce-contingencia.md). A v3 é opcional para CNPJ, e não se sabe se Rondônia a aceita.
 
   **Consequência prática para RO**: a v2 implementada continua servindo para emitente
   Pessoa Jurídica. Antes de migrar, confirmar se a SEFAZ-RO já aceita a v3 — migrar cedo

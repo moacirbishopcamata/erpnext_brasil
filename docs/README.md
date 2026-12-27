@@ -105,6 +105,7 @@ precisa de tabela, cronograma ou comparação de alternativas.
 | [atualizacao-do-bench-2026-10-26.md](atualizacao-do-bench-2026-10-26.md) | **Bench-16 atualizado**: Frappe 16.53.0, ERPNext 16.52.1, HRMS 16.52.0, Pillow 13; CVE críticos 7 → 0 (altos que sobram são pin do Frappe); dependências novas do realtime; backup, tags de volta e testes depois da migração |
 | [avaliacao-tropicalizacao.md](avaliacao-tropicalizacao.md) | **Histórico** (setembro de 2026): os cinco maiores bloqueios daquela data e o que aconteceu com cada um |
 | [tributacao-do-item.md](tributacao-do-item.md) | Tributação padrão do item, levada à venda e ao caixa, e o lançamento dos tributos no razão |
+| [roteiro-de-homologacao.md](roteiro-de-homologacao.md) | **O que só o certificado do cliente prova**: etapas de homologação por documento, na instalação |
 | [nfce-pos.md](nfce-pos.md) | Emissão da NFC-e da venda do caixa: cadastro, regras com fonte, cupom impresso e o que falta |
 | [analise-de-acessos.md](analise-de-acessos.md) | Google Analytics 4: como ligar, o que é enviado e o que não é |
 | [revisao-de-design.md](revisao-de-design.md) | Revisão do código pelos princípios de design: defeitos corrigidos, documentação do código e o que ficou de propósito |

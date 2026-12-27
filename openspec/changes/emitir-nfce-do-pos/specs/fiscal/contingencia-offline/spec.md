@@ -8,7 +8,7 @@ depois, sem depender de o operador lembrar de fazê-la.
 
 ### Requirement: A indisponibilidade da SEFAZ não impede a venda
 
-Quando a transmissão da NFC-e não obtém resposta conclusiva da SEFAZ, o sistema DEVE emitir o
+Quando a transmissão da NFC-e não obtém resposta conclusiva da SEFAZ, o sistema SHALL emitir o
 documento em contingência offline e concluir a venda, em vez de recusá-la.
 
 #### Scenario: SEFAZ não responde
@@ -32,8 +32,8 @@ documento em contingência offline e concluir a venda, em vez de recusá-la.
 
 ### Requirement: Todo documento emitido em contingência fica pendente de autorização
 
-O sistema DEVE registrar em estado persistido cada documento emitido em contingência, e esse
-registro DEVE sobreviver ao encerramento da sessão, ao fechamento do caixa e à reinicialização
+O sistema SHALL registrar em estado persistido cada documento emitido em contingência, e esse
+registro SHALL sobreviver ao encerramento da sessão, ao fechamento do caixa e à reinicialização
 do servidor, até que o documento seja autorizado, rejeitado ou denegado.
 
 #### Scenario: Pendência sobrevive ao reinício
@@ -48,8 +48,8 @@ do servidor, até que o documento seja autorizado, rejeitado ou denegado.
 
 ### Requirement: A autorização pendente é buscada sem intervenção do operador
 
-O sistema DEVE tentar autorizar automaticamente os documentos pendentes quando a SEFAZ voltar a
-responder, e DEVE tratar cada resultado de forma distinta — autorizada, rejeitada ou denegada —
+O sistema SHALL tentar autorizar automaticamente os documentos pendentes quando a SEFAZ voltar a
+responder, e SHALL tratar cada resultado de forma distinta — autorizada, rejeitada ou denegada —
 sem descartar o documento em nenhum dos casos.
 
 #### Scenario: SEFAZ volta e autoriza
@@ -72,7 +72,7 @@ sem descartar o documento em nenhum dos casos.
 
 ### Requirement: A contingência é declarada no próprio documento
 
-O documento emitido em contingência DEVE registrar essa condição, o momento em que ela começou
+O documento emitido em contingência SHALL registrar essa condição, o momento em que ela começou
 e o motivo, de modo que a situação seja auditável depois sem depender de log.
 
 #### Scenario: Documento em contingência é auditável

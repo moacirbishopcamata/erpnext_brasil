@@ -55,19 +55,20 @@ O modelo de impressão **Cupom NFC-e** (`Print Format` do `Sales Invoice`) sai p
 - O caixa pode imprimir ao concluir a venda, **antes** de a NFC-e ser emitida. Nesse caso, e também com nota recusada,
   cancelada ou denegada, sai um aviso "NÃO É DOCUMENTO FISCAL" no lugar do cupom.
 - Em contingência pendente saem duas vias, a do consumidor e a do estabelecimento. A segunda fica à disposição do Fisco
-  até a autorização; a UF pode dispensá-la ou aceitar a guarda do XML, e aí basta não imprimir a segunda página.
+  até a autorização. A UF pode dispensá-la. Trocá-la pela guarda do XML exige lavrar **antes** um termo no livro modelo 6 ou
+  a declaração que a UF definir; só então deixe de imprimir a segunda página.
 - Cabe em bobina de 58 mm e de 80 mm. O QR Code tem 40 mm, com margem de 10% e correção de erro M.
 - Autorização anterior à versão 0.230.0 sai sem a data: ela não era gravada.
 
 Leiaute: [Manual de Padrões Técnicos do DANFE NFC-e e QR Code, ENCAT, versão 4.2](https://migrate.info/desenvolvedores/web/BR/InvoiCy/Brasil/Documentos/Manual_DANFE_NFCe_Versao4.2.pdf)
-(março/2017, cópia de terceiro), seções 2 a 4. A versão vigente é a 6.0 (março/2025), que não foi possível ler.
+(março/2017, cópia de terceiro), seções 2 a 4. Conferido em 2026-12-27 com a [versão 6.0](https://betosouzace.github.io/nfe-documentacao/20250324-Manual_de_Especifica%C3%A7%C3%B5es_T%C3%A9cnicas_do_DANFE_NFC-e_QR_Code.html) (março/2025, espelho):
+textos, vias, papel e QR Code são os mesmos. O que mudou foi o emitente pessoa física e o QR Code versão 3, que o app não atende.
 
 ## O que falta
 
 - **Contingência**: feita, desligada de fábrica; ver [nfce-contingencia.md](nfce-contingencia.md). Desligada, a falta
   de resposta é erro, e o registro da transmissão fica como pendente.
-- **Conferir o cupom**: contra a versão 6.0 do manual, e o QR Code no portal de homologação da SEFAZ, que exige
-  certificado e CSC.
+- **Conferir o QR Code** no portal de homologação da SEFAZ, com certificado e CSC: [roteiro](roteiro-de-homologacao.md).
 - **Tributos da Lei 12.741/2012**: o cupom imprime `vTotTrib` se a nota o tiver, mas a emissão ainda não o calcula.
 - Entrega em domicílio, venda a prazo ou com total arredondado, ente
   público e cliente com endereço em outro estado: nesses casos, emita NF-e.

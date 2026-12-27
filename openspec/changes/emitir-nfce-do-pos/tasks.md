@@ -5,10 +5,10 @@
       2026-09-09**: `tpEmis = 9`, prazo de 24 h, chave e código numérico mantidos, sem série
       distinta, "NFC-e EMITIDA EM CONTINGÊNCIA" no DANFE, e o leiaute v3 literal da NT
       2025.001 v1.03
-- [ ] 1.1a (em 2026-12-22 o Ajuste SINIEF 19/16 confirmou prazo e série, o XSD `PL_010i`, `tpEmis = 9`, e o manual do DANFE NFC-e 4.2, a expressão; falta a versão 6.0 do manual) Reconferir os cinco parâmetros de contingência contra o MOC federal ou a SEFAZ-RO —
+- [x] 1.1a (concluída em 2026-12-27 com o manual 6.0; antes: em 2026-12-22 o Ajuste SINIEF 19/16 confirmou prazo e série, o XSD `PL_010i`, `tpEmis = 9`, e o manual do DANFE NFC-e 4.2, a expressão; falta a versão 6.0 do manual) Reconferir os cinco parâmetros de contingência contra o MOC federal ou a SEFAZ-RO —
       hoje vêm da SEFAZ-PE (estadual oficial), porque o portal nacional responde com
       redirecionamento em loop; verificar antes de a contingência ir a produção
-- [ ] 1.1b Confirmar se a SEFAZ-RO já aceita o QR Code versão 3 — verificar na SEFAZ-RO, porque
+- [ ] 1.1b **Sem resposta pública, não bloqueia:** o app usa a v2, válida para CNPJ; a pergunta está em `docs/roteiro-de-homologacao.md`. Confirmar se a SEFAZ-RO já aceita o QR Code versão 3 — verificar na SEFAZ-RO, porque
       mandar v3 para UF não migrada é rejeição 407, e a v2 implementada continua correta para
       Pessoa Jurídica enquanto não migrar
 - [x] 1.2 Conferir no site v16 o nome real da tabela-filha de itens do `POS Invoice` e os campos
@@ -53,7 +53,7 @@
 
 ## 4. Emissão normal, sem contingência
 
-- [ ] 4.1 (código e teste em site real feitos em 2026-12-22 a partir do `Sales Invoice`; **falta homologação**, que exige certificado) Emitir NFC-e a partir do `POS Invoice` reusando `integracao/emissao_nfe.py` e o
+- [ ] 4.1 **Etapa de implantação, não executada:** `docs/roteiro-de-homologacao.md`. (código e teste em site real feitos em 2026-12-22 a partir do `Sales Invoice`; **falta homologação**, que exige certificado) Emitir NFC-e a partir do `POS Invoice` reusando `integracao/emissao_nfe.py` e o
       `TransporteSefaz` com `guarda`/`registrador` injetados — verificar em homologação que o
       documento é autorizado e que a chave gravada bate com a da camada pura
 - [x] 4.2 (feito em 2026-12-22: `tests_bench/test_emissao_nfce.py`; protocolo e situação ficam em `Transmissao Fiscal`) Gravar no documento protocolo, chave e situação; apresentar código e motivo em pt-BR
@@ -110,7 +110,7 @@
 - [x] 7.1 (feito em 2026-12-22: `Print Format` "Cupom NFC-e", que o caixa usa pelo `POS Profile`; a tela do caixa em si não foi aberta) Decidir entre *Print Format* do Frappe e o caminho de impressão do próprio POS
       (pergunta aberta do `design.md`) e registrar a escolha na docstring — verificar que o
       cupom sai pela tela do caixa
-- [ ] 7.2 (cupom feito em 2026-12-22 e QR Code lido de volta da imagem; falta conferi-lo no portal de homologação, que exige certificado e CSC) Cupom de venda autorizada com chave em texto, QR Code e endereço de consulta da SEFAZ
+- [ ] 7.2 **Etapa de implantação, não executada:** `docs/roteiro-de-homologacao.md`. (cupom feito em 2026-12-22 e QR Code lido de volta da imagem; falta conferi-lo no portal de homologação, que exige certificado e CSC) Cupom de venda autorizada com chave em texto, QR Code e endereço de consulta da SEFAZ
       da UF do emitente — verificar conferindo o QR Code gerado contra o portal de homologação
 - [x] 7.3 (feito em 2026-12-22, com a expressão do manual do ENCAT, versão 4.2) Cupom de venda em contingência com a expressão "NFC-e EMITIDA EM CONTINGÊNCIA" e o
       QR Code versão 2 (`montar_qrcode_offline`) — verificar que a expressão sai impressa e que

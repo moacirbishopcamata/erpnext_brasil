@@ -89,7 +89,7 @@
 
 ## 3. Transmissão e tela do CT-e
 
-- [ ] 3.1 Criar `integracao/autorizacao_sefaz_cte.py`: autorização **síncrona unitária**
+- [ ] 3.1 **Etapa de implantação, não executada:** `docs/roteiro-de-homologacao.md`. Criar `integracao/autorizacao_sefaz_cte.py`: autorização **síncrona unitária**
       (`CTeRecepcaoSincV4`, sem lote nem recibo) resolvendo o autorizador e o serviço da UF via
       `TransporteSefaz`, com `dormir` injetado —
       verificar em homologação que o documento é autorizado e que a chave gravada bate com a da
@@ -207,7 +207,7 @@
 
 ## 5. Transmissão e tela do MDF-e
 
-- [ ] 5.1 Criar `integracao/autorizacao_sefaz_mdfe.py`: autorização por lote + recibo
+- [ ] 5.1 **Etapa de implantação, não executada:** `docs/roteiro-de-homologacao.md`. Criar `integracao/autorizacao_sefaz_mdfe.py`: autorização por lote + recibo
       (`MDFeRecepcao`/`MDFeRetRecepcao`) com o serviço nacional único via `TransporteSefaz`,
       com polling e `dormir` injetado — verificar em homologação que o manifesto é autorizado e
       que a chave gravada bate com a da camada pura; conferida do envelope contra o pacote de
