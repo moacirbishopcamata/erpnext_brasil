@@ -32,7 +32,7 @@
 ## 6. Informações complementares
 
 - [x] 6.1 Extrair de `integracao/nfe_documento.py` um bloco coeso para módulo próprio, sem mudar comportamento, em commit separado — verificar que o XML de uma NF-e de cada teste de bench é idêntico antes e depois e que o arquivo fica com folga no teto
-- [ ] 6.2 Acrescentar a `informacoes_adicionais.py` a conferência de tamanho e conteúdo conforme o XSD, citando a linha — verificar com teste no limite, um acima e só com espaços
+- [x] 6.2 Acrescentar a `informacoes_adicionais.py` a conferência de tamanho e conteúdo conforme o XSD, citando a linha — verificar com teste no limite, um acima e só com espaços
 - [ ] 6.3 Declarar o Custom Field em `setup/` para `Sales Invoice` e `POS Invoice`, com `no_copy` e o limite na descrição, e passá-lo à NF-e e à NFC-e, conferindo antes de reservar o número — verificar com bench: o texto aparece no `xml_enviado`; o longo demais é recusado sem consumir número; a fatura duplicada vem vazia
 
 ## 7. Pix na fatura

@@ -12,7 +12,13 @@ Serve para texto descritivo, que se pode encurtar. Código e documento não pass
 import re
 from html import unescape
 
-__all__ = ["endereco_do_transporte", "texto_do_leiaute", "texto_livre"]
+__all__ = [
+	"caracteres_recusados",
+	"em_uma_linha",
+	"endereco_do_transporte",
+	"texto_do_leiaute",
+	"texto_livre",
+]
 
 _ORDEM_NO_TRANSPORTE = ("xLgr", "nro", "xCpl", "xBairro", "cMun", "xMun", "CEP", "UF")
 
@@ -22,6 +28,16 @@ _FORA_DO_LATIN_1 = re.compile(r"[^\x20-\x7e\xa1-\xff]")
 _TIPOGRAFICOS = str.maketrans(
 	{"–": "-", "—": "-", "‘": "'", "’": "'", "“": '"', "”": '"', "…": "...", "•": "-"}
 )
+
+
+def em_uma_linha(valor) -> str:
+	"""`valor` em uma linha, com travessão, aspas curvas e reticências na forma simples. Não apaga nada."""
+	return " ".join(str(valor or "").translate(_TIPOGRAFICOS).split())
+
+
+def caracteres_recusados(texto: str) -> list[str]:
+	"""Os caracteres de `texto` que o `TString` não aceita, sem repetir, na ordem em que aparecem."""
+	return list(dict.fromkeys(_FORA_DO_LATIN_1.findall(texto)))
 
 
 def texto_livre(valor) -> str:
