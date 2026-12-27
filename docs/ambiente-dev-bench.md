@@ -337,6 +337,40 @@ bench --site erpnext-brasil.localhost run-tests --app erpnext_brasil --module <d
 bench start                                             # sobe web + workers + redis via Procfile
 ```
 
+## Atualizar Frappe, ERPNext e HRMS
+
+Processo usado em [2026-10-26](atualizacao-do-bench-2026-10-26.md) e [2026-12-22](atualizacao-do-bench-2026-12-22.md), no
+`~/frappe-bench-16` do WSL2. Escrito a partir desses registros e **ainda não repetido por outra pessoa**. Nenhum passo
+apaga backup, tag ou branch antiga.
+
+**Antes.** Confirme que ninguém está usando o servidor: a migração tranca tabelas, e a troca do MariaDB o derruba.
+
+1. **Veja o que mudou:** `python3 scripts/auditar_pilha.py`. Guarde a saída para comparar no fim.
+2. **Suba só os serviços:** `SO_SERVICOS=1 bash scripts/subir.sh`.
+3. **Faça o backup de cada site**, numa pasta com a data, fora do bench, com uma cópia fora do WSL:
+   - MariaDB: `bench --site v16.localhost backup --with-files`.
+   - PostgreSQL: o `bench backup` falha, porque o `pg_dump` do Ubuntu é 16 e o servidor é 18. Use o `pg_dump` 18.
+   - Guarde também `sites/*/site_config.json`, que tem a chave que decifra as senhas, e a saída de `pip freeze` do venv.
+4. **Guarde o código:** em cada app, crie uma tag `antes-da-atualizacao-AAAAMMDD` e um `git bundle` com as branches locais.
+   O clone do `erpnext_brasil` pode ter trabalho não gravado: confira com `git status` antes de trocar de branch.
+
+**Atualização.**
+
+5. **Atualize na ordem Frappe, ERPNext, HRMS**, cada um até a última tag da `version-16`. Frappe e ERPNext têm patches
+   nossos: crie uma branch nova sobre a tag e reaplique os de [`contrib/`](../contrib/erpnext/README.md). Se um patch já
+   entrou no projeto original, retire-o.
+6. **Atualize as dependências** com `bench setup requirements` e confira com `pip check`.
+7. **Migre um site por vez**, começando por um que possa ser refeito: `bench --site <site> migrate`. O PostgreSQL falha em
+   patches com SQL próprio do MariaDB; corrija o patch, não o banco.
+8. **Refaça as telas** com `bench build` e abra uma delas.
+
+**Depois.**
+
+9. **Rode os testes de bench** do app nos dois bancos e o `auditar_pilha.py` de novo.
+10. **Registre** o resultado em `docs/atualizacao-do-bench-AAAA-MM-DD.md`, com o que falhou e o que não foi feito.
+
+**Para voltar atrás**, restaure o código pela tag **e** os bancos pelo backup. Só o código não basta: a migração altera o banco.
+
 ## Trazer mudanças do repositório original para dentro do bench
 
 `apps/erpnext_brasil` dentro do bench é um clone, não um link para
