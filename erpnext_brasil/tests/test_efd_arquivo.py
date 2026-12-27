@@ -31,42 +31,59 @@ def _bloco_zero() -> list[dict]:
 	]
 
 
+def _vazio(bloco: str) -> list[dict]:
+	return [{"REG": f"{bloco}001", "IND_MOV": "1"}, {"REG": f"{bloco}990", f"QTD_LIN_{bloco}": "2"}]
+
+
+def _blocos(**outros: list[dict]) -> dict[str, list[dict]]:
+	"""Os blocos que quem chama tem de informar. O `B` e o `G` a montagem completa."""
+	return {"0": _bloco_zero(), **{bloco: _vazio(bloco) for bloco in "CDEHK1"}, **outros}
+
+
 class TestOrdemEEstrutura(unittest.TestCase):
 	def test_a_ordem_dos_blocos_e_a_do_leiaute(self):
-		self.assertEqual(ORDEM_DOS_BLOCOS, ("0", "C", "D", "E", "G", "H", "K", "1"))
+		self.assertEqual(ORDEM_DOS_BLOCOS, ("0", "B", "C", "D", "E", "G", "H", "K", "1"))
 
 	def test_o_nove_nao_esta_na_ordem_porque_e_calculado(self):
 		self.assertNotIn("9", ORDEM_DOS_BLOCOS)
 
 	def test_comeca_no_0000_e_termina_no_9999(self):
-		arquivo = montar_arquivo_efd({"0": _bloco_zero()})
+		arquivo = montar_arquivo_efd(_blocos())
 
 		self.assertEqual(arquivo[0]["REG"], "0000")
 		self.assertEqual(arquivo[-1]["REG"], "9999")
 
 	def test_os_blocos_saem_na_ordem_declarada_mesmo_fora_de_ordem_na_entrada(self):
 		"""A ordem do `dict` de entrada não importa — a do arquivo é a do leiaute."""
-		bloco_h = [{"REG": "H001", "IND_MOV": "1"}, {"REG": "H990", "QTD_LIN_H": "2"}]
-		bloco_c = [{"REG": "C001", "IND_MOV": "1"}, {"REG": "C990", "QTD_LIN_C": "2"}]
+		arquivo = montar_arquivo_efd(dict(reversed(_blocos().items())))
 
-		arquivo = montar_arquivo_efd({"H": bloco_h, "0": _bloco_zero(), "C": bloco_c})
-		blocos = [linha["REG"][0] for linha in arquivo]
+		self.assertEqual("".join(dict.fromkeys(linha["REG"][0] for linha in arquivo)), "0BCDEGHK19")
 
-		self.assertLess(blocos.index("C"), blocos.index("H"))
+	def test_todo_bloco_abre_e_encerra_e_os_nao_lidos_saem_sem_dados(self):
+		"""Manual do leiaute 021, 1.1 e 2.6.1: a abertura e o encerramento são obrigatórios em todos."""
+		arquivo = montar_arquivo_efd(_blocos())
+		registros = [linha["REG"] for linha in arquivo]
 
-	def test_bloco_ausente_simplesmente_nao_entra(self):
-		"""Bloco sem movimento é bloco ausente — diferente de bloco vazio, que exigiria
-		o par de abertura e encerramento."""
-		arquivo = montar_arquivo_efd({"0": _bloco_zero()})
+		for bloco in "BCDEGHK1":
+			with self.subTest(bloco=bloco):
+				self.assertEqual((registros.count(f"{bloco}001"), registros.count(f"{bloco}990")), (1, 1))
 
-		self.assertEqual({linha["REG"][0] for linha in arquivo}, {"0", "9"})
+		self.assertIn({"REG": "B001", "IND_DAD": "1"}, arquivo)
+		self.assertIn({"REG": "G001", "IND_MOV": "1"}, arquivo)
+		self.assertIn({"REG": "G990", "QTD_LIN_G": "2"}, arquivo)
+
+	def test_bloco_que_o_app_le_nao_pode_faltar_em_silencio(self):
+		"""Completá-lo vazio declararia que não houve movimento."""
+		for bloco in "CDEHK1":
+			with self.subTest(bloco=bloco), self.assertRaisesRegex(EfdInvalido, bloco):
+				montar_arquivo_efd({b: linhas for b, linhas in _blocos().items() if b != bloco})
 
 
 class TestRecusas(unittest.TestCase):
 	def test_registro_no_bloco_errado_e_recusado(self):
 		"""O teste-âncora: só o PVA reclamaria, e sem dizer onde."""
 		with self.assertRaises(EfdInvalido) as erro:
-			montar_arquivo_efd({"0": _bloco_zero(), "D": [{"REG": "C100"}]})
+			montar_arquivo_efd(_blocos(D=[{"REG": "C100"}]))
 
 		self.assertIn("C100", str(erro.exception))
 		self.assertIn("'D'", str(erro.exception))
@@ -78,54 +95,54 @@ class TestRecusas(unittest.TestCase):
 
 	def test_bloco_desconhecido_e_recusado(self):
 		with self.assertRaises(EfdInvalido) as erro:
-			montar_arquivo_efd({"0": _bloco_zero(), "Z": []})
+			montar_arquivo_efd(_blocos(Z=[]))
 
 		self.assertIn("Z", str(erro.exception))
 
 	def test_o_bloco_nove_nao_pode_ser_informado(self):
 		"""A contagem dele é o que a montagem calcula — informá-la seria duas fontes."""
 		with self.assertRaises(EfdInvalido):
-			montar_arquivo_efd({"0": _bloco_zero(), "9": [{"REG": "9001", "IND_MOV": "0"}]})
+			montar_arquivo_efd({**_blocos(), "9": [{"REG": "9001", "IND_MOV": "0"}]})
 
 	def test_arquivo_que_nao_comeca_no_0000_e_recusado(self):
 		with self.assertRaises(EfdInvalido):
-			montar_arquivo_efd({"0": [{"REG": "0001", "IND_MOV": "0"}]})
+			montar_arquivo_efd({**_blocos(), "0": [{"REG": "0001", "IND_MOV": "0"}]})
 
 
 class TestContagem(unittest.TestCase):
 	def test_a_contagem_do_9999_bate_com_as_linhas(self):
-		arquivo = montar_arquivo_efd({"0": _bloco_zero()})
+		arquivo = montar_arquivo_efd(_blocos())
 
 		self.assertEqual(int(arquivo[-1]["QTD_LIN"]), len(arquivo))
 
 	def test_a_contagem_e_derivada_e_nao_informada(self):
 		"""Acrescentar uma linha muda o total sem ninguém recontar à mão."""
-		curto = montar_arquivo_efd({"0": _bloco_zero()})
-		longo = montar_arquivo_efd(
-			{"0": _bloco_zero(), "C": [{"REG": "C001", "IND_MOV": "1"}, {"REG": "C990", "QTD_LIN_C": "2"}]}
-		)
+		curto = montar_arquivo_efd(_blocos())
+		longo = montar_arquivo_efd(_blocos(C=[*_vazio("C"), {"REG": "C990", "QTD_LIN_C": "3"}]))
 
 		self.assertGreater(int(longo[-1]["QTD_LIN"]), int(curto[-1]["QTD_LIN"]))
 
 
 class TestSerializacao(unittest.TestCase):
 	def test_uma_linha_por_registro(self):
-		arquivo = montar_arquivo_efd({"0": _bloco_zero()})
+		arquivo = montar_arquivo_efd(_blocos())
 		texto = serializar_arquivo_efd(arquivo)
 
-		self.assertEqual(len(texto.split("\n")), len(arquivo))
+		self.assertEqual(len(texto.splitlines()), len(arquivo))
 
-	def test_sem_quebra_no_fim(self):
-		"""Linha vazia depois do 9999 é linha a mais para o contador que já foi fechado."""
-		texto = serializar_arquivo_efd(montar_arquivo_efd({"0": _bloco_zero()}))
+	def test_toda_linha_termina_em_cr_lf_inclusive_a_ultima(self):
+		"""Manual do leiaute 021, 2.1.1, alínea g."""
+		arquivo = montar_arquivo_efd(_blocos())
+		texto = serializar_arquivo_efd(arquivo)
 
-		self.assertFalse(texto.endswith("\n"))
-		self.assertTrue(texto.split("\n")[-1].startswith("|9999|"))
+		self.assertEqual(texto.count("|\r\n"), len(arquivo))
+		self.assertEqual(texto.count("\n"), len(arquivo))
+		self.assertTrue(texto.endswith("|\r\n"))
 
 	def test_toda_linha_e_delimitada_por_pipe(self):
-		texto = serializar_arquivo_efd(montar_arquivo_efd({"0": _bloco_zero()}))
+		texto = serializar_arquivo_efd(montar_arquivo_efd(_blocos()))
 
-		for linha in texto.split("\n"):
+		for linha in texto.splitlines():
 			with self.subTest(linha=linha):
 				self.assertTrue(linha.startswith("|"))
 				self.assertTrue(linha.endswith("|"))

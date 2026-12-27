@@ -152,7 +152,12 @@ def _montar_arquivo() -> list[dict]:
 
 	# Desde 2026-09-04 a montagem vive em `contabil/efd_arquivo.py`. Antes existia só
 	# aqui — lógica que só vive em teste é lógica que ninguém pode usar.
-	return montar_arquivo_efd({"0": bloco_0, "C": bloco_c, "E": bloco_e, "H": bloco_h})
+	sem_dados = {
+		bloco: [{"REG": f"{bloco}001", "IND_MOV": "1"}, {"REG": f"{bloco}990", f"QTD_LIN_{bloco}": "2"}]
+		for bloco in "DK1"
+	}
+
+	return montar_arquivo_efd({"0": bloco_0, "C": bloco_c, "E": bloco_e, "H": bloco_h, **sem_dados})
 
 
 class TestArquivoCompleto(unittest.TestCase):

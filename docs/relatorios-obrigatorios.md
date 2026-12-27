@@ -12,7 +12,7 @@ que ninguém chama não conta.
 
 | Obrigação | O que existe | O que falta para entregar | Situação |
 |---|---|---|---|
-| **EFD-ICMS/IPI** | botão na lista de `Arquivo SPED`; blocos 0, C, D, E, H, K, 1 e 9 | blocos B e G; registros do Bloco 1 respondidos com "Sim"; município do frete comprado, completado no PVA; validar no PVA | 🟡 parcial, com aviso na tela |
+| **EFD-ICMS/IPI** | botão na lista de `Arquivo SPED`; todos os blocos, com o B e o G sem dados | leitura do B (ISS, só no Distrito Federal) e do G (CIAP); registros do Bloco 1 respondidos com "Sim"; município do frete comprado, completado no PVA; validar no PVA | 🟡 parcial, com aviso na tela |
 | **EFD-Contribuições** | `M200`, `M210`, `M600`, `M610` | blocos 0, A, C, D, F e 1, arquivo e botão | 🔴 não gera |
 | **EFD-Reinf** | trechos do R-4020 e do R-2099 | R-1000, R-2010, R-2020, R-4010, R-4099, lote, envio e botão | 🔴 não gera |
 | **eSocial** | tabelas, admissão, remuneração, pagamento, fechamento e reabertura, pelas [telas](esocial-ciclo-da-folha.md) | testar em produção restrita; 13º, desligamento, afastamentos e S-2300 | 🟡 fecha a folha mensal; nunca transmitido |
@@ -55,7 +55,7 @@ encontrada. Os prazos do eSocial, do PGDAS-D e da DEFIS não foram conferidos.
 
 ## Ordem sugerida
 
-1. **EFD-ICMS/IPI:** é a mais próxima. Faltam os blocos B e G e a validação no PVA.
+1. **EFD-ICMS/IPI:** é a mais próxima. Faltam o CIAP (Bloco G), o ICMS-ST e a validação no PVA.
 2. **eSocial em produção restrita**, com certificado real: o ciclo até o fechamento está pronto, e sem ele não há DCTFWeb da folha.
 3. **EFD-Reinf** (R-1000, R-4010, R-4020, R-4099): completa a DCTFWeb e cobre os dividendos.
 4. **ECD** até junho e **ECF** até julho de 2027, nesta ordem, porque a ECF recupera os dados da ECD.

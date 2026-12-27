@@ -294,6 +294,15 @@ class TestEfdCadastros(compra.TestDevolucaoDeCompra):
 		with self.assertRaises(frappe.UniqueValidationError):
 			frappe.get_doc(dados).insert(ignore_permissions=True)
 
+	def test_todo_bloco_abre_e_encerra_no_arquivo_anexado(self):
+		registros = [linha[0] for linha in self._arquivo()]
+
+		self.assertEqual("".join(dict.fromkeys(registro[0] for registro in registros)), "0BCDEGHK19")
+
+		for bloco in "BCDEGHK1":
+			with self.subTest(bloco=bloco):
+				self.assertEqual((registros.count(f"{bloco}001"), registros.count(f"{bloco}990")), (1, 1))
+
 	def test_as_respostas_da_empresa_saem_no_1010_e_o_sim_avisa(self):
 		responder_bloco_1(MATRIZ, exportacao="Sim")
 		linhas = self._arquivo()

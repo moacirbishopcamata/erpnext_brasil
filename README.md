@@ -63,7 +63,7 @@ quando a fonte é secundária.
 | **Jornada legal** (EC 141/2026) — aviso no empregado | só avisa, sem ponto nem hora extra; testado em site; ver `docs/rh-jornada.md` |
 | **Split payment** — simulação na nota de venda | só consulta; conferida no bench e na tela; ver `docs/split-payment.md` |
 | **Contábil**: lançamentos dos tributos e apuração de ICMS/IPI | pronto |
-| **EFD-ICMS/IPI** — blocos 0, C, D, E, H, K, 1 e 9 | gera arquivo **parcial**, com aviso na tela: faltam os blocos B e G e a validação no PVA |
+| **EFD-ICMS/IPI** — blocos 0, C, D, E, H, K, 1 e 9 | gera arquivo **parcial**, com aviso na tela: os blocos B e G saem sem dados, e falta a validação no PVA |
 | ECD (com o plano de contas), EFD-Contribuições, EFD-Reinf, DeSTDA | **não geram arquivo**: há registros montados e testados, sem tela; ver `docs/relatorios-obrigatorios.md` |
 | **ECF** — arquivo de importação para o PVA (Bloco 0 completo, `C`/`E` vazios, Bloco 9 derivado), ficha `Respostas ECF` e geração integrada; o PVA recupera a ECD e a ECF anterior e calcula o resto | gera e anexa o arquivo, testado em site e pela tela; não validado no PVA |
 | Boleto bancário e retorno CNAB 240/400 | regra testada, **sem tela**: falta o manual de um banco; ver `docs/boleto.md` |

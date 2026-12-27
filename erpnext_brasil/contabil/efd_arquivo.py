@@ -11,14 +11,16 @@ reimplementá-lo.
 
 A ordem dos blocos não é escolha
 ----------------------------------------
-`0`, `C`, `D`, `E`, `G`, `H`, `K`, `1`, `9` — nessa sequência, sempre. O `9` é
+`0`, `B`, `C`, `D`, `E`, `G`, `H`, `K`, `1`, `9` — nessa sequência, sempre. O `9` é
 necessariamente o último porque **conta os demais**, inclusive a si mesmo, e o `0` é
 necessariamente o primeiro porque contém os cadastros que os outros referenciam.
 
-Os blocos que este projeto ainda não implementa (`G` do CIAP e `1` de outras informações)
-simplesmente não entram. O leiaute admite: bloco ausente é bloco sem movimento, e o PVA
-não exige abertura/encerramento de bloco que não existe no arquivo — diferente de um bloco
-presente e vazio, que exige o par `X001`/`X990`.
+Todo bloco abre e encerra, mesmo sem dados. Os que este projeto não implementa (`B`, do ISS do
+Distrito Federal, e `G`, do CIAP) saem só com o par `X001`/`X990`, e a tela avisa. Os demais têm
+de ser informados: completar um deles vazio declararia que não houve movimento.
+
+Fonte: Nota Técnica EFD ICMS IPI 2026.001 v1.0 (leiaute 021), itens 1.1 e 2.6.1, lida no documento
+oficial em 2026-12-27. Até a 0.270.0 este módulo omitia o `B` e o `G`, supondo que o PVA aceitasse.
 
 O Bloco 9 não é passado, é calculado
 --------------------------------------------
@@ -50,10 +52,18 @@ from erpnext_brasil.contabil.sped_texto import montar_linha
 
 __all__ = ["ORDEM_DOS_BLOCOS", "montar_arquivo_efd", "serializar_arquivo_efd"]
 
-ORDEM_DOS_BLOCOS = ("0", "C", "D", "E", "G", "H", "K", "1")
+ORDEM_DOS_BLOCOS = ("0", "B", "C", "D", "E", "G", "H", "K", "1")
 """A ordem obrigatória. O `9` fica fora porque é sempre o último e é calculado."""
 
 _REGISTRO_DE_ABERTURA = "0000"
+
+_SEM_DADOS = {
+	"B": [{"REG": "B001", "IND_DAD": "1"}, {"REG": "B990", "QTD_LIN_B": "2"}],
+	"G": [{"REG": "G001", "IND_MOV": "1"}, {"REG": "G990", "QTD_LIN_G": "2"}],
+}
+"""Os blocos que o projeto não implementa, como o leiaute os quer quando não há dados."""
+
+FIM_DE_LINHA = "\r\n"
 
 
 def _bloco_da_linha(linha: dict) -> str:
@@ -64,8 +74,8 @@ def _bloco_da_linha(linha: dict) -> str:
 def montar_arquivo_efd(blocos: dict[str, list[dict]]) -> list[dict]:
 	"""O arquivo inteiro, do `0000` ao `9999`, como lista de registros.
 
-	`blocos` é `{letra do bloco: linhas}`. Bloco ausente do dicionário não entra no
-	arquivo, que é o tratamento correto para bloco sem movimento.
+	`blocos` é `{letra do bloco: linhas}`. O `B` e o `G` que faltarem saem sem dados; a falta de
+	qualquer outro é recusada.
 
 	Pós-condições, conferidas aqui porque são propriedades do **arquivo**, não de nenhum
 	bloco isolado — e é exatamente por isso que ninguém as checava:
@@ -86,10 +96,17 @@ def montar_arquivo_efd(blocos: dict[str, list[dict]]) -> list[dict]:
 	if "0" not in blocos:
 		raise EfdInvalido("o Bloco 0 é obrigatório: é ele que traz os cadastros que os demais citam")
 
+	blocos = {**_SEM_DADOS, **blocos}
+
+	if faltam := [bloco for bloco in ORDEM_DOS_BLOCOS if not blocos.get(bloco)]:
+		raise EfdInvalido(
+			f"faltam os blocos {', '.join(faltam)}: sem movimento, o bloco leva abertura e encerramento"
+		)
+
 	linhas: list[dict] = []
 
 	for bloco in ORDEM_DOS_BLOCOS:
-		conteudo = blocos.get(bloco) or []
+		conteudo = blocos[bloco]
 
 		for linha in conteudo:
 			if _bloco_da_linha(linha) != bloco:
@@ -111,7 +128,6 @@ def montar_arquivo_efd(blocos: dict[str, list[dict]]) -> list[dict]:
 def serializar_arquivo_efd(linhas: list[dict]) -> str:
 	"""O texto do arquivo, uma linha por registro.
 
-	Sem quebra no fim: o `9999` encerra o arquivo, e uma linha vazia depois dele é linha a
-	mais para o contador do próprio `9999` — que já foi calculado.
+	Cada uma termina em CR LF, a última também (NT 2026.001, item 2.1.1, alínea g).
 	"""
-	return "\n".join(montar_linha(linha) for linha in linhas)
+	return "".join(montar_linha(linha) + FIM_DE_LINHA for linha in linhas)

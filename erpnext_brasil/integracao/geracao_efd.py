@@ -32,7 +32,7 @@ inventar critério.
 O que ainda **não** entra no arquivo
 --------------------------------------------
 Os blocos **B** (ISS, só do Distrito Federal) e **G** (crédito de ICMS do ativo, CIAP) não
-são lidos do site, e o Bloco 1 leva as respostas da empresa sem os registros que um "Sim"
+são lidos do site e saem sem dados, e o Bloco 1 leva as respostas da empresa sem os registros que um "Sim"
 obriga. O arquivo gerado aqui é, portanto, **incompleto para entrega**: serve para conferir
 a montagem contra o PVA, não para transmitir.
 
@@ -73,7 +73,7 @@ from erpnext_brasil.integracao.efd_transporte import aviso_do_transporte, bloco_
 __all__ = ["BLOCOS_SEM_LEITURA_DO_SITE", "gerar_efd"]
 
 BLOCOS_SEM_LEITURA_DO_SITE = ("B", "G")
-"""Blocos obrigatórios que o arquivo não leva — ver docstring do módulo."""
+"""Blocos que saem sem dados porque ninguém os lê — ver docstring do módulo."""
 
 FALTAS_NA_MENSAGEM = 50
 """Escolha deste projeto: uma tela de cadastros por vez. O total aparece no fim da lista."""
@@ -153,7 +153,7 @@ def gerar_efd(company: str, address: str, data_inicial: str, data_final: str) ->
 	"""Gera o arquivo do período e cria o `Arquivo SPED` correspondente.
 
 	Devolve `{"registro", "linhas", "blocos_ausentes", "aviso"}`. O aviso não é decoração:
-	faltam os blocos de `BLOCOS_SEM_LEITURA_DO_SITE`, e quem clica
+	os blocos de `BLOCOS_SEM_LEITURA_DO_SITE` saem sem dados, e quem clica
 	precisa saber disso antes de tentar transmitir.
 	"""
 	# Antes de ler qualquer bloco: o método é whitelisted e `company` vem do cliente. Sem isto, qualquer usuário
@@ -214,9 +214,9 @@ def gerar_efd(company: str, address: str, data_inicial: str, data_final: str) ->
 		"linhas": len(linhas),
 		"blocos_ausentes": list(BLOCOS_SEM_LEITURA_DO_SITE),
 		"aviso": _(
-			"Arquivo parcial: os blocos {0} ainda não são lidos do site. Serve para conferir a montagem no PVA, "
-			"não para transmitir."
-		).format(", ".join(BLOCOS_SEM_LEITURA_DO_SITE))
+			"Arquivo parcial: os blocos {0} (ISS do Distrito Federal e crédito de ICMS do ativo) saem sem dados, porque "
+			"ainda não são lidos do site. Serve para conferir a montagem no PVA, não para transmitir."
+		).format(_(" e ").join(BLOCOS_SEM_LEITURA_DO_SITE))
 		+ (
 			""
 			if any(linha["REG"] == "0100" for linha in blocos["0"])
