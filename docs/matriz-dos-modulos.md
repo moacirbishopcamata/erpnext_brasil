@@ -7,11 +7,11 @@ homologado, nem que cobre todos os casos: isso está no documento de cada um e e
 
 | Pacote | Módulos | Ligados | Sem entrada |
 |---|---|---|---|
-| `fiscal/` | 122 | 118 | 4 |
-| `contabil/` | 46 | 23 | 23 |
+| `fiscal/` | 123 | 120 | 3 |
+| `contabil/` | 46 | 24 | 22 |
 | `folha/` | 25 | 23 | 2 |
-| `integracao/` | 126 | 124 | 2 |
-| `setup/` | 18 | 17 | 1 |
+| `integracao/` | 128 | 127 | 1 |
+| `setup/` | 19 | 18 | 1 |
 
 ## Sem entrada
 
@@ -36,18 +36,15 @@ homologado, nem que cobre todos os casos: isso está no documento de cada um e e
 | `contabil.efd_contribuicoes` | não há geração do arquivo | `docs/relatorios-obrigatorios.md` |
 | `contabil.efd_icms_st` | o arquivo da EFD-ICMS/IPI ainda não gera este bloco | `docs/relatorios-obrigatorios.md` |
 | `contabil.lucratividade` | não há relatório de margem nem de custo | `docs/precificacao-custos-rastreabilidade.md` |
-| `contabil.pix` | recurso pronto sem tela; a change liga | `openspec/changes/alcance-e-conformidade-dos-modulos` |
 | `contabil.plano_de_contas` | não há geração da ECD | `docs/relatorios-obrigatorios.md` |
 | `contabil.reinf_r2099` | não há envio da EFD-Reinf nem retenção entre empresas | `docs/relatorios-obrigatorios.md` |
 | `contabil.reinf_r4020` | não há envio da EFD-Reinf nem retenção entre empresas | `docs/relatorios-obrigatorios.md` |
 | `fiscal.cfop_transporte` | falta o perfil do tomador no cadastro | `docs/cfop-transporte.md` |
-| `fiscal.documento.informacoes_adicionais` | recurso pronto sem tela; a change liga | `openspec/changes/alcance-e-conformidade-dos-modulos` |
 | `fiscal.impostos.retencoes` | não há envio da EFD-Reinf nem retenção entre empresas | `docs/relatorios-obrigatorios.md` |
 | `fiscal.precificacao` | não há relatório de margem nem de custo | `docs/precificacao-custos-rastreabilidade.md` |
 | `folha.esocial_s2299` | não há tela de desligamento nem de FGTS rescisório | `docs/rh-estado-esocial.md` |
 | `folha.fgts` | não há tela de desligamento nem de FGTS rescisório | `docs/rh-estado-esocial.md` |
 | `integracao.conta_bancaria` | falta o manual de um banco para o campo livre e o arquivo | `docs/boleto.md` |
-| `integracao.pix` | recurso pronto sem tela; a change liga | `openspec/changes/alcance-e-conformidade-dos-modulos` |
 | `setup.leituras_do_erpnext` | só o teste de bench o lê: declara os campos do ERPNext que o app usa | `erpnext_brasil/tests_bench/test_leituras_do_erpnext.py` |
 
 ## `fiscal/`
@@ -105,7 +102,7 @@ homologado, nem que cobre todos os casos: isso está no documento de cada um e e
 | `documento.ibs_cbs_xml` | Grupos de IBS/CBS do layout da NF-e (NT 2025.002). | ligado |
 | `documento.identificador_nfse` | Identificadores da NFS-e nacional: o da DPS (45) e o da própria NFS-e (53). | ligado |
 | `documento.imposto_item` | Grupo `imposto` do item: ICMS, IPI, PIS, COFINS, ISSQN, e o encaixe do IBS/CBS. | ligado |
-| `documento.informacoes_adicionais` | Grupo `infAdic` — informações complementares e observações. | **sem entrada** |
+| `documento.informacoes_adicionais` | Grupo `infAdic` — informações complementares e observações. | ligado |
 | `documento.inutilizacao` | Inutilização de faixa de numeração de NF-e (`NfeInutilizacao4`). | ligado |
 | `documento.leitura_codigo` | Extrai a chave de acesso do que um leitor de código de barras entrega. | ligado |
 | `documento.leitura_nfe` | Lê o XML de uma NF-e recebida e devolve o que ela diz. | ligado |
@@ -140,6 +137,7 @@ homologado, nem que cobre todos os casos: isso está no documento de cada um e e
 | `endereco_cep` | Consulta de CEP e de logradouro no ViaCEP — a parte que não depende de rede nem de Frappe. | ligado |
 | `ente_publico` | Quem é ente público, a partir do código de natureza jurídica do CNPJ. | ligado |
 | `gs1` | Leitura de etiqueta GS1 — o código que carrega GTIN, lote, validade e série num só bipe. | ligado |
+| `impostos.aliquota_ausente` | Alíquota de IBS e CBS vazia numa venda: quando é zero mesmo, e quando é falta de informação. | ligado |
 | `impostos.aliquota_interestadual` | Alíquota do ICMS nas operações interestaduais — a regra do Senado, não do estado. | ligado |
 | `impostos.apuracao` | Apuração de um item: a ordem em que as bases se compõem. | ligado |
 | `impostos.compra_publica` | IBS e CBS na venda a ente público: redutor e destinação ao ente que compra. | ligado |
@@ -221,7 +219,7 @@ homologado, nem que cobre todos os casos: isso está no documento de cada um e e
 | `lancamento` | Lançamentos automáticos de uma venda, a partir da apuração já calculada. | ligado |
 | `lucratividade` | Lucratividade pela cadeia da DRE — Art. 187 da Lei 6.404/76. | **sem entrada** |
 | `perdas` | Gestão de perdas: baixa de estoque e a consequência fiscal que ela dispara. | ligado |
-| `pix` | Pix: payload BR Code ("Pix Copia e Cola"), TLV + CRC16. | **sem entrada** |
+| `pix` | Pix: payload BR Code ("Pix Copia e Cola"), TLV + CRC16. | ligado |
 | `plano_de_contas` | Estrutura de grupos do plano de contas brasileiro, e sua amarração aos tributos. | **sem entrada** |
 | `prontidao_fiscal` | Verifica se o cadastro está pronto para gerar a EFD — e diz exatamente o que falta. | ligado |
 | `reinf_r2099` | EFD-Reinf R-2099 (evtFechamento): Fechamento dos Eventos Periódicos. | **sem entrada** |
@@ -334,9 +332,11 @@ homologado, nem que cobre todos os casos: isso está no documento de cada um e e
 | `guarda_de_relogio` | Recusa a emissão fiscal quando o relógio do servidor está comprovadamente errado. | ligado |
 | `hora_legal_br` | Reserva da medição do relógio: o serviço `hora-legal-br` (HTTP), quando o NTP direto não responde. | ligado |
 | `importar_codigos` | Importação das tabelas grandes e voláteis (NCM, CFOP, LC 116) a partir da fonte oficial. | ligado |
+| `informacoes_complementares` | Leva as informações complementares da venda à NF-e e à NFC-e. A regra é de `fiscal/documento/informacoes_adicionais.py`. | ligado |
 | `instante_de_emissao` | O instante de emissão (`dhEmi`), com a correção pelo relógio oficial **se** o administrador a ligou. | ligado |
 | `inutilizacao_fiscal` | Inutiliza uma faixa de numeração de uma série e **grava o resultado** em `Transmissao Fiscal`. | ligado |
 | `inutilizacao_sefaz` | Envio da inutilização de faixa de numeração via `NFeInutilizacao4`. | ligado |
+| `itens_da_nota` | Os itens da nota: das linhas do documento aos grupos `prod` e `imposto`, com a apuração que os sustenta. | ligado |
 | `jornada` | Avisa, ao salvar o empregado, quando a jornada contratual excede o limite legal. | ligado |
 | `leitura_do_modal` | Conversões que a leitura dos modais compartilha. Nenhuma recusa: quem recusa é a montagem, nomeando o dado. | ligado |
 | `leitura_em_lote` | Lê os documentos de um período com poucas consultas, para a escrituração. | ligado |
@@ -360,7 +360,7 @@ homologado, nem que cobre todos os casos: isso está no documento de cada um e e
 | `partes_da_nota` | Quem está na nota: leitura do cadastro da outra parte e do endereço, dizendo onde falta o dado. | ligado |
 | `party` | Aplicação das regras fiscais brasileiras aos DocTypes de parte. | ligado |
 | `perda_estoque` | Liga `contabil/perdas.py` às telas de estoque do ERPNext. | ligado |
-| `pix` | Ponte entre `contabil/pix.py` (payload puro) e o Frappe: de onde vêm chave, nome e cidade do recebedor. | **sem entrada** |
+| `pix` | Pix "Copia e Cola" da fatura em aberto. A regra do código está em `contabil/pix.py`; aqui só a leitura do cadastro. | ligado |
 | `primeira_nota_nfce` | A nota normal que ficou sem resposta e deu lugar à contingência: descobrir o que houve com ela e resolvê-la. | ligado |
 | `rastreabilidade` | Rastreabilidade fiscal: liga o `Batch` do ERPNext ao grupo `rastro` da NF-e. | ligado |
 | `regeracao_nfce` | Gera de novo, com o mesmo número e a mesma chave, a NFC-e rejeitada depois da contingência. | ligado |
@@ -401,6 +401,7 @@ homologado, nem que cobre todos os casos: isso está no documento de cada um e e
 | `campos_estoque` | Campos que a baixa de estoque precisa para dizer se houve perda — e qual. | ligado |
 | `campos_ferroviario` | Campos do transporte ferroviário: na `Sales Invoice`, para o CT-e, e no `Shipment`, para o MDF-e. | ligado |
 | `campos_folha` | Campos que o eSocial exige e o ERPNext/hrms não têm. | ligado |
+| `campos_informacoes_complementares` | O campo de informações complementares da venda. Ver `integracao/informacoes_complementares.py`. | ligado |
 | `campos_modal` | O que os campos dos modais têm em comum: a escolha do modal no `Shipment` e a forma de cada seção. | ligado |
 | `campos_nfse` | Os campos que a NFS-e lê: do serviço (`Item`), do prestador (`Company`) e da operação (`Sales Invoice`). | ligado |
 | `campos_tributacao_do_item` | Os campos do `Item` com a tributação padrão da venda dentro do estado. Ver `fiscal/tributacao_padrao.py`. | ligado |

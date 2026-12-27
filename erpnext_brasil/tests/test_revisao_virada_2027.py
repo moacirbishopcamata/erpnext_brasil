@@ -167,11 +167,14 @@ class TestXmlDaNfe(unittest.TestCase):
 
 
 class TestCosturaDaEmissao(unittest.TestCase):
-	"""`nfe_documento.py` importa `frappe`: aqui o fonte é lido, não executado."""
+	"""Os módulos da emissão importam `frappe`: aqui o fonte é lido, não executado."""
 
 	def setUp(self):
-		fonte = pathlib.Path(__file__).resolve().parents[1] / "integracao" / "nfe_documento.py"
-		self.arvore = ast.parse(fonte.read_text(encoding="utf-8"))
+		pasta = pathlib.Path(__file__).resolve().parents[1] / "integracao"
+		fontes = [
+			(pasta / nome).read_text(encoding="utf-8") for nome in ("nfe_documento.py", "itens_da_nota.py")
+		]
+		self.arvore = ast.parse("\n".join(fontes))
 
 	def test_o_grupo_imposto_nao_e_aninhado_em_outro(self):
 		"""`montar_imposto_item` já devolve `{"imposto": ...}`."""
@@ -237,6 +240,26 @@ class TestDataDaVirada(unittest.TestCase):
 
 		self.assertEqual(r.pis_cofins.total, d("0.00"))
 		self.assertEqual(r.ibs_cbs.cbs, d("85.28"))
+
+	def test_xml_leva_pis_e_cofins_ate_fevereiro_e_depois_nao(self):
+		"""A SEFAZ dispensa os grupos já em 01/01/2027 (NT 2025.002, Q01-20 e S01-20): se faltassem em
+		janeiro e fevereiro, quando ainda são devidos, nenhuma rejeição avisaria."""
+		do_simples = {
+			"aliquota_ibs_sn": d("0.000068"),
+			"aliquota_cbs_sn": d("0.006132"),
+			"atividade_sn": "01",
+		}
+		for data, leva in {"2027-01-01": True, "2027-02-28": True, "2027-03-01": False}.items():
+			for crt, situacao in {"1": {"csosn": "102"}, "3": {"cst_icms": "00"}}.items():
+				with self.subTest(data=data, crt=crt):
+					operacao = operacao_de_documento({"posting_date": data, "crt_empresa": crt})
+					r = apurar(item(**do_simples), operacao)
+					grupo = montar_imposto_item(r, **situacao)["imposto"]
+					total = montar_totais([r])["ICMSTot"]
+
+					self.assertEqual(("PIS" in grupo, "COFINS" in grupo), (leva, leva))
+					if not leva:
+						self.assertEqual((total["vPIS"], total["vCOFINS"]), ("0.00", "0.00"))
 
 
 class TestCsrfDoPagamento(unittest.TestCase):

@@ -8,7 +8,8 @@ que permite emitir a NFC-e da venda do caixa, cuja tela não pergunta nada disso
 
 - **O que foi digitado prevalece**, por bloco: quem informou o CST do ICMS não recebe a alíquota do cadastro.
 - **O ICMS vale em conjunto.** CST 00 ou 20 sem alíquota não grava no item: a nota sairia aceita, com ICMS de 0%.
-- **Só venda comum dentro do estado.** Interestadual tem outra alíquota; transferência e devolução têm regras próprias.
+- **Só venda comum dentro do estado.** Na interestadual, só a alíquota é preenchida
+  ([abaixo](#alíquota-interestadual)); transferência e devolução têm regras próprias.
 - **Simples Nacional e MEI recebem o CSOSN** cadastrado, no lugar do CST. O mesmo item pode ter os dois.
 - Fora do caixa, um aviso diz quais linhas foram preenchidas.
 
@@ -83,6 +84,48 @@ Resolução CGSN 140/2018). Sem ela, a nota com 101 não é emitida.
 Vem do campo **Origem da Mercadoria** do `Item` e é copiada para a linha enquanto a venda é rascunho. A nota e a EFD leem
 essa cópia, e por isso dizem o mesmo ainda que o cadastro mude. **Item sem origem não emite nota**: antes, saía sempre
 como nacional.
+
+## Alíquota interestadual
+
+Quem a fixa é o Senado, por resolução, e a tabela é nacional. A origem da mercadoria decide se vale a dos importados.
+
+| Origem | 4% | Por quê |
+|---|---|---|
+| 1, 2 | sim | importada, sem industrialização depois do desembaraço (Res. 13/2012, art. 1º, § 1º, I) |
+| 3, 8 | sim | industrializada com Conteúdo de Importação acima de 40% (§ 1º, II) |
+| 6, 7 | não | sem similar nacional (§ 4º, I) ou gás natural (art. 2º) |
+| 4 | não | processos produtivos básicos (§ 4º, II) |
+| 0, 5 | não | nacional, ou com até 40% de Conteúdo de Importação |
+
+Quem não leva 4% segue o par de estados: 7% do Sul e do Sudeste, menos o ES, para o Norte, o Nordeste, o Centro-Oeste e
+o ES; 12% nos demais.
+
+### O que o app preenche
+
+Ao gravar a venda de empresa do regime normal para outro estado, a linha com **CST 00 ou 20 e alíquota vazia ou zero**
+recebe a alíquota da tabela, e um aviso diz quais linhas conferir. No caixa o preenchimento é o mesmo, sem o aviso.
+
+- O CST **não** é sugerido: na interestadual ele continua sendo escolha de quem vende.
+- Alíquota já informada nunca muda, mesmo que o cliente mude depois. Trocou o cliente, confira a linha.
+- Item sem origem da mercadoria fica em branco, e o aviso diz por quê. Supor "nacional" daria 12% a um importado.
+- Nada é preenchido em devolução, transferência, exportação, Simples Nacional, MEI ou cliente sem UF conhecida.
+
+Endereço fora do Brasil não tem UF, ainda que o nome coincida: até 2026-12-27, um cliente do departamento colombiano
+"Amazonas" era tratado como do AM, também no CFOP sugerido.
+
+### Fontes, lidas em 2026-12-27
+
+- [Resolução do Senado 22/1989](https://www2.camara.leg.br/legin/fed/ressen/1989/resolucao-22-19-maio-1989-481183-publicacaooriginal-1-pl.html),
+  art. 1º e parágrafo único: 12%, e 7% nas operações "realizadas nas Regiões Sul e Sudeste" com os destinos acima.
+- [Resolução do Senado 13/2012](https://www2.camara.leg.br/legin/fed/ressen/2012/resolucao-13-25-abril-2012-612768-publicacaooriginal-135841-pl.html),
+  arts. 1º e 2º, em vigor desde 01/01/2013.
+- Tabela A do [Convênio s/nº de 1970](https://www.confaz.fazenda.gov.br/legislacao/ajustes/sinief/cvsn_70), no CONFAZ:
+  o que cada origem significa.
+
+**O ES como origem é interpretação.** A Resolução 22/1989 o nomeia só entre os destinos de 7%; pela letra, uma venda do
+ES para o Norte também seria de 7%, porque ele é do Sudeste. O app usa 12%, como a
+[Lei ES 7.000/2001](https://sefaz.es.gov.br/Media/Legisla%C3%A7%C3%A3o/Legislacao-em-Destaque/LEI%20N.%C2%B0%207.000%20-%20Atualizada%20(1).pdf),
+art. 20, II, "a", na versão consolidada pela SEFAZ-ES.
 
 ## Como a venda lança os tributos
 

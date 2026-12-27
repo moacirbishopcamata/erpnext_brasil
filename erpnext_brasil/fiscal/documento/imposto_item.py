@@ -437,6 +437,8 @@ def montar_imposto_item(
 
 	# Contribuição extinta não vai ao XML nem zerada: `PISAliq` com CST 01 afirmaria
 	# uma operação tributada que não existe. ICMSTot continua com vPIS/vCOFINS 0.00.
+	# Os grupos são opcionais no XSD (PL_010i), e a NT 2025.002-RTC v1.61 (Q01-20 e S01-20, rejeições 745 e 748)
+	# dispensa-os na NF-e emitida em 2027 ou depois.
 	if not issqn and not apuracao.pis_cofins.extinto:
 		grupo["PIS"] = _grupo_pis(apuracao)
 		grupo["COFINS"] = _grupo_cofins(apuracao)

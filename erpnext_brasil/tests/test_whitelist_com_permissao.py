@@ -31,6 +31,8 @@ CHECAGENS = (
 EXCECOES = {
 	"encerrar_mdfe": "`_contexto(name, 'submit')` faz `doc.check_permission(...)` antes de qualquer ação",
 	"cancelar_mdfe": "`_contexto(name, 'cancel')` faz `doc.check_permission(...)` antes de qualquer ação",
+	"dados_do_pix": "`_fatura_a_receber(fatura)` faz `frappe.has_permission(..., throw=True)` na fatura e na empresa",
+	"gerar_pix": "`_fatura_a_receber(fatura)` faz `frappe.has_permission(..., throw=True)` na fatura e na empresa",
 	"ler_codigo": "delega a `scan_barcode` do ERPNext, que aplica as permissões; o caminho GS1 só lê por GTIN",
 }
 
@@ -43,7 +45,8 @@ SO_LEITURA = {
 	"enderecos_do_item",
 	"estado_do_mdfe",
 	"filhos_do_endereco",
-	"gerar_payload_pix",
+	"dados_do_pix",
+	"gerar_pix",
 	"ler_codigo",
 	"resumo_de_pendencias",
 	"simular_split",

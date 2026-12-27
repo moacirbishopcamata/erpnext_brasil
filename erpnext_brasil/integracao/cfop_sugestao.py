@@ -55,7 +55,12 @@ from erpnext_brasil.fiscal.cfop import (
 from erpnext_brasil.fiscal.transferencia import mesmo_titular
 from erpnext_brasil.integracao.party import uf_da_parte
 
-__all__ = ["sugerir_cfop_compra_venda", "sugerir_cfop_subcontratacao", "venda_dentro_do_estado"]
+__all__ = [
+	"sugerir_cfop_compra_venda",
+	"sugerir_cfop_subcontratacao",
+	"ufs_da_venda_interestadual",
+	"venda_dentro_do_estado",
+]
 
 # doctype do documento -> (campo da outra parte, doctype da outra parte, "compra"|"venda")
 _DOCUMENTOS_COMPRA_VENDA = {
@@ -132,6 +137,19 @@ def venda_dentro_do_estado(doc) -> bool:
 	return bool(_mesmo_estado(doc, "customer", "Customer")) and not _transferencia_do_mesmo_titular(
 		doc, frappe.get_cached_doc("Customer", doc.customer)
 	)
+
+
+def ufs_da_venda_interestadual(doc) -> tuple[str, str] | None:
+	"""UF da empresa e do cliente na venda comum a outro estado. Exportação, UF desconhecida e transferência: `None`."""
+	if _mesmo_estado(doc, "customer", "Customer") is not False:
+		return None
+
+	cliente = frappe.get_cached_doc("Customer", doc.customer)
+
+	if _transferencia_do_mesmo_titular(doc, cliente):
+		return None
+
+	return uf_da_parte(frappe.get_cached_doc("Company", doc.company)), uf_da_parte(cliente)
 
 
 # (é transferência, é devolução) -> quem monta o CFOP. A venda pede a origem da mercadoria; a compra, a finalidade.

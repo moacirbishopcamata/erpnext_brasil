@@ -3,7 +3,7 @@
 Varredura das quatro áreas que o site do ERPNext anuncia — contabilidade, aquisições,
 vendas e bancos — cruzada com o que este app já tem.
 
-Feita em 2026-09-05 a pedido, contra as páginas oficiais de
+Revista em 2026-12-27 contra a [matriz dos módulos](matriz-dos-modulos.md). Feita em 2026-09-05 a pedido, contra as páginas oficiais de
 [contabilidade](https://frappe.io/erpnext/open-source-accounting),
 [aquisições](https://frappe.io/erpnext/open-source-procurement),
 [vendas](https://frappe.io/erpnext/open-source-sales-invoicing) e contra o código do
@@ -26,7 +26,7 @@ Os quatro gaps reais que esta varredura encontrou estão no fim, em ordem de tam
 
 | Recurso anunciado | Situação |
 |---|---|
-| Chart of Accounts | ✅ [plano-de-contas.md](plano-de-contas.md) — grupos da Lei 6.404/76 |
+| Chart of Accounts | ⚠️ [grupos da Lei 6.404/76](plano-de-contas.md) definidos, sem uso na tela |
 | General Ledger / lançamentos | ✅ [lancamentos-contabeis.md](lancamentos-contabeis.md) |
 | Tax Management (GST, VAT) | ✅ ICMS, IPI, PIS/Cofins, ST, DIFAL/FCP, e IBS/CBS/IS da reforma |
 | E-invoicing | ✅ NF-e, NFC-e, CT-e, MDF-e — com cancelamento e CC-e |
@@ -38,7 +38,8 @@ Os quatro gaps reais que esta varredura encontrou estão no fim, em ordem de tam
 | Multi-Currency, Inter-company | neutro (mas ver operação entre filiais, abaixo) |
 
 Além do que a página anuncia, o app tem o que ela **não** menciona porque não existe fora
-daqui: ECD, ECF, EFD-ICMS/IPI, EFD-Contribuições, EFD-Reinf, apuração periódica.
+daqui: a ECF, a EFD-ICMS/IPI parcial e a apuração periódica. Da ECD, da EFD-Contribuições e da EFD-Reinf há registros, mas
+nenhum arquivo ([relatorios-obrigatorios.md](relatorios-obrigatorios.md)).
 
 ## Aquisições
 
@@ -48,7 +49,7 @@ daqui: ECD, ECF, EFD-ICMS/IPI, EFD-Contribuições, EFD-Reinf, apuração perió
 | Purchase Order / Receipt / Invoice | ✅ campos fiscais nos três (CFOP, CST, NCM, apuração por linha) |
 | Sugestão de CFOP na compra | ✅ [cfop-sugestao.md](cfop-sugestao.md) |
 | Subcontratação | ✅ CFOP de industrialização por encomenda |
-| **Tax Compliance / withholding** | ✅ `fiscal/impostos/retencoes.py` + [reinf-r4020.md](reinf-r4020.md) |
+| **Tax Compliance / withholding** | 🔴 o cálculo e o [R-4020](reinf-r4020.md) existem, sem tela nem envio ([relatorios-obrigatorios.md](relatorios-obrigatorios.md)) |
 | Payment Order (pagamento em lote) | ⚠️ o formato brasileiro é CNAB **remessa**, que não existe aqui |
 | Perpetual Inventory | neutro |
 | Budget Controls, Aging, relatórios | neutro |
@@ -68,7 +69,7 @@ de documento fiscal recebido — `fiscal/documento/leitura_nfe.py` é o primeiro
 | Quotation, Sales Order, Delivery Note | ✅ campos fiscais no `Delivery Note` e itens |
 | Sales Invoice | ✅ emissão, cancelamento, CC-e, painel de situação |
 | Pricing Rules, Discounts, Blanket Orders | neutro |
-| Accounts Receivable | ✅ duplicatas (`cobr`), [boleto.md](boleto.md), [pix.md](pix.md) |
+| Accounts Receivable | ✅ duplicatas (`cobr`) e [Pix](pix.md); 🔴 [boleto](boleto.md) sem tela |
 | Print Designer | ⚠️ **não serve para DANFE** — leiaute normatizado, não formato livre |
 | CRM, Work Orders, Batch Reservation | neutro |
 | Payment Reminders, aprovação em níveis | neutro (workflow, ver [lowcode.md](lowcode.md)) |

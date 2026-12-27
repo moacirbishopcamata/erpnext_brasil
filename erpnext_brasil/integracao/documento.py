@@ -11,6 +11,8 @@ Ligado em `validate`, e não em `on_submit`, para que o usuário veja os imposto
 ainda pode corrigir o documento.
 """
 
+from dataclasses import replace
+
 import frappe
 from frappe import _
 
@@ -18,6 +20,7 @@ from erpnext_brasil.fiscal.codigos_de_erro import (
 	DOCUMENTO_APURACAO_IMPOSSIVEL,
 	formatar,
 )
+from erpnext_brasil.fiscal.impostos.aliquota_ausente import problemas_de_aliquota
 from erpnext_brasil.fiscal.impostos.apuracao import apurar_documento
 from erpnext_brasil.fiscal.impostos.ibs_cbs import aviso_sem_aliquota
 from erpnext_brasil.fiscal.impostos.ipi import aviso_de_ipi
@@ -30,6 +33,7 @@ from erpnext_brasil.integracao.mapeamento import (
 	resultado_para_campos,
 )
 from erpnext_brasil.integracao.regime_ibs_cbs import tipo_do_regime_ibs_cbs
+from erpnext_brasil.integracao.repositorio_frappe import repositorio_da_requisicao
 from erpnext_brasil.setup.custom_fields import CRT_POR_REGIME
 
 # Documentos cujos itens recebem apuração fiscal.
@@ -96,6 +100,25 @@ def _conta_de_deducao(doc) -> str:
 	return empresa.get("br_conta_deducao_receita") or empresa.get("default_income_account") or ""
 
 
+def exigir_aliquotas(doc, itens, operacao) -> None:
+	"""Recusa a venda com alíquota de IBS ou CBS vazia que a tabela oficial não diz ser zero.
+
+	Chamada também na emissão da NF-e, da NFC-e e do CT-e: a fatura enviada antes desta regra não passa de novo pelo
+	`validate`. A devolução de uma nota repete os tributos dela, e a compra não diz o regime do fornecedor.
+	"""
+	if doc.doctype in DOCTYPES_DE_COMPRA or doc.get("return_against"):
+		return
+
+	operacao = replace(operacao, crt=operacao.crt or crt_da_empresa(doc.company))
+	problemas = problemas_de_aliquota(itens, operacao, repositorio_da_requisicao())
+
+	if problemas:
+		frappe.throw(
+			formatar(DOCUMENTO_APURACAO_IMPOSSIVEL, "<br>".join(problemas)),
+			title=_("Falta a alíquota de IBS e CBS"),
+		)
+
+
 def apurar_impostos(doc, method=None):
 	"""Calcula os tributos brasileiros de cada item e sincroniza a tabela de impostos."""
 	if not _pais_e_brasil(doc) or not doc.get("items"):
@@ -132,6 +155,7 @@ def apurar_impostos(doc, method=None):
 		cabecalho["compra_publica"] = compra_publica_do_documento(doc)
 		operacao = operacao_de_documento(cabecalho)
 		itens = [item_fiscal_de_linha(linha.as_dict()) for linha in doc.items]
+		exigir_aliquotas(doc, itens, operacao)
 		apuracao = apurar_documento(itens, operacao)
 	except ValueError as e:
 		frappe.throw(

@@ -214,7 +214,10 @@ class TestInutilizacaoFiscalNoBench(FrappeTestCase):
 		)
 
 	def _ficar_sem_resposta(self):
-		with self._sefaz(SefazSemResposta("ReadTimeout")), self.assertRaises(frappe.ValidationError):
+		with (
+			self._sefaz(SefazSemResposta("ReadTimeout")),
+			self.assertRaisesRegex(frappe.ValidationError, r"\(sem resposta\): ReadTimeout"),
+		):
 			inutilizar_faixa(self.serie.name, 2, 4, JUSTIFICATIVA)
 
 		frappe.db.rollback()

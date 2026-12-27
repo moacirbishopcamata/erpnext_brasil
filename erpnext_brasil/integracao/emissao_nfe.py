@@ -71,6 +71,7 @@ from erpnext_brasil.integracao.devolucao_nfe import em_valores_positivos, nota_d
 from erpnext_brasil.integracao.documento_corrigido import recusar_segunda_nota
 from erpnext_brasil.integracao.emissao_unica import Emissao, Transmitida, retomar, transmitir_uma_vez
 from erpnext_brasil.integracao.guarda_de_relogio import garantir_relogio_confiavel
+from erpnext_brasil.integracao.informacoes_complementares import conferir_informacoes_complementares
 from erpnext_brasil.integracao.instante_de_emissao import instante_de_emissao
 from erpnext_brasil.integracao.nfe_documento import montar_nfe_do_documento
 from erpnext_brasil.integracao.numeracao_fiscal import numero_do_documento
@@ -163,6 +164,7 @@ def emitir_nfe(
 
 	recusar_segunda_nota(doc, FAMILIA_NFE, ambiente)
 	recusar_fatura_de_transporte(doc)
+	conferir_informacoes_complementares(doc)
 
 	serie = serie_padrao(doc.company, MODELO_NFE)
 	instante = instante_de_emissao()

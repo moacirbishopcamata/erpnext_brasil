@@ -37,6 +37,8 @@ doctype_js = {
 		"public/js/emissao_nfse.js",
 		# Simulação do split payment: só consulta, em qualquer fatura salva.
 		"public/js/split_payment.js",
+		# Pix do saldo em aberto: também só consulta.
+		"public/js/pix_fatura.js",
 	],
 	# O caixa no modo opcional, que grava `POS Invoice` em vez de `Sales Invoice`.
 	"POS Invoice": ["public/js/faixa_fiscal.js", "public/js/emissao_nfe.js"],
@@ -245,6 +247,11 @@ doc_events["Purchase Invoice"]["on_submit"].append(
 doc_events["Journal Entry"] = {
 	"validate": "erpnext_brasil.integracao.ente_publico.conferir_naturezas_do_lancamento"
 }
+
+for _doctype in ("Sales Invoice", "POS Invoice"):
+	doc_events[_doctype]["validate"].append(
+		"erpnext_brasil.integracao.informacoes_complementares.conferir_informacoes_complementares"
+	)
 
 # Todo documento que emite nota: o "Corrigir" copia até os campos `no_copy`.
 for _doctype in ("Sales Invoice", "POS Invoice", "Delivery Note", "Purchase Invoice", "Shipment"):

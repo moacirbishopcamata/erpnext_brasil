@@ -5,19 +5,14 @@
 
 Lê um `Sales Invoice` e produz o que `montar_nfe` espera. Tamanho, casas decimais e caracteres são do lado puro.
 
-Não calcula imposto: **refaz** a apuração do `validate` com as mesmas funções de `mapeamento`. Lê-la dos campos `br_*` seria
-uma segunda tradução, com sua própria chance de divergir do que a tela mostra.
+Os itens e a apuração vêm de `itens_da_nota.py`; o destinatário, de `partes_da_nota.py`.
 
 O que este módulo **se recusa** a inventar, e por isso falha alto:
 
 - **`transp` e `pag`** vêm de quem chama: "sem transporte" (`modFrete="9"`) e "sem pagamento a destacar" (`tPag="90"`) são
   **afirmações sobre a operação**, não padrões razoáveis de assumir.
-- **Natureza da operação, NCM, CFOP, CST do ICMS, endereço, indicador de IE**: cada ausência levanta
-  `DadosInsuficientes` dizendo qual campo falta e **em qual cadastro**.
-
-O **CST ou CSOSN do ICMS** depende do regime de quem emite, e a escolha é conferida em
-`fiscal/documento/situacao_icms.py`. Os `Select` só oferecem o que `montar_imposto_item` monta.
-A **origem da mercadoria** também é exigida: até 2026-12-22 saía sempre como nacional.
+- **Natureza da operação, endereço, indicador de IE**: cada ausência levanta `DadosInsuficientes` dizendo qual campo
+  falta e **em qual cadastro**.
 
 O indicador de IE é traduzido, não repassado: a tela guarda texto legível, e o `indIEDest` é `"1"`/`"2"`/`"9"`. A ponte é
 `INDICADOR_IE_POR_ROTULO`, e um teste garante que ela cobre todas as opções da tela.
@@ -34,7 +29,6 @@ from erpnext_brasil.fiscal.documento.devolucao import (
 	identificacao_da_devolucao,
 	tributos_da_devolucao_de_compra,
 )
-from erpnext_brasil.fiscal.documento.imposto_item import grupo_do_difal, montar_imposto_item
 from erpnext_brasil.fiscal.documento.nfe import (
 	DESTINO_INTERESTADUAL,
 	DESTINO_INTERNA,
@@ -45,20 +39,11 @@ from erpnext_brasil.fiscal.documento.nfe import (
 	montar_nfe,
 	sortear_codigo_numerico,
 )
-from erpnext_brasil.fiscal.documento.produto import montar_prod, montar_totais
-from erpnext_brasil.fiscal.documento.situacao_icms import origem_da_mercadoria, situacao_do_icms
-from erpnext_brasil.fiscal.impostos.apuracao import apurar_documento
-from erpnext_brasil.fiscal.impostos.ibs_cbs_do_simples import atividade_na_nota
-from erpnext_brasil.fiscal.impostos.transicao_reforma import conferir_ano_de_emissao
+from erpnext_brasil.fiscal.documento.produto import montar_totais
 from erpnext_brasil.integracao.configuracao_fiscal import agora_da_emissao
-from erpnext_brasil.integracao.difal import pendencias_do_difal
-from erpnext_brasil.integracao.documento import DOCTYPES_DE_COMPRA, crt_da_empresa
-from erpnext_brasil.integracao.ente_publico import compra_publica_do_documento, grupos_da_nota
-from erpnext_brasil.integracao.mapeamento import (
-	item_fiscal_de_linha,
-	operacao_de_documento,
-	valores_do_produto,
-)
+from erpnext_brasil.integracao.ente_publico import grupos_da_nota
+from erpnext_brasil.integracao.informacoes_complementares import infadic_do_documento
+from erpnext_brasil.integracao.itens_da_nota import itens_do_documento
 from erpnext_brasil.integracao.partes_da_nota import (
 	DadosInsuficientes,
 	_exigir,
@@ -67,29 +52,10 @@ from erpnext_brasil.integracao.partes_da_nota import (
 	endereco_do_destinatario,
 	endereco_vinculado,
 )
-from erpnext_brasil.integracao.rastreabilidade import montar_rastro_da_linha
-from erpnext_brasil.integracao.regime_ibs_cbs import (
-	composicao_da_empresa,
-	emitente_com_regime_ibs_cbs,
-	tipo_do_regime_ibs_cbs,
-)
-from erpnext_brasil.integracao.unidade_de_medida import codigo_da_unidade
-from erpnext_brasil.integracao.validacao_fiscal import conferir_grupos_montados
+from erpnext_brasil.integracao.regime_ibs_cbs import emitente_com_regime_ibs_cbs
 from erpnext_brasil.setup.custom_fields import CRT_POR_REGIME, INDICADOR_IE_POR_ROTULO
 
-__all__ = ["DadosInsuficientes", "emitente_da_empresa", "itens_do_documento", "montar_nfe_do_documento"]
-
-
-# Campos do cabeçalho que a apuração consome — a mesma lista de `documento.apurar_impostos`.
-_CAMPOS_DO_CABECALHO = (
-	"br_indicador_ie",
-	"br_destinado_a_revenda",
-	"br_regime_pis_cofins",
-	"br_ano_competencia",
-	"br_excluir_icms_pis_cofins",
-	"posting_date",
-	"transaction_date",
-)
+__all__ = ["DadosInsuficientes", "emitente_da_empresa", "montar_nfe_do_documento"]
 
 
 def _emitente(company: str) -> tuple[Emitente, dict]:
@@ -155,76 +121,6 @@ def _identificacao(
 	)
 
 
-def itens_do_documento(doc, emissao: datetime, modelo: str = MODELO_NFE):
-	"""Os itens e as apurações na mesma ordem: `montar_totais` precisa dos dois alinhados."""
-	cabecalho = {campo: doc.get(campo) for campo in _CAMPOS_DO_CABECALHO}
-	# A devolução ao fornecedor do regime normal repete os tributos dele: com o nosso regime, a apuração do Simples os
-	# zeraria. Vazio é o que a própria compra usa (`documento.py`). O grupo do Simples vem em `devolucao.py`.
-	do_fornecedor = doc.doctype in DOCTYPES_DE_COMPRA and any(linha.get("br_cst_icms") for linha in doc.items)
-	cabecalho["crt_empresa"] = "" if do_fornecedor else crt_da_empresa(doc.company)
-	cabecalho["regime_ibs_cbs"] = "" if do_fornecedor else tipo_do_regime_ibs_cbs(doc.company)
-	cabecalho["compra_publica"] = compra_publica_do_documento(doc)
-	operacao = operacao_de_documento(cabecalho)
-
-	# A devolução repete os tributos do ano da venda, que pode ser outro (NT 2026.005, item 2.4).
-	if not doc.get("is_return"):
-		conferir_ano_de_emissao(operacao.ano, emissao)
-
-	apuracao = apurar_documento([item_fiscal_de_linha(linha.as_dict()) for linha in doc.items], operacao)
-
-	composicao = composicao_da_empresa(doc.company, emissao.date())
-	nao_contribuinte = INDICADOR_IE_POR_ROTULO.get(doc.get("br_indicador_ie"), "9") == "9"
-	itens = []
-	produtos = []
-
-	for linha, resultado in zip(doc.items, apuracao.itens, strict=True):
-		item = frappe.get_cached_doc("Item", linha.item_code)
-		onde = f"Item {linha.item_code}"
-
-		prod = montar_prod(
-			codigo=linha.item_code,
-			descricao=_exigir(linha.get("description") or item.get("item_name"), "descrição", onde),
-			ncm=_exigir(item.get("br_ncm"), "NCM", onde),
-			cfop=_exigir(linha.get("br_cfop_sugerido"), "CFOP", f"linha do {onde}"),
-			unidade=codigo_da_unidade(_exigir(linha.get("uom") or item.get("stock_uom"), "unidade", onde)),
-			quantidade=linha.get("qty"),
-			valor_unitario=linha.get("rate"),
-			**valores_do_produto(linha),
-			cest=str(item.get("br_cest") or "").strip(),
-			# Vazio na maioria dos produtos: linha sem lote não leva o grupo.
-			lotes=montar_rastro_da_linha(linha),
-			atividade_sn=atividade_na_nota(composicao, linha.get("br_atividade_sn"), f"linha do {onde}"),
-		)
-
-		produtos.append(prod)
-		# Sem `@nItem`: quem numera é `montar_infnfe`. Numerar aqui também daria duas fontes ao mesmo dado.
-		itens.append(
-			{
-				"prod": prod,
-				**montar_imposto_item(
-					resultado,
-					icms_uf_dest=grupo_do_difal(resultado),
-					origem=_exigir(origem_da_mercadoria(linha, item), "origem da mercadoria", onde),
-					**situacao_do_icms(
-						linha, cabecalho["crt_empresa"], nao_contribuinte, modelo, f"linha do {onde}"
-					),
-				),
-			}
-		)
-
-	# O envio da fatura já recusa; aqui alcança a que foi enviada antes de o app calcular o DIFAL.
-	if (
-		modelo == MODELO_NFE
-		and doc.doctype not in DOCTYPES_DE_COMPRA
-		and (faltas := pendencias_do_difal(doc))
-	):
-		raise DadosInsuficientes("; ".join(faltas))
-
-	conferir_grupos_montados(itens)
-
-	return itens, produtos, apuracao
-
-
 def montar_nfe_do_documento(
 	doc,
 	serie: str,
@@ -271,6 +167,7 @@ def montar_nfe_do_documento(
 			transp=transp,
 			pag=pag,
 			cobr=cobr,
+			infadic=infadic_do_documento(doc),
 			**publicos,
 		)
 	)

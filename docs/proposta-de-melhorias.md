@@ -31,7 +31,7 @@ Itens marcados 🔒 dependem de fonte legal, certificado ou SEFAZ que não estã
 |---|---|---|
 | C1 | Medição de relógio e consultas à SEFAZ (status do serviço) com cache e janela já existentes: medir quanto custam no `after_migrate` e nas emissões | medir antes; sem número não há otimização |
 | C2 | `importar_codigos` (293 linhas) e a carga de NCM/CFOP/CST: importar em lote com `bulk_insert` e `frappe.enqueue` | ganho esperado só se a carga for lenta; medir |
-| C3 | Módulos de integração perto do teto de 320 linhas (`nfe_documento` 301, `transporte_sefaz` 299) | extrair antes que o `test_arquitetura` reprove a próxima alteração |
+| C3 | Módulos de integração perto do teto de 320 linhas (`transporte_sefaz` 299; `nfe_documento` caiu a 171 em 2026-12-27, com `itens_da_nota.py`) | extrair antes que o `test_arquitetura` reprove a próxima alteração |
 | C4 | Roteiro de bench em paralelo por módulo, com um site descartável por execução | reduz A1–A3 de vez |
 
 ## D. Fora do alcance sem fonte externa 🔒

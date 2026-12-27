@@ -91,7 +91,7 @@ precisa de tabela, cronograma ou comparação de alternativas.
 | [ecf-blocos-l-m-n.md](ecf-blocos-l-m-n.md) | Núcleo do Lucro Real da ECF, dimensionado: maioria dos registros depende de catálogo de códigos não verificado; Bloco M exige um domínio de controle fiscal (LALUR Parte B) inexistente no projeto |
 | [precificacao-custos-rastreabilidade.md](precificacao-custos-rastreabilidade.md) | O erro de somar imposto ao custo em vez de dividir; margem × markup; rastreabilidade ligada ao `Batch`; e o gap real de custos (quais tributos integram o custo) |
 | [compras-vendas-financeiro.md](compras-vendas-financeiro.md) | Auditoria de Compras/Vendas, contas a pagar/receber e livro caixa: o grupo `cobr` (duplicatas) era o elo faltante entre venda parcelada, NF-e e boleto; por que livro caixa não é gap |
-| [estado-da-tropicalizacao.md](estado-da-tropicalizacao.md) | **Panorama geral**: o que está pronto, o que falta para uso real (DocTypes, tradução, interface, transmissão exercitada) e as pendências pontuais |
+| [estado-da-tropicalizacao.md](estado-da-tropicalizacao.md) | **Histórico** (setembro de 2026): por que o panorama escrito à mão deu lugar à [matriz](matriz-dos-modulos.md) |
 | [revisao-total.md](revisao-total.md) | **Revisão total de 2026-10-11** (sucedida pela reanálise abaixo) (versão `0.227.0`): achados por severidade, cobertura real por frente, o que não foi executado e a fila de correções; anexos por frente em `revisao-total/` |
 | [reanalise.md](reanalise.md) | **Síntese da reanálise do sistema** (2026-12-22): situação dos achados RT e RA, o que foi corrigido e o que não foi executado |
 | [reanalise/persistencia.md](reanalise/persistencia.md) | Achados RA-14, RA-15 e RA-19: travas entre processos e registro malformado |
@@ -103,7 +103,7 @@ precisa de tabela, cronograma ou comparação de alternativas.
 | [auditoria-postgresql-v16.md](auditoria-postgresql-v16.md) | **Onde o PostgreSQL responde diferente do MariaDB no ERPNext 16.64.0**: 27 casos executados nos dois bancos, todos iguais depois dos patches 0008 (preço, nota repetida, imposto por cidade, divisão por zero) e 0009 e 0010 (cadastro repetido, leitura de código de barras, busca de lote); limites e como repetir |
 | [atualizacao-do-bench-2026-12-22.md](atualizacao-do-bench-2026-12-22.md) | **Bench-16 em Frappe 16.68.0, ERPNext 16.64.0, HRMS 16.61.0**: backup e como voltar, patch do ERPNext que quebrava no PostgreSQL, testes comparados com outubro, CVE que sobram |
 | [atualizacao-do-bench-2026-10-26.md](atualizacao-do-bench-2026-10-26.md) | **Bench-16 atualizado**: Frappe 16.53.0, ERPNext 16.52.1, HRMS 16.52.0, Pillow 13; CVE críticos 7 → 0 (altos que sobram são pin do Frappe); dependências novas do realtime; backup, tags de volta e testes depois da migração |
-| [avaliacao-tropicalizacao.md](avaliacao-tropicalizacao.md) | Avaliação consolidada da tropicalização (2026-09-16, `0.133.0+`): inventário priorizado do que falta; os números vivos estão em `gaps.md` |
+| [avaliacao-tropicalizacao.md](avaliacao-tropicalizacao.md) | **Histórico** (setembro de 2026): os cinco maiores bloqueios daquela data e o que aconteceu com cada um |
 | [tributacao-do-item.md](tributacao-do-item.md) | Tributação padrão do item, levada à venda e ao caixa, e o lançamento dos tributos no razão |
 | [nfce-pos.md](nfce-pos.md) | Emissão da NFC-e da venda do caixa: cadastro, regras com fonte, cupom impresso e o que falta |
 | [analise-de-acessos.md](analise-de-acessos.md) | Google Analytics 4: como ligar, o que é enviado e o que não é |
@@ -152,7 +152,7 @@ precisa de tabela, cronograma ou comparação de alternativas.
 | [cnab240-retorno.md](cnab240-retorno.md) | Sucessor do CNAB 400: Segmentos T/U do retorno, posições confirmadas contra dois bancos independentes, `codigo_movimento` como hipótese de trabalho |
 | [gia-nao-e-gap.md](gia-nao-e-gap.md) | GIA investigada e descartada: extinção nacional em curso (SP, MG, RJ já dispensaram, migraram para EFD-ICMS/IPI que este projeto já implementa) |
 | [destda.md](destda.md) | DeSTDA: retomada de frente bloqueada com fonte nova (documentação de ERP comercial), nível de confiança declarado, registros `0000`/`G605`/`G615`/`G625`/encerramento |
-| [pix.md](pix.md) | Payload Pix (BR Code/"Copia e Cola"): TLV + CRC16 verificado contra vetor padrão universal, gap real no app `payments`, PDV ainda sem fio puxado |
+| [pix.md](pix.md) | Pix "Copia e Cola" na fatura em aberto: o código, conferido com o exemplo do manual do Banco Central, o botão e o que falta no PDV |
 | [cte-estado.md](cte-estado.md) | Levantamento do CT-e: estrutura de `TCTe` verificada por grep local (não resumo de ferramenta, que alucinou 3x), `imp` como `xs:choice` de 7 CSTs, `ICMSUFFim` como equivalente do DIFAL da NF-e; começa pelo estado atual |
 | [cte-icms-uf-fim.md](cte-icms-uf-fim.md) | Primeiro código de CT-e: grupo `ICMSUFFim`, reuso direto de `calcular_difal`, por que o CFOP de transporte ficou de fora |
 | [cfop-transporte.md](cfop-transporte.md) | CFOP de prestação de serviço de transporte (`ide.CFOP` do CT-e): oito perfis de tomador, nível de confiança declarado (só fonte secundária cruzada, sem o Ajuste SINIEF localizado) |

@@ -74,13 +74,19 @@ não mudou as alíquotas). Premissa: a União não fixou alíquota própria dife
 
 ## O que já mudou para 2027
 
-- **PIS e COFINS:** com competência de 2027 em diante, `apurar` devolve a contribuição zerada
+- **PIS e COFINS:** com data de 01/03/2027 em diante (a do acordo no STF, ver `docs/datas-de-vigencia.md`), `apurar` devolve a contribuição zerada
   e marcada como extinta; o XML omite os grupos `PIS` e `COFINS`, e não há lançamento. Vale o
-  ano do documento: 2026 reprocessado mantém as contribuições. Falta validar o XML contra o
-  XSD oficial e a nota técnica vigente.
+  ano do documento: 2026 reprocessado mantém as contribuições. No leiaute, `PIS` e `COFINS` são opcionais no
+  item (`minOccurs="0"`), e `vPIS` e `vCOFINS` são obrigatórios no total, onde vão `0.00`. A NT 2025.002-RTC,
+  regras Q01-20 e S01-20 (rejeições 745 e 748), dispensa os grupos na NF-e emitida **em 2027 ou depois**. Como a
+  dispensa começa em janeiro e a extinção só em março, a SEFAZ não acusaria a falta deles em janeiro e fevereiro:
+  quem garante é `test_revisao_virada_2027.py`. `scripts/conferir_virada_no_xsd.py` validou 16 notas em 2026-12-26
+  (31/12/2026, 01/01, 28/02 e 01/03/2027; CRT 1 e 3; modelos 55 e 65).
 - **IPI:** há aviso para item com alíquota maior que zero; o valor não muda.
-- **Limite conhecido:** fora da tributação integral do regime normal, o Frappe entrega alíquota vazia
-  como zero, e a apuração grava zero sem recusar.
+- **Alíquota vazia:** o Frappe a entrega como zero. Na venda de 01/03/2027 em diante, o sistema só aceita esse zero quando a
+  Tabela de Classificação Tributária importada diz que ele é o certo: isenção, imunidade, suspensão, diferimento ou redução
+  de 100%. Nos demais casos recusa ao salvar e ao emitir, dizendo o que informar. **Importe a tabela antes de março**
+  (`importar_codigos.importar_classificacao_ibs_cbs`): sem ela, até a venda isenta é recusada. Compra e devolução ficam fora da regra.
 - **Split payment:** há só uma simulação, em [split-payment.md](split-payment.md).
 
 ## Grupos do XML
@@ -125,6 +131,9 @@ Grupos de casos especiais que a NT define e que dependem do `cClassTrib` da oper
 
 - Ato Conjunto RFB/CGIBS nº 1/2025 e Ato Técnico Conjunto RFB/CGIBS nº 1/2026.
 - Nota Técnica 2025.002 (NF-e e NFC-e) — regra UB18-10, rejeição 1026.
+- Nota Técnica 2025.002-RTC v1.60 (portal da NF-e) e v1.61 (cgibs.gov.br), p. 48: Q01-20 e S01-20, lidas em
+  2026-12-26 com o mesmo texto. A v1.62 não foi relida neste ponto.
+- Esquema `PL_010i` lido em `github.com/nfephp-org/sped-nfe`, que republica o pacote oficial.
 - Informe Técnico 2025.002 — Tabelas de Classificação do IBS e da CBS.
 - `leiauteNFe_v4.00.xsd` e `DFeTiposBasicos_v1.00.xsd`, Pacote de Liberação 010e_v1.02.
 - EC 132/2023 e LC 214/2025.

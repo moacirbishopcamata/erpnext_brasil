@@ -97,14 +97,14 @@ def uf_da_parte(doc) -> str | None:
 	from frappe.contacts.doctype.address.address import get_default_address
 
 	if doc.doctype == "Company":
-		estado = frappe.db.get_value(
-			"Address", {"is_your_company_address": 1, "link_name": doc.name}, "state"
-		)
+		filtro = {"is_your_company_address": 1, "link_name": doc.name}
 	else:
-		endereco = get_default_address(doc.doctype, doc.name) if doc.name else None
-		estado = frappe.db.get_value("Address", endereco, "state") if endereco else None
+		filtro = get_default_address(doc.doctype, doc.name) if doc.name else None
 
-	return resolver_uf(estado)
+	estado, pais = (filtro and frappe.db.get_value("Address", filtro, ["state", "country"])) or (None, None)
+
+	# Fora do Brasil também há "Amazonas": pelo nome, a exportação sairia como venda a outro estado.
+	return resolver_uf(estado) if pais in (None, "", "Brazil") else None
 
 
 def validar_ie(doc, method=None):

@@ -28,12 +28,11 @@ from erpnext_brasil.integracao.navegador_estoque import (
 	enderecos_do_item,
 	filhos_do_endereco,
 )
-from erpnext_brasil.integracao.pix import gerar_payload_pix
 from erpnext_brasil.tests_bench import test_efd_inventario
 from erpnext_brasil.tests_bench._cadastros import garantir_contabilista
 from erpnext_brasil.tests_bench.test_efd_inventario import ARMAZEM, EMPRESA
 
-MODULOS_COBERTOS = ("geracao_efd", "navegador_estoque", "alerta_fiscal", "pix", "filtro_de_relatorio")
+MODULOS_COBERTOS = ("geracao_efd", "navegador_estoque", "alerta_fiscal", "filtro_de_relatorio")
 
 SEM_PAPEL = "_teste_sem_papel@example.com"
 RESTRITO = "_teste_restrito@example.com"
@@ -95,7 +94,6 @@ class TestPermissoes(FrappeTestCase):
 			"conteudo_do_endereco": lambda: conteudo_do_endereco(ARMAZEM, empresa=EMPRESA),
 			"enderecos_do_item": lambda: enderecos_do_item(item, empresa=EMPRESA),
 			"verificar_prontidao_efd": lambda: verificar_prontidao_efd(EMPRESA),
-			"gerar_payload_pix": lambda: gerar_payload_pix(EMPRESA, "Porto Velho"),
 			"gerar_efd": lambda: gerar_efd(EMPRESA, "qualquer", "2026-01-01", "2026-01-31"),
 		}
 

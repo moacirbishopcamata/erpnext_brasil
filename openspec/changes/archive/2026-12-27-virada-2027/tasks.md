@@ -2,7 +2,7 @@
 
 - [x] 1.1 Escrever testes comparando o mesmo item em 2026 e 2027 (PIS/COFINS, total e base de ICMS), e verificar que o de 2027 falha antes da mudança
 - [x] 1.2 Zerar PIS/COFINS em `apurar` quando `operacao.ano >= 2027` e verificar os testes de 1.1 verdes
-- [ ] 1.3 Conferir no XSD e na NT vigente como o XML representa o item sem PIS/COFINS, registrar a fonte no docstring e verificar com teste de conformidade XSD de um documento de 2027 (**parcial**: os grupos são omitidos; falta validar contra o XSD oficial, que não está no repositório, e a NT vigente)
+- [x] 1.3 Conferir no XSD e na NT vigente como o XML representa o item sem PIS/COFINS, registrar a fonte no docstring e verificar com teste de conformidade XSD de um documento de 2027 (feito em 2026-12-26: `scripts/conferir_virada_no_xsd.py`, 16 notas válidas no `PL_010i`; fonte na NT 2025.002-RTC v1.60 e v1.61, Q01-20 e S01-20)
 - [x] 1.4 Cobrir lançamentos e EFD-Contribuições de 2027 e verificar por teste que não há partida nem valor de PIS/COFINS (razão e tabela de impostos cobertos; a EFD-Contribuições soma os campos da linha, que saem zerados)
 - [x] 1.5 (provado no site v16 em 2026-12-22) Teste de bench com `Sales Invoice` de 2027 (declarar `MODULOS_COBERTOS`) e verificar com `bench run-tests` (escrito em `tests_bench/test_documento.py`, **não executado**: o bench usa outra cópia do app)
 

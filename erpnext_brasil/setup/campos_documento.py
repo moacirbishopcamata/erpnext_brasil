@@ -11,6 +11,7 @@ edição criaria um valor que o próximo save sobrescreve sem aviso — pior que
 """
 
 from erpnext_brasil.integracao.mapeamento import CAMPOS_RESULTADO
+from erpnext_brasil.setup.campos_informacoes_complementares import COM_INFORMACOES_COMPLEMENTARES
 from erpnext_brasil.setup.campos_modal import SO_NO_RODOVIARIO, campo_do_modal_mdfe
 
 ITENS = (
@@ -167,7 +168,8 @@ def _entradas_do_item() -> list[dict]:
 			"fieldname": "br_aliquota_ibs_uf",
 			"label": "Alíquota IBS estadual (%)",
 			"fieldtype": "Percent",
-			"insert_after": "br_cclasstrib",
+			# Depois do CST do ICMS e da origem, que também seguem o cClassTrib.
+			"insert_after": "br_coluna_apuracao_br",
 			"description": "Em branco usa a alíquota do ano de competência.",
 		},
 		{
@@ -282,7 +284,7 @@ def _campos_de_transporte() -> list[dict]:
 			"fieldname": "br_secao_transporte",
 			"label": "Transporte (CT-e)",
 			"fieldtype": "Section Break",
-			"insert_after": "br_protocolo_autorizacao",
+			"insert_after": "br_transportadora",
 			"collapsible": 1,
 		},
 		{
@@ -658,7 +660,10 @@ def get_custom_fields() -> dict[str, list[dict]]:
 				"label": "Destinado a industrialização ou comércio",
 				"fieldtype": "Check",
 				"default": "1",
-				"insert_after": "br_apurar_impostos",
+				# O último antes da coluna. As informações complementares só existem na venda.
+				"insert_after": "br_informacoes_complementares"
+				if doctype in COM_INFORMACOES_COMPLEMENTARES
+				else "br_indicador_ie",
 				"description": "Desmarcado (consumidor final) faz o IPI compor a base do ICMS.",
 			},
 			{
@@ -751,7 +756,7 @@ def get_custom_fields() -> dict[str, list[dict]]:
 			"fieldname": "br_secao_contas_fiscais",
 			"label": "Contas de tributos (Brasil)",
 			"fieldtype": "Section Break",
-			"insert_after": "br_cnae_principal",
+			"insert_after": "br_chave_pix",
 			"collapsible": 1,
 			"description": (
 				"Tributo sem conta configurada não é lançado na tabela de impostos — "

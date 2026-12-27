@@ -186,4 +186,5 @@ def _concluir(serie, nome: str, resposta, repetida: bool) -> dict:
 			"portal da SEFAZ. Registro {2}."
 		)
 
-	frappe.throw(mensagem.format(resposta.codigo, resposta.mensagem, nome))
+	# Queda e tempo esgotado não trazem código.
+	frappe.throw(mensagem.format(resposta.codigo or _("sem resposta"), resposta.mensagem, nome))

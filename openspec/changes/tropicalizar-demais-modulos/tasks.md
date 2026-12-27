@@ -84,7 +84,7 @@
 
 ## 6. Documentação e fechamento
 
-- [ ] 6.1 Atualizar `docs/avaliacao-tropicalizacao.md` (números de 2026-09-16, hoje desatualizados) e
+- [x] 6.1 (feita em `alcance-e-conformidade-dos-modulos`, tarefa 8.2, em 2026-12-27) Atualizar `docs/avaliacao-tropicalizacao.md` (números de 2026-09-16, hoje desatualizados) e
       `docs/tropicalizacao-por-area.md` com o resultado desta verificação — verificar que cada lacuna aponta para a tarefa
       ou mudança que a resolve
 - [ ] 6.2 Registrar em `docs/ambiente-dev-bench.md` o processo de atualização (backup, ordem, o que depende de servidor

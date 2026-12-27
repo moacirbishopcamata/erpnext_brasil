@@ -32,7 +32,9 @@ from erpnext_brasil.fiscal.documento.nfe import (
 from erpnext_brasil.fiscal.documento.pagamento import montar_pag
 from erpnext_brasil.fiscal.documento.produto import montar_totais
 from erpnext_brasil.fiscal.documento.transporte import montar_transp
-from erpnext_brasil.integracao.nfe_documento import emitente_da_empresa, itens_do_documento
+from erpnext_brasil.integracao.informacoes_complementares import infadic_do_documento
+from erpnext_brasil.integracao.itens_da_nota import itens_do_documento
+from erpnext_brasil.integracao.nfe_documento import emitente_da_empresa
 from erpnext_brasil.integracao.regime_ibs_cbs import emitente_com_regime_ibs_cbs
 from erpnext_brasil.integracao.transporte_pagamento import pagamento_do_modo
 from erpnext_brasil.setup.custom_fields import INDICADOR_IE_POR_ROTULO, MODALIDADES_FRETE
@@ -131,6 +133,7 @@ def montar_nfce_do_documento(
 			totais=montar_totais(apuracao.itens, produtos),
 			transp=montar_transp(MODALIDADES_FRETE.get(doc.get("br_modalidade_frete") or "", SEM_FRETE)),
 			pag=pag_do_caixa(doc),
+			infadic=infadic_do_documento(doc),
 		)
 	)
 	conferir_nfce(arvore)

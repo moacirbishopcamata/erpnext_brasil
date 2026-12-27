@@ -281,7 +281,9 @@ def _campos_de_apuracao_do_documento() -> list[dict]:
 			"fieldtype": "Data",
 			"read_only": 1,
 			"no_copy": 1,
-			"insert_after": "br_chave_acesso",
+			# Depois do protocolo, e as seções seguintes depois da transportadora: penduradas todas no mesmo campo, elas
+			# levavam estes quatro para dentro da seção do CT-e na venda e do ente público na compra.
+			"insert_after": "br_protocolo_autorizacao",
 			"description": (
 				"nNF do leiaute. Preenchido na emissão. O controle de numeração sequencial "
 				"por série é exigência da SEFAZ e ainda não está implementado — gap "
@@ -786,10 +788,11 @@ def get_custom_fields() -> dict[str, list[dict]]:
 				"fieldname": "br_chave_pix",
 				"label": "Chave Pix",
 				"fieldtype": "Data",
-				"insert_after": "br_cnae_principal",
+				# Depois da natureza jurídica e do ente público, que também seguem o CNAE.
+				"insert_after": "br_ente_publico",
 				"description": (
-					"CPF/CNPJ, e-mail, telefone ou chave aleatória — usada para gerar o "
-					"payload Pix ('Copia e Cola') na cobrança."
+					"CPF, CNPJ, e-mail, telefone com +55 ou chave aleatória. Usada no botão Gerar Pix da "
+					"fatura em aberto."
 				),
 			},
 			{
@@ -1051,7 +1054,7 @@ def get_custom_fields() -> dict[str, list[dict]]:
 				"fieldname": "br_secao_esocial",
 				"label": "eSocial / EFD-Reinf",
 				"fieldtype": "Section Break",
-				"insert_after": "br_serie_nfse",
+				"insert_after": "br_carga_municipal",
 				"collapsible": 1,
 			},
 			{

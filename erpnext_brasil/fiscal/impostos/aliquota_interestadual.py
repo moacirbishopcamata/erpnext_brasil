@@ -32,8 +32,17 @@ O que **não** está aqui, declarado
 - **DIFAL** — o cálculo já existe em `impostos/icms.py::calcular_difal`, que recebe as duas
   alíquotas prontas. Este módulo fornece uma delas; não duplica o cálculo.
 - **Conteúdo de Importação** — o percentual de 40% da Resolução 13/2012 depende da ficha
-  CI do produto, que é dado do contribuinte. Aqui o chamador informa `importado=True` ou
-  não; decidir por ele exigiria a ficha, que este app não tem.
+  CI do produto, que é dado do contribuinte. O app não o calcula: quem cadastra o item já o
+  declara ao escolher a origem da mercadoria, e é dela que sai a decisão.
+
+Fontes
+------
+Lidas na íntegra em 2026-12-27; endereços e trechos em `docs/tributacao-do-item.md`:
+
+- Resoluções SF 22/1989 e 13/2012, no portal da Câmara (a primeira também no do Senado);
+- Tabela A do Convênio s/nº de 1970, redação dos Ajustes SINIEF 20/2012, 2/2013 e 15/2013, no CONFAZ;
+- o ES como origem de 12%: a Resolução 22/1989 só o nomeia entre os destinos. A exclusão dele como origem de 7% é
+  interpretação, confirmada pela lei do próprio estado (Lei ES 7.000/2001, art. 20, II, "a", na SEFAZ-ES).
 
 Alíquota é **fração** (`Decimal("0.12")`), como em todo o app.
 
@@ -42,6 +51,7 @@ Funções puras: nenhuma dependência do Frappe.
 
 from decimal import Decimal
 
+from erpnext_brasil.fiscal.codigos.tabelas import ORIGEM_MERCADORIA
 from erpnext_brasil.fiscal.ufs import SIGLAS
 
 __all__ = [
@@ -49,8 +59,10 @@ __all__ = [
 	"ALIQUOTA_IMPORTADO",
 	"ALIQUOTA_REDUZIDA",
 	"ORIGENS_DE_ALIQUOTA_REDUZIDA",
+	"OrigemDaMercadoriaInvalida",
 	"UfInvalida",
 	"aliquota_interestadual",
+	"aliquota_por_origem_da_mercadoria",
 ]
 
 ALIQUOTA_GERAL = Decimal("0.12")
@@ -86,9 +98,21 @@ Derivado por diferença, e não digitado: a regra da resolução é exatamente "
 e uma segunda lista de 21 siglas divergiria da primeira no dia em que alguém a editasse.
 """
 
+MERCADORIAS_A_4_POR_CENTO = frozenset("1238")
+"""Origens da Tabela A alcançadas pela Resolução SF 13/2012.
+
+1 e 2 são importadas que não passaram por industrialização (art. 1º, § 1º, I); 3 e 8, industrializadas com Conteúdo de
+Importação acima de 40% (§ 1º, II). Ficam de fora 6 e 7, sem similar nacional ou gás natural (§ 4º, I, e art. 2º), 4,
+dos processos produtivos básicos (§ 4º, II), e 0 e 5, que não passam dos 40%.
+"""
+
 
 class UfInvalida(ValueError):
 	"""Sigla que não é unidade federativa, ou operação que não é interestadual."""
+
+
+class OrigemDaMercadoriaInvalida(ValueError):
+	"""Origem vazia ou fora da Tabela A: sem ela não se sabe se a alíquota é a de importados."""
 
 
 def aliquota_interestadual(origem: str, destino: str, importado: bool = False) -> Decimal:
@@ -121,3 +145,11 @@ def aliquota_interestadual(origem: str, destino: str, importado: bool = False) -
 		return ALIQUOTA_REDUZIDA
 
 	return ALIQUOTA_GERAL
+
+
+def aliquota_por_origem_da_mercadoria(uf_origem: str, uf_destino: str, mercadoria: str) -> Decimal:
+	"""A alíquota da operação, decidindo os 4% pelo dígito da origem da mercadoria (0 a 8)."""
+	if mercadoria not in ORIGEM_MERCADORIA.codigos:
+		raise OrigemDaMercadoriaInvalida(f"origem da mercadoria {mercadoria!r} não é um código de 0 a 8")
+
+	return aliquota_interestadual(uf_origem, uf_destino, importado=mercadoria in MERCADORIAS_A_4_POR_CENTO)

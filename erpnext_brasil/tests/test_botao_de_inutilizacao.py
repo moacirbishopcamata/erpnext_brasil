@@ -64,6 +64,20 @@ console.log(JSON.stringify(casos.map(([de, ate, texto]) =>
 	motivo_da_recusa(frm, { numero_inicial: de, numero_final: ate }, texto) === "")));
 """
 
+_ENVIO = """
+let fechado = false;
+let pedido;
+Object.assign(frappe, {
+	call: (opcoes) => (pedido = opcoes),
+	msgprint() {},
+	utils: { escape_html: (texto) => texto, get_form_link: () => "" },
+});
+enviar_inutilizacao({ docname: "S" }, { numero_inicial: 1, numero_final: 1 }, { hide: () => (fechado = true) });
+const ao_enviar = fechado;
+pedido.callback(JSON.parse(process.argv[1]));
+console.log(JSON.stringify([ao_enviar, fechado]));
+"""
+
 
 @unittest.skipUnless(shutil.which("node"), "requer node, para executar a função da tela")
 class TestLimitesNaTela(unittest.TestCase):
@@ -100,6 +114,21 @@ class TestLimitesNaTela(unittest.TestCase):
 		aceitos = self._aceitos([[1, 1, "x" * tamanho] for tamanho in TAMANHOS])
 
 		self.assertEqual(aceitos, [False, False, True, True, False])
+
+	def test_o_dialogo_so_fecha_quando_a_faixa_foi_inutilizada(self):
+		"""Fechado antes da resposta, a recusa apagava a faixa e a justificativa que a mensagem manda repetir."""
+		for resposta, fechou in (({}, False), ({"message": {"protocolo": "1", "registro": "TRF-1"}}, True)):
+			with self.subTest(resposta):
+				saida = subprocess.run(
+					["node", "-e", _PREPARO + JS + _ENVIO, json.dumps(resposta)],
+					capture_output=True,
+					text=True,
+					encoding="utf-8",
+					check=True,
+					timeout=30,
+				)
+
+				self.assertEqual(json.loads(saida.stdout), [False, fechou])
 
 
 if __name__ == "__main__":

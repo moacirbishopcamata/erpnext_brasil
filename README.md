@@ -41,8 +41,9 @@ poucos meses. Isto aqui é uma tentativa de não repetir isso.
 
 ## Estado atual
 
-Versão **0.234.0** (2026-12-23). O índice completo e sempre
-atualizado de tudo que existe está em [`docs/README.md`](docs/README.md) — cada
+A versão está em `erpnext_brasil/__init__.py`. Quais módulos uma tela alcança, e quais ainda não, está na
+[matriz dos módulos](docs/matriz-dos-modulos.md), gerada do código e cobrada pela suíte. **Nenhum documento foi
+autorizado por SEFAZ, Sefin ou eSocial de verdade:** falta certificado A1. O índice de tudo que existe está em [`docs/README.md`](docs/README.md) — cada
 incremento tem seu próprio documento, com fonte citada e nível de confiança declarado
 quando a fonte é secundária.
 
@@ -50,22 +51,26 @@ quando a fonte é secundária.
 |---|---|
 | Cadastros fiscais (Company, Customer, Supplier, Address, Item) | pronto |
 | CPF/CNPJ (inclusive **CNPJ alfanumérico**), Inscrição Estadual (27 UFs) | pronto |
-| Aritmética fiscal: ICMS, IPI, PIS/COFINS, **IBS/CBS** (Reforma Tributária), retenções | pronto |
-| **NF-e/NFC-e** — montagem, assinatura, transmissão SOAP nativa, eventos, QR Code | maduro — ciclo de vida completo |
+| Aritmética fiscal: ICMS, IPI, PIS/COFINS, **IBS/CBS** (Reforma Tributária) | pronto |
+| Retenções na fonte entre empresas (IRRF, CSRF, INSS, ISS) | cálculo testado, **sem tela**; a retenção na venda a ente público funciona |
+| **NF-e/NFC-e** — montagem, assinatura, transmissão SOAP nativa, eventos, QR Code | ciclo de vida completo, com SEFAZ simulada; falta homologação |
 | **NFC-e no caixa** — `Sales Invoice` e `POS Invoice`, cupom com QR Code, contingência off-line com fila, regeração da nota rejeitada e disjuntor para quando a SEFAZ não responde | testado em site, com SEFAZ simulada; falta homologação; ver `docs/nfce-contingencia.md` |
-| **CT-e** (modelo 57) — rodoviário, **os onze eventos** do leiaute v4.00 | completo |
-| **MDF-e** (modelo 58) — rodoviário, **os sete eventos** do leiaute v3.00 | completo |
+| **CT-e** (modelo 57) — rodoviário, **os onze eventos** do leiaute v4.00 | completo, com SEFAZ simulada; falta homologação |
+| **MDF-e** (modelo 58) — rodoviário, **os sete eventos** do leiaute v3.00 | completo, com SEFAZ simulada; falta homologação |
 | Autorizador/webservice por UF — NF-e (12 grupos), CT-e (4 grupos), MDF-e (nacional único) | pronto |
 | Certificado A1 e ambiente SEFAZ configuráveis via `Company` | pronto |
-| **Virada de 2027** — PIS/COFINS extintos por competência | PIS/COFINS extintos, CBS/IBS de 2027 (tributação integral, regime normal) e aviso de IPI; XML não validado no XSD (change `virada-2027`) |
-| **Jornada legal** (EC 141/2026) — aviso no empregado | pronto na suíte pura; falta `bench migrate`; ver `docs/rh-jornada.md` |
+| **Virada de 2027** — PIS/COFINS extintos por competência | PIS/COFINS extintos, CBS/IBS de 2027 (tributação integral, regime normal) e aviso de IPI; XML validado no XSD, sem homologação (change `virada-2027`) |
+| **Jornada legal** (EC 141/2026) — aviso no empregado | só avisa, sem ponto nem hora extra; testado em site; ver `docs/rh-jornada.md` |
 | **Split payment** — simulação na nota de venda | só consulta; conferida no bench e na tela; ver `docs/split-payment.md` |
-| **Contábil**: plano de contas, lançamentos, apuração ICMS/IPI, SPED Fiscal, ECD completa | pronto |
-| EFD-Contribuições, EFD-Reinf (R-4020/R-2099), DeSTDA (núcleo mínimo) | pronto |
+| **Contábil**: lançamentos dos tributos e apuração de ICMS/IPI | pronto |
+| **EFD-ICMS/IPI** — blocos 0, C, E, H, K e 9 | gera arquivo **parcial**, com aviso na tela: faltam cadastros do Bloco 0, os Blocos D e 1 e a validação no PVA |
+| ECD (com o plano de contas), EFD-Contribuições, EFD-Reinf, DeSTDA | **não geram arquivo**: há registros montados e testados, sem tela; ver `docs/relatorios-obrigatorios.md` |
 | **ECF** — arquivo de importação para o PVA (Bloco 0 completo, `C`/`E` vazios, Bloco 9 derivado), ficha `Respostas ECF` e geração integrada; o PVA recupera a ECD e a ECF anterior e calcula o resto | gera e anexa o arquivo, testado em site e pela tela; não validado no PVA |
-| Boleto bancário (CNAB 240/400, emissão + conciliação de retorno) | pronto |
-| Pix (payload BR Code, `Company.chave_pix`) | pronto |
-| **RH/folha**: eSocial (S-1010/S-1200/S-1299/S-2200/S-2299), INSS, FGTS, IRRF | pronto |
+| Boleto bancário e retorno CNAB 240/400 | regra testada, **sem tela**: falta o manual de um banco; ver `docs/boleto.md` |
+| Custo de aquisição, preço de venda e margem | cálculo testado, **sem relatório**; ver `docs/precificacao-custos-rastreabilidade.md` |
+| Pix "Copia e Cola" da fatura em aberto | pronto, igual ao exemplo do manual do Banco Central; não registra o recebimento; ver `docs/pix.md` |
+| **RH/folha**: INSS e IRRF no holerite; eSocial de tabelas, admissão, remuneração, pagamento e fechamento | pronto na tela; nunca transmitido; ver `docs/esocial-ciclo-da-folha.md` |
+| Desligamento (S-2299) e FGTS, mensal e rescisório | cálculo e evento testados, **sem tela**; ver `docs/rh-estado-esocial.md` |
 | **PostgreSQL** como banco do bench (Frappe experimental, ERPNext não oficial) | provado em site real — patches ao Frappe (`contrib/frappe/`) e ao ERPNext (`contrib/erpnext/`), estes **necessários para faturar**; ver `docs/postgresql.md` |
 | **Cherry** — configuração do bench por tela (`scripts/cherry/`, MIT) | v0.5.0 — perfis de banco (MariaDB e/ou PostgreSQL), instâncias por UUID, portas/Redis, sites, `apps.txt`; ver `docs/cherry.md` |
 | **Soda** — várias instâncias do ERP em portas diferentes, cada uma com UUID único | núcleo puro pronto (`erpnext_brasil/soda/`); ciclo de vida e interface em proposta; ver `docs/soda.md` |
@@ -74,7 +79,7 @@ quando a fonte é secundária.
 | **NFS-e** (emissor nacional) | emite e cancela pela fatura de serviços, provada com a Sefin simulada; sem homologação. Obrigatória para ME/EPP do Simples desde a competência de 01/11/2026 (Resolução CGSN 191/2026). O emissor próprio de Porto Velho, para quem não é do Simples, está bloqueado: manual não obtido. Ver `docs/nfse-estado.md` |
 | Modais aquaviário, aéreo e ferroviário de CT-e/MDF-e | prontos: assinados e válidos no esquema; sem homologação. Ver `docs/cte-modais.md` |
 | **Saúde** — Marley Health verificado em site de teste; laboratório SUS (exames, farmácia, armazém, LGPD) como módulo avulso | `sus_brasil` e as extensões `*_Brasil` vivem em **repositórios próprios**; ver `docs/healthcare-estado.md`, `docs/laboratorio-sus.md` e `docs/como-subir-os-modulos.md` |
-| **Bench de teste** (WSL2) | `version-16`: Frappe 16.68.0, ERPNext 16.64.0, HRMS 16.61.0 (atualizado em 2026-12-22); os sites `v16` (MariaDB) e `v16pg` (PostgreSQL) estão migrados para a 0.234.0 — ver `docs/atualizacao-do-bench-2026-12-22.md` |
+| **Bench de teste** (WSL2) | `version-16`: Frappe 16.68.0, ERPNext 16.64.0, HRMS 16.61.0 (atualizado em 2026-12-22); sites `v16` (MariaDB) e `v16pg` (PostgreSQL) — ver `docs/atualizacao-do-bench-2026-12-22.md` |
 
 ### CNPJ alfanumérico
 
@@ -162,11 +167,14 @@ a própria base nem a base um do outro. Há teste travando isso, porque "unifica
 cálculos numa refatoração futura erraria os dois.
 
 As alíquotas de 2027 em diante **não estão embutidas**, e apurar sem informá-las é erro
-explícito em vez de chute. 2027 está embutido só para a tributação integral do regime normal: CBS 10,4% e IBS
+explícito em vez de chute. A exceção é 2027, embutido só para a tributação integral do regime normal: CBS 10,4% e IBS
 0,05% + 0,05% (Resolução do Senado nº 61/2026 e LC 214/2025, arts. 344 e 347).
 
-A partir da competência de 2027, o app **não calcula, não lança e não informa no XML**
+De **01/03/2027** em diante, o app **não calcula, não lança e não informa no XML**
 PIS e COFINS.
+
+A data é a do acordo homologado no STF, que manteve o regime de 2026 em janeiro e fevereiro; falta o referendo do
+Plenário (`fiscal/impostos/transicao_reforma.py`).
 
 Cronograma: 2027 a CBS fica plena e PIS/COFINS são extintos (IPI vai a zero, salvo Zona
 Franca de Manaus, e entra o Imposto Seletivo); de 2029 a 2032 o IBS sobe enquanto ICMS e
@@ -273,7 +281,7 @@ escreve essa ordem num lugar só:
 1. **IPI** sobre o valor da operação, e a decisão constitucional de entrar ou não na
    base do ICMS;
 2. **ICMS** sobre essa base composta;
-3. **PIS/COFINS** (até a competência de 2026) sobre a receita, com o ICMS destacado **fora** da base;
+3. **PIS/COFINS** (até 28/02/2027) sobre a receita, com o ICMS destacado **fora** da base;
 4. **IBS e CBS** por fora, com o Imposto Seletivo integrando a base deles.
 
 Calcular os quatro isoladamente e somar produz números plausíveis e errados. O teste que

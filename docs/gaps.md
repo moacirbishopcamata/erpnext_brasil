@@ -263,7 +263,7 @@ produção.
 
 ## 3. Documentos desatualizados
 
-### `estado-da-tropicalizacao.md`
+### `estado-da-tropicalizacao.md` — resolvido em 2026-12-27: virou histórico, e a matriz o substitui
 
 Duas afirmações que deixaram de ser verdade:
 
@@ -407,6 +407,28 @@ recusada antes do envio (código 1202), desde que a tabela oficial esteja import
 (`br_cclasstrib`, `br_aliquota_icms`, `br_chave_acesso`...), com rótulo, posição e ajuda diferentes. Vale a última
 definição, a de `campos_documento.py`, somada ao que só a primeira traz. Falta deixar uma só.
 
+### 5.13 Campos da NF-e dentro de outras seções — resolvido na 0.266.1, em 2026-12-27
+
+O número da NF-e, o da NFC-e, a **modalidade do frete** (sem ela a NF-e não sai) e a transportadora apareciam, na
+`Sales Invoice`, na seção recolhida "ICMS do CT-e". Na `Purchase Invoice` caíam em "Ente público", que só aparece quando a
+empresa é ente público: na devolução ao fornecedor, a modalidade não ficava visível. As seções e os quatro campos seguiam o
+mesmo `insert_after`. Agora ficam em "Documento fiscal eletrônico" nos cinco documentos, e um teste de bench cobra a ordem.
+
+O `migrate` corrige os sites instalados. **Exceção:** formulário com a ordem dos campos alterada em "Personalizar
+formulário" mantém a ordem gravada ali, e o ajuste é manual.
+
+### 5.14 A seção do campo dependia do banco — resolvido na 0.267.1, em 2026-12-27
+
+Dois campos com o mesmo `insert_after` saem na ordem que o banco devolver, e o segundo ia parar depois de toda a cadeia do
+primeiro. Atingia 11 DocTypes, com erros diferentes em cada banco:
+
+- **MariaDB:** natureza da operação e indicador de IE, exigidos na NF-e, dentro do "ICMS do CT-e" na fatura.
+- **PostgreSQL:** CST do ICMS, CSOSN e origem da mercadoria entre os valores apurados, na linha dos documentos.
+- **Nos dois:** natureza jurídica da empresa no eSocial ou nas contas de tributos.
+
+`tests/test_ordem_dos_campos.py` simula a ordenação do Frappe nas duas ordens e falha se algum campo mudar de seção. Vale a
+exceção do 5.13: formulário com a ordem alterada em "Personalizar formulário" mantém a ordem gravada.
+
 ### 5.6 Achados do estudo do Frappe — 2026-12-23
 
 Detalhe e provas em [`frappe-por-dentro.md`](frappe-por-dentro.md). **Os três foram pagos no mesmo dia:**
@@ -429,6 +451,7 @@ Todo DocType do app guarda histórico de alterações, e nenhum papel tem permis
 
 ### 5.2 Os 69 itens declarados em `docs/`
 
+Contagem de setembro de 2026, não refeita.
 Distribuição por documento (excluídos os já riscados como feitos):
 
 | Documento | Itens | Documento | Itens |
@@ -640,7 +663,7 @@ s expostos e quem os chama
 | `geracao_efd.gerar_efd` | ✅ |
 | `entrada_nfe.importar_nfe` | ✅ — **feito nesta varredura** |
 | `alerta_fiscal.verificar_prontidao_efd` | — chamado pela tela de EFD |
-| `pix.gerar_payload_pix` | — API, sem tela própria |
+| `pix.dados_do_pix` e `pix.gerar_pix` | ✅ — desde a 0.267.0, na fatura em aberto; substituem `gerar_payload_pix` |
 | `importar_codigos.importar_arquivo` | — utilitário de carga |
 | `importar_codigos.importar_classificacao_ibs_cbs` | — idem |
 
@@ -910,7 +933,8 @@ antes do erro. O relatório `Lacunas de Numeracao` desconta as faixas aceitas.
 ### O que ficou de fora
 - 🔒 O envio real depende de certificado A1 e homologação: o bench usa transporte falso.
 - ~~Falta o botão "Inutilizar faixa"~~ — pago em 2026-12-24: está na tela da `Numeracao Fiscal` (modelos 55 e 65), e a
-  faixa que ficou sem resposta aparece no relatório como "Inutilização pendente".
+  faixa que ficou sem resposta aparece no relatório como "Inutilização pendente". Conferido no navegador em 2026-12-27, com
+  SEFAZ falsa. A conferência achou e corrigiu o diálogo que fechava antes da resposta e apagava a faixa digitada.
 - Os campos novos exigem `bench migrate` nos sites (o teste de bench faz `reload_doc` só no site em que roda).
 
 ## ~~🟡 MDF-e e CT-e sem laço fechado~~ — pago em 2026-10-10 (sem homologação)
@@ -957,14 +981,15 @@ certo por estado. `cte_extracao` e `mapeamento_cte` deixaram de ser órfãos na 
 
 Ver a change `virada-2027`.
 
-- 🔴 **Alíquota vazia vira zero no Frappe.** Fora de CRT 3 com `cClassTrib` 000001, item sem alíquota
-  apura IBS e CBS zerados, sem a recusa que a especificação pede. Resolver exige distinguir vazio de
-  zero legítimo (alíquota zero) pela tabela de classificação.
+- ✅ **Alíquota vazia vira zero no Frappe** — corrigido em 2026-12-27. De 01/03/2027 em diante, a venda com alíquota de IBS
+  ou CBS vazia é recusada, salvo quando a tabela oficial diz que o zero é o certo (`fiscal/impostos/aliquota_ausente.py`).
+  Sem a tabela importada, o zero também é recusado. **Fora da regra:** a compra, porque o regime do fornecedor não está no
+  cadastro, e a devolução, que repete os tributos da nota original.
 - 🟡 **Alíquotas de 2027** só para tributação integral do regime normal.
 - 🟡 **Jornada** só avisa; ponto e hora extra da EC 141/2026 ficam fora (`docs/rh-jornada.md`).
 - 🔴 **Tabelas de INSS e IRRF de 2027** não publicadas; holerite de 2027 é recusado (`corrigir-ano-da-folha` 2.1).
-- 🟡 **Campos de jornada e hook novo** não testados em bench migrado.
-- 🟡 **XML sem PIS/COFINS** não validado contra o XSD oficial.
+- ✅ **Campos de jornada e hook** testados em site real (`tests_bench/test_jornada.py`).
+- ✅ **XML sem PIS/COFINS** validado contra o XSD `PL_010i` em 2026-12-26 (`scripts/conferir_virada_no_xsd.py`); falta a homologação.
 - 🟡 **Split payment** é só simulação. Tem teste de bench e foi conferido na tela em 2026-12-23.
 - 🟡 **Não implementados:** Imposto Seletivo no XML, eventos de NF-e da NT 2026.011, EFD-Reinf R-4010, lucro presumido (LC 239/2026), eSocial S-2206.
 
@@ -1074,7 +1099,8 @@ Ver [`tributacao-do-item.md`](tributacao-do-item.md).
 - 🟡 **O DAS** não é calculado nem provisionado.
 - 🟡 **Origem da nota de entrada importada** vem do cadastro do item, não do XML do fornecedor.
 - 🟡 **ICMS, PIS e COFINS da compra** não são lançados no razão: falta decidir o direito ao crédito.
-- 🟡 **Alíquota interestadual** não tem padrão no item; é digitada na linha.
+- ✅ **Alíquota interestadual** — paga na 0.265.0, em 2026-12-27: a venda para outro estado recebe a alíquota do Senado, com
+  aviso, sem trocar a digitada ([`tributacao-do-item.md`](tributacao-do-item.md)).
 
 ## NFS-e nacional — 2026-12-23, revista em 2026-12-26
 
